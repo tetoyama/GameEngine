@@ -1,6 +1,10 @@
 #include "buildSetting.h"
 #include "engine.h"
 #include "engineContext.h"
+#include "Project/ProjectPaths.h"
+
+#include <chrono>
+#include <thread>
 
 #include <string>
 
@@ -24,7 +28,9 @@
 #include "AgentOS/Service/AgentOSService.h"
 #include "AgentOS/UI/AgentOSPanel.h"
 #include "Backends/ImGuiFunc.h"
+#include "Project/ProjectPaths.h"
 #include "Audio/audioContext.h"
+#include "Module/ModuleRegistry.h"
 
 namespace {
 	bool FailInitialize(DebugLogService* debug, const char* reason){
@@ -59,6 +65,9 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	auto debug = context->Get<DebugLogService>();
 	if(!debug) return FailInitialize(nullptr, "DebugLogService is not registered");
 	debug->Initialize();
+	for(const std::string& warning : module::BootResolution().warnings){
+		debug->LOG_WARNING("EngineModule: " + warning);
+	}
 
 	auto config = context->Get<ConfigService>();
 	auto rhi = context->Get<RHI::RenderHardwareInterfaceService>();
@@ -87,14 +96,14 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	if(!rhi) return FailInitialize(debug.get(), "RenderHardwareInterfaceService is not registered");
 	if(!window) return FailInitialize(debug.get(), "WindowService is not registered");
 	if(!time) return FailInitialize(debug.get(), "TimeService is not registered");
-	if(!audio) return FailInitialize(debug.get(), "AudioContext is not registered");
+	// AudioContext (engine.audio.xaudio2) と LLAMAService (engine.llm.llama) は
+	// Projectで無効化できる Optional Module なので未登録でも起動を続ける。
 	if(!graphics) return FailInitialize(debug.get(), "GraphicsContext is not registered");
 	if(!renderer) return FailInitialize(debug.get(), "MainRenderer is not registered");
 	if(!input) return FailInitialize(debug.get(), "InputService is not registered");
 	if(!resources) return FailInitialize(debug.get(), "ResourceService is not registered");
 	if(!scenes) return FailInitialize(debug.get(), "SceneManager is not registered");
 	if(!imgui) return FailInitialize(debug.get(), "ImGuiService is not registered");
-	if(!llama) return FailInitialize(debug.get(), "LLAMAService is not registered");
 
 	if(!config->Initialize()){
 		return FailInitialize(debug.get(), "ConfigService::Initialize returned false");
@@ -113,7 +122,7 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	InitTaskBar(mainWindow->GetHWND());
 
 	time->Initialize();
-	audio->Initialize();
+	if(audio) audio->Initialize();
 	if(!graphics->Initialize(
 		mainWindow->GetHWND(), mainWindow->GetWidth(), mainWindow->GetHeight())){
 		return FailInitialize(debug.get(), "GraphicsContext::Initialize returned false");
@@ -182,15 +191,17 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 		}
 	}
 
-	LLAMAServiceContext llamaContext{};
-	llamaContext.resourceService = resources.get();
-	llama->Initialize(llamaContext);
+	if(llama){
+		LLAMAServiceContext llamaContext{};
+		llamaContext.resourceService = resources.get();
+		llama->Initialize(llamaContext);
+	}
 
 #ifdef _EDITOR
 	// AgentOS初期化。
 	// editor->Initialize()の後でないとGetUI<AgentOSPanel>()が解決できず、
 	// llama->Initialize()の後でないとモデルロードが行えないため、ここで行う。
-	if(agentOS && editor){
+	if(agentOS && editor && llama){
 		agentos::AgentOSServiceContext agentOSContext{};
 		agentOSContext.sceneManager = scenes.get();
 		agentOSContext.debugLog = debug.get();
@@ -257,6 +268,12 @@ void Engine::Run(EngineContext* context){
 
 	// Editorや通常の開始Scene経路で既にSceneが開かれている場合はそれを使用する。
 	// 何も供給されていない場合だけ、従来の既定Sceneを生成または読み込む。
+	// Projectを開いている場合は、Build構成に関わらずmanifestのStartSceneを開く。
+	const std::string projectStartScene =
+		project::HasProject() ? project::ActiveManifest().startScene : std::string{};
+	if(scenes->GetActiveScenes().empty() && !projectStartScene.empty()){
+		scenes->LoadFromFilePath(projectStartScene);
+	}
 	if(scenes->GetActiveScenes().empty()){
 		auto initialScene = std::make_shared<Scene>();
 #ifdef _DEBUG_BUILD
@@ -266,7 +283,36 @@ void Engine::Run(EngineContext* context){
 #endif
 	}
 
+	// 起動オプションによる自動終了 / 非表示時のFrame制限。
+	const project::ProjectLaunchOptions& launch = project::LaunchOptions();
+	const auto launchStartTime = std::chrono::steady_clock::now();
+	auto lastHiddenFrameTime = launchStartTime;
+	unsigned long long launchFrameCount = 0;
+	bool launchQuitRequested = false;
+
 	while(!mainWindow->ShouldClose()){
+		// 自動終了は通常の「ウィンドウを閉じる」と同じ経路 (WM_CLOSE → WM_DESTROY → WM_QUIT) を通す。
+		// ループを直接breakするとServiceのShutdown後にウィンドウ破棄が走り、
+		// WndProc内で解放済みImGui等へ触れてクラッシュするため。
+		if(!launchQuitRequested){
+			const bool frameLimit = launch.quitAfterFrames != 0 && launchFrameCount >= launch.quitAfterFrames;
+			const bool timeLimit = launch.quitAfterSeconds > 0.0 &&
+				std::chrono::duration<double>(std::chrono::steady_clock::now() - launchStartTime).count() >= launch.quitAfterSeconds;
+			if(frameLimit || timeLimit){
+				if(debug) debug->Info("起動オプションの自動終了条件に到達したため終了を要求します", "Engine::Run");
+				launchQuitRequested = true;
+				PostMessage(mainWindow->GetHWND(), WM_CLOSE, 0, 0);
+			}
+		}
+		++launchFrameCount;
+
+		// 非表示ウィンドウではPresentがVSyncで待たないため、CPU/GPUを空回りさせないよう約60fpsへ制限する。
+		if(launch.windowMode == project::WindowLaunchMode::Hidden){
+			const auto nextFrameTime = lastHiddenFrameTime + std::chrono::microseconds(16667);
+			std::this_thread::sleep_until(nextFrameTime);
+			lastHiddenFrameTime = std::chrono::steady_clock::now();
+		}
+
 		time->Tick();
 		while(time->ShouldRunFixedUpdate()){
 			scenes->FixedUpdate(time->GetFixedDeltaTime());

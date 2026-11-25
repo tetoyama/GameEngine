@@ -10,6 +10,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GameEngine", "GameEngine.vc
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Script", "Script\Script.vcxproj", "{80362F2A-5F73-48FC-AF23-CEFCAA725ED0}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GameEngineHub", "Hub\GameEngineHub.vcxproj", "{5C86725D-12C6-4967-B64E-398EE32A10BC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -24,6 +26,10 @@ Global
 		{80362F2A-5F73-48FC-AF23-CEFCAA725ED0}.Debug|x64.Build.0 = Debug|x64
 		{80362F2A-5F73-48FC-AF23-CEFCAA725ED0}.Release|x64.ActiveCfg = Release|x64
 		{80362F2A-5F73-48FC-AF23-CEFCAA725ED0}.Release|x64.Build.0 = Release|x64
+		{5C86725D-12C6-4967-B64E-398EE32A10BC}.Debug|x64.ActiveCfg = Debug|x64
+		{5C86725D-12C6-4967-B64E-398EE32A10BC}.Debug|x64.Build.0 = Debug|x64
+		{5C86725D-12C6-4967-B64E-398EE32A10BC}.Release|x64.ActiveCfg = Release|x64
+		{5C86725D-12C6-4967-B64E-398EE32A10BC}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

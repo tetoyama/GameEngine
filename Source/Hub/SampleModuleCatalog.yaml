@@ -1,0 +1,97 @@
+# Hand-written sample of the output of `GameEngine.exe --dump-module-catalog <file>`.
+# Used to exercise the Hub's Modules screen before the engine supports the flag:
+#   Hub > Modules > "Load catalog file…"   or   GameEngineHub.exe --self-test <dir> --catalog <this file>
+# Module ids here are illustrative; the real list comes from the engine's ModuleRegistry.
+FormatVersion: 1
+EngineVersion: 0.1.0
+Modules:
+  - Id: engine.core.platform
+    DisplayName: Platform (Win32)
+    Version: 1.0.0
+    Category: Core
+    Required: true
+    EnabledByDefault: true
+    Description: Window, input and timing services.
+    Dependencies: []
+    Capabilities: [window, input]
+  - Id: engine.core.graphics
+    DisplayName: Graphics (D3D11)
+    Version: 1.0.0
+    Category: Core
+    Required: true
+    EnabledByDefault: true
+    Description: Direct3D 11 device, render passes and resource loading.
+    Dependencies: [engine.core.platform]
+    Capabilities: [graphics]
+  - Id: engine.core.scene
+    DisplayName: Scene
+    Version: 1.0.0
+    Category: Core
+    Required: true
+    EnabledByDefault: true
+    Description: ECS scene, serialization and system scheduling.
+    Dependencies: [engine.core.graphics]
+    Capabilities: [scene]
+  - Id: engine.audio.xaudio2
+    DisplayName: Audio (XAudio2)
+    Version: 1.0.0
+    Category: Feature
+    Required: false
+    EnabledByDefault: true
+    Description: Sound playback and 3D audio through XAudio2.
+    Dependencies: [engine.core.platform]
+    Capabilities: [audio]
+  - Id: engine.physics.physx
+    DisplayName: Physics (PhysX)
+    Version: 1.0.0
+    Category: Feature
+    Required: false
+    EnabledByDefault: true
+    Description: Rigid bodies, colliders and scene queries backed by NVIDIA PhysX.
+    Dependencies: [engine.core.scene]
+    Capabilities: [physics]
+  - Id: engine.effect.effekseer
+    DisplayName: Effects (Effekseer)
+    Version: 1.0.0
+    Category: Feature
+    Required: false
+    EnabledByDefault: true
+    Description: Particle effects authored in Effekseer.
+    Dependencies: [engine.core.graphics]
+    Capabilities: [vfx]
+  - Id: engine.llm.llama
+    DisplayName: Local LLM (llama.cpp)
+    Version: 0.3.0
+    Category: Feature
+    Required: false
+    EnabledByDefault: false
+    Description: On-device language model inference used by AI-driven NPCs and the AgentOS editor tools.
+    Dependencies: [engine.core.platform]
+    Capabilities: [llm]
+  - Id: editor.agentos
+    DisplayName: AgentOS
+    Version: 0.2.0
+    Category: Editor
+    Required: false
+    EnabledByDefault: false
+    Description: Editor assistant that edits scenes through the local LLM.
+    Dependencies: [engine.llm.llama, engine.core.scene]
+    Capabilities: [editor-agent]
+  - Id: editor.profiler
+    DisplayName: Performance Monitor
+    Version: 1.0.0
+    Category: Editor
+    Required: false
+    EnabledByDefault: true
+    Description: CPU/GPU frame timing and memory panels.
+    Dependencies: [engine.core.graphics]
+    Capabilities: [profiling]
+  - Id: game.elementactics
+    DisplayName: ElemenTactics
+    Version: 0.1.0
+    Category: Game
+    Required: false
+    EnabledByDefault: false
+    Description: Board-game rules, UI and AI for the ElemenTactics sample.
+    Dependencies: [engine.physics.physx, engine.audio.xaudio2]
+    Capabilities: [game]

@@ -1,0 +1,6 @@
+FormatVersion: 1
+Name: ElemenTactics
+EngineVersion: 0.1.0
+StartScene: Asset/Game/ElemenTactics/Scene/ElemenTactics.scene
+AssetDirectory: Asset
+Modules: []

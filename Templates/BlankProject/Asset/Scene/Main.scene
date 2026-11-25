@@ -1,0 +1,81 @@
+Storage:
+  ExpectedEntities: 256
+  ExpectedTransformCount: 256
+  TransformPreallocatedPages: 1
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Main Camera
+      - Component: TransformComponent
+        Position:
+          x: 0
+          y: 2
+          z: -8
+        Rotation:
+          - 0
+          - 0
+          - 0
+          - 1
+        Scale:
+          x: 1
+          y: 1
+          z: 1
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target:
+          x: 0
+          y: 0
+          z: 0
+        NearClip: 0.1
+        FarClip: 1000
+        FOV: 1.0
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Directional Light
+      - Component: TransformComponent
+        Position:
+          x: -20
+          y: 50
+          z: 0
+        Rotation:
+          - 0.520562232
+          - 0.385971934
+          - -0.284384429
+          - 0.706516862
+        Scale:
+          x: 1
+          y: 1
+          z: 1
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position:
+          x: -20
+          y: 50
+          z: 0
+          w: 0
+        Direction:
+          x: 0.249311805
+          y: -0.955100775
+          z: 0.160081208
+          w: 0
+        Diffuse:
+          x: 1
+          y: 1
+          z: 1
+          w: 1
+        Ambient:
+          x: 0.08
+          y: 0.08
+          z: 0.08
+          w: 1
+        Param:
+          x: 500
+          y: 0
+          z: 0
+          w: 0.005

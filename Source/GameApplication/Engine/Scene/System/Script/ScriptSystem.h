@@ -76,6 +76,7 @@ public:
 	}
 
 	bool ReloadScriptDLL(const char* dllPath);
+	static std::string DefaultScriptDllPath();
 
 	ComponentTypeID GetEngineComponentTypeIDByName(
 		const std::string& name) const{
@@ -87,7 +88,7 @@ public:
 
 	void SystemSetting() override {
 		if(ImGui::Button("Reload Script DLL")){
-			ReloadScriptDLL("Script/Script.dll");
+			ReloadScriptDLL(DefaultScriptDllPath().c_str());
 		}
 	}
 

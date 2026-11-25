@@ -16,6 +16,7 @@
 #include <exception>
 
 #include "IResourceLoader.h"
+#include "Project/ProjectAssetPaths.h"
 
 // 汎用リソースローダーのテンプレートクラス
 template<typename T>
@@ -46,7 +47,14 @@ public:
 
             if (!m_LoadFunc) return nullptr;
 
-            auto result = m_LoadFunc(path, argsTuple);
+            // Projectに無い相対パスはEngine同梱資産へフォールバックする。
+            // Cache keyとData側のFilePathは論理パス (Scene保存用) のまま保つ。
+            const std::string loadPath = project::ResolveAssetPathWithFallback(path);
+            auto result = m_LoadFunc(loadPath, argsTuple);
+            if (result && loadPath != path) {
+                if constexpr (requires { result->FilePath = path; }) result->FilePath = path;
+                if constexpr (requires { result->filePath = path; }) result->filePath = path;
+            }
             if (result) {
                 OutputDebugStringA("Load Success: ");
                 OutputDebugStringA(cacheKey.c_str());

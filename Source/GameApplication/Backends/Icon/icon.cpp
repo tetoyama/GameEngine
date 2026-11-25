@@ -1,6 +1,9 @@
 #include "icon.h"
 
+#include <filesystem>
 #include <memory>
+
+#include "Project/ProjectAssetPaths.h"
 #include <windows.h>
 #include <wincodec.h>
 #include <commdlg.h>
@@ -60,7 +63,10 @@ static HICON CreateIconFromWicBitmap(IWICBitmapSource* pBitmapSource) {
 
 HRESULT InitIcon(const HWND hWnd) {
     g_hIcon = nullptr;
-    return SetIcon(hWnd, DEFAULT_ICON);
+    // Window IconはEngine同梱資産。Projectに無ければEngine Rootから読む。
+    const std::filesystem::path iconPath =
+        project::ResolveAssetFsPath(std::filesystem::path(DEFAULT_ICON).string());
+    return SetIcon(hWnd, iconPath.wstring());
 }
 
 HRESULT SetIcon(const HWND hWnd, const std::wstring& FileName){

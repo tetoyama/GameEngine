@@ -18,6 +18,21 @@
 #include <crtdbg.h>
 #endif
 #include <exception>
+#include <cstdio>
+#include "GameApplication/Engine/Project/ProjectPaths.h"
+
+// 致命的エラーの通知。--hidden / --background 起動ではダイアログで停止させず、
+// デバッガ出力とstderrへ書いて終了コードで知らせる。
+static void ReportFatalError(const char* message) {
+    if(project::IsInteractiveLaunch()){
+        MessageBoxA(nullptr, message, "Fatal Error", MB_OK | MB_ICONERROR);
+        return;
+    }
+    OutputDebugStringA("Fatal Error: ");
+    OutputDebugStringA(message);
+    OutputDebugStringA("\n");
+    std::fprintf(stderr, "Fatal Error: %s\n", message);
+}
 
 // -----------------------------------------------------------------------
 // Windowsアプリケーションのエントリーポイント
@@ -40,20 +55,10 @@ int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _
         return exitCode;
 
     } catch (const std::exception& e) {
-        MessageBoxA(
-            nullptr,
-            e.what(),
-            "Fatal Error",
-            MB_OK | MB_ICONERROR);
-
+        ReportFatalError(e.what());
         return -1;
     } catch (...) {
-        MessageBoxA(
-            nullptr,
-            "Unknown Exception",
-            "Fatal Error",
-            MB_OK | MB_ICONERROR);
-
+        ReportFatalError("Unknown Exception");
         return -1;
     }
 }
