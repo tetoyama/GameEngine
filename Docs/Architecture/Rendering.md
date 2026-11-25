@@ -1,20 +1,46 @@
 # Rendering
 
-Status: **Canonical current architecture — 2026-09-27**
+Status: **Canonical current architecture — 2026-11-26**
 
 ## Frame path
 
 現在の主要描画フローは概ね次の順。
 
 ```
-Shadow
-  -> GBuffer
+GBuffer (+Velocity MRT)
+  -> Shadow (CSM / point / spot atlas)
   -> Deferred Lighting
-  -> Post Effect
-  -> Runtime / Editor UI composition
+  -> Forward
+  -> Camera Post Effect chain
+  -> Overlay UI
+  -> [Player] Runtime 2D UI composition / [Editor] PhysX debug
 ```
 
 Player ViewとEditor Viewは共通Renderer基盤を利用しつつ、最終合成先とEditor overlayを分ける。
+
+## Frame Graph
+
+View毎・Frame毎に `RenderFrameGraph`（`RenderSystem/FrameGraph/`）を構築して実行する。
+構成は `StandardViewGraph`（Player / Editor共通）＋View固有のTail Pass。
+
+- 各Passは読み書き（SRV / RTV / DSV / DSV読取 / UAV / Copy）を宣言する。
+- 依存解析・Pass Culling・資源寿命は低水準 `RHI::RenderGraph` でCompileする（二重実装しない）。
+- Transient資源は `RHI::TransientResourceAllocator` のPoolから割り当てる。寿命が重ならず
+  Descが同じ論理資源は同じ物理資源を使い、PoolはGraph間（Editor → Player）でも共有される。
+  Shadow AtlasはTransient（Player / Editorで1枚を共有）。
+- D3D11のBinding Hazard（SRVとRTV/DSV/UAVの同時Bind）は宣言から導出し、該当資源を参照する
+  Bindingだけを各Passの直前に外す（`RHI/D3D11/D3D11FrameGraphResources.h`）。
+- 全PassにPIX Markerと名前付きGPU Timestamp（`<View>/<Pass>`）が付く。従来の固定区間
+  （`Player GBuffer` 等）もPass Groupとして同時に計測し、perf report互換を保つ。
+- 新機能は `IRenderFeature` + `RENDER_FEATURE_REGISTER` で、`RenderStage` の挿入点にPassを追加する。
+  契約は [Rendering Roadmap §4](../Design/Rendering_Roadmap.md)。
+- Debug: RenderSystem設定 → `Render Graph`（Pass順・Access・Hazard・GPU ms・資源寿命・Pool割当・Feature ON/OFF）。
+  起動引数 `--render-graph-report <json>`（Pass別GPU時間集計）、`--render-graph-capture <dir>`。
+- 検証用 `--player-view-realtime [WxH]`（既定1280x720）: Play Viewを毎Frame・固定サイズで描画する。
+  非表示起動ではPlay ViewがDock裏Tabになり描画されないため、ImGuiのTab選択（OSフォーカスではない）と
+  Edit/Pause時の間引き解除を行う。TAA History等の時間方向の検証に使う。
+- Fallback: `--legacy-frame`、または `Render Graph` パネルのチェックで旧固定経路
+  （`PlayerPass` / `EditorPass::ExecuteLegacy`）。Legacy経路ではFeatureは実行されない。
 
 ## RenderSystem
 

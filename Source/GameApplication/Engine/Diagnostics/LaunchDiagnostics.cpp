@@ -497,6 +497,18 @@ void LaunchDiagnostics::BeforePresent(
 	}
 }
 
+bool LaunchDiagnostics::CheckStartScene(const std::string& scenePath) {
+	const std::filesystem::path resolved = project::ResolveProjectPath(scenePath);
+	std::error_code ec;
+	if(std::filesystem::is_regular_file(resolved, ec)){
+		Log("scene: --scene " + scenePath + " -> " + Narrow(resolved));
+		return true;
+	}
+	Log("scene FAILED: --scene '" + scenePath + "' not found (resolved to " + Narrow(resolved) +
+		"); falling back to the default start scene");
+	return false;
+}
+
 void LaunchDiagnostics::Finish(GraphicsContext* graphics) {
 	Impl& s = *m_impl;
 	if(s.captureRequested && !s.captureDone){

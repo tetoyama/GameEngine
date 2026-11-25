@@ -19,7 +19,7 @@
 StructuredBuffer<CLUSTER_LIGHT> ClusterLightsIn : register(t0);
 RWStructuredBuffer<uint2> ClusterGridOut : register(u0);
 RWStructuredBuffer<uint> ClusterIndexOut : register(u1);
-RWByteAddressBuffer ClusterStatsOut : register(u2);
+RWBuffer<uint> ClusterStatsOut : register(u2);   // R32_UINT, CLUSTER_STAT_COUNT entries
 
 groupshared float4 gsLightBounds[CLUSTER_THREAD_GROUP_SIZE];
 
@@ -97,17 +97,17 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID, uint groupIndex : SV_Gro
     uint kept = 0;
     if (validCluster)
     {
-        ClusterStatsOut.InterlockedMax(CLUSTER_STAT_MAX_LIGHTS * 4, visible);
+        InterlockedMax(ClusterStatsOut[CLUSTER_STAT_MAX_LIGHTS], visible);
         uint droppedHere = visible - count;
         if (visible > (uint) CLUSTER_MAX_LIGHTS_PER_CLUSTER)
         {
             uint ignored;
-            ClusterStatsOut.InterlockedAdd(CLUSTER_STAT_OVERFLOW_CLUSTERS * 4, 1, ignored);
+            InterlockedAdd(ClusterStatsOut[CLUSTER_STAT_OVERFLOW_CLUSTERS], 1, ignored);
         }
 
         if (count > 0)
         {
-            ClusterStatsOut.InterlockedAdd(CLUSTER_STAT_INDEX_COUNT * 4, count, offset);
+            InterlockedAdd(ClusterStatsOut[CLUSTER_STAT_INDEX_COUNT], count, offset);
         }
         kept = offset < (uint) CLUSTER_INDEX_CAPACITY
             ? min(count, (uint) CLUSTER_INDEX_CAPACITY - offset)
@@ -116,7 +116,7 @@ void main(uint3 dispatchThreadId : SV_DispatchThreadID, uint groupIndex : SV_Gro
         if (droppedHere > 0)
         {
             uint ignored;
-            ClusterStatsOut.InterlockedAdd(CLUSTER_STAT_DROPPED_INDICES * 4, droppedHere, ignored);
+            InterlockedAdd(ClusterStatsOut[CLUSTER_STAT_DROPPED_INDICES], droppedHere, ignored);
         }
 
         uint clusterIndex = cluster.x + CLUSTER_GRID_X * (cluster.y + CLUSTER_GRID_Y * cluster.z);

@@ -15,9 +15,6 @@
 #include "Scene/Registry/systemRegistry.h"
 #include "System/Render/Lighting/PackedLightEntryTraversal.h"
 #include "System/Render/RenderSystem/renderSystem.h"
-#include "System/Render/RenderSystem/RenderPass/EditorView/EditorPass.h"
-#include "System/Render/RenderSystem/RenderPass/LightingPass/LightingPass.h"
-#include "System/Render/RenderSystem/RenderPass/PlayerView/PlayerPass.h"
 
 namespace LightingDiagnosticUI {
 
@@ -43,13 +40,11 @@ inline void SetFlag(CbLightingDebug& settings, unsigned int flag, bool enabled){
 	}
 }
 
-inline void DrawClusterStats(const char* label, const LightingPass* lightingPass){
-	if(!lightingPass){
-		ImGui::TextDisabled("%s: not created", label);
+inline void DrawClusterStats(const char* label, const ClusteredLightingStats& stats){
+	if(stats.frame == 0){
+		ImGui::TextDisabled("%s: not rendered with clustered lighting yet", label);
 		return;
 	}
-	const ClusteredLightCulling::Stats& stats =
-		lightingPass->GetClusteredLightCulling().GetStats();
 	ImGui::Text(
 		"%s: mode %s / lights %u (dropped %u)",
 		label,
@@ -109,14 +104,11 @@ inline void DrawClusteredLighting(RenderSystem* renderSystem){
 		CLUSTER_LIGHT_MAX_COUNT,
 		CLUSTER_MAX_LIGHTS_PER_CLUSTER
 	);
-	DrawClusterStats(
-		"Player",
-		renderSystem->m_PlayerPass ? renderSystem->m_PlayerPass->lightingPass.get() : nullptr
+	ImGui::TextDisabled(
+		"Runs as the ClusteredLighting render feature (frame graph only; --legacy-frame uses the legacy loop)."
 	);
-	DrawClusterStats(
-		"Editor",
-		renderSystem->m_EditorPass ? renderSystem->m_EditorPass->lightingPass : nullptr
-	);
+	DrawClusterStats("Player", renderSystem->GetClusteredLightViewFrame(CullingViewKind::Player).stats);
+	DrawClusterStats("Editor", renderSystem->GetClusteredLightViewFrame(CullingViewKind::Editor).stats);
 }
 
 inline void Draw(

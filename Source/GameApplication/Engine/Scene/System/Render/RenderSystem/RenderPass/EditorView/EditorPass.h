@@ -17,6 +17,7 @@ class ForwardPass;
 class PostEffectPass;
 class OverlayUIPass;
 class PhysXDebugPass;
+class RenderFrameGraphRuntime;
 
 // エディタビュー用の統合レンダリングパス
 class EditorPass : public IRenderPass {
@@ -34,4 +35,8 @@ public:
 	PostEffectPass* postEffectPass = nullptr;
 	OverlayUIPass*  overlayUIPass  = nullptr;
 	PhysXDebugPass* physXDebugPass = nullptr;
+
+private:
+	void ExecuteLegacy(RenderPassContext& viewContext);
+	void ExecuteFrameGraph(RenderPassContext& viewContext, RenderFrameGraphRuntime& runtime);
 };

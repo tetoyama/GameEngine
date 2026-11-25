@@ -23,7 +23,6 @@
 #include "Registry/systemRegistry.h"
 #include "System/Render/Culling/ShadowRenderPacketCullingView.h"
 #include "System/Render/Lighting/ClusteredLightGrid.h"
-#include "System/Render/RenderSystem/RenderPass/LightingPass/ClusteredLightCulling.h"
 #include "System/Render/Lighting/LightGpuSubmissionPolicy.h"
 #include "System/Render/Lighting/LocalLightShadowProjection.h"
 #include "System/Render/Lighting/PointShadowFaceLayout.h"
@@ -48,11 +47,9 @@ void ShadowMapPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* 
 
 	context->graphics->GetDevice()->CreateSamplerState(&desc, &shadowSampler);
 
-	shadowRenderTarget = new RenderTarget(
-		Vector2(SHADOWMAP_SIZE, SHADOWMAP_SIZE),
-		m_context->graphics,
-		RenderTargetType::RENDERTARGET_TYPE_DEPTH
-	);
+	// Shadow AtlasはFrame Graph経路ではTransient Pool（Player / Editor共有）から毎Frame割り当てる。
+	// Legacy経路（--legacy-frame）だけが自前Atlasを遅延生成する（EnsureOwnedShadowTarget）。
+	shadowRenderTarget = nullptr;
 
 	renderables.clear();
 	renderables.push_back(renderSystem->GetRenderable<RenderableModel>());
@@ -105,8 +102,19 @@ void ShadowMapPass::Finalize() {
 		perspectiveShadowRS = nullptr;
 	}
 
-	delete shadowRenderTarget;
+	m_ownedShadowTarget.reset();
 	shadowRenderTarget = nullptr;
+}
+
+RenderTarget* ShadowMapPass::EnsureOwnedShadowTarget(){
+	if(!m_ownedShadowTarget && m_context && m_context->graphics){
+		m_ownedShadowTarget = std::make_unique<RenderTarget>(
+			Vector2(SHADOWMAP_SIZE, SHADOWMAP_SIZE),
+			m_context->graphics,
+			RenderTargetType::RENDERTARGET_TYPE_DEPTH
+		);
+	}
+	return m_ownedShadowTarget.get();
 }
 
 void ShadowMapPass::Execute(const RenderPassContext& ctx){
@@ -114,6 +122,11 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 
 	ID3D11DeviceContext* deviceContext = m_context->graphics->GetDeviceContext();
 	GraphicsContext* graphicsContext = m_context->renderer->GetGraphicsContext();
+
+	if(!shadowRenderTarget){
+		shadowRenderTarget = EnsureOwnedShadowTarget();
+		if(!shadowRenderTarget) return;
+	}
 
 	ID3D11ShaderResourceView* nullSRV[1] = {nullptr};
 	deviceContext->PSSetShaderResources(TextureSlot_ShadowMap, 1, nullSRV);
@@ -164,22 +177,35 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 	bool hasCsmLight = false;
 	bool foundLight = false;
 
-	// [ClusteredLighting] 影なし・Ambient 0のPoint / Spotは CbPerFrame(LIGHT_MAX_COUNT)へ入れず、
-	// Clustered Light Buffer(CLUSTER_LIGHT_MAX_COUNT)へ送る。影付きはShadow EntryをCbPerFrameに残し、
-	// 照明計算だけClusterで行う(ShadowEntryで参照)。Off時は従来と同じPackingになる。
-	const bool clusteredLighting = m_renderSystem &&
-		!ClusteredLightCulling::IsUnavailable() &&
+	// [ClusteredLighting] ClusteredLighting Render FeatureがこのView・このFrameで動く場合だけ
+	// (Frame Graph構築時に requested を立てる)、影なし・Ambient 0のPoint / Spotを
+	// CbPerFrame(LIGHT_MAX_COUNT)ではなくClustered Light Buffer(CLUSTER_LIGHT_MAX_COUNT)へ送る。
+	// 影付きはShadow EntryをCbPerFrameに残し、照明計算だけClusterで行う(ShadowEntryで参照)。
+	// --legacy-frame / Feature無効 / Mode Off では従来と同じPackingになる。
+	ClusteredLightViewFrame* clusterFrame = m_renderSystem
+		? &m_renderSystem->GetClusteredLightViewFrame(ctx.cullingViewKind)
+		: nullptr;
+	const bool clusteredLighting = clusterFrame && clusterFrame->requested &&
 		ClusteredLightGrid::IsClusteringMode(
 			m_renderSystem->GetClusteredLightingSettings().mode
 		);
-	m_clusterLights.clear();
-	m_droppedClusterLights = 0;
+	if(clusterFrame){
+		clusterFrame->requested = false;
+		clusterFrame->active = clusteredLighting;
+		clusterFrame->lights.clear();
+		clusterFrame->droppedLights = 0;
+	}
+	if(!clusteredLighting){
+		// 前FrameのClustered Lighting用b4が残っているとMaterialがCluster経路を選ぶため外す。
+		ID3D11Buffer* nullClusterCB = nullptr;
+		deviceContext->PSSetConstantBuffers(ClusterSlot_ConstantBuffer, 1, &nullClusterCB);
+	}
 	auto pushClusterLight = [&](const LIGHT& source, int shadowEntry, int shadowSpan){
-		if(m_clusterLights.size() >= static_cast<std::size_t>(CLUSTER_LIGHT_MAX_COUNT)){
-			++m_droppedClusterLights;
+		if(clusterFrame->lights.size() >= static_cast<std::size_t>(CLUSTER_LIGHT_MAX_COUNT)){
+			++clusterFrame->droppedLights;
 			return;
 		}
-		m_clusterLights.push_back(
+		clusterFrame->lights.push_back(
 			ClusteredLightGrid::MakeClusterLight(source, shadowEntry, shadowSpan)
 		);
 	};

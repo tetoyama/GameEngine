@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Shader/common.hlsl"
 #include "Shader/clusteredLightingDefine.h"
@@ -32,6 +33,39 @@ struct ClusteredLightingSettings {
 			static_cast<std::uint32_t>(CLUSTER_MAX_LIGHTS_PER_CLUSTER)
 		);
 	}
+};
+
+// Counters of one view's last clustered build (shown in the Lighting diagnostics window).
+struct ClusteredLightingStats {
+	std::uint32_t requestedMode = CLUSTER_MODE_GPU;
+	std::uint32_t activeMode = CLUSTER_MODE_OFF;
+	std::uint32_t lightCount = 0;
+	std::uint32_t droppedLights = 0;        // over CLUSTER_LIGHT_MAX_COUNT
+	std::uint32_t maxLightsPerCluster = 0;  // before the per-cluster cap
+	std::uint32_t overflowClusters = 0;     // clusters over CLUSTER_MAX_LIGHTS_PER_CLUSTER
+	std::uint32_t indexCount = 0;
+	std::uint32_t droppedIndices = 0;
+	bool countersValid = false;             // GPU counters lag a few frames
+	std::uint64_t frame = 0;
+	bool validated = false;
+	std::uint64_t validatedFrame = 0;
+	std::uint32_t validationMismatchClusters = 0;
+	std::uint32_t validationCpuIndexCount = 0;
+};
+
+// Per-view handoff between the ClusteredLighting render feature and ShadowMapPass
+// (owned by RenderSystem, one per view kind).
+//   1. The feature sets `requested` while the frame graph is built (before Shadow runs).
+//   2. ShadowMapPass consumes it: only then are local lights moved out of CbPerFrame
+//      into `lights`. Without the feature (--legacy-frame, feature disabled, mode Off)
+//      every light stays in the legacy CbPerFrame loop.
+//   3. The feature's passes upload `lights`, build the grid and write `stats`.
+struct ClusteredLightViewFrame {
+	bool requested = false;
+	bool active = false;                    // lights were moved this frame
+	std::vector<CLUSTER_LIGHT> lights;      // world space
+	std::uint32_t droppedLights = 0;
+	ClusteredLightingStats stats;
 };
 
 namespace ClusteredLightingModeName {

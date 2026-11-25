@@ -118,6 +118,8 @@ void RenderSystem::Initialize(){
 		renderable->Initialize(m_context);
 	}
 
+	m_frameGraphRuntime.Initialize(this, m_context);
+
 	m_PlayerPass = new PlayerPass();
 	m_PlayerPass->Initialize(this, m_context);
 
@@ -165,6 +167,8 @@ void RenderSystem::Finalize(){
 	m_PlayerPass->Finalize();
 	delete m_PlayerPass;
 	m_PlayerPass = nullptr;
+
+	m_frameGraphRuntime.Finalize();
 
 	for(auto renderable : m_renderables){
 		renderable->Finalize();
@@ -290,6 +294,7 @@ void RenderSystem::Draw(){
 	}
 	m_context->graphics->ResetViewport();
 	m_context->graphics->GetDeviceContext()->OMSetRenderTargets(1, m_context->graphics->GetpRenderTargetView(), m_context->graphics->GetDepthStencilView());
+	m_frameGraphRuntime.EndFrame(&m_context->renderer->GetGpuPassTimingProfiler());
 }
 
 
@@ -665,6 +670,21 @@ YAML::Node RenderSystem::encode(){
 	return node;
 }
 
+void RenderSystem::DrawShadowAtlasDebugImage(ShadowMapPass* shadowPass, const char* viewName, float width){
+	// Frame Graph経路ではAtlasはTransient（View間でPool共有）。最後にこのViewが使った物理資源を表示する。
+	ID3D11ShaderResourceView* srv = shadowPass && shadowPass->shadowRenderTarget
+		? shadowPass->shadowRenderTarget->srv.Get()
+		: m_frameGraphRuntime.DebugTexture(std::string(viewName) + "/ShadowAtlas");
+	if(!srv){
+		ImGui::TextDisabled("Shadow atlas not rendered yet.");
+		return;
+	}
+	ImGui::Image(srv, ImVec2(width, width));
+	if(!shadowPass || !shadowPass->shadowRenderTarget){
+		ImGui::TextDisabled("Frame Graph transient: the atlas memory is shared by views (shows the last writer).");
+	}
+}
+
 void RenderSystem::SystemSetting() {
 
 	float width = ImGui::GetContentRegionAvail().x;
@@ -697,10 +717,7 @@ void RenderSystem::SystemSetting() {
 			);
 
 			ImGui::Text("ShadowMap Render Target");
-			ImGui::Image(
-				m_EditorPass->shadowMapPass->shadowRenderTarget->srv.Get(),
-				ImVec2(width, m_EditorPass->shadowMapPass->shadowRenderTarget->size.y / m_EditorPass->shadowMapPass->shadowRenderTarget->size.x * width)
-			);
+			DrawShadowAtlasDebugImage(m_EditorPass->shadowMapPass, "Editor", width);
 			ImGui::TreePop();
 		}
 		ImGui::Separator();
@@ -713,10 +730,7 @@ void RenderSystem::SystemSetting() {
 			);
 
 			ImGui::Text("ShadowMap Render Target");
-			ImGui::Image(
-				m_PlayerPass->shadowMapPass->shadowRenderTarget->srv.Get(),
-				ImVec2(width, m_PlayerPass->shadowMapPass->shadowRenderTarget->size.y / m_PlayerPass->shadowMapPass->shadowRenderTarget->size.x * width)
-			);
+			DrawShadowAtlasDebugImage(m_PlayerPass->shadowMapPass.get(), "Player", width);
 			ImGui::TreePop();
 		}
 		ImGui::Separator();
@@ -733,6 +747,10 @@ void RenderSystem::SystemSetting() {
 			}
 			ImGui::TreePop();
 		}
+		ImGui::TreePop();
+	}
+	if(ImGui::TreeNode("Render Graph")){
+		m_frameGraphRuntime.DrawDebugUI(&m_context->renderer->GetGpuPassTimingProfiler());
 		ImGui::TreePop();
 	}
 	if(ImGui::TreeNode("ShaderMaterials")){
@@ -973,6 +991,9 @@ void RenderSystem::PlayerView(){
 		);
 	};
 
+	// 検証用 --player-view-realtime: Dock裏Tabでも描画させる（ImGui Tab選択のみ）。
+	const bool realtimePlayerView = m_frameGraphRuntime.PlayerViewRealtime();
+	if(realtimePlayerView) ImGui::SetNextWindowFocus();
 	if(!ImGui::Begin("Play View", showPlayer, 0)){
 		ImGui::End();
 		restoreMainRenderTarget();
@@ -997,7 +1018,11 @@ void RenderSystem::PlayerView(){
 		return;
 	}
 
-	const Vector2 playerSize(avail.x, avail.y);
+	const Vector2 playerSize = realtimePlayerView
+		? Vector2(
+			static_cast<float>(m_frameGraphRuntime.PlayerViewRealtimeWidth()),
+			static_cast<float>(m_frameGraphRuntime.PlayerViewRealtimeHeight()))
+		: Vector2(avail.x, avail.y);
 	m_context->PlayerScreenSize = playerSize;
 
 	RenderPassContext renderPassContext(
@@ -1008,9 +1033,9 @@ void RenderSystem::PlayerView(){
 	);
 
 	const SceneManagerState state = m_context->sceneManager->State;
-	const bool throttledState =
+	const bool throttledState = !realtimePlayerView && (
 		state == SceneManagerState::Stopped ||
-		state == SceneManagerState::Paused;
+		state == SceneManagerState::Paused);
 	const bool shouldRender = PlayerViewRefreshPolicy::ShouldRender(
 		throttledState,
 		lazyTimer,

@@ -270,8 +270,10 @@ void Engine::Run(EngineContext* context){
 	// Editorや通常の開始Scene経路で既にSceneが開かれている場合はそれを使用する。
 	// 何も供給されていない場合だけ、従来の既定Sceneを生成または読み込む。
 	// Projectを開いている場合は、Build構成に関わらずmanifestのStartSceneを開く。
-	const std::string projectStartScene = !project::LaunchOptions().startScene.empty()
-		? project::LaunchOptions().startScene // --scene
+	const std::string& sceneOverride = project::LaunchOptions().startScene; // --scene
+	const bool useSceneOverride = !sceneOverride.empty() && diagnostics::LaunchDiagnostics::CheckStartScene(sceneOverride);
+	const std::string projectStartScene = useSceneOverride
+		? sceneOverride
 		: project::HasProject() ? project::ActiveManifest().startScene : std::string{};
 	if(scenes->GetActiveScenes().empty() && !projectStartScene.empty()){
 		scenes->LoadFromFilePath(projectStartScene);

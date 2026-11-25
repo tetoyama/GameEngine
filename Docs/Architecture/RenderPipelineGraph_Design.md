@@ -98,4 +98,8 @@ GPU完了待ちは、そのmodule generation固有のGPU resourceを破棄する
 
 本書は将来設計であり、現行Rendererの説明は [Rendering](Rendering.md) を正とする。
 
+2026-11-26: 低水準 `RHI::RenderGraph` は `RenderFrameGraph`（View単位のPass宣言・Transient Pool・Hazard解除）経由で
+実Frameへ接続された。本書のPipeline Asset / Compiler / Instanceは、この `RenderFrameGraph` を下位層として
+loweringする想定で引き続き未実装。
+
 旧4文書は `Docs/Archive/Rendering/RenderPipelineGraph/` に保存する。
