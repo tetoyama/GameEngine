@@ -14,6 +14,8 @@
 #include "Resources/resourceService.h"
 #include "Resources/Data/vertexShaderData.h"
 #include "Resources/Data/pixelShaderData.h"
+#include "System/Render/RenderSystem/FrameGraph/RenderFrameGraphRuntime.h"
+#include "System/Render/RenderSystem/FrameGraph/StandardViewGraph.h"
 
 #include <algorithm>
 
@@ -120,6 +122,19 @@ void PlayerPass::Execute(const RenderPassContext& context){
 	float clearColor[4] = {0.0f, 1.0f, 0.0f, 1.0f};
 	playerRenderTarget->Resize(viewContext.screenSize, m_context->graphics);
 	playerRenderTarget->Clear(m_context->graphics->GetDeviceContext(), clearColor);
+	RenderFrameGraphRuntime* runtime = m_renderSystem->GetFrameGraphRuntime();
+	if(runtime && runtime->UseFrameGraph()){
+		ExecuteFrameGraph(viewContext, *runtime);
+	}else{
+		ExecuteLegacy(viewContext);
+		CompositeRuntimeUi(viewContext);
+		result = postEffectPass->resultSrv;
+	}
+	if(runtime) runtime->CaptureViewResult("Player", result);
+}
+
+// Legacy固定経路（--legacy-frame / Render Graph UIでOFF）。Frame Graph移行前と同一。
+void PlayerPass::ExecuteLegacy(RenderPassContext& viewContext){
 	GraphicsContext* graphics = m_context->renderer->GetGraphicsContext();
 	GpuPassTimingProfiler& profiler =
 		m_context->renderer->GetGpuPassTimingProfiler();
@@ -189,6 +204,61 @@ void PlayerPass::Execute(const RenderPassContext& context){
 		overlayUIPass->Execute(viewContext);
 	}
 
+}
+
+// Frame Graph経路。Builtin構成はStandardViewGraphがLegacyと同順で登録する。
+void PlayerPass::ExecuteFrameGraph(RenderPassContext& viewContext, RenderFrameGraphRuntime& runtime){
+	GraphicsContext* graphics = m_context->renderer->GetGraphicsContext();
+	GpuPassTimingProfiler& profiler = m_context->renderer->GetGpuPassTimingProfiler();
+
+	StandardViewPasses passes;
+	passes.shadow = shadowMapPass.get();
+	passes.gBuffer = gBufferPass.get();
+	passes.lighting = lightingPass.get();
+	passes.forward = forwardPass.get();
+	passes.postEffect = postEffectPass.get();
+	passes.overlay = overlayUIPass.get();
+	const StandardViewTimingGroups timing{
+		GpuPassTimingScope::PlayerGBuffer,
+		GpuPassTimingScope::PlayerShadow,
+		GpuPassTimingScope::PlayerLighting,
+		GpuPassTimingScope::PlayerForward,
+		GpuPassTimingScope::PlayerPostEffect,
+		GpuPassTimingScope::PlayerOverlay
+	};
+
+	RenderFrameGraph graph(runtime, "Player");
+	RenderFrameView view;
+	view.name = "Player";
+	StandardViewState state;
+	BuildStandardViewGraph(graph, view, viewContext, passes, timing, runtime, graphics, state);
+
+	const FrameResourceHandle postOutput = view.Get(FrameResource::PostOutput);
+	RenderPassContext* context = &viewContext;
+	graph.AddPass("RuntimeUI",
+		[&](RenderFramePassBuilder& builder){
+			builder.WriteRenderTarget(postOutput);
+		},
+		[this, context](RenderFramePassContext&){
+			CompositeRuntimeUi(*context);
+		});
+	RunEndViewStage(graph, view, runtime);
+
+	const bool executed = graph.Compile() && graph.Execute(graphics, &profiler);
+	FinishStandardView(passes);
+	runtime.PublishDebug(graph.BuildDebugSnapshot());
+	if(!executed){
+		// Graph構築に失敗したFrameはLegacy経路で描画し、画面を欠落させない。
+		ExecuteLegacy(viewContext);
+		CompositeRuntimeUi(viewContext);
+	}
+	result = postEffectPass->resultSrv;
+}
+
+// CustomScriptのRuntime UI CommandをPlayerPass最終Textureへ合成する。
+void PlayerPass::CompositeRuntimeUi(const RenderPassContext& viewContext){
+	GraphicsContext* graphics = m_context->renderer->GetGraphicsContext();
+	ID3D11DeviceContext* deviceContext = graphics->GetDeviceContext();
 	// CustomScriptのRuntime UI CommandをPlayerPass最終Textureへ合成する。
 	// PlayViewはこのresultSrvを表示するため、Editor埋め込みとStandaloneで同一画面になる。
 	const UINT overlayWidth = static_cast<UINT>(
@@ -250,5 +320,5 @@ void PlayerPass::Execute(const RenderPassContext& context){
 		);
 	}
 
-	result = postEffectPass->resultSrv;
 }
+

@@ -22,6 +22,10 @@ struct PixelShaderData;
 struct VertexShaderData;
 
 // ジオメトリバッファ (GBuffer) への書き込みパス
+// Velocity MRTのSlot（SV_Target6）。HLSL側の定義はVelocityを書くShaderの所有者が追加する
+// （Shader/commonDefine.hはRuntime Shader Cacheのキーなので、変更はShader変更と同時に行う）。
+inline constexpr unsigned kGBufferVelocitySlot = 6;
+
 class GBufferPass : public IRenderPass {
 public:
 	void Initialize(RenderSystem* renderSystem, SceneManagerContext* context) override;
@@ -42,6 +46,9 @@ public:
 	// GBuffer targets
 	std::vector<RenderTarget*> pRenderTargets;
 	RenderTarget* pDepthTarget = nullptr;
+	// Frame GraphのVelocity Transient（RG16F）。設定されていればExecuteで0クリアし、
+	// SV_Target6(kGBufferVelocitySlot)としてBindする。Legacy経路ではnullptr（Bindしない）。
+	ID3D11RenderTargetView* velocityRtv = nullptr;
 
 	ID3D11SamplerState* sampler = nullptr;
 
