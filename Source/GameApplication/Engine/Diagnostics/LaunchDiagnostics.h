@@ -19,6 +19,7 @@
 
 #include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "Graphics/GpuFrameTiming.h"
@@ -51,6 +52,9 @@ public:
 		SceneManager* scenes,
 		const std::vector<GpuFrameTimingResult>& resolvedGpuTimings,
 		const DrawTimingBreakdown& previousFrameTiming);
+
+	// `--scene` の検証。ファイルが無ければ [diagnostics] に失敗を出して false (Engine は既定Sceneで続行)。
+	static bool CheckStartScene(const std::string& scenePath);
 
 	// 終了時、計測途中でも集計済みFrameでレポートを書く (早期終了・タイムアウト対策)。
 	void Finish(GraphicsContext* graphics);

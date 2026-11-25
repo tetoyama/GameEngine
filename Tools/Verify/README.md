@@ -45,7 +45,7 @@ The last line of output is `[verify] result: {json}`, the same object that is ap
 | `-MemoryBudgetMB` | `0` (off) | Fail (exit 121) if peak private bytes exceed this |
 | `-KillStray` | off | Kill leftover check engines (`--hidden` / `--quit-after-*`) instead of refusing. Never touches a normally opened editor |
 | `-Mode` | `Hidden` | `Background` shows a window, so it is refused unless `-AllowVisible` |
-| `-Scene <path>` | | Start scene override (`--scene`). Relative to the project root, or to the repo root in legacy mode |
+| `-Scene <name or path>` | | Start scene override (`--scene`). A bare name or a name without extension resolves against `<AssetDirectory>/Scene/` with `.scene` / `.yaml` (for example `-Scene pointlightscene`). Paths are relative to the project root, or to the repo root in legacy mode. A missing or ambiguous scene fails before launch with exit 2 |
 | `-Capture <png>` | | Write a PNG of frame `-CaptureFrame` (default 120) from `-CaptureView` (`final` / `editor` / `player`) |
 | `-PerfReport <json>` | | Write a perf report over `-PerfFrames` (300) frames after `-PerfWarmup` (120) frames |
 | `-Baseline <json>` | | Compare the new perf report against an older one (exit 126 on regression, `-RegressionThresholdPercent` default 10) |
@@ -168,7 +168,7 @@ Older lines written by the previous script version only have the basic fields.
 | Code | Meaning |
 |---|---|
 | 0 | Pass |
-| 2 | `GameEngine.exe` not found (build first) |
+| 2 | `GameEngine.exe` not found (build first), or `-Scene` not found or ambiguous |
 | 3 | Refused: `-Mode Background` without `-AllowVisible` |
 | 4 | Refused: a leftover check engine is still running (rerun with `-KillStray`) |
 | 120 | A window became visible or took the foreground |
@@ -177,7 +177,7 @@ Older lines written by the previous script version only have the basic fields.
 | 124 | Timeout; the process tree was killed |
 | 125 | Gave up waiting for the queue (`-QueueTimeoutSeconds`) |
 | 126 | Perf regression against `-Baseline` |
-| 127 | A requested capture or perf report was not written, or the report is incomplete |
+| 127 | A requested capture or perf report was not written, the report is incomplete, or the engine logged a `[diagnostics] ... FAILED` line (for example a `--scene` file passed through `-ExtraArguments` that doesn't exist) |
 | other | The engine's own exit code (for example `-1` for a fatal init error, such as a refused `--disable-module`) |
 
 Precedence when several apply: 122 > 124 > 120 > 121 > engine exit code > 127 > 126.
