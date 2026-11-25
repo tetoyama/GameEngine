@@ -2,7 +2,8 @@
 
 Usage:  python generate_dense_scene.py [--grid 64] [--out Asset/Scene/Main.scene]
 
-Layout (camera at z=-60 looking +z):
+Layout (scene camera and the default editor camera both at (0, 5, -20)
+looking +z, so the editor view and the player view see the same occlusion):
   * a grid of GRID x GRID small static cubes (two textures -> two StaticBatch
     groups) on z in [0, 2*GRID); the grid is wider than the view, so the
     sides are frustum-culled;
@@ -38,13 +39,13 @@ CAMERA = """  - Entity: 1
       - Component: NameComponent
         Name: Main Camera
       - Component: TransformComponent
-        Position: {{x: 0, y: 6, z: -60}}
+        Position: {{x: 0, y: 5, z: -20}}
         Rotation: [0, 0, 0, 1]
         Scale: {{x: 1, y: 1, z: 1}}
         Parent: 0
       - Component: CameraComponent
         isLock: true
-        Target: {{x: 0, y: 4, z: 0}}
+        Target: {{x: 0, y: 5, z: 0}}
         NearClip: 0.1
         FarClip: 400
         FOV: 1.0
@@ -135,7 +136,7 @@ def main():
     cube("Ground", (0, -0.5, grid), (400, 1, 400), (0.5, 0.5, 0.5), TEXTURE_A)
     # Occluder walls (3 instances of one group). Positioned so the grid
     # centre is hidden while the outer columns stay visible.
-    walls = [((0, 8, -30), (36, 16, 1)), ((-30, 6, -24), (14, 12, 1)), ((30, 6, -24), (14, 12, 1))]
+    walls = [((0, 6, -4), (14, 12, 1)), ((-22, 5, 10), (16, 10, 1)), ((22, 5, 10), (16, 10, 1))]
     for index, (pos, scale) in enumerate(walls):
         cube(f"Occluder {index}", pos, scale, (0.8, 0.75, 0.7), TEXTURE_B)
     # Dense grid: two groups (texture alternates in a checkerboard).

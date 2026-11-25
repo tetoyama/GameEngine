@@ -652,7 +652,7 @@ void GBufferPass::Execute(const RenderPassContext& context){
 
 	if(StaticBatchGpuCullingConfig::StatsLoggingEnabled()){
 		m_statsCpuAccumulator += m_staticBatchCpuMilliseconds;
-		if(++m_statsFrameCount % 120 == 0){
+		if(++m_statsFrameCount % 30 == 0){
 			const StaticBatchGpuCullCounters& counters =
 				m_staticBatchGpuView.Counters().Latest();
 			std::fprintf(
@@ -664,7 +664,7 @@ void GBufferPass::Execute(const RenderPassContext& context){
 				m_staticBatchGpuView.lastFrameUsedGpuPath ? "gpu" : "cpu",
 				m_staticBatchGpuView.lastFrameUsedOcclusion ? 1 : 0,
 				static_cast<unsigned long long>(m_statsFrameCount),
-				m_statsCpuAccumulator / 120.0,
+				m_statsCpuAccumulator / 30.0,
 				m_staticBatchTelemetry.submittedInstanceCount,
 				m_staticBatchGpuView.lastIndirectDrawCount,
 				counters.tested,

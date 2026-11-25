@@ -7,10 +7,11 @@
 // depth of the pixels it covers, so "nearest box depth > texel" proves
 // occlusion.
 //
-// Mip sizes are ceil(source / 2). Texel t of the destination covers source
-// texels 2t and 2t+1 (clamped at the edge), so HZB level L texel t covers
-// exactly depth pixels [t * 2^(L+1), (t+1) * 2^(L+1)) with no gaps for odd
-// sizes. Mip0 is reduced directly from the depth buffer (half resolution).
+// Mip0 is ceil(viewport / 2) padded up to powers of two (half resolution,
+// reduced directly from the depth buffer), so the D3D11 mip chain halves
+// exactly. Destination texel t covers source texels 2t and 2t+1 (reads are
+// clamped to the source size), so HZB level L texel t covers exactly depth
+// pixels [t * 2^(L+1), (t+1) * 2^(L+1)).
 //
 // =======================================================================
 
