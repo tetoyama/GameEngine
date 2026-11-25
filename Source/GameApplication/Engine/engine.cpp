@@ -25,6 +25,7 @@
 #include "AgentOS/UI/AgentOSPanel.h"
 #include "Backends/ImGuiFunc.h"
 #include "Audio/audioContext.h"
+#include "Module/ModuleRegistry.h"
 
 namespace {
 	bool FailInitialize(DebugLogService* debug, const char* reason){
@@ -59,6 +60,9 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	auto debug = context->Get<DebugLogService>();
 	if(!debug) return FailInitialize(nullptr, "DebugLogService is not registered");
 	debug->Initialize();
+	for(const std::string& warning : module::BootResolution().warnings){
+		debug->LOG_WARNING("EngineModule: " + warning);
+	}
 
 	auto config = context->Get<ConfigService>();
 	auto rhi = context->Get<RHI::RenderHardwareInterfaceService>();
@@ -87,14 +91,14 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	if(!rhi) return FailInitialize(debug.get(), "RenderHardwareInterfaceService is not registered");
 	if(!window) return FailInitialize(debug.get(), "WindowService is not registered");
 	if(!time) return FailInitialize(debug.get(), "TimeService is not registered");
-	if(!audio) return FailInitialize(debug.get(), "AudioContext is not registered");
+	// AudioContext (engine.audio.xaudio2) と LLAMAService (engine.llm.llama) は
+	// Projectで無効化できる Optional Module なので未登録でも起動を続ける。
 	if(!graphics) return FailInitialize(debug.get(), "GraphicsContext is not registered");
 	if(!renderer) return FailInitialize(debug.get(), "MainRenderer is not registered");
 	if(!input) return FailInitialize(debug.get(), "InputService is not registered");
 	if(!resources) return FailInitialize(debug.get(), "ResourceService is not registered");
 	if(!scenes) return FailInitialize(debug.get(), "SceneManager is not registered");
 	if(!imgui) return FailInitialize(debug.get(), "ImGuiService is not registered");
-	if(!llama) return FailInitialize(debug.get(), "LLAMAService is not registered");
 
 	if(!config->Initialize()){
 		return FailInitialize(debug.get(), "ConfigService::Initialize returned false");
@@ -113,7 +117,7 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	InitTaskBar(mainWindow->GetHWND());
 
 	time->Initialize();
-	audio->Initialize();
+	if(audio) audio->Initialize();
 	if(!graphics->Initialize(
 		mainWindow->GetHWND(), mainWindow->GetWidth(), mainWindow->GetHeight())){
 		return FailInitialize(debug.get(), "GraphicsContext::Initialize returned false");
@@ -182,15 +186,17 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 		}
 	}
 
-	LLAMAServiceContext llamaContext{};
-	llamaContext.resourceService = resources.get();
-	llama->Initialize(llamaContext);
+	if(llama){
+		LLAMAServiceContext llamaContext{};
+		llamaContext.resourceService = resources.get();
+		llama->Initialize(llamaContext);
+	}
 
 #ifdef _EDITOR
 	// AgentOS初期化。
 	// editor->Initialize()の後でないとGetUI<AgentOSPanel>()が解決できず、
 	// llama->Initialize()の後でないとモデルロードが行えないため、ここで行う。
-	if(agentOS && editor){
+	if(agentOS && editor && llama){
 		agentos::AgentOSServiceContext agentOSContext{};
 		agentOSContext.sceneManager = scenes.get();
 		agentOSContext.debugLog = debug.get();

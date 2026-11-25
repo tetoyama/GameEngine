@@ -68,7 +68,13 @@ private:
 	std::vector<std::type_index> m_serviceOrder;
 };
 
+namespace project { struct ProjectManifest; }
+
 class EngineContextBuilder {
 public:
+	// project::ActiveManifest() / project::HasProject() で Module を選んで登録する。
 	std::unique_ptr<EngineContext> Build();
+	// `hasProject == false` は従来互換 (enabledByDefault の Module を全部登録)。
+	// Module の解決に失敗した場合は nullptr。
+	std::unique_ptr<EngineContext> Build(const project::ProjectManifest& manifest, bool hasProject);
 };
