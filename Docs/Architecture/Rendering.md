@@ -124,7 +124,8 @@ Frame Graph経路のPlayer Viewだけで動く。Editor View / Gizmo / UI はジ
 - **設定**: `EngineConfig.yaml` `Graphics.TemporalAA {Enabled, Feedback(0.5..0.98), Sharpness(0..1)}`、
   System Setting の「Anti-Aliasing」(None / TAA)。FXAAは存在しないため無効時はAAなし。
 - **起動引数**（自動検証用）: `--taa on|off`、`--taa-verify-motion`（描画回数で決まるカメラ運動。stderrへ `[taa]` ログ）。
-  非表示起動ではPlay ViewタブがDockの裏になり1回しか描かれないため、時間方向の検証には毎Frame描画させる起動オプションが別途必要（render-graphへ依頼中）。
+  非表示起動ではPlay ViewタブがDockの裏になり1回しか描かれないため、時間方向の検証では `--player-view-realtime 1280x720`（render-graph）を併用する。
+  例: `Invoke-EngineCheck.ps1 -Scene Asset/Scene/pointlightscene.scene -Capture <png> -CaptureView player -ExtraArguments @('--taa','on','--taa-verify-motion','--player-view-realtime','1280x720')`
 - **GPU Timing**: Pass名（`TemporalAA.*`）と固定区間 `Player Velocity` / `Player Temporal AA`。
   1280x720 / RTX 4070 / Debug で p50 Velocity 0.008 ms、TAA 0.045 ms。
 
