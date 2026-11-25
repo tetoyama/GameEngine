@@ -23,6 +23,7 @@ class LightingPass;
 class ForwardPass;
 class PostEffectPass;
 class OverlayUIPass;
+class TemporalAAPass;
 
 // プレイヤービュー用の統合レンダリングパス
 class PlayerPass : public IRenderPass {
@@ -44,6 +45,7 @@ public:
 	std::unique_ptr<ForwardPass> forwardPass;
 	std::unique_ptr<PostEffectPass> postEffectPass;
 	std::unique_ptr<OverlayUIPass> overlayUIPass;
+	std::unique_ptr<TemporalAAPass> temporalAAPass;
 
 private:
 	std::unique_ptr<PostEffectShader> m_runtimeUiCopyShader;

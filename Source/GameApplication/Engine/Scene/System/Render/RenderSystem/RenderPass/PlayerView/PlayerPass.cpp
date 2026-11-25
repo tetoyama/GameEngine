@@ -8,6 +8,7 @@
 #include "../Forward/ForwardPass.h"
 #include "../PostEffect/PostEffectPass.h"
 #include "../OverlayUI/OverlayUIPass.h"
+#include "../TemporalAA/TemporalAAPass.h"
 #include "System/Render/RenderSystem/RenderTarget/renderTarget.h"
 #include "Graphics/graphicsContext.h"
 #include "Graphics/mainRenderer.h"
@@ -35,6 +36,8 @@ void PlayerPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* con
 	postEffectPass->Initialize(renderSystem, context);
 	overlayUIPass = std::make_unique<OverlayUIPass>();
 	overlayUIPass->Initialize(renderSystem, context);
+	temporalAAPass = std::make_unique<TemporalAAPass>();
+	temporalAAPass->Initialize(renderSystem, context);
 	playerRenderTarget = std::make_unique<RenderTarget>(
 		context->PlayerScreenSize,
 		context->graphics,
@@ -94,6 +97,7 @@ void PlayerPass::Finalize(){
 	m_runtimeUiDepthState.Reset();
 	m_runtimeUiBlendState.Reset();
 	m_runtimeUiCopyShader.reset();
+	if(temporalAAPass){ temporalAAPass->Finalize(); temporalAAPass.reset(); }
 	if(postEffectPass){ postEffectPass->Finalize(); postEffectPass.reset(); }
 	if(forwardPass){ forwardPass->Finalize(); forwardPass.reset(); }
 	if(lightingPass){ lightingPass->Finalize(); lightingPass.reset(); }
@@ -115,6 +119,12 @@ void PlayerPass::Execute(const RenderPassContext& context){
 	RenderPassContext viewContext = context;
 	viewContext.cullingViewKind = CullingViewKind::Player;
 	viewContext.cullingViewInstanceID = 0;
+
+	// [TemporalAA] (1/2) 投影ジッター。RenderGraphのPass登録契約へ移す時はここをView準備へ移す。
+	if(temporalAAPass){
+		temporalAAPass->PrepareView(viewContext);
+	}
+
 	m_renderSystem->PrepareRenderPacketView(viewContext);
 
 	float clearColor[4] = {0.0f, 1.0f, 0.0f, 1.0f};
@@ -165,6 +175,12 @@ void PlayerPass::Execute(const RenderPassContext& context){
 			GpuPassTimingScope::PlayerForward
 		);
 		forwardPass->Execute(viewContext);
+	}
+
+	// [TemporalAA] (2/2) Velocity + TAA Resolve。Lighting/Forward後、PostEffect前。
+	// Lighting RTを解像結果で上書きし、viewContextの投影をジッターなしへ戻す。
+	if(temporalAAPass){
+		temporalAAPass->ResolveView(viewContext, *gBufferPass, *lightingPass->pRenderTarget);
 	}
 
 	ID3D11ShaderResourceView* initialSRV = lightingPass->pRenderTarget->srv.Get();

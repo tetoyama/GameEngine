@@ -166,6 +166,7 @@ void GBufferPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* co
 	pRenderTargets[GBufferSlot_Emissive] = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_COLOR_NO_DSV);
 	pRenderTargets[GBufferSlot_Param] = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_UINT4);
 	pDepthTarget = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_DEPTH);
+	pVelocityTarget = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_RG16F);
 
 	renderables.clear();
 	renderables.push_back(renderSystem->GetRenderable<RenderableModel>());
@@ -195,6 +196,8 @@ void GBufferPass::Finalize(){
 	pRenderTargets.clear();
 	delete pDepthTarget;
 	pDepthTarget = nullptr;
+	delete pVelocityTarget;
+	pVelocityTarget = nullptr;
 }
 
 void GBufferPass::Execute(const RenderPassContext& context){
@@ -238,6 +241,12 @@ void GBufferPass::Execute(const RenderPassContext& context){
 		);
 	}
 	pDepthTarget->Resize(context.screenSize, m_context->graphics);
+	if(pVelocityTarget){
+		pVelocityTarget->Resize(context.screenSize, m_context->graphics);
+		if(pVelocityTarget->rtv){
+			deviceContext->ClearRenderTargetView(pVelocityTarget->rtv.Get(), clearColor);
+		}
+	}
 	deviceContext->ClearDepthStencilView(
 		pDepthTarget->dsv.Get(),
 		D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL,

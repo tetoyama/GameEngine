@@ -42,6 +42,10 @@ public:
 	// GBuffer targets
 	std::vector<RenderTarget*> pRenderTargets;
 	RenderTarget* pDepthTarget = nullptr;
+	// Motion Vector (R16G16_FLOAT, velocity = uvCurrent - uvPrevious, ジッターなし)。
+	// GBuffer MRTには含めず、Forward後に TemporalAAPass が深度とObject行列から書く。
+	// TAA無効Frameは 0 でClearされたまま。
+	RenderTarget* pVelocityTarget = nullptr;
 
 	ID3D11SamplerState* sampler = nullptr;
 

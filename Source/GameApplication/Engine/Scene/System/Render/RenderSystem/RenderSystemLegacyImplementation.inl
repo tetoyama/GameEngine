@@ -635,6 +635,30 @@ void RenderSystem::SystemSetting() {
 	}
 	ImGui::Separator();
 
+	// Player View のアンチエイリアス (EngineConfig.yaml: Graphics.TemporalAA)。
+	if(m_context && m_context->config && ImGui::TreeNode("Anti-Aliasing")){
+		EngineTemporalAAConfig& taa = m_context->config->engineConfig.graphics.temporalAA;
+		int mode = taa.enabled ? 1 : 0;
+		const char* modes[] = {"None", "TAA"};
+		if(ImGui::Combo("Mode", &mode, modes, 2)){
+			taa.enabled = mode == 1;
+		}
+		ImGui::BeginDisabled(!taa.enabled);
+		ImGui::SliderFloat(
+			"Feedback",
+			&taa.feedback,
+			TemporalAAFeedbackMin,
+			TemporalAAFeedbackMax,
+			"%.3f"
+		);
+		ImGui::SliderFloat("Sharpness", &taa.sharpness, 0.0f, TemporalAASharpnessMax, "%.2f");
+		ImGui::EndDisabled();
+		taa = ClampTemporalAAConfig(taa);
+		ImGui::TextDisabled("Player View only. Saved to EngineConfig.yaml on exit.");
+		ImGui::TreePop();
+	}
+	ImGui::Separator();
+
 	if (ImGui::TreeNode("RenderDebug")) {
 		if (ImGui::TreeNode("Editor View")) {
 			width = ImGui::GetContentRegionAvail().x;
