@@ -112,20 +112,30 @@ void BuildStandardViewGraph(
 	view.Set(FrameResource::ShadowAtlas, graph.CreateTexture("ShadowAtlas",
 		RHI::FrameResourceDesc::Depth(SHADOWMAP_SIZE, SHADOWMAP_SIZE, RHI::Format::D32_Float)));
 	view.Set(FrameResource::PostOutput, graph.Import("PostOutput", {}));
+	// Velocity（RG16F）。GBuffer PassがSV_Target6として0クリアしてBindする。
+	// 書くのはVelocity対応Shader（TAA Feature）のみ。未書込Pixelは0 = Camera MotionはDepthから再構成する。
+	view.Set(FrameResource::Velocity, graph.CreateTexture("Velocity",
+		RHI::FrameResourceDesc::Texture(view.width, view.height, RHI::Format::RG16_Float)));
 
 	RenderPassContext* context = &viewContext;
 
 	// ---------------- GBuffer ----------------
 	RunStage(RenderStage::BeforeGBuffer, graph, view, runtime);
-	graph.AddPass("GBuffer",
-		[&](RenderFramePassBuilder& builder){
-			for(FrameResource resource : kGBufferResources) builder.WriteRenderTarget(view.Get(resource));
-			builder.WriteDepth(view.Get(FrameResource::SceneDepth));
-			builder.SetTimingGroup(timing.gBuffer);
-		},
-		[gBuffer, context](RenderFramePassContext&){
-			gBuffer->Execute(*context);
-		});
+	{
+		const FrameResourceHandle velocity = view.Get(FrameResource::Velocity);
+		graph.AddPass("GBuffer",
+			[&](RenderFramePassBuilder& builder){
+				for(FrameResource resource : kGBufferResources) builder.WriteRenderTarget(view.Get(resource));
+				builder.WriteRenderTarget(velocity);
+				builder.WriteDepth(view.Get(FrameResource::SceneDepth));
+				builder.SetTimingGroup(timing.gBuffer);
+			},
+			[gBuffer, context, velocity](RenderFramePassContext& pass){
+				gBuffer->velocityRtv = pass.RTV(velocity);
+				gBuffer->Execute(*context);
+				gBuffer->velocityRtv = nullptr;
+			});
+	}
 	RunStage(RenderStage::AfterGBuffer, graph, view, runtime);
 
 	// ---------------- Shadow ----------------
@@ -273,4 +283,5 @@ void RunEndViewStage(RenderFrameGraph& graph, RenderFrameView& view, RenderFrame
 void FinishStandardView(const StandardViewPasses& passes){
 	// Transient Atlasは次のGraph（別View）で再利用されるため、ポインタを残さない。
 	if(passes.shadow) passes.shadow->shadowRenderTarget = nullptr;
+	if(passes.gBuffer) passes.gBuffer->velocityRtv = nullptr;
 }

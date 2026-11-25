@@ -4,6 +4,7 @@
 #include "RenderFrameGraph.h"
 
 #include <algorithm>
+#include <array>
 
 #include "Service/Graphics/GpuPassTimingProfiler.h"
 #include "Service/Graphics/graphicsContext.h"
@@ -343,22 +344,20 @@ void RenderFrameGraph::BuildHazards(){
 }
 
 void RenderFrameGraph::ApplyHazards(ID3D11DeviceContext* context, Pass& pass){
+	// Pass毎に種類別へまとめ、Binding問い合わせはStage毎に1回だけ行う。
 	pass.hazardUnbinds = 0;
+	if(pass.hazards.empty()) return;
+	std::array<std::vector<ID3D11Resource*>, 3> targets;
 	for(const Hazard& hazard : pass.hazards){
 		ID3D11Resource* resource = m_resources[hazard.resource.index].views.resource;
-		if(!resource) continue;
-		switch(hazard.op){
-			case FrameHazardOp::UnbindShaderResource:
-				pass.hazardUnbinds += RHI::D3D11UnbindShaderResource(context, resource);
-				break;
-			case FrameHazardOp::UnbindOutput:
-				pass.hazardUnbinds += RHI::D3D11UnbindOutput(context, resource);
-				break;
-			case FrameHazardOp::UnbindUnorderedAccess:
-				pass.hazardUnbinds += RHI::D3D11UnbindUnorderedAccess(context, resource);
-				break;
-		}
+		if(resource) targets[static_cast<size_t>(hazard.op)].push_back(resource);
 	}
+	pass.hazardUnbinds += RHI::D3D11UnbindShaderResources(context,
+		targets[static_cast<size_t>(FrameHazardOp::UnbindShaderResource)]);
+	pass.hazardUnbinds += RHI::D3D11UnbindOutputs(context,
+		targets[static_cast<size_t>(FrameHazardOp::UnbindOutput)]);
+	pass.hazardUnbinds += RHI::D3D11UnbindUnorderedAccess(context,
+		targets[static_cast<size_t>(FrameHazardOp::UnbindUnorderedAccess)]);
 }
 
 RenderTarget* RenderFrameGraph::EnsureLegacyTarget(uint32_t index){

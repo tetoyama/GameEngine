@@ -13,6 +13,7 @@
 #include <d3d11.h>
 #include <d3d11_1.h>
 #include <memory>
+#include <span>
 #include <string>
 #include <wrl/client.h>
 
@@ -184,15 +185,18 @@ inline std::unique_ptr<D3D11FramePhysicalResource> CreateD3D11FrameResource(
 // ---------------------------------------------------------------------
 namespace D3D11FrameGraphDetail {
 
-inline bool ViewTargets(ID3D11View* view, ID3D11Resource* resource){
-	if(!view || !resource) return false;
+inline bool ViewTargetsAny(ID3D11View* view, std::span<ID3D11Resource* const> resources){
+	if(!view || resources.empty()) return false;
 	Microsoft::WRL::ComPtr<ID3D11Resource> viewResource;
 	view->GetResource(viewResource.GetAddressOf());
-	return viewResource.Get() == resource;
+	for(ID3D11Resource* resource : resources){
+		if(resource && viewResource.Get() == resource) return true;
+	}
+	return false;
 }
 
 template<typename GetFn, typename SetFn>
-inline uint32_t UnbindStageSrvs(ID3D11Resource* resource, GetFn get, SetFn set){
+inline uint32_t UnbindStageSrvs(std::span<ID3D11Resource* const> resources, GetFn get, SetFn set){
 	constexpr UINT kSlots = D3D11_COMMONSHADER_INPUT_RESOURCE_SLOT_COUNT;
 	std::array<ID3D11ShaderResourceView*, kSlots> views{};
 	get(0, kSlots, views.data());
@@ -200,7 +204,7 @@ inline uint32_t UnbindStageSrvs(ID3D11Resource* resource, GetFn get, SetFn set){
 	for(UINT slot = 0; slot < kSlots; ++slot){
 		ID3D11ShaderResourceView* view = views[slot];
 		if(!view) continue;
-		if(ViewTargets(view, resource)){
+		if(ViewTargetsAny(view, resources)){
 			ID3D11ShaderResourceView* nullView = nullptr;
 			set(slot, 1, &nullView);
 			++count;
@@ -212,30 +216,30 @@ inline uint32_t UnbindStageSrvs(ID3D11Resource* resource, GetFn get, SetFn set){
 
 } // namespace D3D11FrameGraphDetail
 
-// resourceをSRVとして参照している全Stageの全Slotを解除する。解除数を返す。
-inline uint32_t D3D11UnbindShaderResource(ID3D11DeviceContext* context, ID3D11Resource* resource){
+// resources のいずれかをSRVとして参照している全Stageの全Slotを解除する（Stage毎に1回だけ問い合わせる）。
+inline uint32_t D3D11UnbindShaderResources(ID3D11DeviceContext* context, std::span<ID3D11Resource* const> resources){
 	using namespace D3D11FrameGraphDetail;
-	if(!context || !resource) return 0;
+	if(!context || resources.empty()) return 0;
 	uint32_t count = 0;
-	count += UnbindStageSrvs(resource,
+	count += UnbindStageSrvs(resources,
 		[&](UINT s, UINT n, ID3D11ShaderResourceView** v){ context->VSGetShaderResources(s, n, v); },
 		[&](UINT s, UINT n, ID3D11ShaderResourceView* const* v){ context->VSSetShaderResources(s, n, v); });
-	count += UnbindStageSrvs(resource,
+	count += UnbindStageSrvs(resources,
 		[&](UINT s, UINT n, ID3D11ShaderResourceView** v){ context->PSGetShaderResources(s, n, v); },
 		[&](UINT s, UINT n, ID3D11ShaderResourceView* const* v){ context->PSSetShaderResources(s, n, v); });
-	count += UnbindStageSrvs(resource,
+	count += UnbindStageSrvs(resources,
 		[&](UINT s, UINT n, ID3D11ShaderResourceView** v){ context->CSGetShaderResources(s, n, v); },
 		[&](UINT s, UINT n, ID3D11ShaderResourceView* const* v){ context->CSSetShaderResources(s, n, v); });
-	count += UnbindStageSrvs(resource,
+	count += UnbindStageSrvs(resources,
 		[&](UINT s, UINT n, ID3D11ShaderResourceView** v){ context->GSGetShaderResources(s, n, v); },
 		[&](UINT s, UINT n, ID3D11ShaderResourceView* const* v){ context->GSSetShaderResources(s, n, v); });
 	return count;
 }
 
-// resourceを参照するRTV / DSVだけをOMから外す（他のRTVはそのまま残す）。
-inline uint32_t D3D11UnbindOutput(ID3D11DeviceContext* context, ID3D11Resource* resource){
+// resources のいずれかを参照するRTV / DSVだけをOMから外す（他のRTVはそのまま残す）。
+inline uint32_t D3D11UnbindOutputs(ID3D11DeviceContext* context, std::span<ID3D11Resource* const> resources){
 	using namespace D3D11FrameGraphDetail;
-	if(!context || !resource) return 0;
+	if(!context || resources.empty()) return 0;
 	std::array<ID3D11RenderTargetView*, D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT> rtvs{};
 	ID3D11DepthStencilView* dsv = nullptr;
 	context->OMGetRenderTargets(static_cast<UINT>(rtvs.size()), rtvs.data(), &dsv);
@@ -243,13 +247,13 @@ inline uint32_t D3D11UnbindOutput(ID3D11DeviceContext* context, ID3D11Resource* 
 	UINT used = 0;
 	for(UINT index = 0; index < rtvs.size(); ++index){
 		if(rtvs[index]) used = index + 1;
-		if(ViewTargets(rtvs[index], resource)){
+		if(ViewTargetsAny(rtvs[index], resources)){
 			rtvs[index]->Release();
 			rtvs[index] = nullptr;
 			++count;
 		}
 	}
-	if(ViewTargets(dsv, resource)){
+	if(ViewTargetsAny(dsv, resources)){
 		dsv->Release();
 		dsv = nullptr;
 		++count;
@@ -262,17 +266,17 @@ inline uint32_t D3D11UnbindOutput(ID3D11DeviceContext* context, ID3D11Resource* 
 	return count;
 }
 
-// CS UAV（D3D11.0の8 Slot）からresourceを外す。
-inline uint32_t D3D11UnbindUnorderedAccess(ID3D11DeviceContext* context, ID3D11Resource* resource){
+// CS UAV（D3D11.0の8 Slot）から resources を外す。
+inline uint32_t D3D11UnbindUnorderedAccess(ID3D11DeviceContext* context, std::span<ID3D11Resource* const> resources){
 	using namespace D3D11FrameGraphDetail;
-	if(!context || !resource) return 0;
+	if(!context || resources.empty()) return 0;
 	constexpr UINT kSlots = D3D11_PS_CS_UAV_REGISTER_COUNT;
 	std::array<ID3D11UnorderedAccessView*, kSlots> uavs{};
 	context->CSGetUnorderedAccessViews(0, kSlots, uavs.data());
 	uint32_t count = 0;
 	for(UINT slot = 0; slot < kSlots; ++slot){
 		if(!uavs[slot]) continue;
-		if(ViewTargets(uavs[slot], resource)){
+		if(ViewTargetsAny(uavs[slot], resources)){
 			ID3D11UnorderedAccessView* nullView = nullptr;
 			context->CSSetUnorderedAccessViews(slot, 1, &nullView, nullptr);
 			++count;
