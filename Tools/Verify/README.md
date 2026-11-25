@@ -125,6 +125,61 @@ Use legacy mode (no `-Project`) with a repository scene, so the scene's models a
 A `Templates/RenderTest` project would need its own copies of those assets, because project mode resolves `Asset/` against
 the project. That's only worth doing if a scene has to be authored specifically for rendering (fixed camera paths, light grids).
 
+## Smoke tests (`Invoke-SmokeTest.ps1`)
+
+Use this instead of building and running `Tests/*.exe` by hand. A Debug CRT `abort()` / `assert` dialog from a test is a
+real window on the user's desktop and takes focus.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTest.ps1 -Test CullingVisibilitySetSmokeTest
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTest.ps1 -Test "Culling*,RHISmokeTest" -Label "gpu-culling: cpu path"
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTest.ps1 -Suite ci
+```
+
+- `-Test` accepts names (`Tests/<Name>.cpp`), wildcards, paths relative to `Tests/`, or absolute `.cpp` paths.
+  Separate several with commas; with `powershell -File`, an array arrives as one comma-joined string anyway.
+  `-Suite ci` runs the list in `.github/workflows/core-smoke-tests.yml`.
+- **Debug only.** There is no Release option. Dialog suppression comes from the `NoCrtDialogs.h` forced include, not from
+  the build configuration, so asserts stay on. `-ExtraCompileArgs` that would change that (`/MT`, `/MD`, `/O1`, `/O2`, `/Ox`,
+  `/GL`, `/DNDEBUG`, `/U_DEBUG`, ...) are refused with exit 2. `/Od` is allowed.
+- **Build:** the same `cl` flags as CI (`/nologo /utf-8 /std:c++20 /EHsc /W4 /MTd`, the same `/I` list,
+  `d3d11.lib dxgi.lib user32.lib`), plus `/FI Tools/Verify/NoCrtDialogs.h`. `-ExtraCompileArgs` adds sources, `/D`, or
+  libraries for tests that need them. MSVC is found with vswhere, and the `vcvars64` environment is cached in
+  `%LOCALAPPDATA%\GameEngineVerify\bin`. Output goes to `%LOCALAPPDATA%\GameEngineVerify\smoke\<worktree>-<hash>\`, never into
+  the repo. Compiles run at BelowNormal priority with English diagnostics (`VSLANG=1033`). `-NoBuild` reruns the existing exe.
+- **`NoCrtDialogs.h`** (force-included, never `#include` it yourself) runs from the CRT initializer table `.CRT$XCT`, before
+  the test's own static initializers. It sets `SetErrorMode` (no WER, no critical-error boxes),
+  `_set_abort_behavior(0, ...)`, and `_set_error_mode(_OUT_TO_STDERR)`. In Debug it also installs a `_CrtSetReportHook2`
+  that prints `[CRT assert] ...` / `[CRT error] ...` to stderr and `_exit(3)`s, so a failed `_ASSERTE` cannot continue.
+- **Run:** through the same native runner as engine checks: hidden (`SW_HIDE`, `CREATE_NO_WINDOW`), BelowNormal, a Job
+  Object with `-MemoryLimitMB` (default 1024), `-TimeoutSeconds` (default 120), kill-on-close, and no WER on unhandled
+  exceptions. The working directory is the repo root.
+- **Window guard:** a visible window or a foreground change owned by the test is a failure, **and the process tree is killed
+  immediately** (exit `0xE0EC0002`), so nothing stays on screen. Without the header, a CRT dialog was killed within 0.03 s
+  in testing. With it, no dialog is created at all. The same immediate kill now applies to engine checks.
+- Tests run one at a time under the `Global\GameEngineSmokeQueue` mutex, which is separate from the engine queue, so
+  smoke runs don't wait behind engine checks.
+
+Behaviour verified with synthetic tests:
+
+| Case | Result |
+|---|---|
+| pass | exit 0 |
+| `abort()`, `assert`, `_ASSERTE`, uncaught exception | exit 3; the message is in the tail (`Assertion failed: ...` / `[CRT assert] ...`), no dialog |
+| null dereference | `0xC0000005`, no WER dialog |
+| infinite loop | killed at the timeout (exit 124) |
+| runaway allocation | killed at the job memory limit |
+
+Output: one line per test (`PASS` / `FAIL name exit=... compile=...s run=...s`), the last `-TailLines` (20) lines of the
+test's stdout and stderr, or the compiler errors on a compile failure, then the log path. The last line is
+`[smoke] result: {"kind":"smoke-summary",...}`. Exit 0 = all passed, 1 = any failed (compile included),
+2 = MSVC or a test not found, 125 = smoke queue timeout.
+
+History (`history.jsonl`): one line per test with `kind: "smoke"`, `test`, `source`, `status`, `exitCode`, `failures`,
+`compileSeconds`, `runSeconds`, `timedOut`, `memoryLimitHit`, `peakWorkingSetMB`, `peakPrivateMB`, `priorityClass`,
+`visibleWindow`, `focusViolation`, `violations`, `tail`, `logPath`, and `compileLogPath`. Engine checks now write
+`kind: "engine"`.
+
 ## What "hidden and unfocused" means here
 
 - The engine gets `--hidden`, and is created with `SW_HIDE`, `CREATE_NO_WINDOW`, and `STARTF_FORCEOFFFEEDBACK` (no busy cursor).
