@@ -2778,6 +2778,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\IRenderPass.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\PlayerView\PlayerPass.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\RenderPassContext.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\GBuffer\GBufferExtension.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\RenderFrameGraph.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\RenderFeature.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\RenderFrameGraphRuntime.h" />

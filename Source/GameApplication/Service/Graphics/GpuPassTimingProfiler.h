@@ -68,11 +68,27 @@ public:
 			return false;
 		}
 
-		PassQuery& pass =
-			m_querySets[static_cast<std::size_t>(m_activeQueryIndex)]
-				.passes[scopeIndex];
-		if(pass.used || pass.active || !pass.begin || !pass.end){
+		QuerySet& querySet = m_querySets[static_cast<std::size_t>(m_activeQueryIndex)];
+		PassQuery& pass = querySet.passes[scopeIndex];
+		if(pass.active || !pass.begin || !pass.end){
 			return false;
+		}
+		if(pass.used){
+			// 同じ固定区間を同一Frameで複数回計測する（Frame GraphのTiming Group）。
+			// 追加区間は動的Query枠を使い、Resolve時に固定区間へ合算する。
+			if(querySet.namedCount >= querySet.named.size()){
+				return false;
+			}
+			NamedPassQuery& extra = querySet.named[querySet.namedCount++];
+			if(!extra.query.begin || !extra.query.end){
+				return false;
+			}
+			extra.name.clear();
+			extra.groupScope = static_cast<int>(scopeIndex);
+			context->End(extra.query.begin.Get());
+			extra.query.used = true;
+			extra.query.active = true;
+			return true;
 		}
 
 		context->End(pass.begin.Get());
@@ -94,14 +110,20 @@ public:
 			return;
 		}
 
-		PassQuery& pass =
-			m_querySets[static_cast<std::size_t>(m_activeQueryIndex)]
-				.passes[scopeIndex];
-		if(!pass.active || !pass.end){
+		QuerySet& querySet = m_querySets[static_cast<std::size_t>(m_activeQueryIndex)];
+		PassQuery& pass = querySet.passes[scopeIndex];
+		if(pass.active && pass.end){
+			context->End(pass.end.Get());
+			pass.active = false;
 			return;
 		}
-		context->End(pass.end.Get());
-		pass.active = false;
+		for(std::size_t index = querySet.namedCount; index-- > 0;){
+			NamedPassQuery& extra = querySet.named[index];
+			if(extra.groupScope != static_cast<int>(scopeIndex) || !extra.query.active) continue;
+			context->End(extra.query.end.Get());
+			extra.query.active = false;
+			return;
+		}
 	}
 
 	// Frame Graph Pass用の動的Scope。戻り値は EndNamedPass へ渡すToken（-1 = 計測なし）。
@@ -124,6 +146,7 @@ public:
 			return -1;
 		}
 		pass.name.assign(name.data(), name.size());
+		pass.groupScope = -1;
 		context->End(pass.query.begin.Get());
 		pass.query.used = true;
 		pass.query.active = true;
@@ -261,6 +284,7 @@ private:
 	struct NamedPassQuery {
 		PassQuery query;
 		std::string name;
+		int groupScope = -1;   // >=0: 固定区間の追加Segment（passSecondsへ合算）
 	};
 
 	struct QuerySet {
@@ -523,6 +547,21 @@ private:
 					endState == QueryReadState::Pending){
 					passPending = true;
 					break;
+				}
+				if(named.groupScope >= 0){
+					const std::uint64_t bit = 1ull << named.groupScope;
+					if(beginState == QueryReadState::Ready && endState == QueryReadState::Ready &&
+						passEnd >= passBegin && (result.resolvedPassMask & bit)){
+						result.passSeconds[static_cast<std::size_t>(named.groupScope)] +=
+							static_cast<double>(passEnd - passBegin) /
+							static_cast<double>(disjoint.Frequency);
+					}
+					else{
+						// 一部Segmentが無効なら合計値は信用できない。
+						result.invalidPassMask |= bit;
+						result.resolvedPassMask &= ~bit;
+					}
+					continue;
 				}
 				GpuNamedPassTiming timing;
 				timing.name = named.name;

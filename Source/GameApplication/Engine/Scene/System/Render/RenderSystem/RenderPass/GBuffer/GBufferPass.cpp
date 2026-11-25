@@ -31,6 +31,7 @@
 #include "System/Render/StaticBatch/StaticBatchDrawSubmission.h"
 #include "System/Render/StaticBatch/StaticBatchModelMaterialResolver.h"
 #include "System/Render/StaticBatch/StaticBatchPacketReplacementSet.h"
+#include "GBufferExtension.h"
 #include "System/Render/StaticBatch/StaticBatchUploadSystem.h"
 
 namespace {
@@ -40,6 +41,14 @@ constexpr UINT MaterialStencilReadWriteMask = 0xffu;
 UINT ResolveMaterialStencilRef(std::uint64_t materialKey) noexcept {
 	return static_cast<UINT>(materialKey & MaterialStencilReadWriteMask);
 }
+
+} // namespace
+
+uint32_t GBufferMaterialStencilRef(uint64_t materialKey) noexcept {
+	return ResolveMaterialStencilRef(materialKey);
+}
+
+namespace {
 
 bool IsPacketRangeValid(
 	const StaticBatchPacketCacheEntry& group,
@@ -586,7 +595,22 @@ void GBufferPass::Execute(const RenderPassContext& context){
 		}
 	};
 
-	submitStaticGroups();
+	// Render Feature Hook（GBufferExtension.h）: Feature提供のSubmitterがStaticBatchを描いた場合は
+	// CPU StaticBatch Submissionを行わない。未設定 / falseならCPU経路（従来通り）。
+	bool submittedByExtension = false;
+	if(staticBatchSubmitter){
+		GBufferStaticBatchSubmitContext submit;
+		submit.pass = &passContext;
+		submit.packets = &packetBuffer;
+		submit.replacements = &replacements;
+		submit.context = deviceContext;
+		submit.targets = targets;
+		submit.targetCount = targetCount;
+		submit.depth = pDepthTarget->dsv.Get();
+		submit.materialStencilWriteState = m_materialStencilWriteState.Get();
+		submittedByExtension = staticBatchSubmitter->SubmitStaticBatches(submit);
+	}
+	if(!submittedByExtension) submitStaticGroups();
 	bindRegularPipeline();
 	deviceContext->OMSetRenderTargets(targetCount, targets, pDepthTarget->dsv.Get());
 	deviceContext->OMSetDepthStencilState(m_materialStencilWriteState.Get(), 0);
