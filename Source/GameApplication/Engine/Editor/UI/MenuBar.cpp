@@ -76,6 +76,9 @@ void MenuBar::Draw(const EditorDrawContext ctx){
 			if(ImGui::MenuItem("Project Settings", nullptr, showProjectSettings)){
 				showProjectSettings = !showProjectSettings;
 			}
+			if(ImGui::MenuItem("Module Manager", nullptr, showModuleManager)){
+				showModuleManager = !showModuleManager;
+			}
 
 			ImGui::EndMenu();
 		}

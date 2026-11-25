@@ -8,8 +8,10 @@
 
 #include "engine.h"
 #include "engineContext.h"
+#include "Module/ModuleRegistry.h"
 
 int GameApplication::Run(HINSTANCE hInstance, int nCmdShow){
+	if(auto code = module::TryRunCatalogDump()) return *code; // --dump-module-catalog: Window/Device生成前に終了
 	HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 	if(FAILED(hr)){
 		OutputDebugStringA("CoInitializeEx failed\n");
