@@ -332,6 +332,7 @@ function Invoke-QueuedCheck {
     else { $scriptExit = 0 }
 
     $result = [ordered]@{
+        kind              = 'engine'
         time              = (Get-Date).ToString('o')
         label             = $Label
         status            = $(if ($scriptExit -eq 0) { 'pass' } else { 'fail' })

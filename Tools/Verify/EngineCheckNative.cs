@@ -27,6 +27,8 @@ namespace GameEngineVerify
         public int TimeoutMs;
         public int SampleIntervalMs = 100;
         public bool AllowVisible;
+        // 表示違反を見つけたら即座に Job ごと終了する (ダイアログを画面に残さない)。AllowVisible 時は無効。
+        public bool KillOnViolation = true;
     }
 
     public class RunResult
@@ -49,6 +51,7 @@ namespace GameEngineVerify
         public double RunSeconds;
         public double FirstWindowSeconds = -1;
         public string PriorityClass = "";
+        public bool KilledForViolation;
     }
 
     public static class Runner
@@ -84,6 +87,7 @@ namespace GameEngineVerify
         const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
         const uint MEMORY_LIMIT_EXIT_CODE = 0xE0EC0001;
         const uint TIMEOUT_EXIT_CODE = 124;
+        const uint VIOLATION_EXIT_CODE = 0xE0EC0002;
 
         // ---- structs ----
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -458,6 +462,13 @@ namespace GameEngineVerify
                     {
                         // An allocation hit the job limit: kill the whole tree instead of letting it limp or swap.
                         TerminateJobObject(job, MEMORY_LIMIT_EXIT_CODE);
+                        killed = true;
+                    }
+                    else if (!killed && options.KillOnViolation && !options.AllowVisible && (result.VisibleWindow || result.FocusViolation))
+                    {
+                        // ダイアログ等が出た: 画面に残さず即終了 (理由は Violations に記録済み)。
+                        result.KilledForViolation = true;
+                        TerminateJobObject(job, VIOLATION_EXIT_CODE);
                         killed = true;
                     }
                     else if (!killed && options.TimeoutMs > 0 && s_clock.ElapsedMilliseconds > options.TimeoutMs)
