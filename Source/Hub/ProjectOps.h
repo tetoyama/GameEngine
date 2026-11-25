@@ -9,6 +9,8 @@
 
 #include "HubSettings.h"
 
+#include <atomic>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -66,6 +68,29 @@ struct ProjectSummary {
 ProjectSummary LoadProjectSummary(const std::filesystem::path& root);
 
 // `<engine exe> --project "<root>"` を Engine Root を作業ディレクトリにして起動する。
-bool LaunchEngine(const EngineInstall& engine, const std::filesystem::path& projectRoot, std::string* error = nullptr);
+// background=true なら `--background` を付けて、フォーカスを奪わずに起動する。
+bool LaunchEngine(const EngineInstall& engine, const std::filesystem::path& projectRoot, std::string* error = nullptr,
+	bool background = false);
+
+// Quick check: `<engine> --project <root> --hidden --quit-after-seconds <n>` を
+// Global\GameEngineVerifyQueue の順番待ちをしてから1回だけ実行する。
+struct QuickCheckResult {
+	bool started = false;
+	bool timedOut = false;       // runTimeout を超えて強制終了 (exitCode = 124)
+	bool queueTimedOut = false;  // 順番待ちのタイムアウト (exitCode = 125)
+	std::uint32_t exitCode = 0;
+	double queueSeconds = 0.0;
+	double runSeconds = 0.0;
+	std::string error;
+
+	bool Ok() const { return started && !timedOut && !queueTimedOut && exitCode == 0; }
+};
+
+// Queued 中に外部から Cancelled を書き込むと順番待ちを中断する (Hub終了時)。
+enum class QuickCheckPhase { Queued, Running, Finished, Cancelled };
+
+QuickCheckResult RunQuickCheck(const EngineInstall& engine, const std::filesystem::path& projectRoot,
+	double quitAfterSeconds = 10.0, std::uint32_t runTimeoutMs = 180000, std::uint32_t queueTimeoutMs = 1800000,
+	std::atomic<int>* phase = nullptr);
 
 } // namespace hub

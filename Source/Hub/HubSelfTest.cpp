@@ -62,11 +62,11 @@ int RunSelfTest(const std::vector<std::wstring>& arguments) {
 	const std::filesystem::path workDirectory = std::filesystem::absolute(arguments[1]);
 	std::filesystem::path enginePath;
 	std::filesystem::path catalogPath;
-	bool launch = false;
+	bool quickCheck = false;
 	for(size_t i = 2; i < arguments.size(); ++i){
 		if(arguments[i] == L"--engine" && i + 1 < arguments.size()) enginePath = std::filesystem::absolute(arguments[++i]);
 		else if(arguments[i] == L"--catalog" && i + 1 < arguments.size()) catalogPath = std::filesystem::absolute(arguments[++i]);
-		else if(arguments[i] == L"--launch") launch = true;
+		else if(arguments[i] == L"--quick-check") quickCheck = true;
 	}
 
 	std::error_code ec;
@@ -207,10 +207,13 @@ int RunSelfTest(const std::vector<std::wstring>& arguments) {
 		}
 	}
 
-	// ---- launch
-	if(launch){
-		const bool launched = LaunchEngine(engine, created.root, &error);
-		log.Check(launched, "Launch " + PathToUtf8(enginePath.filename()) + " --project \"" + PathToUtf8(created.root) + "\" " + error);
+	// ---- quick check (Global\GameEngineVerifyQueue で直列化した --hidden 起動)
+	if(quickCheck){
+		const QuickCheckResult check = RunQuickCheck(engine, created.root, 10.0);
+		char line[256] = {};
+		std::snprintf(line, sizeof(line), "Quick check exit=%u run=%.1f s queue=%.1f s %s", check.exitCode, check.runSeconds,
+			check.queueSeconds, check.error.c_str());
+		log.Check(check.Ok(), line);
 	}
 
 	log.Info(log.Failures() == 0 ? "ALL PASSED" : std::to_string(log.Failures()) + " FAILURE(S)");

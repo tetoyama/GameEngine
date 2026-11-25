@@ -125,6 +125,9 @@ bool LoadSettings(const std::filesystem::path& file, HubSettings& settings, std:
 	try {
 		settings.defaultEngine = PathFromUtf8(ReadString(root, "DefaultEngine"));
 		settings.lastProjectLocation = PathFromUtf8(ReadString(root, "LastProjectLocation"));
+		if(const YAML::Node background = root["LaunchInBackground"]; background && background.IsScalar()){
+			settings.launchInBackground = background.as<bool>(false);
+		}
 
 		if(const YAML::Node engines = root["Engines"]; engines && engines.IsSequence()){
 			for(const YAML::Node& entry : engines){
@@ -164,6 +167,7 @@ bool SaveSettings(const HubSettings& settings, const std::filesystem::path& file
 	out << YAML::Key << "FormatVersion" << YAML::Value << kSettingsFormatVersion;
 	out << YAML::Key << "DefaultEngine" << YAML::Value << PathToUtf8(settings.defaultEngine);
 	out << YAML::Key << "LastProjectLocation" << YAML::Value << PathToUtf8(settings.lastProjectLocation);
+	out << YAML::Key << "LaunchInBackground" << YAML::Value << settings.launchInBackground;
 
 	out << YAML::Key << "Engines" << YAML::Value << YAML::BeginSeq;
 	for(const EngineInstall& engine : settings.engines){

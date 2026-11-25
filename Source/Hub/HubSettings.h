@@ -36,6 +36,8 @@ struct HubSettings {
 	std::filesystem::path defaultEngine;
 	std::vector<RecentProject> recentProjects;
 	std::filesystem::path lastProjectLocation;
+	// Open時に `--background` を付ける (フォーカスを奪わない)。
+	bool launchInBackground = false;
 
 	EngineInstall* FindEngine(const std::filesystem::path& exePath);
 	const EngineInstall* FindEngine(const std::filesystem::path& exePath) const;

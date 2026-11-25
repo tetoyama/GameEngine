@@ -39,6 +39,26 @@ struct ProcessResult {
 // 終了まで最大 timeoutMs 待つ。タイムアウト時はプロセスツリーごと終了させる。
 ProcessResult RunAndWait(const ProcessOptions& options, std::uint32_t timeoutMs);
 
+// マシン全体で共有する名前付きMutex。Tools/Verify/Invoke-EngineCheck.ps1 と同じ名前を使い、
+// Engineの検証起動を直列化する。取得したスレッドで解放すること (デストラクタ)。
+inline constexpr const wchar_t* kVerifyQueueMutexName = L"Global\\GameEngineVerifyQueue";
+
+class NamedMutexGuard {
+public:
+	NamedMutexGuard() = default;
+	~NamedMutexGuard();
+	NamedMutexGuard(const NamedMutexGuard&) = delete;
+	NamedMutexGuard& operator=(const NamedMutexGuard&) = delete;
+
+	// timeoutMs 以内に取得できればtrue。前の所有者が異常終了していた場合も取得扱い。
+	bool Acquire(const wchar_t* name, std::uint32_t timeoutMs, std::string* error = nullptr);
+	bool Owned() const { return owned_; }
+
+private:
+	void* handle_ = nullptr;
+	bool owned_ = false;
+};
+
 void RevealInExplorer(const std::filesystem::path& path);
 
 std::optional<std::filesystem::path> PickFolder(HWND owner, const wchar_t* title, const std::filesystem::path& initial = {});
