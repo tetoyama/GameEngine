@@ -138,6 +138,20 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		if(auto value = next()) options.quitAfterSeconds = std::strtod(toNarrow(*value).c_str(), nullptr);
 	} else if(is("--disable-module")){
 		if(auto value = next()) options.disabledModules.push_back(toNarrow(*value));
+	} else if(is("--scene")){
+		if(auto value = next()) options.startScene = toNarrow(*value);
+	} else if(is("--capture-frame")){
+		if(auto value = next()) options.captureFrame = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
+	} else if(is("--capture-path")){
+		if(auto value = next()) options.capturePath = toPath(*value);
+	} else if(is("--capture-view")){
+		if(auto value = next()) options.captureView = toNarrow(*value);
+	} else if(is("--perf-report")){
+		if(auto value = next()) options.perfReportPath = toPath(*value);
+	} else if(is("--perf-frames")){
+		if(auto value = next()) options.perfFrames = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
+	} else if(is("--perf-warmup")){
+		if(auto value = next()) options.perfWarmupFrames = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
 	} else {
 		return false;
 	}

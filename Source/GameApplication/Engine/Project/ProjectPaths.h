@@ -51,6 +51,19 @@ struct ProjectLaunchOptions {
 	// `--disable-module <id>` (複数可)。manifestの上から無効化する。必須Moduleを指定すると起動を中止する。
 	// 自動検証でLLM / AgentOS / Audioなど重いModuleを外してメモリを抑える用途。
 	std::vector<std::string> disabledModules;
+
+	// `--scene <path>`: 開始Sceneを上書きする (Project manifest / ApplicationConfig より優先)。
+	std::string startScene;
+
+	// 自動検証用の診断 (Engine/Diagnostics/LaunchDiagnostics.h)。
+	// `--capture-frame <n> --capture-path <png> [--capture-view final|editor|player]`
+	unsigned long long captureFrame = 0;
+	std::filesystem::path capturePath;
+	std::string captureView;
+	// `--perf-report <json> [--perf-frames <n>] [--perf-warmup <n>]`
+	std::filesystem::path perfReportPath;
+	unsigned long long perfFrames = 300;
+	unsigned long long perfWarmupFrames = 120;
 };
 
 // コマンドライン (WinMainのlpCmdLine / argv) から `--project <path>` を取り出す。
