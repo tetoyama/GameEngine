@@ -138,6 +138,8 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		if(auto value = next()) options.quitAfterSeconds = std::strtod(toNarrow(*value).c_str(), nullptr);
 	} else if(is("--disable-module")){
 		if(auto value = next()) options.disabledModules.push_back(toNarrow(*value));
+	} else if(is("--imgui-ini")){
+		if(auto value = next()) options.imguiIniPath = toPath(*value);
 	} else if(is("--scene")){
 		if(auto value = next()) options.startScene = toNarrow(*value);
 	} else if(is("--capture-frame")){

@@ -34,7 +34,7 @@
 param(
     # 検証するworktreeのルート。既定はこのスクリプトから見たリポジトリルート。
     [string]$RepositoryRoot = '',
-    [ValidateSet('Debug', 'Release')]
+    # Debug 専用 (ユーザー要件: 検証を Release にしない)。Debug 以外を渡すと exit 2。
     [string]$Configuration = 'Debug',
     # Project Root。空なら従来互換モード (リポジトリ自身)。
     [string]$Project = '',
@@ -79,6 +79,9 @@ param(
     # 比較対象の過去の perf report。悪化があれば exit 126。
     [string]$Baseline = '',
     [double]$RegressionThresholdPercent = 10,
+    # 検証で使う固定の ImGui レイアウト (--imgui-ini)。既定は Tools/Verify/CheckLayout.ini。
+    # 'none' なら ImGui の既定レイアウト。非対話起動の Engine は Asset/imgui.ini を読みも書きもしない。
+    [string]$ImGuiLayout = '',
     # Engineへそのまま渡す追加引数。
     [string[]]$ExtraArguments = @()
 )
@@ -94,6 +97,11 @@ if (-not $RepositoryRoot) {
 if ($Mode -eq 'Background' -and -not $AllowVisible) {
     [Console]::Error.WriteLine("[verify] -Mode Background shows a window; pass -AllowVisible only when a visual check was requested.")
     exit 3
+}
+
+if ($Configuration -ne 'Debug') {
+    [Console]::Error.WriteLine("[verify] Engine checks are Debug-only: -Configuration '$Configuration' is refused. Build Debug x64 and drop -Configuration. Dialogs are suppressed by the engine's non-interactive mode, not by Release.")
+    exit 2
 }
 
 $exe = Join-Path $RepositoryRoot "GameEngine\x64\$Configuration\GameEngine.exe"
@@ -258,6 +266,11 @@ if (($Capture -or $PerfReport) -and -not $PSBoundParameters.ContainsKey('Seconds
     # 重いScene (Templates/RenderTest の密シーンは Debug で約5fps) でも要求Frameに届くよう、タイムアウト直前まで待つ。
     $Seconds = [math]::Max($Seconds, $TimeoutSeconds - 5)
 }
+if ($ImGuiLayout -ne 'none') {
+    $layoutPath = if ($ImGuiLayout) { [IO.Path]::GetFullPath($ImGuiLayout) } else { Join-Path $scriptDirectory 'CheckLayout.ini' }
+    if (-not (Test-Path -LiteralPath $layoutPath)) { [Console]::Error.WriteLine("[verify] ImGui layout not found: $layoutPath"); exit 2 }
+    $arguments += @('--imgui-ini', $layoutPath)
+}
 $arguments += @('--quit-after-seconds', [string]$Seconds)
 $arguments += $ExtraArguments
 $argumentLine = ($arguments | ForEach-Object { Quote-Argument $_ }) -join ' '
@@ -298,6 +311,12 @@ function Invoke-QueuedCheck {
     # 実行時シェーダーキャッシュ。チェック後に変わっていればキャッシュミス (再コンパイルで起動が遅い)。
     $shaderCachePath = Join-Path $RepositoryRoot 'Source\Shader\AutoGen\ShaderCompileCache.yaml'
     $shaderCacheBefore = if (Test-Path $shaderCachePath) { (Get-FileHash -Algorithm SHA256 $shaderCachePath).Hash } else { '' }
+    # Engine が imgui.ini を書き換えたら検出する (次の検証のレイアウト = View サイズが変わってしまうため)。
+    $iniPaths = @((Join-Path $RepositoryRoot 'Asset\imgui.ini'))
+    if ($Project) { $iniPaths += (Join-Path ([IO.Path]::GetFullPath($Project)) 'Asset\imgui.ini') }
+    $iniPaths = @($iniPaths | Select-Object -Unique)
+    $iniBefore = @{}
+    foreach ($ini in $iniPaths) { $iniBefore[$ini] = if (Test-Path -LiteralPath $ini) { (Get-FileHash -Algorithm SHA256 -LiteralPath $ini).Hash } else { '' } }
     # 前回の成果物が残っていると成功と誤判定するので消しておく。
     foreach ($artifact in @($Capture, $PerfReport)) { if ($artifact -and (Test-Path $artifact)) { Remove-Item -Force $artifact } }
 
@@ -320,6 +339,9 @@ function Invoke-QueuedCheck {
     $engineExitHex = '0x{0:X8}' -f [int64]$run.EngineExitCode
     $shaderCacheAfter = if (Test-Path $shaderCachePath) { (Get-FileHash -Algorithm SHA256 $shaderCachePath).Hash } else { '' }
     $shaderCacheMiss = $shaderCacheBefore -ne $shaderCacheAfter
+    $imguiIniChanged = @($iniPaths | Where-Object {
+        $after = if (Test-Path -LiteralPath $_) { (Get-FileHash -Algorithm SHA256 -LiteralPath $_).Hash } else { '' }
+        $after -ne $iniBefore[$_] })
     $logTail = @()
     $logLines = @()
     $activeModules = ''
@@ -354,7 +376,11 @@ function Invoke-QueuedCheck {
                 cpuFrameP95Ms  = $perf.cpuMs.frame.p95
                 peakVramMB     = $perf.memoryMB.peakVramLocal
             }
-            if (-not $perf.complete) { $failures.Add("perf: report incomplete ($($perf.measuredFrames)/$($perf.requestedFrames) frames)") }
+            if (-not $perf.complete) {
+                # よくある原因: --quit-after-seconds (-Seconds) が warm-up + 計測より先に切れた。
+                $reason = if ($run.RunSeconds -ge $Seconds) { "; -Seconds $Seconds elapsed first (run $($run.RunSeconds)s). Omit -Seconds: the engine quits by itself when the report is written" } else { '' }
+                $failures.Add("perf: report incomplete ($($perf.measuredFrames)/$($perf.requestedFrames) frames after $($perf.warmupFrames) warm-up)$reason")
+            }
             if ($Baseline) {
                 $comparison = & (Join-Path $scriptDirectory 'Compare-PerfReport.ps1') -Baseline $Baseline -Current $PerfReport -ThresholdPercent $RegressionThresholdPercent -PassThru
                 foreach ($regression in $comparison.regressions) { $failures.Add("perfRegression: $regression") }
@@ -404,6 +430,8 @@ function Invoke-QueuedCheck {
         runSeconds        = $run.RunSeconds
         firstWindowSeconds = $run.FirstWindowSeconds
         shaderCacheMiss   = $shaderCacheMiss
+        imguiLayout       = $(if ($ImGuiLayout -eq 'none') { 'none' } else { $layoutPath })
+        imguiIniChanged   = @($imguiIniChanged)
         cpuSeconds        = $run.CpuSeconds
         timedOut          = $run.TimedOut
         memoryLimitMB     = $MemoryLimitMB
@@ -448,6 +476,9 @@ function Invoke-QueuedCheck {
         foreach ($warning in $comparison.warnings) { Write-Host "[verify]   baseline WARNING: $warning" }
         $comparison.rows | Where-Object { $_.metric -like '*p50' -or $_.regression } |
             ForEach-Object { Write-Host ("[verify]   {0,-32} {1,10} -> {2,10} {3} {4}{5}" -f $_.metric, $_.baseline, $_.current, $_.unit, $(if ($null -ne $_.deltaPercent) { "($($_.deltaPercent)%)" } else { '' }), $(if ($_.regression) { '  REGRESSION' } else { '' })) }
+    }
+    foreach ($ini in $imguiIniChanged) {
+        Write-Host "[verify] WARNING: $ini was modified by this check. The next check's editor layout (and view sizes) would change; restore it (git checkout -- Asset/imgui.ini). An engine built before --imgui-ini support still saves it."
     }
     if ($shaderCacheMiss) {
         Write-Host "[verify] WARNING: shader cache miss: $shaderCachePath was modified by this check (runtime shader recompile; startup is slow). Do not commit it unless the shader sources changed on purpose."
