@@ -2668,6 +2668,7 @@
     <ClInclude Include="Source\GameApplication\Engine\engineContext.h" />
     <ClInclude Include="Source\GameApplication\Engine\Project\ProjectManifest.h" />
     <ClInclude Include="Source\GameApplication\Engine\Project\ProjectPaths.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Project\ProjectAssetPaths.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\EngineModule.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\ModuleRegistry.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.h" />

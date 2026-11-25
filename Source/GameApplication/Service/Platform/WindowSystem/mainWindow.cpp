@@ -61,11 +61,21 @@ bool MainWindow::Create(const HINSTANCE hInstance, const int nCmdShow, const APP
 	//描画領域が1280*720になるようにサイズを調整する
 	AdjustWindowRect(&rc, DwStyle, FALSE);
 
+	// Projectを開いている場合はタイトルにProject名を出す。
+	std::wstring windowTitle = L"Game Engine";
+	if(project::HasProject()){
+		const std::string& projectName = project::ActiveManifest().name;
+		const std::wstring name = projectName.empty()
+			? project::ProjectRoot().filename().wstring()
+			: std::filesystem::path(std::u8string(projectName.begin(), projectName.end())).wstring();
+		windowTitle = name + L" - Game Engine";
+	}
+
 	// ウィンドウの生成
 	m_HWND = CreateWindowEx(
 		0,                  // 拡張スタイル
 		CLASS_NAME,         // クラス名
-		L"Game Engine",     // ウィンドウタイトル
+		windowTitle.c_str(), // ウィンドウタイトル
 		DwStyle,			// ウィンドウスタイル
 		0, 0,				// 位置
 		rc.right - rc.left,		//ウィンドウの横幅

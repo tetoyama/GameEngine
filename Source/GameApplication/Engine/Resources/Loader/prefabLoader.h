@@ -14,7 +14,7 @@
 template<>
 inline void ResourceLoader<PrefabData>::SetupLoadFunc(void* /*contextPtr*/) {
 	SetLoadFunction([](const std::string& path, std::shared_ptr<void>) -> std::shared_ptr<PrefabData> {
-		std::ifstream fin(path);
+		std::ifstream fin(project::PathFromEngineString(path));
 		if (!fin.is_open()) return nullptr;
 
 		auto data = std::make_shared<PrefabData>();

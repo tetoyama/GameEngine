@@ -24,6 +24,7 @@
 #include "Resources/Loader/llamaModelLoader.h"
 #include "Resources/Loader/textureLoader.h"
 #include "Resources/resourceService.h"
+#include "Project/ProjectAssetPaths.h"
 
 #include "Service/LlamaService/LLAMAService.h"
 #include "Service/LlamaService/LLAMAAgent.h"
@@ -48,7 +49,7 @@ void BRAIN::Initialize(EditorService* editor){
 
 	// ロゴ
 	logoTexture = m_editor->resourceService
-		->Load<TextureData>("Asset/BRAIN/logo/Icon.png");
+		->Load<TextureData>(project::EngineAssetPath("Asset/BRAIN/logo/Icon.png"));
 
 
 	// ---------------------------------

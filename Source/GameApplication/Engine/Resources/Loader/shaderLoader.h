@@ -12,6 +12,7 @@
 #include "Backends/checkFileExtention.h"
 
 #include "ResourceLoader.h"
+#include "Project/ProjectAssetPaths.h"
 #include <d3dcompiler.h>
 
 inline std::shared_ptr<VertexShaderData> LoadVertexShaderFromFile(const std::string& path, GraphicsContext* context) {
@@ -41,7 +42,7 @@ LoadPixelShaderFromFile(const std::string& path, GraphicsContext* context){
 		Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
 
 		HRESULT hr = D3DCompileFromFile(
-			std::wstring(path.begin(), path.end()).c_str(),
+			project::PathFromEngineString(path).c_str(),
 			nullptr,
 			D3D_COMPILE_STANDARD_FILE_INCLUDE,
 			"main",
@@ -74,7 +75,7 @@ LoadPixelShaderFromFile(const std::string& path, GraphicsContext* context){
 
 	// CSO
 	if(HasExtension(path, "cso")){
-		std::ifstream file(path, std::ios::binary | std::ios::ate);
+		std::ifstream file(project::PathFromEngineString(path), std::ios::binary | std::ios::ate);
 		if(!file) return nullptr;
 
 		const size_t size = static_cast<size_t>(file.tellg());

@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #include "graphicsContext.h"
+#include "Project/ProjectAssetPaths.h"
 
 
 #include <algorithm>
@@ -823,7 +824,8 @@ bool GraphicsContext::CreateDepthStencilBufferAndView(UINT width, UINT height){
 
 bool GraphicsContext::CreateComputeSkinningShader(){
 	ID3DBlob* csBlob = nullptr;
-	HRESULT hr = D3DReadFileToBlob(L"Asset\\Shader\\SkinningCS.cso", &csBlob);
+	HRESULT hr = D3DReadFileToBlob(
+		project::ResolveAssetFsPath("Asset/Shader/SkinningCS.cso").c_str(), &csBlob);
 	if(FAILED(hr)){
 		GRAPHICS_LOG(LogLevel::Error, "SkinningCS.cso の読み込みに失敗しました");
 		OutputDebugStringA("Failed to load SkinningCS.cso\n");
@@ -903,7 +905,8 @@ bool GraphicsContext::CreateEffectSystem(){
 }
 
 bool GraphicsContext::ReadFileToBuffer(const char* fileName, std::vector<char>& buffer){
-	std::ifstream file(fileName, std::ios::binary | std::ios::ate);
+	// ShaderはEngine同梱資産。Projectに無ければEngine Rootから読む。
+	std::ifstream file(project::ResolveAssetFsPath(fileName ? fileName : ""), std::ios::binary | std::ios::ate);
 	if(!file) return false;
 	std::streamsize size = file.tellg();
 	file.seekg(0, std::ios::beg);

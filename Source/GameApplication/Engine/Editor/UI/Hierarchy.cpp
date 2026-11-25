@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #include "Hierarchy.h"
+#include "Project/ProjectAssetPaths.h"
 
 #include <ImGui/imgui_internal.h>
 
@@ -309,9 +310,11 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 				if(ImGui::BeginMenu("Template")){
 					ConfigService* config =
 						m_editor->sceneManager->GetContext()->config;
-					const std::string& templateDirectory = config
-						? config->appConfig.templateDir
-						: APPCONFIG{}.templateDir;
+					// Template PrefabはEngine同梱。Project側に同名Directoryがあればそれを優先する。
+					const std::filesystem::path templateDirectory =
+						project::ResolveAssetFsPath(config
+							? config->appConfig.templateDir
+							: APPCONFIG{}.templateDir);
 					std::error_code error;
 					if(std::filesystem::exists(templateDirectory, error) &&
 					   !error){

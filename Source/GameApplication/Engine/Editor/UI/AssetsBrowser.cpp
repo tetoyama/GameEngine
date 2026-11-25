@@ -5,6 +5,7 @@
 // =======================================================================
 #include "AssetsBrowser.h"
 #include "buildSetting.h"
+#include "Project/ProjectAssetPaths.h"
 #include <filesystem>
 #include <algorithm>
 #include <windows.h>
@@ -33,14 +34,14 @@ void AssetsBrowser::Initialize(EditorService* editor){
 	m_selectedPath = std::filesystem::path(ASSET_PATH).string();
 	InvalidateFileSystemCache();
 
-	fileIcon[FileIconType::FILE_UNDEFINED] = resourceService->Load<TextureData>("Asset\\Texture\\UI\\FileIcon\\file_undefied.png");
+	fileIcon[FileIconType::FILE_UNDEFINED] = resourceService->Load<TextureData>(project::EngineAssetPath("Asset\\Texture\\UI\\FileIcon\\file_undefied.png"));
 	// Folder tiles use the shared monochrome vector glyph. Keep bitmap icons
 	// only for file formats whose thumbnails communicate actual file type.
-	fileIcon[FileIconType::FILE_TEXT] = resourceService->Load<TextureData>("Asset\\Texture\\UI\\FileIcon\\file_txt.png");
-	fileIcon[FileIconType::FILE_YAML] = resourceService->Load<TextureData>("Asset\\Texture\\UI\\FileIcon\\file_yaml.png");
-	fileIcon[FileIconType::FILE_FBX] = resourceService->Load<TextureData>("Asset\\Texture\\UI\\FileIcon\\file_fbx.png");
-	fileIcon[FileIconType::FILE_OBJ] = resourceService->Load<TextureData>("Asset\\Texture\\UI\\FileIcon\\file_obj.png");
-	fileIcon[FileIconType::FILE_TTF] = resourceService->Load<TextureData>("Asset\\Texture\\UI\\FileIcon\\file_ttf.png");
+	fileIcon[FileIconType::FILE_TEXT] = resourceService->Load<TextureData>(project::EngineAssetPath("Asset\\Texture\\UI\\FileIcon\\file_txt.png"));
+	fileIcon[FileIconType::FILE_YAML] = resourceService->Load<TextureData>(project::EngineAssetPath("Asset\\Texture\\UI\\FileIcon\\file_yaml.png"));
+	fileIcon[FileIconType::FILE_FBX] = resourceService->Load<TextureData>(project::EngineAssetPath("Asset\\Texture\\UI\\FileIcon\\file_fbx.png"));
+	fileIcon[FileIconType::FILE_OBJ] = resourceService->Load<TextureData>(project::EngineAssetPath("Asset\\Texture\\UI\\FileIcon\\file_obj.png"));
+	fileIcon[FileIconType::FILE_TTF] = resourceService->Load<TextureData>(project::EngineAssetPath("Asset\\Texture\\UI\\FileIcon\\file_ttf.png"));
 }
 
 void AssetsBrowser::Finalize(){
