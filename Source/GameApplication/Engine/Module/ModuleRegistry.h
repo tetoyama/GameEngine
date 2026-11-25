@@ -69,7 +69,10 @@ public:
 	std::optional<std::string> FindCycle() const;
 
 	// `hasProject == false` は従来互換モード (enabledByDefault の Module 全部)。
-	ModuleResolution Resolve(const project::ProjectManifest& manifest, bool hasProject) const;
+	// `launchDisabled` は起動オプション `--disable-module` の id 群。manifestより優先して無効化し、
+	// 必須Moduleが含まれていればエラー (起動中止)、未登録idは警告。
+	ModuleResolution Resolve(const project::ProjectManifest& manifest, bool hasProject,
+		const std::vector<std::string>& launchDisabled = {}) const;
 
 	// resolution.order の順に IEngineModule::RegisterServices を呼ぶ。
 	bool RegisterServices(EngineContext& context, const ModuleResolution& resolution, std::string* error = nullptr) const;
