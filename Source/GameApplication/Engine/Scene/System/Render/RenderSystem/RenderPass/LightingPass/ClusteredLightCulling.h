@@ -48,6 +48,10 @@ public:
 	};
 
 	bool Initialize(SceneManagerContext* context);
+
+	// True after any view failed to create its culling resources (missing .cso,
+	// device error). Light packing then stays on the legacy CbPerFrame path.
+	static bool IsUnavailable() noexcept;
 	void Finalize();
 
 	// Uploads the lights, builds the grid for this view, and binds b4 / t20-t22

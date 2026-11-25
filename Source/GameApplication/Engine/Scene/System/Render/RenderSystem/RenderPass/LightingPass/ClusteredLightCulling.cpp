@@ -8,6 +8,7 @@
 #include <d3dcompiler.h>
 
 #include <algorithm>
+#include <atomic>
 #include <cstdio>
 #include <cstring>
 
@@ -51,17 +52,29 @@ bool CreateStagingCopy(
 	desc.Usage = D3D11_USAGE_STAGING;
 	desc.BindFlags = 0;
 	desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+	// Raw views need SRV/UAV binding; a staging copy only needs the same size.
+	desc.MiscFlags &= ~static_cast<UINT>(D3D11_RESOURCE_MISC_BUFFER_ALLOW_RAW_VIEWS);
 	return SUCCEEDED(device->CreateBuffer(&desc, nullptr, staging.ReleaseAndGetAddressOf()));
 }
 
+std::atomic<bool> g_clusteredLightingUnavailable{false};
+
 } // namespace
+
+bool ClusteredLightCulling::IsUnavailable() noexcept {
+	return g_clusteredLightingUnavailable.load(std::memory_order_relaxed);
+}
 
 bool ClusteredLightCulling::Initialize(SceneManagerContext* context){
 	m_context = context;
 	m_device = context && context->graphics ? context->graphics->GetDevice() : nullptr;
 	m_resourcesReady = m_device && CreateResources(m_device);
 	if(!m_resourcesReady){
+		// ShadowMapPass then keeps every light in CbPerFrame (legacy path).
+		g_clusteredLightingUnavailable.store(true, std::memory_order_relaxed);
 		OutputDebugStringA("[ClusteredLighting] resource creation failed; falling back to Off.\n");
+		std::fprintf(stderr, "[ClusteredLighting] resource creation failed; falling back to Off.\n");
+		std::fflush(stderr);
 	}
 	return m_resourcesReady;
 }
@@ -270,6 +283,15 @@ void ClusteredLightCulling::Build(
 	std::uint32_t mode = settings.mode;
 	if(!params.perspective && mode != CLUSTER_MODE_BRUTE_FORCE){
 		mode = CLUSTER_MODE_BRUTE_FORCE;
+	}
+	// Few lights: skip the grid. Validation still runs the GPU path so it can compare.
+	if(!settings.validate && mode != CLUSTER_MODE_BRUTE_FORCE &&
+		lightCount <= CLUSTER_BRUTE_FORCE_MAX_LIGHTS){
+		mode = CLUSTER_MODE_BRUTE_FORCE;
+	}
+	if(lightCount == 0){
+		// Nothing was moved out of CbPerFrame, so the legacy loop is exact.
+		mode = CLUSTER_MODE_OFF;
 	}
 	params.constants.ClusterMode = mode;
 	m_constants = params.constants;

@@ -32,12 +32,12 @@
 #define CLUSTER_MAX_LIGHTS_PER_CLUSTER  (128)
 #define CLUSTER_INDEX_CAPACITY          (CLUSTER_COUNT * 32)
 
-// Shader resource slots. They sit above every material / GBuffer / post-effect slot
-// (t0..t14) so deferred, forward and compute paths can share them.
-#define ClusterSlot_Lights              (20)
-#define ClusterSlot_Grid                (21)
-#define ClusterSlot_Indices             (22)
-#define ClusterSlot_ConstantBuffer      (4)
+// Shader resource slots (reserved in commonDefine.h). They sit above every
+// material / GBuffer / post-effect slot (t0..t14) so deferred and forward share them.
+#define ClusterSlot_Lights              (LightingInputSlot_ClusterLights)
+#define ClusterSlot_Grid                (LightingInputSlot_ClusterGrid)
+#define ClusterSlot_Indices             (LightingInputSlot_ClusterIndices)
+#define ClusterSlot_ConstantBuffer      (LightingInputCBSlot_Cluster)
 
 // Modes.
 //   OFF         : legacy path. Every light is packed into CbPerFrame (LIGHT_MAX_COUNT entries).
@@ -48,6 +48,11 @@
 #define CLUSTER_MODE_GPU                (1)
 #define CLUSTER_MODE_CPU                (2)
 #define CLUSTER_MODE_BRUTE_FORCE        (3)
+
+// GPU / CPU mode with this many clustered lights or fewer runs as BRUTE_FORCE
+// (the grid lookup and dispatch cost more than they save), and with zero lights
+// as OFF. Measured in Debug: 1 light, GPU 0.78 ms vs brute force 0.67 ms.
+#define CLUSTER_BRUTE_FORCE_MAX_LIGHTS  (8)
 
 // Stats buffer layout (uint offsets).
 #define CLUSTER_STAT_MAX_LIGHTS         (0)

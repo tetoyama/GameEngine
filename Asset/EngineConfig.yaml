@@ -13,6 +13,12 @@ Systems:
       PBRToonShader.hlsli: ShadeMaterial_PBRToon
       ToonShader.hlsli: ShadeMaterial_Toon
       RimToonShader.hlsli: ShadeMaterial_RimToon
+    ClusteredLighting:
+      Mode: GPU
+      ShowHeatmap: false
+      HeatmapMaxLights: 32
+      Validate: false
+      LogStats: false
   AudioSystem: ~
   ParticleSystem: ~
   EffectSystem: ~

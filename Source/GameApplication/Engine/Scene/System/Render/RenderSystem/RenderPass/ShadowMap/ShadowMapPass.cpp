@@ -23,6 +23,7 @@
 #include "Registry/systemRegistry.h"
 #include "System/Render/Culling/ShadowRenderPacketCullingView.h"
 #include "System/Render/Lighting/ClusteredLightGrid.h"
+#include "System/Render/RenderSystem/RenderPass/LightingPass/ClusteredLightCulling.h"
 #include "System/Render/Lighting/LightGpuSubmissionPolicy.h"
 #include "System/Render/Lighting/LocalLightShadowProjection.h"
 #include "System/Render/Lighting/PointShadowFaceLayout.h"
@@ -167,6 +168,7 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 	// Clustered Light Buffer(CLUSTER_LIGHT_MAX_COUNT)へ送る。影付きはShadow EntryをCbPerFrameに残し、
 	// 照明計算だけClusterで行う(ShadowEntryで参照)。Off時は従来と同じPackingになる。
 	const bool clusteredLighting = m_renderSystem &&
+		!ClusteredLightCulling::IsUnavailable() &&
 		ClusteredLightGrid::IsClusteringMode(
 			m_renderSystem->GetClusteredLightingSettings().mode
 		);

@@ -54,3 +54,33 @@ inline std::uint32_t Parse(std::string_view name) noexcept {
 }
 
 } // namespace ClusteredLightingModeName
+
+// Launch overrides for verification runs (not written back to EngineConfig.yaml):
+//   --clustered-lighting <Off|GPU|CPU|BruteForce>
+//   --clustered-heatmap  --clustered-validate  --clustered-log-stats
+// Returns true when any override was applied. args are UTF-8 / ASCII argv entries.
+template <typename StringList>
+inline bool ApplyClusteredLightingLaunchOverrides(
+	ClusteredLightingSettings& settings,
+	const StringList& args
+){
+	bool applied = false;
+	for(std::size_t i = 0; i < args.size(); ++i){
+		const std::string_view arg(args[i]);
+		if(arg == "--clustered-lighting" && i + 1 < args.size()){
+			settings.mode = ClusteredLightingModeName::Parse(std::string_view(args[++i]));
+			applied = true;
+		}else if(arg == "--clustered-heatmap"){
+			settings.showHeatmap = true;
+			applied = true;
+		}else if(arg == "--clustered-validate"){
+			settings.validate = true;
+			applied = true;
+		}else if(arg == "--clustered-log-stats"){
+			settings.logStats = true;
+			applied = true;
+		}
+	}
+	settings.Normalize();
+	return applied;
+}

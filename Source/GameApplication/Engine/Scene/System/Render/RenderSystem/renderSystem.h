@@ -340,6 +340,9 @@ private:
 	std::shared_ptr<PixelShaderData> ForwardPSDebug;
 	CbLightingDebug m_lightingDebugSettings{};
 	ClusteredLightingSettings m_clusteredLightingSettings{};
+	// EngineConfigから読んだ値。起動引数で上書きした実行ではこちらを保存する。
+	ClusteredLightingSettings m_clusteredLightingPersisted{};
+	bool m_clusteredLightingOverridden = false;
 
 	// Step 18-A: Frame-local描画データの所有権をRenderWorldへ集約する。
 	RenderWorld m_renderWorld;
