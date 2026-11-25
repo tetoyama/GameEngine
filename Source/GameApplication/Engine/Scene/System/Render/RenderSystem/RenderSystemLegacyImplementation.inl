@@ -1002,21 +1002,39 @@ void RenderSystem::ReCompilePixelShaders(){
 	DeferredPSList.resize(ShaderMaterials.size());
 	ForwardPSList.resize(ShaderMaterials.size());
 
-	auto toStamp = [](const fs::file_time_type& t) -> long long{
-		return static_cast<long long>(
-			std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count());
+	// 依存ファイルの stamp はファイル内容のハッシュ (FNV-1a 64bit) とする。
+	// 更新時刻はgit checkout / worktree作成で変わるため、時刻を使うと
+	// コミット済みキャッシュが常に外れて起動のたびに全Shaderを再コンパイルしていた。
+	auto getStamp = [&](const fs::path& p) -> long long{
+		std::ifstream file(p, std::ios::binary);
+		if(!file){
+			return -1;
+		}
+		unsigned long long hash = 1469598103934665603ull;
+		char buffer[64 * 1024];
+		while(file.read(buffer, sizeof(buffer)) || file.gcount() > 0){
+			const std::streamsize count = file.gcount();
+			for(std::streamsize i = 0; i < count; ++i){
+				hash ^= static_cast<unsigned char>(buffer[i]);
+				hash *= 1099511628211ull;
+			}
+		}
+		return static_cast<long long>(hash);
 		};
 
-	auto getStamp = [&](const fs::path& p) -> long long{
-		std::error_code ec;
-		if(!fs::exists(p, ec)){
-			return -1;
+	// キャッシュに記録するパスは Engine Root からの相対パスにする。
+	// 絶対パスだとworktree / インストール先ごとにキャッシュが一致しなくなる。
+	const fs::path engineRoot =
+		project::PathFromEngineString(project::EngineAssetPath(".")).lexically_normal();
+	auto cacheKey = [engineRoot](const fs::path& p) -> std::string{
+		const fs::path& root = engineRoot;
+		if(!root.empty() && p.is_absolute()){
+			const fs::path relative = p.lexically_relative(root);
+			if(!relative.empty() && relative.native().rfind(L"..", 0) != 0){
+				return relative.generic_string();
+			}
 		}
-		auto ft = fs::last_write_time(p, ec);
-		if(ec){
-			return -1;
-		}
-		return toStamp(ft);
+		return p.generic_string();
 		};
 
 	auto readCache = [&]() -> YAML::Node{
@@ -1042,7 +1060,7 @@ void RenderSystem::ReCompilePixelShaders(){
 		std::vector<std::pair<std::string, long long>> deps;
 
 		auto addFile = [&](const fs::path& p){
-			deps.emplace_back(p.generic_string(), getStamp(p));
+			deps.emplace_back(cacheKey(p), getStamp(p));
 			};
 
 		addFile(shaderRoot / "commonDefine.h");
@@ -1098,10 +1116,10 @@ void RenderSystem::ReCompilePixelShaders(){
 								if(!fs::exists(csoPath)){
 									return false;
 								}
-								if(!entry["hlsl"] || entry["hlsl"].as<std::string>() != hlslPath.generic_string()){
+								if(!entry["hlsl"] || entry["hlsl"].as<std::string>() != cacheKey(hlslPath)){
 									return false;
 								}
-								if(!entry["cso"] || entry["cso"].as<std::string>() != csoPath.generic_string()){
+								if(!entry["cso"] || entry["cso"].as<std::string>() != cacheKey(csoPath)){
 									return false;
 								}
 								if(!entry["entryPoint"] || entry["entryPoint"].as<std::string>() != entryPoint){
@@ -1126,8 +1144,8 @@ void RenderSystem::ReCompilePixelShaders(){
 						 const std::string& shaderModel,
 						 const std::vector<std::pair<std::string, long long>>& deps) -> YAML::Node{
 							 YAML::Node entry;
-							 entry["hlsl"] = hlslPath.generic_string();
-							 entry["cso"] = csoPath.generic_string();
+							 entry["hlsl"] = cacheKey(hlslPath);
+							 entry["cso"] = cacheKey(csoPath);
 							 entry["entryPoint"] = entryPoint;
 							 entry["material"] = materialPath;
 							 entry["shaderModel"] = shaderModel;
