@@ -590,6 +590,27 @@ bool RenderSystem::decode(const YAML::Node& node){
 		}
 	}
 
+	if(const YAML::Node clustered = node["ClusteredLighting"]; clustered && clustered.IsMap()){
+		ClusteredLightingSettings settings{};
+		try{
+			if(clustered["Mode"]){
+				settings.mode = ClusteredLightingModeName::Parse(
+					clustered["Mode"].as<std::string>()
+				);
+			}
+			if(clustered["ShowHeatmap"]) settings.showHeatmap = clustered["ShowHeatmap"].as<bool>();
+			if(clustered["HeatmapMaxLights"]){
+				settings.heatmapMaxLights = clustered["HeatmapMaxLights"].as<std::uint32_t>();
+			}
+			if(clustered["Validate"]) settings.validate = clustered["Validate"].as<bool>();
+			if(clustered["LogStats"]) settings.logStats = clustered["LogStats"].as<bool>();
+		} catch(const YAML::Exception&){
+			settings = ClusteredLightingSettings{};
+		}
+		settings.Normalize();
+		m_clusteredLightingSettings = settings;
+	}
+
 	// 登録済みマテリアルごとに専用PSを生成・ロードする
 	// (DeferredPSList / ForwardPSList / ForwardPSDebug を構築)
 	ReCompilePixelShaders();
@@ -608,6 +629,16 @@ YAML::Node RenderSystem::encode(){
 	}
 
 	node["ShaderMaterial"] = materialsNode;
+
+	YAML::Node clustered;
+	clustered["Mode"] = std::string(
+		ClusteredLightingModeName::ToString(m_clusteredLightingSettings.mode)
+	);
+	clustered["ShowHeatmap"] = m_clusteredLightingSettings.showHeatmap;
+	clustered["HeatmapMaxLights"] = m_clusteredLightingSettings.heatmapMaxLights;
+	clustered["Validate"] = m_clusteredLightingSettings.validate;
+	clustered["LogStats"] = m_clusteredLightingSettings.logStats;
+	node["ClusteredLighting"] = clustered;
 
 	return node;
 }
@@ -1065,6 +1096,7 @@ void RenderSystem::ReCompilePixelShaders(){
 
 		addFile(shaderRoot / "commonDefine.h");
 		addFile(shaderRoot / "common.hlsl");
+		addFile(shaderRoot / "clusteredLightingDefine.h");
 		addFile(shaderRoot / "Material/MaterialDefine.hlsli");
 		addFile(shaderRoot / "Material/MaterialFunc.hlsli");
 		addFile(shaderRoot / "Material" / (forward ? "FowardFunc.hlsli" : "DeferredFunc.hlsli"));

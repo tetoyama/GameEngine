@@ -21,6 +21,7 @@
 #include "Backends/myVector3.h"
 #include "Scene/Entity/Entity.h"
 #include "Shader/common.hlsl"
+#include "System/Render/Lighting/ClusteredLightingSettings.h"
 #include "System/Render/RenderSystem/renderLayer.h"
 #include "System/Render/RenderSystem/ShaderMaterialProvider.h"
 #include "System/Render/RenderSystem/RenderWorld/RenderWorld.h"
@@ -219,6 +220,14 @@ public:
 		return m_lightingDebugSettings;
 	}
 
+	const ClusteredLightingSettings& GetClusteredLightingSettings() const noexcept {
+		return m_clusteredLightingSettings;
+	}
+
+	ClusteredLightingSettings& GetClusteredLightingSettings() noexcept {
+		return m_clusteredLightingSettings;
+	}
+
 	std::shared_ptr<TextureData> GetEnvironmentMap() const;
 	ID3D11SamplerState* GetEnvMapSampler() const;
 	IRenderable* GetRenderableForPacketKind(RenderPacketKind kind);
@@ -330,6 +339,7 @@ private:
 	std::vector<std::shared_ptr<PixelShaderData>> ForwardPSList;
 	std::shared_ptr<PixelShaderData> ForwardPSDebug;
 	CbLightingDebug m_lightingDebugSettings{};
+	ClusteredLightingSettings m_clusteredLightingSettings{};
 
 	// Step 18-A: Frame-local描画データの所有権をRenderWorldへ集約する。
 	RenderWorld m_renderWorld;

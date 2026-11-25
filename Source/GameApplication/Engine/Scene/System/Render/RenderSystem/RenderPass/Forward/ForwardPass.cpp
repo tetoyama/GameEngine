@@ -86,6 +86,8 @@ void ForwardPass::Execute(const RenderPassContext& ctx){
 	);
 
 	deviceContext->PSSetShaderResources(TextureSlot_ShadowMap, 1, m_shadowMapPass->shadowRenderTarget->srv.GetAddressOf());
+	// [ClusteredLighting] LightingPassがこのViewで構築したCluster(b4 / t20-t22)をForward Materialでも使う。
+	m_lightingPass->GetClusteredLightCulling().BindForPixelShader(deviceContext);
 	deviceContext->PSSetSamplers(1, 1, &m_shadowMapPass->shadowSampler);
 
 	// Forward描画でもMaterial texture用のs0を毎回Wrapへ戻す。
@@ -207,6 +209,7 @@ void ForwardPass::Execute(const RenderPassContext& ctx){
 	}
 
 	graphics->SetDepthMode(DepthMode::Write);
+	ClusteredLightCulling::UnbindPixelShader(deviceContext);
 	ID3D11RenderTargetView* nullRTV[1] = {nullptr};
 	deviceContext->OMSetRenderTargets(1, nullRTV, nullptr);
 }

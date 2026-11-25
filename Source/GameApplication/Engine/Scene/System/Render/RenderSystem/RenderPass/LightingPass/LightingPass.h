@@ -11,6 +11,8 @@
 #include <vector>
 #include <memory>
 
+#include "ClusteredLightCulling.h"
+
 class IRenderable;
 struct RenderTarget;
 struct TextureData;
@@ -41,8 +43,14 @@ public:
 
 	RenderTarget* pRenderTarget = nullptr;
 
+	// Froxel light lists for this view. Built in Execute(), also bound by ForwardPass.
+	ClusteredLightCulling& GetClusteredLightCulling() noexcept { return m_clusteredLightCulling; }
+	const ClusteredLightCulling& GetClusteredLightCulling() const noexcept { return m_clusteredLightCulling; }
+
 private:
 	GBufferPass* m_activeGBufferPass = nullptr;
+	ShadowMapPass* m_activeShadowMapPass = nullptr;
+	ClusteredLightCulling m_clusteredLightCulling;
 	Microsoft::WRL::ComPtr<ID3D11Buffer> m_lightingDebugBuffer;
 	Microsoft::WRL::ComPtr<ID3D11DepthStencilState> m_materialStencilTestState;
 };

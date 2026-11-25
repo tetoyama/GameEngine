@@ -22,6 +22,7 @@
 #include "Graphics/RHI/RHIService.h"
 #include "Registry/systemRegistry.h"
 #include "System/Render/Culling/ShadowRenderPacketCullingView.h"
+#include "System/Render/Lighting/ClusteredLightGrid.h"
 #include "System/Render/Lighting/LightGpuSubmissionPolicy.h"
 #include "System/Render/Lighting/LocalLightShadowProjection.h"
 #include "System/Render/Lighting/PointShadowFaceLayout.h"
@@ -162,11 +163,30 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 	bool hasCsmLight = false;
 	bool foundLight = false;
 
+	// [ClusteredLighting] 影なし・Ambient 0のPoint / Spotは CbPerFrame(LIGHT_MAX_COUNT)へ入れず、
+	// Clustered Light Buffer(CLUSTER_LIGHT_MAX_COUNT)へ送る。影付きはShadow EntryをCbPerFrameに残し、
+	// 照明計算だけClusterで行う(ShadowEntryで参照)。Off時は従来と同じPackingになる。
+	const bool clusteredLighting = m_renderSystem &&
+		ClusteredLightGrid::IsClusteringMode(
+			m_renderSystem->GetClusteredLightingSettings().mode
+		);
+	m_clusterLights.clear();
+	m_droppedClusterLights = 0;
+	auto pushClusterLight = [&](const LIGHT& source, int shadowEntry, int shadowSpan){
+		if(m_clusterLights.size() >= static_cast<std::size_t>(CLUSTER_LIGHT_MAX_COUNT)){
+			++m_droppedClusterLights;
+			return;
+		}
+		m_clusterLights.push_back(
+			ClusteredLightGrid::MakeClusterLight(source, shadowEntry, shadowSpan)
+		);
+	};
+
 	const auto& activeScenes = m_context->sceneManager->GetActiveScenes();
 	const int maxLayer = (int)RenderLayer::MaxRenderLayer;
 
 	for(const auto& [name, scene] : activeScenes){
-		if(lightCount >= LIGHT_MAX_COUNT){
+		if(!clusteredLighting && lightCount >= LIGHT_MAX_COUNT){
 			break;
 		}
 
@@ -178,7 +198,7 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 		}
 
 		for(Entity ent : lightEntities){
-			if(lightCount >= LIGHT_MAX_COUNT){
+			if(!clusteredLighting && lightCount >= LIGHT_MAX_COUNT){
 				break;
 			}
 
@@ -216,13 +236,41 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 					LocalLightShadowProjection::ResolveFarPlane(lightData.Param.x);
 			}
 
+			const bool clusterLight = clusteredLighting &&
+				ClusteredLightGrid::IsClusterEligible(lightData);
+
 			// Lightの照明参加とShadow生成を分離する。
 			// CastShadowがOFFでも、単一Logical LightとしてLightingへ送る。
 			if(!LightGpuSubmissionPolicy::ShouldExpandShadowEntries(lightData)){
+				if(clusterLight){
+					pushClusterLight(
+						LightGpuSubmissionPolicy::MakeUnshadowedLogicalEntry(lightData),
+						-1,
+						0
+					);
+					foundLight = true;
+					continue;
+				}
+				if(lightCount >= LIGHT_MAX_COUNT){
+					continue;
+				}
 				light.Lights[lightCount] =
 					LightGpuSubmissionPolicy::MakeUnshadowedLogicalEntry(lightData);
 				lightCount++;
 				foundLight = true;
+				continue;
+			}
+
+			// CbPerFrameが満杯ならShadowは生成できない。Cluster対象なら影なしで照明だけ残す。
+			if(lightCount >= LIGHT_MAX_COUNT){
+				if(clusterLight){
+					pushClusterLight(
+						LightGpuSubmissionPolicy::MakeUnshadowedLogicalEntry(lightData),
+						-1,
+						0
+					);
+					foundLight = true;
+				}
 				continue;
 			}
 
@@ -497,6 +545,9 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 					XMMatrixTranspose(lightProj)
 				);
 
+				if(clusterLight){
+					pushClusterLight(lightData, lightCount, 1);
+				}
 				light.Lights[lightCount] = lightData;
 				lightCount++;
 				shadowCount++;
@@ -575,12 +626,23 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 					light.Lights[firstPointFaceSlot].Position.w =
 						(float)addedPointFaces;
 				}
+				if(clusterLight){
+					pushClusterLight(
+						lightData,
+						addedPointFaces > 0 ? firstPointFaceSlot : -1,
+						addedPointFaces
+					);
+				}
 
 				foundLight = true;
 				continue;
 			}
 
 			// Shadow対象外の通常Lightも単一Entryとして保持する。
+			if(clusterLight){
+				// CbPerFrame側のEntryはShaderがCluster対象として読み飛ばす。
+				pushClusterLight(lightData, -1, 0);
+			}
 			light.Lights[lightCount] = lightData;
 			lightCount++;
 			if(lightData.CastShadow){

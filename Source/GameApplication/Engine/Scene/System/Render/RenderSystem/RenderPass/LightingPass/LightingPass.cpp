@@ -98,6 +98,7 @@ void LightingPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* c
 	Vector2 size = Vector2((float)context->graphics->m_width, (float)context->graphics->m_height);
 	pRenderTarget = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_COLOR);
 	m_LightingVertexShader = m_context->resource->Load<VertexShaderData>("Asset\\Shader\\LightingVS.cso");
+	m_clusteredLightCulling.Initialize(context);
 }
 
 void LightingPass::Finalize() {
@@ -105,6 +106,8 @@ void LightingPass::Finalize() {
 	m_lightingDebugBuffer.Reset();
 	m_materialStencilTestState.Reset();
 	m_activeGBufferPass = nullptr;
+	m_activeShadowMapPass = nullptr;
+	m_clusteredLightCulling.Finalize();
 
 	delete pRenderTarget;
 	pRenderTarget = nullptr;
@@ -122,6 +125,7 @@ void LightingPass::Finalize() {
 
 void LightingPass::SetTextureSlot(GBufferPass* gBufferPass, ShadowMapPass* shadowMapPass, GraphicsContext* gc) {
 	m_activeGBufferPass = gBufferPass;
+	m_activeShadowMapPass = shadowMapPass;
 	ID3D11DeviceContext* dc = gc->GetDeviceContext();
 
 	ID3D11ShaderResourceView* nullSRV[LightingSlot_Max] = {};
@@ -223,6 +227,30 @@ void LightingPass::Execute(const RenderPassContext& ctx){
 		}
 	}
 
+	// ================================================================
+	// [ClusteredLighting] Light culling pass insertion point.
+	// Builds this view's froxel light lists (compute shader, or CPU in debug
+	// mode) and binds b4 / t20-t22 for the deferred and forward material shaders.
+	// Kept here, at one call site, until the render-graph pass registration
+	// contract lands; then it moves to a registered compute pass before Lighting.
+	// ================================================================
+	{
+		static const std::vector<CLUSTER_LIGHT> kNoClusterLights;
+		const ClusteredLightingSettings clusterSettings = m_renderSystem
+			? m_renderSystem->GetClusteredLightingSettings()
+			: ClusteredLightingSettings{};
+		m_clusteredLightCulling.Build(
+			dc,
+			clusterSettings,
+			m_activeShadowMapPass ? m_activeShadowMapPass->GetClusterLights() : kNoClusterLights,
+			m_activeShadowMapPass ? m_activeShadowMapPass->GetDroppedClusterLights() : 0u,
+			ctx.viewMatrix,
+			ctx.projectionMatrix,
+			ctx.cullingViewKind == CullingViewKind::Player ? "Player"
+				: ctx.cullingViewKind == CullingViewKind::Editor ? "Editor" : "View"
+		);
+	}
+
 	const auto& deferredPixelShaders = m_renderSystem->GetDeferredPSList();
 	for(std::size_t materialIndex = 0;
 		materialIndex < deferredPixelShaders.size();
@@ -235,6 +263,10 @@ void LightingPass::Execute(const RenderPassContext& ctx){
 		);
 		dc->PSSetShader(ps->m_PixelShader.Get(), nullptr, 0);
 		gc->DrawQuad();
+	}
+
+	if(m_renderSystem && m_renderSystem->GetClusteredLightingSettings().showHeatmap){
+		m_clusteredLightCulling.DrawHeatmap(dc, gc, pRenderTarget->rtv.Get());
 	}
 
 	if(lightBufferOverridden){
