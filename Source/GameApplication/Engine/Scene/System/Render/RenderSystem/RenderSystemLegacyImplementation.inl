@@ -5,6 +5,7 @@
 // =======================================================================
 #include "renderSystem.h"
 #include "buildSetting.h"
+#include "Project/ProjectAssetPaths.h"
 
 #include <algorithm>
 #include <array>
@@ -981,7 +982,9 @@ void RenderSystem::ReCompilePixelShaders(){
 	namespace fs = std::filesystem;
 	using ShaderPtr = decltype(DeferredPSList)::value_type;
 
-	const fs::path shaderDir = ShaderPath;
+	// Material Shaderの生成元 (Source/Shader) と生成先 (AutoGen) はEngine同梱。
+	const fs::path shaderDir =
+		project::PathFromEngineString(project::EngineAssetPath(ShaderPath));
 	fs::create_directories(shaderDir);
 
 	const fs::path shaderRoot = shaderDir.parent_path().empty() ? shaderDir : shaderDir.parent_path();

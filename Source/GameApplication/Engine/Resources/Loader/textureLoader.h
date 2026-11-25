@@ -23,10 +23,8 @@ inline std::shared_ptr<TextureData> LoadTextureFromFile(const std::string& fileP
 	bool isTgaFile = HasExtension(filePath, "tga");
 	bool isDdsFile = HasExtension(filePath, "dds");
 
-	// UTF-8 → UTF-16 変換
-	int size_needed = MultiByteToWideChar(CP_UTF8, 0, filePath.c_str(), -1, NULL, 0);
-	std::wstring w_FilePath(size_needed - 1, 0);
-	MultiByteToWideChar(CP_UTF8, 0, filePath.c_str(), -1, &w_FilePath[0], size_needed);
+	// UTF-8 / ANSI → UTF-16 変換
+	const std::wstring w_FilePath = project::PathFromEngineString(filePath).wstring();
 
 	DirectX::TexMetadata metadata;
 	DirectX::ScratchImage image;

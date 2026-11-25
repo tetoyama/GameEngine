@@ -4,6 +4,7 @@
 //
 // =======================================================================
 #include "ProjectPaths.h"
+#include "ProjectAssetPaths.h"
 
 #include <cwchar>
 #include <system_error>
@@ -49,6 +50,80 @@ std::filesystem::path Resolve(const std::filesystem::path& root, std::string_vie
 	return (root / relative).lexically_normal();
 }
 
+// Engine Rootの目印。Engine同梱Shaderがあるディレクトリを Engine Root とみなす。
+bool LooksLikeEngineRoot(const std::filesystem::path& directory) {
+	std::error_code ec;
+	return !directory.empty() &&
+		std::filesystem::is_directory(directory / "Asset" / "Shader", ec);
+}
+
+std::filesystem::path ExecutableDirectory() {
+#ifdef _WIN32
+	std::wstring buffer(MAX_PATH, L'\0');
+	for(;;){
+		const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
+		if(length == 0) return {};
+		if(length < buffer.size()){
+			buffer.resize(length);
+			break;
+		}
+		buffer.resize(buffer.size() * 2);
+	}
+	return std::filesystem::path(buffer).parent_path();
+#else
+	return {};
+#endif
+}
+
+// `--engine-root` 未指定のProject modeで Engine Root を推定する。
+// 1. カレントディレクトリ (VSデバッガ / Hubは通常Engine Rootで起動する)
+// 2. 実行ファイルのディレクトリとその親 (<Engine>/GameEngine/x64/Debug/GameEngine.exe)
+std::filesystem::path DetectEngineRoot() {
+	const auto current = CurrentDirectory();
+	if(LooksLikeEngineRoot(current)) return current;
+	auto directory = ExecutableDirectory();
+	for(int depth = 0; depth < 5 && !directory.empty(); ++depth){
+		if(LooksLikeEngineRoot(directory)) return directory;
+		const auto parent = directory.parent_path();
+		if(parent == directory) break;
+		directory = parent;
+	}
+	return current;
+}
+
+bool IsValidUtf8(std::string_view text) {
+	size_t i = 0;
+	while(i < text.size()){
+		const unsigned char c = static_cast<unsigned char>(text[i]);
+		size_t extra = 0;
+		if(c < 0x80) extra = 0;
+		else if((c & 0xE0) == 0xC0 && c >= 0xC2) extra = 1;
+		else if((c & 0xF0) == 0xE0) extra = 2;
+		else if((c & 0xF8) == 0xF0 && c <= 0xF4) extra = 3;
+		else return false;
+		if(extra > text.size() - i - 1) return false;
+		for(size_t k = 1; k <= extra; ++k){
+			if((static_cast<unsigned char>(text[i + k]) & 0xC0) != 0x80) return false;
+		}
+		i += extra + 1;
+	}
+	return true;
+}
+
+bool IsAscii(std::string_view text) {
+	for(char c : text){
+		if(static_cast<unsigned char>(c) >= 0x80) return false;
+	}
+	return true;
+}
+
+// Engine RootとProject Rootが別の場所を指している時だけフォールバックが要る。
+bool RootsDiffer() {
+	const State& state = GetState();
+	return state.hasProject && state.engineRoot != state.projectRoot;
+}
+
+
 } // namespace
 
 ProjectLaunchOptions ParseLaunchOptions(std::wstring_view commandLine) {
@@ -91,15 +166,15 @@ bool Initialize(const ProjectLaunchOptions& options, std::string* error) {
 	State& state = GetState();
 	state = State{};
 
-	// 従来はカレントディレクトリ(リポジトリ直下)を両Rootとして扱っていた。
-	state.engineRoot = Normalize(options.engineRoot.empty() ? CurrentDirectory() : options.engineRoot);
-
 	if(options.projectRoot.empty()){
+		// 従来互換: カレントディレクトリ(リポジトリ直下)を両Rootとして扱う。
+		state.engineRoot = Normalize(options.engineRoot.empty() ? CurrentDirectory() : options.engineRoot);
 		state.projectRoot = state.engineRoot;
 		state.initialized = true;
 		return true;
 	}
 
+	state.engineRoot = Normalize(options.engineRoot.empty() ? DetectEngineRoot() : options.engineRoot);
 	state.projectRoot = Normalize(options.projectRoot);
 	std::string loadError;
 	auto manifest = LoadManifest(ManifestPathFor(state.projectRoot), &loadError);
@@ -134,6 +209,44 @@ ManifestResult SaveActiveManifest(const ProjectManifest& manifest) {
 	ManifestResult result = SaveManifest(manifest, ManifestPathFor(state.projectRoot));
 	if(result.ok) state.manifest = manifest;
 	return result;
+}
+
+std::filesystem::path PathFromEngineString(std::string_view path) {
+	if(!IsAscii(path) && IsValidUtf8(path)){
+		return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(path.data()), path.size()));
+	}
+	// ASCII、またはANSI (CP_ACP) の文字列。
+	return std::filesystem::path(std::string(path));
+}
+
+std::string PathToUtf8(const std::filesystem::path& path) {
+	const std::u8string utf8 = path.u8string();
+	return std::string(utf8.begin(), utf8.end());
+}
+
+std::string EngineAssetPath(std::string_view relativePath) {
+	if(!RootsDiffer()) return std::string(relativePath);
+	return PathToUtf8(ResolveEnginePath(relativePath));
+}
+
+std::filesystem::path ResolveAssetFsPath(std::string_view path) {
+	std::filesystem::path logical = PathFromEngineString(path);
+	if(!RootsDiffer() || logical.empty() || logical.has_root_name() || logical.has_root_directory()){
+		return logical;
+	}
+	const State& state = GetState();
+	std::error_code ec;
+	if(std::filesystem::exists(state.projectRoot / logical, ec)) return logical;
+	std::filesystem::path enginePath = (state.engineRoot / logical).lexically_normal();
+	if(std::filesystem::exists(enginePath, ec)) return enginePath;
+	return logical;
+}
+
+std::string ResolveAssetPathWithFallback(std::string_view path) {
+	if(!RootsDiffer()) return std::string(path);
+	const std::filesystem::path resolved = ResolveAssetFsPath(path);
+	if(resolved.is_relative()) return std::string(path);
+	return PathToUtf8(resolved);
 }
 
 } // namespace project
