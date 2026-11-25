@@ -7,8 +7,10 @@
 //
 //   BeforeGBuffer  GpuCulling.Cull    phase-1 cull CS (frustum + last-frame
 //                                     visibility history) -> indirect args
-//   (GBuffer)                         GBufferPass draws the phase-1 indirect
-//                                     groups, then the ordinary packets
+//   (GBuffer)                         the builtin GBuffer pass calls the
+//                                     IGBufferStaticBatchSubmitter on the view
+//                                     blackboard (phase-1 indirect draws),
+//                                     then draws the ordinary packets
 //   AfterGBuffer   GpuCulling.HZB     max-depth pyramid from SceneDepth into
 //                                     Persistent("GpuCulling.HZB")
 //                  GpuCulling.Phase2  HZB cull of the instances not drawn in
@@ -35,6 +37,7 @@ public:
 	}
 	bool IsEnabled(const RenderFrameView& view) const override;
 	void Initialize(const RenderFeatureInitContext& context) override;
+	void Finalize() override;
 	void AddPasses(RenderStage stage, RenderFrameGraphBuilder& graph, RenderFrameView& view) override;
 
 private:

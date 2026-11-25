@@ -5,6 +5,9 @@
 // =======================================================================
 #include "GpuCullingFeature.h"
 
+#include <array>
+#include <memory>
+
 #include "sceneManager.h"
 #include "Config/configSystem.h"
 #include "System/Render/RenderSystem/renderSystem.h"
@@ -14,10 +17,15 @@
 #include "System/Render/RenderSystem/RenderPass/GBuffer/GBufferPass.h"
 #include "System/Render/RenderSystem/RenderPass/PlayerView/PlayerPass.h"
 #include "System/Render/StaticBatch/StaticBatchGpuCulling.h"
+#include "System/Render/StaticBatch/StaticBatchGpuDrivenView.h"
 
 void GpuCullingFeature::Initialize(const RenderFeatureInitContext& context){
 	m_renderSystem = context.renderSystem;
 	m_context = context.context;
+}
+
+void GpuCullingFeature::Finalize(){
+	StaticBatchGpuDriven::ReleaseViews();
 }
 
 GBufferPass* GpuCullingFeature::FindGBuffer(const RenderFrameView& view) const {
@@ -47,16 +55,27 @@ void GpuCullingFeature::AddPasses(
 	RenderPassContext* passContext = view.passContext;
 	if(!gBuffer || !passContext) return;
 	const StaticBatchGpuCullingSettings& settings = StaticBatchGpuCullingConfig::Settings();
-	// Feature passes are timed by the graph under their own names
-	// ("<View>/GpuCulling.*", see --render-graph-report). They are not put in
-	// the fixed GBuffer timing group: a group scope is not additive.
+	StaticBatchGpuDrivenView* gpuView =
+		StaticBatchGpuDriven::AcquireView(view.name, m_context, m_renderSystem, gBuffer);
+	const GpuPassTimingScope timingGroup = view.name == "Editor"
+		? GpuPassTimingScope::EditorGBuffer
+		: GpuPassTimingScope::PlayerGBuffer;
+
 	if(stage == RenderStage::BeforeGBuffer){
+		// The builtin GBuffer pass calls the submitter for the phase-1
+		// indirect draws (GBufferExtension.h). Non-owning: the view object
+		// lives in StaticBatchGpuDriven for the process.
+		view.SetBlackboard<IGBufferStaticBatchSubmitter>(
+			std::shared_ptr<IGBufferStaticBatchSubmitter>(gpuView, [](IGBufferStaticBatchSubmitter*){})
+		);
 		// Uses only feature-owned buffers (no graph resources), so it declares
-		// nothing and is never culled. Arms GBufferPass for this frame.
+		// nothing and is never culled.
 		graph.AddPass("GpuCulling.Cull",
-			[](RenderFramePassBuilder&){},
-			[gBuffer, passContext](RenderFramePassContext&){
-				gBuffer->BeginGpuDrivenStaticBatch(*passContext);
+			[timingGroup](RenderFramePassBuilder& builder){
+				builder.SetTimingGroup(timingGroup);
+			},
+			[gpuView, passContext](RenderFramePassContext&){
+				gpuView->Begin(*passContext);
 			});
 		return;
 	}
@@ -81,16 +100,17 @@ void GpuCullingFeature::AddPasses(
 	const std::uint32_t viewHeight = view.height;
 
 	graph.AddPass("GpuCulling.HZB",
-		[depth, hzb](RenderFramePassBuilder& builder){
+		[depth, hzb, timingGroup](RenderFramePassBuilder& builder){
+			builder.SetTimingGroup(timingGroup);
 			builder.ReadTexture(depth);
 			builder.ReadWriteUAV(hzb);
 		},
-		[gBuffer, depth, hzb, viewWidth, viewHeight](RenderFramePassContext& pass){
+		[gpuView, depth, hzb, viewWidth, viewHeight](RenderFramePassContext& pass){
 			ID3D11Texture2D* texture = nullptr;
 			if(ID3D11Resource* resource = pass.Resource(hzb)){
 				resource->QueryInterface(__uuidof(ID3D11Texture2D), reinterpret_cast<void**>(&texture));
 			}
-			gBuffer->BuildGpuDrivenHzb(pass.SRV(depth), texture, viewWidth, viewHeight);
+			gpuView->BuildHzb(pass.SRV(depth), texture, viewWidth, viewHeight);
 			if(texture) texture->Release();
 		});
 
@@ -105,19 +125,33 @@ void GpuCullingFeature::AddPasses(
 		FrameResource::GBufferParam
 	};
 	const FrameResourceHandle velocity = view.Get(FrameResource::Velocity);
+	std::array<FrameResourceHandle, 6> gBufferTargets{};
+	for(std::size_t index = 0; index < gBufferTargets.size(); ++index){
+		gBufferTargets[index] = view.Get(kGBufferResources[index]);
+	}
 	graph.AddPass("GpuCulling.Phase2",
-		[&view, depth, hzb, velocity](RenderFramePassBuilder& builder){
+		[gBufferTargets, depth, hzb, velocity, timingGroup](RenderFramePassBuilder& builder){
+			builder.SetTimingGroup(timingGroup);
 			builder.ReadTexture(hzb);
-			for(FrameResource resource : kGBufferResources){
-				builder.WriteRenderTarget(view.Get(resource));
+			for(FrameResourceHandle target : gBufferTargets){
+				builder.WriteRenderTarget(target);
 			}
 			builder.WriteRenderTarget(velocity);
 			builder.WriteDepth(depth);
 		},
-		[gBuffer, velocity](RenderFramePassContext& pass){
-			gBuffer->velocityRtv = velocity ? pass.RTV(velocity) : nullptr;
-			gBuffer->ExecuteGpuDrivenPhase2();
-			gBuffer->velocityRtv = nullptr;
+		[gpuView, gBufferTargets, depth, velocity](RenderFramePassContext& pass){
+			// Same MRT layout as the builtin GBuffer pass: slot 6 = Velocity.
+			ID3D11RenderTargetView* targets[7] = {};
+			std::uint32_t targetCount = 0;
+			for(FrameResourceHandle target : gBufferTargets){
+				targets[targetCount++] = pass.RTV(target);
+			}
+			if(velocity){
+				if(ID3D11RenderTargetView* velocityRtv = pass.RTV(velocity)){
+					targets[targetCount++] = velocityRtv;
+				}
+			}
+			gpuView->Phase2(targets, targetCount, pass.DSV(depth));
 		});
 }
 

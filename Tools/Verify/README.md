@@ -140,13 +140,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTes
   Separate several with commas; with `powershell -File`, an array arrives as one comma-joined string anyway.
   `-Suite ci` runs the list in `.github/workflows/core-smoke-tests.yml`.
 - **Debug only.** There is no Release option. Dialog suppression comes from the `NoCrtDialogs.h` forced include, not from
-  the build configuration, so asserts stay on. `-ExtraCompileArgs` that would change that (`/MT`, `/MD`, `/O1`, `/O2`, `/Ox`,
-  `/GL`, `/DNDEBUG`, `/U_DEBUG`, ...) are refused with exit 2. `/Od` is allowed.
-- **Build:** the same `cl` flags as CI (`/nologo /utf-8 /std:c++20 /EHsc /W4 /MTd`, the same `/I` list,
-  `d3d11.lib dxgi.lib user32.lib`), plus `/FI Tools/Verify/NoCrtDialogs.h`. `-ExtraCompileArgs` adds sources, `/D`, or
-  libraries for tests that need them. MSVC is found with vswhere, and the `vcvars64` environment is cached in
-  `%LOCALAPPDATA%\GameEngineVerify\bin`. Output goes to `%LOCALAPPDATA%\GameEngineVerify\smoke\<worktree>-<hash>\`, never into
-  the repo. Compiles run at BelowNormal priority with English diagnostics (`VSLANG=1033`). `-NoBuild` reruns the existing exe.
+  the build configuration, so asserts stay on. Both Debug CRTs are allowed (`/MTd`, `/MDd`). `-ExtraCompileArgs` that would
+  leave Debug (`/MT`, `/MD`, `/LD`, `/O1`, `/O2`, `/Ox`, `/GL`, `/DNDEBUG`, `/U_DEBUG`, ...) are refused with exit 2. `/Od` is allowed.
+- **Build:** the same `cl` flags as CI (`/nologo /utf-8 /std:c++20 /EHsc /W4`, the same `/I` list,
+  `d3d11.lib dxgi.lib user32.lib`), plus `/FI Tools/Verify/NoCrtDialogs.h`.
+  - **Dependencies are detected per test**, by scanning the test's `#include`s recursively (its own directory plus the `/I` list):
+    - yaml-cpp reached directly or through engine headers: build with **`/MDd`** and link `Backends/yaml-cpp/yaml-cppd.lib`.
+      That lib is built `/MDd` (`RuntimeLibrary=MDd_DynamicDebug`), so `/MTd` cannot link it.
+    - `<d3dcompiler.h>`: link `d3dcompiler.lib`.
+    - Otherwise `/MTd`, as in CI.
+    The chosen CRT and the added libraries are printed on each test line (`PASS Foo ... /MDd yaml-cppd.lib`) and recorded
+    as `crt` / `autoLibraries` in history. An explicit `/MTd` or `/MDd` in `-ExtraCompileArgs` overrides the choice.
+    The scan ignores `#ifdef`, so it errs toward linking more, which is harmless.
+  - `-ExtraCompileArgs` adds sources, `/D`, or libraries. Tests that need engine TUs (`ComponentType::s_nextID`,
+    `project::ResolveAssetFsPath`, ImGui, ...) still fail to link standalone; that is tracked separately.
+  - MSVC is found with vswhere, and the `vcvars64` environment is cached in `%LOCALAPPDATA%\GameEngineVerify\bin`. Output goes to
+    `%LOCALAPPDATA%\GameEngineVerify\smoke\<worktree>-<hash>\`, never into the repo.
+  - Compiles run at BelowNormal priority with English cl diagnostics (`VSLANG=1033`). Linker output is decoded with the OEM
+    code page, so Japanese `link.exe` messages are readable. `-NoBuild` reruns the existing exe.
 - **`NoCrtDialogs.h`** (force-included, never `#include` it yourself) runs from the CRT initializer table `.CRT$XCT`, before
   the test's own static initializers. It sets `SetErrorMode` (no WER, no critical-error boxes),
   `_set_abort_behavior(0, ...)`, and `_set_error_mode(_OUT_TO_STDERR)`. In Debug it also installs a `_CrtSetReportHook2`

@@ -100,11 +100,11 @@ StaticBatchは次の段階を持つ。
 StaticBatchの可視判定と描画引数生成をComputeへ移した経路。CPU経路（`StaticBatchVisibleInstanceBuffer` によるView毎のCompaction + Upload）はFallbackとして残る。
 
 - 切替: `EngineConfig.yaml` の `Graphics.StaticBatchGpuCulling` / `Graphics.StaticBatchOcclusionCulling`、起動引数 `--static-batch-culling cpu|gpu|gpu-frustum`、ImGui（StaticBatch Telemetry → GPU-driven Culling）。`--legacy-frame` ではFeatureが動かないため常にCPU経路。
-- 実装: `Features/GpuCulling/GpuCullingFeature.*`（Pass登録）、`StaticBatch/StaticBatchGpuCulling.*`（資源・Dispatch・HZB）、`Source/Shader/Compute/{StaticBatchCullCS,HZBBuildCS,HZBVisualizeCS}.hlsl`。描画は `GBufferPass` の `BeginGpuDrivenStaticBatch` / `BuildGpuDrivenHzb` / `ExecuteGpuDrivenPhase2`。
+- 実装: `Features/GpuCulling/GpuCullingFeature.*`（Pass登録）、`StaticBatch/StaticBatchGpuDrivenView.*`（View毎のFrame状態・描画、Feature所有）、`StaticBatch/StaticBatchGpuCulling.*`（共有資源・Dispatch・HZB）、`Source/Shader/Compute/{StaticBatchCullCS,HZBBuildCS,HZBVisualizeCS}.hlsl`。`GBufferPass` は変更しない: Phase 1は `view.SetBlackboard<IGBufferStaticBatchSubmitter>`（`RenderPass/GBuffer/GBufferExtension.h`）経由でBuiltin GBuffer Passから呼ばれる。
 - 共有資源（`StaticBatchGpuCullingResources`、`StaticBatchUploadSystem` 所有）: Source Instance（Raw SRV）、Instance毎のWorld AABB（`CullingComponent.worldBounds`、Source Revision変化時のみUpload）、Compacted Instance Buffer（Raw UAV兼Instance VB, 2 Region）、Group毎の `DrawIndexedInstancedIndirect` 引数（2 Region）。
 - Main View（Player / Editor）は2-phase:
   1. `BeforeGBuffer` `GpuCulling.Cull`: Frustum + 「前Frameで可視」履歴を通過したInstanceをCompaction
-  2. Builtin `GBuffer`: Phase 1のIndirect描画 → 通常Packet（Occluderとしても働く）
+  2. Builtin `GBuffer`: Submitter（`StaticBatchGpuDrivenView::SubmitStaticBatches`）がPhase 1をIndirect描画 → 通常Packet（Occluderとしても働く）
   3. `AfterGBuffer` `GpuCulling.HZB`: SceneDepthからHZB（最大深度Mip, 半解像度を2の冪に拡張）を `Persistent("GpuCulling.HZB")` へ構築
   4. `AfterGBuffer` `GpuCulling.Phase2`: 未描画InstanceをHZB判定し、新たに可視なものだけGBufferへ描画。可視履歴を更新
   - 前Frame HZB + Reprojectionの1-phaseと違い、カメラ移動時も描画漏れ（Popping）が出ない。代償はPhase 2がGBuffer後のPassとしてGBuffer Targetへ再度書くこと。
@@ -112,7 +112,7 @@ StaticBatchの可視判定と描画引数生成をComputeへ移した経路。CP
 - Frustum判定は `CullingMath::IsOutsidePlane` と同一のPositive Vertex判定。`CullingComponent` が無い/Bounds未生成のInstanceは常に可視（`CullingVisibilityBuilder::ShouldRender` と同じ契約）。
 - GPU経路が扱うGroupの全Instanceは `StaticBatchPacketReplacementSet` に入り、通常Packetからは除外される。単一InstanceのGroupやMaterial不適格Groupは従来通り通常Packet経路。
 - Picking: Compactionは80 byteの `StaticBatchInstanceData` をそのまま複製するため、`INSTANCEOBJECT`（Entity / Scene ID）とGBuffer Param出力は不変。
-- Debug: Counters（tested / frustum-culled / occlusion-culled / drawn）を3段Staging Ringで数Frame遅れで回収。HZB Mip可視化。`--static-batch-stats` で30Frame毎にstderrへ出力。Feature PassのGPU時間は `--render-graph-report` に `<View>/GpuCulling.*` として出る（perf reportの固定Scope `Player GBuffer` には含まれない）。
+- Debug: Counters（tested / frustum-culled / occlusion-culled / drawn）を3段Staging Ringで数Frame遅れで回収。HZB Mip可視化。`--static-batch-stats` で30Frame毎にstderrへ出力。Feature Pass（Cull / HZB / Phase2）はGBufferのTiming Groupへ加算されるため、perf reportの `Player GBuffer` / `Editor GBuffer` はCPU経路と同じ範囲を比較できる。
 
 計測（Release x64、`Templates/RenderTest` 4100 Instance + 遮蔽壁、Player View、p50、各2回、他プロセスとGPU共有のため総計は±20%程度揺れる）:
 
@@ -125,13 +125,15 @@ StaticBatchの可視判定と描画引数生成をComputeへ移した経路。CP
 StaticBatch部分のCPU時間（`--static-batch-stats`）: CPU経路 0.43–0.53 ms → GPU経路 0.11–0.16 ms。GPU Counter: tested 4100 / frustum-culled 498 / occlusion-culled 3362 / drawn 240。
 Player View Capture（Frame 200）は CPU / GPU Frustum / GPU 2-phase / `--legacy-frame` の全てでPixel一致。
 
+Debug x64（検証の標準構成。Edit modeのためEditor Viewが毎Frame描画、60 Frame計測、各2回）: Editor GBuffer 21.2 / 23.6 ms → 12.4 / 11.6 ms（Frustumのみ 12.4 ms）、IA primitives 1,343,066 → 1,297,994。DebugではGPU TimestampがCPU律速のSubmit待ちを含むため、Shadow / Frame総計（約0.9–1.2 s）はCPU側の揺れが支配的で判定に使わない。Player View Capture（Frame 80）は全モードPixel一致。
+
 既知の制限:
 - Instance Bounds（AABB）はSource Revision変化時に再取得する（Static前提。Bounds未生成のInstanceは毎Frame再試行）。
 - Material / Geometry解決とGroup単位のIndirect DrawはCPU側で全適格Group分発行する（Draw数 = 適格Group数 × Phase数。空のGroupもDrawを1回発行）。
 - HZBはMain Viewのみ。Shadow Cascadeの遮蔽判定・Cascade Cacheは未対応。
 - 遮蔽判定はAABB 8頂点の投影矩形を使うため保守的（細い隙間越しの物体は描画される）。
 - Shared buffer（Compacted Instance / Args）はView・Shadow Viewで順に再利用するため、Feature PassとShadow Passの実行順はGraph上の依存ではなく登録順に依存する（現Graphは登録順に実行）。
-- 可視履歴Buffer（Instance数×4 byte）はFeature側で保持する（Frame Graph Persistentは構造化Buffer前提のため）。
+- 可視履歴Buffer（Instance数×4 byte）とView毎の状態は `StaticBatchGpuDriven` のView表（Process寿命、View名Key）が保持する（Frame Graph Persistentは構造化Buffer前提のため）。
 - `CullingVisibilityBuilder` によるEntity単位のCPU Frustum判定は他Packetのため引き続き全Entityに対して走る。
 
 ## RHI

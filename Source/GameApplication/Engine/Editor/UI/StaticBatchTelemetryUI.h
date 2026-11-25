@@ -9,6 +9,7 @@
 #include "System/Render/RenderSystem/RenderPass/PlayerView/PlayerPass.h"
 #include "System/Render/StaticBatch/StaticBatchUploadSystem.h"
 #include "System/Render/StaticBatch/StaticBatchGpuCulling.h"
+#include "System/Render/StaticBatch/StaticBatchGpuDrivenView.h"
 #include "Config/configSystem.h"
 
 namespace StaticBatchTelemetryUI {
@@ -145,15 +146,20 @@ inline void DrawGpuCounters(
 	);
 }
 
-inline void DrawGpuView(const char* label, const GBufferPass* pass){
-	if(!pass) return;
-	const StaticBatchGpuDrivenViewState& view = pass->GetStaticBatchGpuView();
+inline void DrawGpuView(const char* label){
+	const StaticBatchGpuDrivenView* gpuView = StaticBatchGpuDriven::FindView(label);
+	if(!gpuView){
+		ImGui::TextDisabled("%s: GpuCulling feature has not run for this view.", label);
+		return;
+	}
+	const StaticBatchGpuDrivenViewState& view = gpuView->State();
 	ImGui::Text(
-		"%s: path %s%s | static CPU %.3f ms | indirect draws %zu",
+		"%s: path %s%s | GPU-driven CPU %.3f ms | eligible groups %zu | indirect draws %zu",
 		label,
 		view.lastFrameUsedGpuPath ? "GPU" : "CPU",
 		view.lastFrameUsedOcclusion ? " + HZB" : "",
-		pass->GetStaticBatchCpuMilliseconds(),
+		view.lastCpuSubmitMilliseconds,
+		gpuView->Stats().eligibleGroupCount,
 		view.lastIndirectDrawCount
 	);
 	if(view.lastFrameUsedGpuPath){
@@ -220,12 +226,9 @@ inline void DrawGpuCulling(SceneManager* sceneManager, const StaticBatchUploadSy
 		DrawGpuCounters("Shadow (all views)", upload->GetGpuCullingResources().ShadowCounters().Latest());
 	}
 
-	const GBufferPass* playerPass =
-		render && render->m_PlayerPass ? render->m_PlayerPass->gBufferPass.get() : nullptr;
-	const GBufferPass* editorPass =
-		render && render->m_EditorPass ? render->m_EditorPass->gBufferPass : nullptr;
-	DrawGpuView("Player", playerPass);
-	DrawGpuView("Editor", editorPass);
+	(void)render;
+	DrawGpuView("Player");
+	DrawGpuView("Editor");
 }
 
 inline void Draw(SceneManager* sceneManager){
