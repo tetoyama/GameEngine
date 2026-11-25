@@ -35,7 +35,8 @@ std::unique_ptr<EngineContext> EngineContextBuilder::Build(const project::Projec
 	if(!resolution.ok){
 		std::string message = "Engine module configuration is invalid:\n";
 		for(const std::string& error : resolution.errors) message += "- " + error + "\n";
-		MessageBoxA(nullptr, message.c_str(), "GameEngine", MB_OK | MB_ICONERROR);
+		if(project::IsInteractiveLaunch()) MessageBoxA(nullptr, message.c_str(), "GameEngine", MB_OK | MB_ICONERROR);
+		else OutputDebugStringA(message.c_str());
 		return nullptr;
 	}
 
@@ -43,7 +44,7 @@ std::unique_ptr<EngineContext> EngineContextBuilder::Build(const project::Projec
 	std::string error;
 	if(!registry.RegisterServices(*context, resolution, &error)){
 		OutputDebugStringA(("EngineContextBuilder::Build failed: " + error + "\n").c_str());
-		MessageBoxA(nullptr, error.c_str(), "GameEngine", MB_OK | MB_ICONERROR);
+		if(project::IsInteractiveLaunch()) MessageBoxA(nullptr, error.c_str(), "GameEngine", MB_OK | MB_ICONERROR);
 		context->Shutdown();
 		return nullptr;
 	}
