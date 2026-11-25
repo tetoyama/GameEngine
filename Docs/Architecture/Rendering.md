@@ -1,20 +1,46 @@
 # Rendering
 
-Status: **Canonical current architecture — 2026-09-27**
+Status: **Canonical current architecture — 2026-11-26**
 
 ## Frame path
 
 現在の主要描画フローは概ね次の順。
 
 ```
-Shadow
-  -> GBuffer
+GBuffer (+Velocity MRT)
+  -> Shadow (CSM / point / spot atlas)
   -> Deferred Lighting
-  -> Post Effect
-  -> Runtime / Editor UI composition
+  -> Forward
+  -> Camera Post Effect chain
+  -> Overlay UI
+  -> [Player] Runtime 2D UI composition / [Editor] PhysX debug
 ```
 
 Player ViewとEditor Viewは共通Renderer基盤を利用しつつ、最終合成先とEditor overlayを分ける。
+
+## Frame Graph
+
+View毎・Frame毎に `RenderFrameGraph`（`RenderSystem/FrameGraph/`）を構築して実行する。
+構成は `StandardViewGraph`（Player / Editor共通）＋View固有のTail Pass。
+
+- 各Passは読み書き（SRV / RTV / DSV / DSV読取 / UAV / Copy）を宣言する。
+- 依存解析・Pass Culling・資源寿命は低水準 `RHI::RenderGraph` でCompileする（二重実装しない）。
+- Transient資源は `RHI::TransientResourceAllocator` のPoolから割り当てる。寿命が重ならず
+  Descが同じ論理資源は同じ物理資源を使い、PoolはGraph間（Editor → Player）でも共有される。
+  Shadow AtlasはTransient（Player / Editorで1枚を共有）。
+- D3D11のBinding Hazard（SRVとRTV/DSV/UAVの同時Bind）は宣言から導出し、該当資源を参照する
+  Bindingだけを各Passの直前に外す（`RHI/D3D11/D3D11FrameGraphResources.h`）。
+- 全PassにPIX Markerと名前付きGPU Timestamp（`<View>/<Pass>`）が付く。従来の固定区間
+  （`Player GBuffer` 等）もPass Groupとして同時に計測し、perf report互換を保つ。
+- 新機能は `IRenderFeature` + `RENDER_FEATURE_REGISTER` で、`RenderStage` の挿入点にPassを追加する。
+  契約は [Rendering Roadmap §4](../Design/Rendering_Roadmap.md)。
+- Debug: RenderSystem設定 → `Render Graph`（Pass順・Access・Hazard・GPU ms・資源寿命・Pool割当・Feature ON/OFF）。
+  起動引数 `--render-graph-report <json>`（Pass別GPU時間集計）、`--render-graph-capture <dir>`。
+- 検証用 `--player-view-realtime [WxH]`（既定1280x720）: Play Viewを毎Frame・固定サイズで描画する。
+  非表示起動ではPlay ViewがDock裏Tabになり描画されないため、ImGuiのTab選択（OSフォーカスではない）と
+  Edit/Pause時の間引き解除を行う。TAA History等の時間方向の検証に使う。
+- Fallback: `--legacy-frame`、または `Render Graph` パネルのチェックで旧固定経路
+  （`PlayerPass` / `EditorPass::ExecuteLegacy`）。Legacy経路ではFeatureは実行されない。
 
 ## RenderSystem
 
@@ -69,40 +95,44 @@ StaticBatchは次の段階を持つ。
 
 細かな実装クラス単位の契約はCanonical仕様にしない。
 
-### GPU-driven StaticBatch（D3D11, 既定on）
+### GPU-driven StaticBatch（D3D11, Render Feature `GpuCulling`, 既定on）
 
 StaticBatchの可視判定と描画引数生成をComputeへ移した経路。CPU経路（`StaticBatchVisibleInstanceBuffer` によるView毎のCompaction + Upload）はFallbackとして残る。
 
-- 切替: `EngineConfig.yaml` の `Graphics.StaticBatchGpuCulling` / `Graphics.StaticBatchOcclusionCulling`、起動引数 `--static-batch-culling cpu|gpu|gpu-frustum`、ImGui（StaticBatch Telemetry → GPU-driven Culling）。
+- 切替: `EngineConfig.yaml` の `Graphics.StaticBatchGpuCulling` / `Graphics.StaticBatchOcclusionCulling`、起動引数 `--static-batch-culling cpu|gpu|gpu-frustum`、ImGui（StaticBatch Telemetry → GPU-driven Culling）。`--legacy-frame` ではFeatureが動かないため常にCPU経路。
+- 実装: `Features/GpuCulling/GpuCullingFeature.*`（Pass登録）、`StaticBatch/StaticBatchGpuCulling.*`（資源・Dispatch・HZB）、`Source/Shader/Compute/{StaticBatchCullCS,HZBBuildCS,HZBVisualizeCS}.hlsl`。描画は `GBufferPass` の `BeginGpuDrivenStaticBatch` / `BuildGpuDrivenHzb` / `ExecuteGpuDrivenPhase2`。
 - 共有資源（`StaticBatchGpuCullingResources`、`StaticBatchUploadSystem` 所有）: Source Instance（Raw SRV）、Instance毎のWorld AABB（`CullingComponent.worldBounds`、Source Revision変化時のみUpload）、Compacted Instance Buffer（Raw UAV兼Instance VB, 2 Region）、Group毎の `DrawIndexedInstancedIndirect` 引数（2 Region）。
-- Main View（GBuffer）は2-phase:
-  1. Phase 1 CS: Frustum + 「前Frameで可視」履歴を通過したInstanceをCompaction → Indirect描画
-  2. 通常Packetを描画（Occluderとしても働く）
-  3. Depth（`GBufferPass::pDepthTarget`）からHZB（最大深度Mip, 半解像度・2の冪に拡張）を構築
-  4. Phase 2 CS: 未描画InstanceをHZB判定し、新たに可視なものだけ描画。可視履歴を更新
-  - 前Frame HZB + Reprojectionの1-phaseと違い、カメラ移動時も描画漏れ（Popping）が出ない。代償はHZB構築とPhase 2 DispatchがGBuffer中に入ること。
-- Shadow View: Light View毎にFrustumのみ（HZBなし）。`RenderPacketViewCulling::BuildFrustum` と同じ平面（Near/Far無効化も同一）を使うため、CPU経路と同じ集合になる。
+- Main View（Player / Editor）は2-phase:
+  1. `BeforeGBuffer` `GpuCulling.Cull`: Frustum + 「前Frameで可視」履歴を通過したInstanceをCompaction
+  2. Builtin `GBuffer`: Phase 1のIndirect描画 → 通常Packet（Occluderとしても働く）
+  3. `AfterGBuffer` `GpuCulling.HZB`: SceneDepthからHZB（最大深度Mip, 半解像度を2の冪に拡張）を `Persistent("GpuCulling.HZB")` へ構築
+  4. `AfterGBuffer` `GpuCulling.Phase2`: 未描画InstanceをHZB判定し、新たに可視なものだけGBufferへ描画。可視履歴を更新
+  - 前Frame HZB + Reprojectionの1-phaseと違い、カメラ移動時も描画漏れ（Popping）が出ない。代償はPhase 2がGBuffer後のPassとしてGBuffer Targetへ再度書くこと。
+- Shadow View: Light View毎にFrustumのみ（HZBなし）。`RenderPacketViewCulling::BuildFrustum` と同じ平面（Near/Far無効化も同一）を使うためCPU経路と同じ集合になる。Featureが当該FrameをArmした時だけ `StaticBatchShadowSubmission::Submit` 内でGPU経路へ分岐（`ShadowMapPass` は無変更）。
 - Frustum判定は `CullingMath::IsOutsidePlane` と同一のPositive Vertex判定。`CullingComponent` が無い/Bounds未生成のInstanceは常に可視（`CullingVisibilityBuilder::ShouldRender` と同じ契約）。
 - GPU経路が扱うGroupの全Instanceは `StaticBatchPacketReplacementSet` に入り、通常Packetからは除外される。単一InstanceのGroupやMaterial不適格Groupは従来通り通常Packet経路。
 - Picking: Compactionは80 byteの `StaticBatchInstanceData` をそのまま複製するため、`INSTANCEOBJECT`（Entity / Scene ID）とGBuffer Param出力は不変。
-- Debug: Counters（tested / frustum-culled / occlusion-culled / drawn）を3段Staging Ringで数Frame遅れで回収。HZB Mip可視化。`--static-batch-stats` で30Frame毎にstderrへ出力。
-- 挿入点: `GBufferPass::Execute` 内の1箇所（`[GPU-driven StaticBatch]` コメント）。Shadowは `StaticBatchShadowSubmission::Submit` 内部で分岐（`ShadowMapPass` は無変更）。Render Feature契約（`Docs/Design/Rendering_Roadmap.md` §4）のHeaderが入り次第 `Features/GpuCulling` へ移す。
+- Debug: Counters（tested / frustum-culled / occlusion-culled / drawn）を3段Staging Ringで数Frame遅れで回収。HZB Mip可視化。`--static-batch-stats` で30Frame毎にstderrへ出力。Feature PassのGPU時間は `--render-graph-report` に `<View>/GpuCulling.*` として出る（perf reportの固定Scope `Player GBuffer` には含まれない）。
 
-計測（Release x64, `Templates/RenderTest` 4100 Instance + 遮蔽壁, Player View, p50, 2回ずつ）:
+計測（Release x64、`Templates/RenderTest` 4100 Instance + 遮蔽壁、Player View、p50、各2回、他プロセスとGPU共有のため総計は±20%程度揺れる）:
 
-| | CPU render | GPU GBuffer | GPU Shadow | IA primitives |
-|---|---|---|---|---|
-| CPU経路 | 8.7–11.0 ms | 0.63–0.76 ms | 2.34–2.97 ms | 114,859 |
-| GPU（Frustumのみ） | 7.0 ms | 0.35 ms | 1.44 ms | 114,859 |
-| GPU（2-phase HZB） | 7.0–8.3 ms | 0.36–0.44 ms | 1.43–1.75 ms | 74,515 |
+| | CPU render | GPU frame | GPU GBuffer系 | GPU Shadow | IA primitives |
+|---|---|---|---|---|---|
+| CPU経路 | 8.70 / 8.80 ms | 8.97 / 9.09 ms | 0.62–0.69 ms | 2.32 / 2.43 ms | 114,859 |
+| GPU（Frustumのみ） | 8.00 / 7.47 ms | 7.82 / 7.62 ms | 0.35 ms | 1.65 / 1.57 ms | 114,859 |
+| GPU（2-phase HZB） | 7.53 / 7.22 ms | 7.66 / 7.49 ms | ≈0.33–0.41 ms（GBuffer 0.11 + Cull 0.01 + HZB 0.04 + Phase2 0.17–0.25） | 1.54 / 1.48 ms | 74,515 |
 
-Player View Capture（Frame 200）は3経路ともCPU経路とPixel一致。
+StaticBatch部分のCPU時間（`--static-batch-stats`）: CPU経路 0.43–0.53 ms → GPU経路 0.11–0.16 ms。GPU Counter: tested 4100 / frustum-culled 498 / occlusion-culled 3362 / drawn 240。
+Player View Capture（Frame 200）は CPU / GPU Frustum / GPU 2-phase / `--legacy-frame` の全てでPixel一致。
 
 既知の制限:
 - Instance Bounds（AABB）はSource Revision変化時に再取得する（Static前提。Bounds未生成のInstanceは毎Frame再試行）。
-- Material / Geometry解決とGroup単位のIndirect DrawはCPU側で全Group分発行する（Draw数 = 適格Group数 × Phase数）。
+- Material / Geometry解決とGroup単位のIndirect DrawはCPU側で全適格Group分発行する（Draw数 = 適格Group数 × Phase数。空のGroupもDrawを1回発行）。
 - HZBはMain Viewのみ。Shadow Cascadeの遮蔽判定・Cascade Cacheは未対応。
 - 遮蔽判定はAABB 8頂点の投影矩形を使うため保守的（細い隙間越しの物体は描画される）。
+- Shared buffer（Compacted Instance / Args）はView・Shadow Viewで順に再利用するため、Feature PassとShadow Passの実行順はGraph上の依存ではなく登録順に依存する（現Graphは登録順に実行）。
+- 可視履歴Buffer（Instance数×4 byte）はFeature側で保持する（Frame Graph Persistentは構造化Buffer前提のため）。
+- `CullingVisibilityBuilder` によるEntity単位のCPU Frustum判定は他Packetのため引き続き全Entityに対して走る。
 
 ## RHI
 

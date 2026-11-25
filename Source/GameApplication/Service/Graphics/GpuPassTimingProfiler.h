@@ -4,6 +4,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <map>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include <d3d11.h>
@@ -45,6 +48,7 @@ public:
 			pass.used = false;
 			pass.active = false;
 		}
+		querySet.namedCount = 0;
 
 		m_activeQueryIndex = static_cast<int>(m_writeIndex);
 		context->Begin(querySet.disjoint.Get());
@@ -100,6 +104,49 @@ public:
 		pass.active = false;
 	}
 
+	// Frame Graph Pass用の動的Scope。戻り値は EndNamedPass へ渡すToken（-1 = 計測なし）。
+	// 同一Frame内でGpuNamedPassTimingCapacityを超えたPassは計測しない（描画は継続）。
+	int BeginNamedPass(
+		ID3D11DeviceContext* context,
+		std::string_view name
+	){
+		if(!context || m_activeQueryIndex < 0){
+			return -1;
+		}
+		QuerySet& querySet =
+			m_querySets[static_cast<std::size_t>(m_activeQueryIndex)];
+		if(querySet.namedCount >= querySet.named.size()){
+			return -1;
+		}
+		const std::size_t index = querySet.namedCount++;
+		NamedPassQuery& pass = querySet.named[index];
+		if(!pass.query.begin || !pass.query.end){
+			return -1;
+		}
+		pass.name.assign(name.data(), name.size());
+		context->End(pass.query.begin.Get());
+		pass.query.used = true;
+		pass.query.active = true;
+		return static_cast<int>(index);
+	}
+
+	void EndNamedPass(ID3D11DeviceContext* context, int token) noexcept {
+		if(!context || m_activeQueryIndex < 0 || token < 0){
+			return;
+		}
+		QuerySet& querySet =
+			m_querySets[static_cast<std::size_t>(m_activeQueryIndex)];
+		if(static_cast<std::size_t>(token) >= querySet.namedCount){
+			return;
+		}
+		PassQuery& pass = querySet.named[static_cast<std::size_t>(token)].query;
+		if(!pass.active || !pass.end){
+			return;
+		}
+		context->End(pass.end.Get());
+		pass.active = false;
+	}
+
 	void EndFrame(ID3D11DeviceContext* context) noexcept {
 		if(!context || m_activeQueryIndex < 0){
 			return;
@@ -108,6 +155,14 @@ public:
 		QuerySet& querySet =
 			m_querySets[static_cast<std::size_t>(m_activeQueryIndex)];
 		for(PassQuery& pass : querySet.passes){
+			if(!pass.active){
+				continue;
+			}
+			context->End(pass.end.Get());
+			pass.active = false;
+		}
+		for(std::size_t index = 0; index < querySet.namedCount; ++index){
+			PassQuery& pass = querySet.named[index].query;
 			if(!pass.active){
 				continue;
 			}
@@ -140,6 +195,32 @@ public:
 		return results;
 	}
 
+	// 集計（Render Graph perf report用）。Resolve済みFrameだけを数える。
+	struct TimingAccumulator {
+		double sum = 0.0;
+		double min = 0.0;
+		double max = 0.0;
+		std::uint64_t count = 0;
+		void Add(double value) noexcept {
+			if(count == 0){ min = value; max = value; }
+			else{ min = (std::min)(min, value); max = (std::max)(max, value); }
+			sum += value;
+			++count;
+		}
+		double Average() const noexcept { return count ? sum / static_cast<double>(count) : 0.0; }
+	};
+	struct Statistics {
+		TimingAccumulator frame;
+		std::array<TimingAccumulator, GpuPassTimingScopeCount> scopes{};
+		std::map<std::string, TimingAccumulator> named;
+		std::uint64_t droppedOrInvalid = 0;
+	};
+
+	const Statistics& GetStatistics() const noexcept { return m_statistics; }
+	void ResetStatistics() { m_statistics = Statistics{}; }
+	const std::vector<GpuNamedPassTiming>& LastResolvedNamedPasses() const noexcept { return m_lastNamed; }
+	double LastResolvedFrameSeconds() const noexcept { return m_lastFrameSeconds; }
+
 	void Reset() noexcept {
 		for(QuerySet& querySet : m_querySets){
 			querySet.disjoint.Reset();
@@ -153,6 +234,14 @@ public:
 				pass.used = false;
 				pass.active = false;
 			}
+			for(NamedPassQuery& named : querySet.named){
+				named.query.begin.Reset();
+				named.query.end.Reset();
+				named.query.used = false;
+				named.query.active = false;
+				named.name.clear();
+			}
+			querySet.namedCount = 0;
 		}
 		m_device = nullptr;
 		m_writeIndex = 0;
@@ -169,11 +258,18 @@ private:
 		bool active = false;
 	};
 
+	struct NamedPassQuery {
+		PassQuery query;
+		std::string name;
+	};
+
 	struct QuerySet {
 		Microsoft::WRL::ComPtr<ID3D11Query> disjoint;
 		Microsoft::WRL::ComPtr<ID3D11Query> frameBegin;
 		Microsoft::WRL::ComPtr<ID3D11Query> frameEnd;
 		std::array<PassQuery, GpuPassTimingScopeCount> passes{};
+		std::array<NamedPassQuery, GpuNamedPassTimingCapacity> named{};
+		std::size_t namedCount = 0;
 		std::uint64_t frameSerial = 0;
 		bool pending = false;
 	};
@@ -252,6 +348,18 @@ private:
 					return false;
 				}
 			}
+			for(NamedPassQuery& named : querySet.named){
+				if(FAILED(device->CreateQuery(
+					&desc,
+					named.query.begin.ReleaseAndGetAddressOf()
+				)) || FAILED(device->CreateQuery(
+					&desc,
+					named.query.end.ReleaseAndGetAddressOf()
+				))){
+					Reset();
+					return false;
+				}
+			}
 		}
 
 		m_device = device;
@@ -273,6 +381,7 @@ private:
 		QuerySet& querySet,
 		GpuFrameTimingResult result
 	){
+		Accumulate(result);
 		m_resolved.push_back(std::move(result));
 		querySet.frameSerial = 0;
 		querySet.pending = false;
@@ -280,6 +389,29 @@ private:
 			pass.used = false;
 			pass.active = false;
 		}
+		for(std::size_t index = 0; index < querySet.namedCount; ++index){
+			querySet.named[index].query.used = false;
+			querySet.named[index].query.active = false;
+		}
+		querySet.namedCount = 0;
+	}
+
+	void Accumulate(const GpuFrameTimingResult& result){
+		if(result.status != GpuFrameTimingStatus::Resolved){
+			++m_statistics.droppedOrInvalid;
+			return;
+		}
+		m_statistics.frame.Add(result.seconds);
+		for(std::size_t index = 0; index < GpuPassTimingScopeCount; ++index){
+			if(result.resolvedPassMask & (1ull << index)){
+				m_statistics.scopes[index].Add(result.passSeconds[index]);
+			}
+		}
+		for(const GpuNamedPassTiming& named : result.namedPasses){
+			if(named.valid) m_statistics.named[named.name].Add(named.seconds);
+		}
+		m_lastNamed = result.namedPasses;
+		m_lastFrameSeconds = result.seconds;
 	}
 
 	void Resolve(ID3D11DeviceContext* context){
@@ -378,6 +510,34 @@ private:
 				continue;
 			}
 
+			result.namedPasses.reserve(querySet.namedCount);
+			for(std::size_t index = 0; index < querySet.namedCount; ++index){
+				NamedPassQuery& named = querySet.named[index];
+				UINT64 passBegin = 0;
+				UINT64 passEnd = 0;
+				const QueryReadState beginState = ReadTimestamp(
+					context, named.query.begin.Get(), passBegin);
+				const QueryReadState endState = ReadTimestamp(
+					context, named.query.end.Get(), passEnd);
+				if(beginState == QueryReadState::Pending ||
+					endState == QueryReadState::Pending){
+					passPending = true;
+					break;
+				}
+				GpuNamedPassTiming timing;
+				timing.name = named.name;
+				timing.valid = beginState == QueryReadState::Ready &&
+					endState == QueryReadState::Ready && passEnd >= passBegin;
+				if(timing.valid){
+					timing.seconds = static_cast<double>(passEnd - passBegin) /
+						static_cast<double>(disjoint.Frequency);
+				}
+				result.namedPasses.push_back(std::move(timing));
+			}
+			if(passPending){
+				continue;
+			}
+
 			result.seconds =
 				static_cast<double>(frameEnd - frameBegin) /
 				static_cast<double>(disjoint.Frequency);
@@ -392,6 +552,9 @@ private:
 	int m_activeQueryIndex = -1;
 	bool m_available = false;
 	std::vector<GpuFrameTimingResult> m_resolved;
+	Statistics m_statistics;
+	std::vector<GpuNamedPassTiming> m_lastNamed;
+	double m_lastFrameSeconds = 0.0;
 };
 
 class ScopedGpuPassTiming final {
@@ -421,4 +584,29 @@ private:
 	ID3D11DeviceContext* m_context = nullptr;
 	GpuPassTimingScope m_scope = GpuPassTimingScope::PlayerGBuffer;
 	bool m_active = false;
+};
+
+class ScopedGpuNamedPassTiming final {
+public:
+	ScopedGpuNamedPassTiming(
+		GpuPassTimingProfiler& profiler,
+		ID3D11DeviceContext* context,
+		std::string_view name
+	)
+		: m_profiler(&profiler),
+		  m_context(context),
+		  m_token(profiler.BeginNamedPass(context, name)) {
+	}
+
+	~ScopedGpuNamedPassTiming(){
+		if(m_profiler) m_profiler->EndNamedPass(m_context, m_token);
+	}
+
+	ScopedGpuNamedPassTiming(const ScopedGpuNamedPassTiming&) = delete;
+	ScopedGpuNamedPassTiming& operator=(const ScopedGpuNamedPassTiming&) = delete;
+
+private:
+	GpuPassTimingProfiler* m_profiler = nullptr;
+	ID3D11DeviceContext* m_context = nullptr;
+	int m_token = -1;
 };

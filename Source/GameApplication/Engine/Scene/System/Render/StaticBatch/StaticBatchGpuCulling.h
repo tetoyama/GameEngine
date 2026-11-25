@@ -120,7 +120,24 @@ private:
 // -----------------------------------------------------------------------
 class StaticBatchHzb {
 public:
-	bool Ensure(ID3D11Device* device, std::uint32_t viewportWidth, std::uint32_t viewportHeight);
+	// Pyramid layout for a viewport: mip0 = ceil(viewport / 2) padded to
+	// powers of two, full mip chain down to 1x1.
+	static void ComputeLayout(
+		std::uint32_t viewportWidth,
+		std::uint32_t viewportHeight,
+		std::uint32_t& mip0Width,
+		std::uint32_t& mip0Height,
+		std::uint32_t& mipCount
+	) noexcept;
+	// Uses an externally owned pyramid texture (frame graph
+	// Persistent("GpuCulling.HZB")); per-mip views are rebuilt only when the
+	// texture or viewport changes.
+	bool Attach(
+		ID3D11Device* device,
+		ID3D11Texture2D* texture,
+		std::uint32_t viewportWidth,
+		std::uint32_t viewportHeight
+	);
 	void Release() noexcept;
 
 	ID3D11ShaderResourceView* Srv() const noexcept { return m_srv.Get(); }
@@ -206,6 +223,7 @@ public:
 		m_argsTemplate.Reset();
 		m_shadowCounters.Release();
 		m_shadowFrameGeneration = 0;
+		m_shadowArmedGeneration = 0;
 		m_shadowViewCount = 0;
 		m_lastShadowViewCount = 0;
 		m_device.Reset();
@@ -261,6 +279,13 @@ public:
 
 	ID3D11Device* Device() const noexcept { return m_device.Get(); }
 
+	// Shadow GPU culling only runs in frames armed by the GpuCulling feature
+	// (so the legacy frame path keeps the CPU shadow path).
+	void ArmShadowFrame(std::uint64_t frameGeneration) noexcept { m_shadowArmedGeneration = frameGeneration; }
+	bool IsShadowArmed(std::uint64_t frameGeneration) const noexcept {
+		return frameGeneration != 0 && m_shadowArmedGeneration == frameGeneration;
+	}
+
 	// Shadow views accumulate into one counter set per frame (all lights,
 	// Player + Editor). BeginShadowFrame copies the previous frame's totals
 	// to the readback ring and clears when the frame generation changes.
@@ -310,6 +335,7 @@ private:
 	std::size_t m_groupCapacity = 0;
 	StaticBatchGpuCullCounterReadback m_shadowCounters;
 	std::uint64_t m_shadowFrameGeneration = 0;
+	std::uint64_t m_shadowArmedGeneration = 0;
 	std::size_t m_shadowViewCount = 0;
 	std::size_t m_lastShadowViewCount = 0;
 	bool m_boundsPending = false;

@@ -83,6 +83,8 @@ inline bool SubmitGpuCulled(
 	const StaticBatchInstanceDataBuffer& source = frameBuffer.StaticBatchInstances();
 	const StaticBatchPacketCache& cache = frameBuffer.StaticBatchCache();
 	StaticBatchGpuCullingResources& gpu = uploadSystem.GetGpuCullingResources();
+	// Only in frames armed by the GpuCulling render feature (frame graph path).
+	if(!gpu.IsShadowArmed(frameBuffer.Generation())) return false;
 	if(!gpu.Synchronize(
 		device, context, frameBuffer, *sceneManager,
 		uploadSystem.GetGeometryBindingCache())){

@@ -288,17 +288,13 @@ void StaticBatchGpuCullCounterReadback::Resolve(
 // =======================================================================
 // HZB
 // =======================================================================
-bool StaticBatchHzb::Ensure(
-	ID3D11Device* device,
+void StaticBatchHzb::ComputeLayout(
 	std::uint32_t viewportWidth,
-	std::uint32_t viewportHeight
-){
-	if(!device || viewportWidth == 0 || viewportHeight == 0) return false;
-	if(m_texture && viewportWidth == m_viewportWidth && viewportHeight == m_viewportHeight){
-		return true;
-	}
-	Release();
-
+	std::uint32_t viewportHeight,
+	std::uint32_t& mip0Width,
+	std::uint32_t& mip0Height,
+	std::uint32_t& mipCount
+) noexcept {
 	// Mip0 is half resolution, padded to powers of two so the D3D11 floor
 	// mip chain halves exactly: level L texel t then covers depth pixels
 	// [t * 2^(L+1), (t+1) * 2^(L+1)) for every level (see HZBBuildCS.hlsl).
@@ -307,24 +303,46 @@ bool StaticBatchHzb::Ensure(
 		while(result < value) result <<= 1;
 		return result;
 	};
-	const std::uint32_t width = nextPowerOfTwo((viewportWidth + 1) / 2);
-	const std::uint32_t height = nextPowerOfTwo((viewportHeight + 1) / 2);
-	std::uint32_t mipCount = 1;
-	for(std::uint32_t size = (std::max)(width, height); size > 1; size >>= 1){
+	mip0Width = nextPowerOfTwo((std::max)(1u, (viewportWidth + 1) / 2));
+	mip0Height = nextPowerOfTwo((std::max)(1u, (viewportHeight + 1) / 2));
+	mipCount = 1;
+	for(std::uint32_t size = (std::max)(mip0Width, mip0Height); size > 1; size >>= 1){
 		++mipCount;
 	}
+}
 
+bool StaticBatchHzb::Attach(
+	ID3D11Device* device,
+	ID3D11Texture2D* texture,
+	std::uint32_t viewportWidth,
+	std::uint32_t viewportHeight
+){
+	if(!device || !texture || viewportWidth == 0 || viewportHeight == 0) return false;
+	if(m_texture.Get() == texture && viewportWidth == m_viewportWidth &&
+		viewportHeight == m_viewportHeight && m_srv){
+		return true;
+	}
+	Release();
+
+	std::uint32_t width = 0;
+	std::uint32_t height = 0;
+	std::uint32_t mipCount = 0;
+	ComputeLayout(viewportWidth, viewportHeight, width, height, mipCount);
 	D3D11_TEXTURE2D_DESC desc{};
-	desc.Width = width;
-	desc.Height = height;
-	desc.MipLevels = mipCount;
-	desc.ArraySize = 1;
-	desc.Format = DXGI_FORMAT_R32_FLOAT;
-	desc.SampleDesc.Count = 1;
-	desc.Usage = D3D11_USAGE_DEFAULT;
-	desc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
-	if(FAILED(device->CreateTexture2D(&desc, nullptr, m_texture.ReleaseAndGetAddressOf())) ||
-		FAILED(device->CreateShaderResourceView(m_texture.Get(), nullptr, m_srv.ReleaseAndGetAddressOf()))){
+	texture->GetDesc(&desc);
+	if(desc.Width != width || desc.Height != height || desc.MipLevels != mipCount ||
+		(desc.BindFlags & D3D11_BIND_UNORDERED_ACCESS) == 0 ||
+		(desc.BindFlags & D3D11_BIND_SHADER_RESOURCE) == 0){
+		return false;
+	}
+	m_texture = texture;
+
+	D3D11_SHADER_RESOURCE_VIEW_DESC fullDesc{};
+	fullDesc.Format = DXGI_FORMAT_R32_FLOAT;
+	fullDesc.ViewDimension = D3D11_SRV_DIMENSION_TEXTURE2D;
+	fullDesc.Texture2D.MostDetailedMip = 0;
+	fullDesc.Texture2D.MipLevels = mipCount;
+	if(FAILED(device->CreateShaderResourceView(texture, &fullDesc, m_srv.ReleaseAndGetAddressOf()))){
 		Release();
 		return false;
 	}
@@ -342,17 +360,24 @@ bool StaticBatchHzb::Ensure(
 		uavDesc.ViewDimension = D3D11_UAV_DIMENSION_TEXTURE2D;
 		uavDesc.Texture2D.MipSlice = mip;
 		if(FAILED(device->CreateShaderResourceView(
-				m_texture.Get(), &srvDesc, m_mipSrvs[mip].ReleaseAndGetAddressOf())) ||
+				texture, &srvDesc, m_mipSrvs[mip].ReleaseAndGetAddressOf())) ||
 			FAILED(device->CreateUnorderedAccessView(
-				m_texture.Get(), &uavDesc, m_mipUavs[mip].ReleaseAndGetAddressOf()))){
+				texture, &uavDesc, m_mipUavs[mip].ReleaseAndGetAddressOf()))){
 			Release();
 			return false;
 		}
 	}
 
-	D3D11_TEXTURE2D_DESC visualizeDesc = desc;
+	// Debug visualization output (owned here: debug-only, not a frame resource).
+	D3D11_TEXTURE2D_DESC visualizeDesc{};
+	visualizeDesc.Width = width;
+	visualizeDesc.Height = height;
 	visualizeDesc.MipLevels = 1;
+	visualizeDesc.ArraySize = 1;
 	visualizeDesc.Format = DXGI_FORMAT_R8G8B8A8_UNORM;
+	visualizeDesc.SampleDesc.Count = 1;
+	visualizeDesc.Usage = D3D11_USAGE_DEFAULT;
+	visualizeDesc.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_UNORDERED_ACCESS;
 	if(FAILED(device->CreateTexture2D(&visualizeDesc, nullptr, m_visualizeTexture.ReleaseAndGetAddressOf())) ||
 		FAILED(device->CreateShaderResourceView(m_visualizeTexture.Get(), nullptr, m_visualizeSrv.ReleaseAndGetAddressOf())) ||
 		FAILED(device->CreateUnorderedAccessView(m_visualizeTexture.Get(), nullptr, m_visualizeUav.ReleaseAndGetAddressOf()))){

@@ -46,11 +46,9 @@ void ShadowMapPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* 
 
 	context->graphics->GetDevice()->CreateSamplerState(&desc, &shadowSampler);
 
-	shadowRenderTarget = new RenderTarget(
-		Vector2(SHADOWMAP_SIZE, SHADOWMAP_SIZE),
-		m_context->graphics,
-		RenderTargetType::RENDERTARGET_TYPE_DEPTH
-	);
+	// Shadow AtlasはFrame Graph経路ではTransient Pool（Player / Editor共有）から毎Frame割り当てる。
+	// Legacy経路（--legacy-frame）だけが自前Atlasを遅延生成する（EnsureOwnedShadowTarget）。
+	shadowRenderTarget = nullptr;
 
 	renderables.clear();
 	renderables.push_back(renderSystem->GetRenderable<RenderableModel>());
@@ -103,8 +101,19 @@ void ShadowMapPass::Finalize() {
 		perspectiveShadowRS = nullptr;
 	}
 
-	delete shadowRenderTarget;
+	m_ownedShadowTarget.reset();
 	shadowRenderTarget = nullptr;
+}
+
+RenderTarget* ShadowMapPass::EnsureOwnedShadowTarget(){
+	if(!m_ownedShadowTarget && m_context && m_context->graphics){
+		m_ownedShadowTarget = std::make_unique<RenderTarget>(
+			Vector2(SHADOWMAP_SIZE, SHADOWMAP_SIZE),
+			m_context->graphics,
+			RenderTargetType::RENDERTARGET_TYPE_DEPTH
+		);
+	}
+	return m_ownedShadowTarget.get();
 }
 
 void ShadowMapPass::Execute(const RenderPassContext& ctx){
@@ -112,6 +121,11 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 
 	ID3D11DeviceContext* deviceContext = m_context->graphics->GetDeviceContext();
 	GraphicsContext* graphicsContext = m_context->renderer->GetGraphicsContext();
+
+	if(!shadowRenderTarget){
+		shadowRenderTarget = EnsureOwnedShadowTarget();
+		if(!shadowRenderTarget) return;
+	}
 
 	ID3D11ShaderResourceView* nullSRV[1] = {nullptr};
 	deviceContext->PSSetShaderResources(TextureSlot_ShadowMap, 1, nullSRV);
