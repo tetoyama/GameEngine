@@ -1,0 +1,55 @@
+Graphics:
+  Backend: Direct3D11
+  MaximumFrameLatency: 3
+Systems:
+  ScriptSystem: ~
+  TransformSystem: ~
+  CameraSystem: ~
+  RenderSystem:
+    ShaderPath: Source/Shader/AutoGen
+    ShaderMaterial:
+      UnlitShader.hlsli: ShadeMaterial_Unlit
+      PBRShader.hlsli: ShadeMaterial_PBR
+      PBRToonShader.hlsli: ShadeMaterial_PBRToon
+      ToonShader.hlsli: ShadeMaterial_Toon
+      RimToonShader.hlsli: ShadeMaterial_RimToon
+  AudioSystem: ~
+  ParticleSystem: ~
+  EffectSystem: ~
+  TerrainSystem: ~
+  PhysicSystem:
+    layers:
+      - name: Default
+        bit: 1
+      - name: Player
+        bit: 2
+      - name: Enemy
+        bit: 4
+      - name: Environment
+        bit: 8
+    collision:
+      -
+        - true
+        - true
+        - true
+        - true
+      -
+        - true
+        - true
+        - true
+        - true
+      -
+        - true
+        - true
+        - true
+        - true
+      -
+        - true
+        - true
+        - true
+        - true
+  CustomScriptSystem: ~
+  WaveSystem: ~
+  FollowSystem: ~
+  CullingSystem: ~
+  StaticBatchUploadSystem: ~

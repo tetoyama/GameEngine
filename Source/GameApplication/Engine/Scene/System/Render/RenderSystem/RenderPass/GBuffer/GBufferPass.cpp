@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
+#include <cstdio>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -27,6 +29,7 @@
 #include "System/Render/RenderSystem/Renderable/Terrain/RenderableTerrain.h"
 #include "System/Render/RenderSystem/Renderable/Wave/RenderableWave.h"
 #include "System/Render/RenderSystem/Renderable/BillBoard/RenderableBillBoard.h"
+#include "Config/configSystem.h"
 #include "System/Render/StaticBatch/StaticBatchD3D11GBufferTargetBinding.h"
 #include "System/Render/StaticBatch/StaticBatchDrawSubmission.h"
 #include "System/Render/StaticBatch/StaticBatchModelMaterialResolver.h"
@@ -185,6 +188,7 @@ void GBufferPass::Finalize(){
 			m_staticBatchVisibleGpuInstances.Release(*rhiDevice);
 		}
 	}
+	m_staticBatchGpuView.Release();
 	m_materialStencilWriteState.Reset();
 	m_staticBatchVisibleInstances.Reset();
 	m_staticBatchTelemetry.Reset();
@@ -579,45 +583,376 @@ void GBufferPass::Execute(const RenderPassContext& context){
 		}
 	};
 
-	submitStaticGroups();
-	bindRegularPipeline();
-	deviceContext->OMSetRenderTargets(GBufferSlot_Max, targets, pDepthTarget->dsv.Get());
-	deviceContext->OMSetDepthStencilState(m_materialStencilWriteState.Get(), 0);
+	auto restoreOrdinaryState = [&](){
+		bindRegularPipeline();
+		deviceContext->OMSetRenderTargets(GBufferSlot_Max, targets, pDepthTarget->dsv.Get());
+		deviceContext->OMSetDepthStencilState(m_materialStencilWriteState.Get(), 0);
+	};
 
-	for(std::size_t packetIndex = 0;
-		packetIndex < packetBuffer.Packets().size();
-		++packetIndex){
-		if(replacements.Contains(packetIndex)) continue;
-		const RenderPacket& packet = packetBuffer.Packets()[packetIndex];
-		if(!HasRenderPacketPass(packet.passMask, RenderPacketPassMask::GBuffer)) continue;
-		if(!m_renderSystem->ShouldRenderPacket(passContext, packet)) continue;
-		if(packet.bindings.material &&
-			packet.bindings.material->Material.BaseColor.w < 0.999f){
-			continue;
+	auto drawOrdinaryPackets = [&](){
+		for(std::size_t packetIndex = 0;
+			packetIndex < packetBuffer.Packets().size();
+			++packetIndex){
+			if(replacements.Contains(packetIndex)) continue;
+			const RenderPacket& packet = packetBuffer.Packets()[packetIndex];
+			if(!HasRenderPacketPass(packet.passMask, RenderPacketPassMask::GBuffer)) continue;
+			if(!m_renderSystem->ShouldRenderPacket(passContext, packet)) continue;
+			if(packet.bindings.material &&
+				packet.bindings.material->Material.BaseColor.w < 0.999f){
+				continue;
+			}
+
+			const int layerIndex = static_cast<int>(packet.layer);
+			if(static_cast<unsigned>(layerIndex) >=
+				static_cast<unsigned>(RenderLayer::MaxRenderLayer)){
+				continue;
+			}
+			if(!passContext.renderLayerVisibility[layerIndex]) continue;
+
+			IRenderable* renderable =
+				m_renderSystem->GetRenderableForPacketKind(packet.kind);
+			if(!renderable) continue;
+
+			ObjectInfo objectInfo;
+			objectInfo.SceneID = packet.sceneContextID;
+			objectInfo.ObjectID = packet.entity;
+			objectInfo.ShaderID = static_cast<int>(packet.materialKey);
+			m_context->graphics->StageObjectInfo(objectInfo);
+			deviceContext->OMSetDepthStencilState(
+				m_materialStencilWriteState.Get(),
+				ResolveMaterialStencilRef(packet.materialKey)
+			);
+			renderable->Execute(passContext, packet);
 		}
+	};
 
-		const int layerIndex = static_cast<int>(packet.layer);
-		if(static_cast<unsigned>(layerIndex) >=
-			static_cast<unsigned>(RenderLayer::MaxRenderLayer)){
-			continue;
+	// ===================================================================
+	// [GPU-driven StaticBatch] isolated insertion point (gpu-culling).
+	// GPU path: phase-1 static draws -> ordinary packets -> HZB -> phase-2
+	// static draws, all inside ExecuteGpuDrivenStaticBatch. When it returns
+	// false (toggle off, shaders/pipeline unavailable) the CPU path below
+	// runs unchanged. Move to the render-graph pass registration contract
+	// once it lands on feature/hub-platform.
+	// ===================================================================
+	if(!ExecuteGpuDrivenStaticBatch(
+		passContext,
+		packetBuffer,
+		replacements,
+		restoreOrdinaryState,
+		drawOrdinaryPackets
+	)){
+		const auto cpuStart = std::chrono::steady_clock::now();
+		submitStaticGroups();
+		m_staticBatchCpuMilliseconds = std::chrono::duration<double, std::milli>(
+			std::chrono::steady_clock::now() - cpuStart
+		).count();
+		restoreOrdinaryState();
+		drawOrdinaryPackets();
+	}
+
+	if(StaticBatchGpuCullingConfig::StatsLoggingEnabled()){
+		m_statsCpuAccumulator += m_staticBatchCpuMilliseconds;
+		if(++m_statsFrameCount % 120 == 0){
+			const StaticBatchGpuCullCounters& counters =
+				m_staticBatchGpuView.Counters().Latest();
+			std::fprintf(
+				stderr,
+				"[StaticBatchCulling] view=%s path=%s occlusion=%d frames=%llu "
+				"staticCpuMsAvg=%.4f submittedInstances=%zu indirectDraws=%zu "
+				"gpuTested=%u gpuFrustumCulled=%u gpuOcclusionCulled=%u gpuDrawn=%u\n",
+				context.cullingViewKind == CullingViewKind::Editor ? "editor" : "player",
+				m_staticBatchGpuView.lastFrameUsedGpuPath ? "gpu" : "cpu",
+				m_staticBatchGpuView.lastFrameUsedOcclusion ? 1 : 0,
+				static_cast<unsigned long long>(m_statsFrameCount),
+				m_statsCpuAccumulator / 120.0,
+				m_staticBatchTelemetry.submittedInstanceCount,
+				m_staticBatchGpuView.lastIndirectDrawCount,
+				counters.tested,
+				counters.frustumCulled,
+				counters.occlusionCulled,
+				counters.Drawn()
+			);
+			std::fflush(stderr);
+			m_statsCpuAccumulator = 0.0;
 		}
-		if(!passContext.renderLayerVisibility[layerIndex]) continue;
-
-		IRenderable* renderable =
-			m_renderSystem->GetRenderableForPacketKind(packet.kind);
-		if(!renderable) continue;
-
-		ObjectInfo objectInfo;
-		objectInfo.SceneID = packet.sceneContextID;
-		objectInfo.ObjectID = packet.entity;
-		objectInfo.ShaderID = static_cast<int>(packet.materialKey);
-		m_context->graphics->StageObjectInfo(objectInfo);
-		deviceContext->OMSetDepthStencilState(
-			m_materialStencilWriteState.Get(),
-			ResolveMaterialStencilRef(packet.materialKey)
-		);
-		renderable->Execute(passContext, packet);
 	}
 
 	graphics->SetDepthMode(DepthMode::Write);
+}
+
+bool GBufferPass::ExecuteGpuDrivenStaticBatch(
+	const RenderPassContext& passContext,
+	const RenderPacketFrameBuffer& packetBuffer,
+	StaticBatchPacketReplacementSet& replacements,
+	const std::function<void()>& restoreOrdinaryState,
+	const std::function<void()>& drawOrdinaryPackets
+){
+	m_staticBatchGpuView.lastFrameUsedGpuPath = false;
+	m_staticBatchGpuView.lastFrameUsedOcclusion = false;
+	m_staticBatchGpuView.lastIndirectDrawCount = 0;
+
+	StaticBatchGpuCullingConfig::EnsureInitialized(m_context->config);
+	const StaticBatchGpuCullingSettings& settings =
+		StaticBatchGpuCullingConfig::Settings();
+	if(!settings.gpuCulling) return false;
+
+	const auto cpuStart = std::chrono::steady_clock::now();
+	double ordinaryMilliseconds = 0.0;
+
+	// --- Prerequisites (same as the CPU path) ------------------------------
+	if(!m_context->sceneManager || !m_context->graphics || !pDepthTarget ||
+		!pDepthTarget->srv ||
+		pRenderTargets.size() != StaticBatchD3D11GBufferTargetBinding::ColorTargetCount){
+		return false;
+	}
+	SystemRegistry* registry = m_context->sceneManager->GetSystemRegistry();
+	StaticBatchUploadSystem* uploadSystem = registry
+		? registry->GetSystem<StaticBatchUploadSystem>()
+		: nullptr;
+	if(!uploadSystem || !uploadSystem->IsPipelineReady()) return false;
+	RHI::RenderHardwareInterfaceService* rhiService =
+		m_context->graphics->GetRHIService();
+	RHI::IRHIDevice* rhiDevice = rhiService ? rhiService->GetDevice() : nullptr;
+	if(!rhiDevice || rhiDevice->GetBackendType() != RHI::BackendType::Direct3D11){
+		return false;
+	}
+
+	const StaticBatchInstanceDataBuffer& source = packetBuffer.StaticBatchInstances();
+	const StaticBatchPacketCache& cache = packetBuffer.StaticBatchCache();
+	if(!source.IsValid() || source.IsOverflowed() ||
+		!cache.IsValid() || cache.IsOverflowed() ||
+		cache.SourceRevision() != source.SourceRevision() ||
+		cache.PacketIndices().size() != source.Instances().size() ||
+		source.Instances().empty()){
+		return false;
+	}
+
+	ID3D11Device* device = m_context->graphics->GetDevice();
+	ID3D11DeviceContext* deviceContext = m_context->graphics->GetDeviceContext();
+	GraphicsContext* graphics = m_context->renderer->GetGraphicsContext();
+	StaticBatchGpuCullingResources& gpu = uploadSystem->GetGpuCullingResources();
+	if(!gpu.Synchronize(
+		device,
+		deviceContext,
+		packetBuffer,
+		*m_context->sceneManager,
+		uploadSystem->GetGeometryBindingCache())){
+		return false;
+	}
+
+	// --- Eligible groups (per source group, visibility decided on GPU) ----
+	struct GpuDrawEntry {
+		std::size_t groupIndex = 0;
+		const StaticBatchD3D11GeometryBinding* geometry = nullptr;
+		StaticBatchModelMaterialState material;
+	};
+	const std::span<const StaticBatchInstanceGroup> groups = source.Groups();
+	const std::span<const std::size_t> packetIndices = cache.PacketIndices();
+	std::vector<GpuDrawEntry> draws;
+	draws.reserve(groups.size());
+	for(std::size_t groupIndex = 0; groupIndex < groups.size(); ++groupIndex){
+		const StaticBatchInstanceGroup& group = groups[groupIndex];
+		if(group.instanceCount < 2){
+			++m_staticBatchTelemetry.singleInstanceFallbackCount;
+			continue;
+		}
+		if(!IsPacketRangeValid(group, packetIndices, packetBuffer.Packets().size())){
+			++m_staticBatchTelemetry.packetRangeFallbackCount;
+			continue;
+		}
+		const int layerIndex = static_cast<int>(group.key.layer);
+		if(static_cast<unsigned>(layerIndex) >=
+				static_cast<unsigned>(RenderLayer::MaxRenderLayer) ||
+			!passContext.renderLayerVisibility[layerIndex]){
+			++m_staticBatchTelemetry.layerFallbackCount;
+			continue;
+		}
+		const StaticBatchD3D11GeometryBinding* geometry =
+			uploadSystem->GetGeometryBindingCache().FindByGroupIndex(groupIndex);
+		if(!geometry || !geometry->IsReady() ||
+			geometry->GeometryResourceKey() != group.key.geometryKey ||
+			!gpu.IsGroupDrawable(groupIndex)){
+			++m_staticBatchTelemetry.geometryFallbackCount;
+			continue;
+		}
+		const StaticBatchModelMaterialResolveResult material =
+			StaticBatchModelMaterialResolver::Resolve(group, packetBuffer.Packets());
+		if(!material.IsEligible()){
+			++m_staticBatchTelemetry.materialFallbackCount;
+			continue;
+		}
+		draws.push_back({groupIndex, geometry, material.state});
+	}
+	if(draws.empty()) return false;
+
+	std::array<ID3D11RenderTargetView*, StaticBatchD3D11GBufferTargetBinding::ColorTargetCount> staticTargets{};
+	for(std::size_t index = 0; index < staticTargets.size(); ++index){
+		staticTargets[index] = pRenderTargets[index]->rtv.Get();
+	}
+	StaticBatchD3D11GBufferTargetBinding targetBinding;
+	if(!targetBinding.Resolve(device, staticTargets, pDepthTarget->dsv.Get())){
+		++m_staticBatchTelemetry.targetBindingFailureCount;
+		return false;
+	}
+
+	RHI::CommandListCreateDesc commandDesc;
+	commandDesc.queueType = RHI::CommandQueueType::Graphics;
+	std::unique_ptr<RHI::IRHICommandList> commandList =
+		rhiDevice->CreateCommandList(commandDesc);
+	RHI::IRHICommandQueue* queue = rhiDevice->GetQueue(RHI::CommandQueueType::Graphics);
+	if(!commandList || !queue){
+		++m_staticBatchTelemetry.drawFailureCount;
+		return false;
+	}
+
+	// --- View --------------------------------------------------------------
+	RenderPacketCullingView cullingView;
+	cullingView.camera = passContext.cameraData.ref.GetEntityID();
+	cullingView.kind = passContext.cullingViewKind;
+	cullingView.instanceID = passContext.cullingViewInstanceID;
+	cullingView.viewProjection = passContext.viewMatrix * passContext.projectionMatrix;
+
+	StaticBatchGpuCullDispatchDesc dispatch;
+	StaticBatchGpuCulling::FillView(
+		dispatch,
+		RenderPacketViewCulling::BuildFrustum(cullingView),
+		cullingView.viewProjection
+	);
+
+	StaticBatchGpuDrivenViewState& view = m_staticBatchGpuView;
+	const std::uint32_t viewportWidth = static_cast<std::uint32_t>(passContext.screenSize.x);
+	const std::uint32_t viewportHeight = static_cast<std::uint32_t>(passContext.screenSize.y);
+	bool occlusion = settings.occlusionCulling &&
+		view.EnsureVisibility(device, gpu.SourceRevision(), gpu.InstanceCount()) &&
+		view.Hzb().Ensure(device, viewportWidth, viewportHeight);
+	if(!settings.occlusionCulling){
+		// History would be stale when occlusion is re-enabled.
+		view.InvalidateHistory();
+	}
+	view.Counters().Ensure(device);
+	view.Counters().Clear(deviceContext);
+
+	gpu.ResetFrameTelemetry();
+	gpu.ResetArgs(deviceContext);
+	dispatch.mode = occlusion
+		? StaticBatchGpuCullMode::OcclusionPhase1
+		: StaticBatchGpuCullMode::FrustumOnly;
+	dispatch.argsRegion = 0;
+	dispatch.visibilityUav = occlusion ? view.VisibilityUav() : nullptr;
+	dispatch.countersUav = view.Counters().Uav();
+	gpu.Dispatch(deviceContext, dispatch);
+
+	// --- Static draws for one args region -----------------------------------
+	const RHI::PipelineStateHandle pipeline =
+		uploadSystem->GetPipelineResources().PipelineState();
+	auto drawRegion = [&](std::uint32_t region){
+		if(!targetBinding.Bind(deviceContext)){
+			++m_staticBatchTelemetry.targetBindingFailureCount;
+			return;
+		}
+		commandList->Begin();
+		bool pipelineBound = commandList->SetPipelineState(pipeline);
+		for(const GpuDrawEntry& entry : draws){
+			if(!pipelineBound) break;
+			if(!commandList->SetVertexBuffer(
+					0, entry.geometry->VertexBuffer(), entry.geometry->VertexStride(), 0) ||
+				!commandList->SetIndexBuffer(
+					entry.geometry->IndexBuffer(), entry.geometry->IndexFormat(), 0)){
+				++m_staticBatchTelemetry.drawFailureCount;
+				continue;
+			}
+			ObjectInfo objectInfo{};
+			objectInfo.SceneID = groups[entry.groupIndex].sceneContextID;
+			objectInfo.ObjectID = 0;
+			objectInfo.ShaderID = entry.material.shaderID;
+			graphics->SetStaticBatchObjectConstants(
+				entry.material.material,
+				entry.material.uv,
+				objectInfo
+			);
+			deviceContext->OMSetDepthStencilState(
+				m_materialStencilWriteState.Get(),
+				ResolveMaterialStencilRef(entry.material.shaderID)
+			);
+			ID3D11ShaderResourceView* diffuseTexture = entry.material.diffuseTexture;
+			deviceContext->PSSetShaderResources(TextureSlot_Albedo, 1, &diffuseTexture);
+			gpu.DrawGroupIndirect(deviceContext, entry.groupIndex, region);
+		}
+		gpu.UnbindInstanceStream(deviceContext);
+		commandList->End();
+		std::array<RHI::IRHICommandList*, 1> commandLists{commandList.get()};
+		RHI::QueueSubmitDesc submitDesc;
+		submitDesc.commandLists = commandLists;
+		if(!queue->Submit(submitDesc)){
+			++m_staticBatchTelemetry.queueFailureCount;
+		}
+	};
+
+	// Phase 1 (or the single frustum-only pass).
+	drawRegion(0);
+
+	// Every instance of a GPU-managed group is now owned by the GPU path,
+	// visible or not; ordinary packets must skip all of them.
+	for(const GpuDrawEntry& entry : draws){
+		const StaticBatchInstanceGroup& group = groups[entry.groupIndex];
+		if(replacements.AddGroup(group, packetIndices)){
+			++m_staticBatchTelemetry.submittedGroupCount;
+			m_staticBatchTelemetry.submittedInstanceCount += group.instanceCount;
+		}
+	}
+	m_staticBatchTelemetry.instanceUploadReady = true;
+
+	// Ordinary packets also act as occluders for phase 2.
+	restoreOrdinaryState();
+	const auto ordinaryStart = std::chrono::steady_clock::now();
+	drawOrdinaryPackets();
+	ordinaryMilliseconds = std::chrono::duration<double, std::milli>(
+		std::chrono::steady_clock::now() - ordinaryStart
+	).count();
+
+	if(occlusion){
+		// Depth is read by the HZB build: unbind it as DSV first.
+		deviceContext->OMSetRenderTargets(0, nullptr, nullptr);
+		gpu.BuildHzb(deviceContext, pDepthTarget->srv.Get(), view.Hzb());
+
+		dispatch.mode = StaticBatchGpuCullMode::OcclusionPhase2;
+		dispatch.argsRegion = 1;
+		dispatch.hzb = &view.Hzb();
+		gpu.Dispatch(deviceContext, dispatch);
+		drawRegion(1);
+		view.lastFrameUsedOcclusion = true;
+	}
+
+	if(settings.visualizeHzb &&
+		view.Hzb().Ensure(device, viewportWidth, viewportHeight)){
+		if(!occlusion){
+			deviceContext->OMSetRenderTargets(0, nullptr, nullptr);
+			gpu.BuildHzb(deviceContext, pDepthTarget->srv.Get(), view.Hzb());
+		}
+		gpu.VisualizeHzb(
+			deviceContext,
+			view.Hzb(),
+			static_cast<std::uint32_t>((std::max)(0, settings.visualizeHzbMip))
+		);
+	}
+
+	view.Counters().Resolve(deviceContext, packetBuffer.Generation());
+	{
+		// GPU counters arrive with a few frames of latency.
+		const StaticBatchGpuCullCounters& counters = view.Counters().Latest();
+		m_staticBatchTelemetry.visibleInstanceCount = counters.Drawn();
+		m_staticBatchTelemetry.culledInstanceCount =
+			counters.frustumCulled + counters.occlusionCulled;
+	}
+	view.lastFrameUsedGpuPath = true;
+	view.lastIndirectDrawCount = gpu.Telemetry().indirectDrawCount;
+	m_staticBatchTelemetry.pipelineReady = true;
+
+	restoreOrdinaryState();
+	const double totalMilliseconds = std::chrono::duration<double, std::milli>(
+		std::chrono::steady_clock::now() - cpuStart
+	).count();
+	m_staticBatchCpuMilliseconds = totalMilliseconds - ordinaryMilliseconds;
+	view.lastCpuSubmitMilliseconds = m_staticBatchCpuMilliseconds;
+	return true;
 }
