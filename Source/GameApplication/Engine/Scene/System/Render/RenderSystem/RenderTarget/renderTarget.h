@@ -20,8 +20,6 @@ enum RenderTargetType
 	RENDERTARGET_TYPE_COLOR_NO_DSV,
 	RENDERTARGET_TYPE_DEPTH,
 	RENDERTARGET_TYPE_UINT4,
-	// R16G16_FLOAT。Motion Vector (UV差分) 用。DSVなし。
-	RENDERTARGET_TYPE_RG16F,
 };
 
 struct PickResult {
@@ -40,6 +38,8 @@ struct PickResult {
 struct RenderTarget {
 
 	RenderTarget(const Vector2& _size, GraphicsContext* _graphicsContext,const RenderTargetType& type);
+	// Frame GraphがPool資源をRenderTarget互換で見せるための空構築（資源は生成しない）。
+	RenderTarget() = default;
 
 	Microsoft::WRL::ComPtr<ID3D11Texture2D>				tex = nullptr;
 	Microsoft::WRL::ComPtr<ID3D11RenderTargetView>		rtv = nullptr;

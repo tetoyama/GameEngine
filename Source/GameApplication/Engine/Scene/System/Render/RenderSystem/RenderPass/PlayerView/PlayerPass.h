@@ -23,7 +23,7 @@ class LightingPass;
 class ForwardPass;
 class PostEffectPass;
 class OverlayUIPass;
-class TemporalAAPass;
+class RenderFrameGraphRuntime;
 
 // プレイヤービュー用の統合レンダリングパス
 class PlayerPass : public IRenderPass {
@@ -45,9 +45,12 @@ public:
 	std::unique_ptr<ForwardPass> forwardPass;
 	std::unique_ptr<PostEffectPass> postEffectPass;
 	std::unique_ptr<OverlayUIPass> overlayUIPass;
-	std::unique_ptr<TemporalAAPass> temporalAAPass;
 
 private:
+	void ExecuteLegacy(RenderPassContext& viewContext);
+	void ExecuteFrameGraph(RenderPassContext& viewContext, RenderFrameGraphRuntime& runtime);
+	void CompositeRuntimeUi(const RenderPassContext& viewContext);
+
 	std::unique_ptr<PostEffectShader> m_runtimeUiCopyShader;
 	Microsoft::WRL::ComPtr<ID3D11BlendState> m_runtimeUiBlendState;
 	Microsoft::WRL::ComPtr<ID3D11DepthStencilState> m_runtimeUiDepthState;

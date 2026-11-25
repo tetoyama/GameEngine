@@ -88,7 +88,6 @@
 #include "RenderPass/PlayerView/PlayerPass.h"
 #include "RenderPass/PlayerView/PlayerViewRefreshPolicy.h"
 #include "RenderPass/EditorView/EditorPass.h"
-#include "RenderPass/TemporalAA/TemporalAAPass.h"
 #include "Renderable/Wave/RenderableWave.h"
 #include <Editor/UI/ViewWindow.h>
 #include "Renderable/Effect/RenderableEffect.h"
@@ -117,6 +116,8 @@ void RenderSystem::Initialize(){
 	for(auto renderable : m_renderables){
 		renderable->Initialize(m_context);
 	}
+
+	m_frameGraphRuntime.Initialize(this, m_context);
 
 	m_PlayerPass = new PlayerPass();
 	m_PlayerPass->Initialize(this, m_context);
@@ -165,6 +166,8 @@ void RenderSystem::Finalize(){
 	m_PlayerPass->Finalize();
 	delete m_PlayerPass;
 	m_PlayerPass = nullptr;
+
+	m_frameGraphRuntime.Finalize();
 
 	for(auto renderable : m_renderables){
 		renderable->Finalize();
@@ -290,6 +293,7 @@ void RenderSystem::Draw(){
 	}
 	m_context->graphics->ResetViewport();
 	m_context->graphics->GetDeviceContext()->OMSetRenderTargets(1, m_context->graphics->GetpRenderTargetView(), m_context->graphics->GetDepthStencilView());
+	m_frameGraphRuntime.EndFrame(&m_context->renderer->GetGpuPassTimingProfiler());
 }
 
 
@@ -613,6 +617,21 @@ YAML::Node RenderSystem::encode(){
 	return node;
 }
 
+void RenderSystem::DrawShadowAtlasDebugImage(ShadowMapPass* shadowPass, const char* viewName, float width){
+	// Frame Graph経路ではAtlasはTransient（View間でPool共有）。最後にこのViewが使った物理資源を表示する。
+	ID3D11ShaderResourceView* srv = shadowPass && shadowPass->shadowRenderTarget
+		? shadowPass->shadowRenderTarget->srv.Get()
+		: m_frameGraphRuntime.DebugTexture(std::string(viewName) + "/ShadowAtlas");
+	if(!srv){
+		ImGui::TextDisabled("Shadow atlas not rendered yet.");
+		return;
+	}
+	ImGui::Image(srv, ImVec2(width, width));
+	if(!shadowPass || !shadowPass->shadowRenderTarget){
+		ImGui::TextDisabled("Frame Graph transient: the atlas memory is shared by views (shows the last writer).");
+	}
+}
+
 void RenderSystem::SystemSetting() {
 
 	float width = ImGui::GetContentRegionAvail().x;
@@ -636,7 +655,7 @@ void RenderSystem::SystemSetting() {
 	}
 	ImGui::Separator();
 
-	// Player View のアンチエイリアス (EngineConfig.yaml: Graphics.TemporalAA)。
+	// Player View のアンチエイリアス (EngineConfig.yaml: Graphics.TemporalAA, Features/TemporalAA)。
 	if(m_context && m_context->config && ImGui::TreeNode("Anti-Aliasing")){
 		EngineTemporalAAConfig& taa = m_context->config->engineConfig.graphics.temporalAA;
 		int mode = taa.enabled ? 1 : 0;
@@ -645,17 +664,11 @@ void RenderSystem::SystemSetting() {
 			taa.enabled = mode == 1;
 		}
 		ImGui::BeginDisabled(!taa.enabled);
-		ImGui::SliderFloat(
-			"Feedback",
-			&taa.feedback,
-			TemporalAAFeedbackMin,
-			TemporalAAFeedbackMax,
-			"%.3f"
-		);
+		ImGui::SliderFloat("Feedback", &taa.feedback, TemporalAAFeedbackMin, TemporalAAFeedbackMax, "%.3f");
 		ImGui::SliderFloat("Sharpness", &taa.sharpness, 0.0f, TemporalAASharpnessMax, "%.2f");
 		ImGui::EndDisabled();
 		taa = ClampTemporalAAConfig(taa);
-		ImGui::TextDisabled("Player View only. Saved to EngineConfig.yaml on exit.");
+		ImGui::TextDisabled("Player View only (frame graph path). Saved to EngineConfig.yaml on exit.");
 		ImGui::TreePop();
 	}
 	ImGui::Separator();
@@ -669,10 +682,7 @@ void RenderSystem::SystemSetting() {
 			);
 
 			ImGui::Text("ShadowMap Render Target");
-			ImGui::Image(
-				m_EditorPass->shadowMapPass->shadowRenderTarget->srv.Get(),
-				ImVec2(width, m_EditorPass->shadowMapPass->shadowRenderTarget->size.y / m_EditorPass->shadowMapPass->shadowRenderTarget->size.x * width)
-			);
+			DrawShadowAtlasDebugImage(m_EditorPass->shadowMapPass, "Editor", width);
 			ImGui::TreePop();
 		}
 		ImGui::Separator();
@@ -685,10 +695,7 @@ void RenderSystem::SystemSetting() {
 			);
 
 			ImGui::Text("ShadowMap Render Target");
-			ImGui::Image(
-				m_PlayerPass->shadowMapPass->shadowRenderTarget->srv.Get(),
-				ImVec2(width, m_PlayerPass->shadowMapPass->shadowRenderTarget->size.y / m_PlayerPass->shadowMapPass->shadowRenderTarget->size.x * width)
-			);
+			DrawShadowAtlasDebugImage(m_PlayerPass->shadowMapPass.get(), "Player", width);
 			ImGui::TreePop();
 		}
 		ImGui::Separator();
@@ -705,6 +712,10 @@ void RenderSystem::SystemSetting() {
 			}
 			ImGui::TreePop();
 		}
+		ImGui::TreePop();
+	}
+	if(ImGui::TreeNode("Render Graph")){
+		m_frameGraphRuntime.DrawDebugUI(&m_context->renderer->GetGpuPassTimingProfiler());
 		ImGui::TreePop();
 	}
 	if(ImGui::TreeNode("ShaderMaterials")){
@@ -945,11 +956,6 @@ void RenderSystem::PlayerView(){
 		);
 	};
 
-	// [TemporalAA] 自動検証 (--taa-verify-motion) ではPlay Viewタブが裏にあっても描くよう前面に出す
-	// (ImGui内のタブ選択のみ。OSのウィンドウフォーカスは変えない)。
-	if(TemporalAAPass::IsVerifyMotionRequested()){
-		ImGui::SetNextWindowFocus();
-	}
 	if(!ImGui::Begin("Play View", showPlayer, 0)){
 		ImGui::End();
 		restoreMainRenderTarget();
@@ -974,11 +980,7 @@ void RenderSystem::PlayerView(){
 		return;
 	}
 
-	Vector2 playerSize(avail.x, avail.y);
-	if(TemporalAAPass::IsVerifyMotionRequested()){
-		// [TemporalAA] 非表示起動のレイアウトに依存しない決定的な解像度で検証する。
-		playerSize = Vector2(1280.0f, 720.0f);
-	}
+	const Vector2 playerSize(avail.x, avail.y);
 	m_context->PlayerScreenSize = playerSize;
 
 	RenderPassContext renderPassContext(
@@ -989,11 +991,9 @@ void RenderSystem::PlayerView(){
 	);
 
 	const SceneManagerState state = m_context->sceneManager->State;
-	// [TemporalAA] 自動検証 (--taa-verify-motion) では履歴の蓄積を見るため毎Frame描く。
 	const bool throttledState =
-		(state == SceneManagerState::Stopped ||
-		state == SceneManagerState::Paused) &&
-		!TemporalAAPass::IsVerifyMotionRequested();
+		state == SceneManagerState::Stopped ||
+		state == SceneManagerState::Paused;
 	const bool shouldRender = PlayerViewRefreshPolicy::ShouldRender(
 		throttledState,
 		lazyTimer,

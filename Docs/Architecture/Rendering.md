@@ -7,12 +7,12 @@ Status: **Canonical current architecture — 2026-11-26**
 現在の主要描画フローは概ね次の順。
 
 ```
-[Player] TAA Jitter (Projection)
+[Player] TAA Jitter (BeginView)
 GBuffer
   -> Shadow
   -> Deferred Lighting
   -> Forward
-  -> [Player] Velocity -> TAA Resolve -> Sharpen (Scene Colorを置換)
+  -> [Player] TemporalAA (AfterForward: Velocity -> Resolve -> Sharpen、SceneColorを置換)
   -> Post Effect
   -> Runtime / Editor UI composition
 ```
@@ -99,30 +99,34 @@ Point face mapping、local-light projection、shadow participationなどの純�
 
 ## Motion vectors / TAA
 
-Player View専用 (`RenderPass/TemporalAA/TemporalAAPass`)。Editor View、Gizmo、UIはジッターしない。
+Render Feature `TemporalAA`（`Render/Features/TemporalAA/TemporalAAFeature`、[Rendering Roadmap](../Design/Rendering_Roadmap.md) §4）。
+Frame Graph経路のPlayer Viewだけで動く。Editor View / Gizmo / UI はジッターしない。`--legacy-frame` では動かない。
 
-- **Jitter**: Halton(2,3) 8 phaseのサブピクセルジッターを投影行列へ加える (`TemporalJitter.h`)。
-  ジッターなし行列は保持し、Resolve後に `viewContext.projectionMatrix` とCbPerCameraをジッターなしへ戻す
-  (PostEffect / Overlay UIは非ジッター)。
-- **Velocity**: `GBufferPass::pVelocityTarget` (R16G16_FLOAT)。値は `uvCurrent - uvPrevious` (UV, +y下, ジッターなし)。
-  - カメラ速度: GBuffer深度から全画面で再投影。背景 (depth=1) は無限遠扱いで回転のみ。StaticBatchを含む静止物はこれで正しい。
-  - Object速度: `RenderWorld` が (SceneContextID, Entity) ごとに前Frame World行列を保持し、
+- **Jitter** (`BeginView`): Halton(2,3) 8 phaseのサブピクセルジッターを `view.passContext->projectionMatrix` へ加える (`TemporalJitter.h`)。
+  ジッターなし行列は `view.unjitteredProjection`。Cullingはジッター前に済んでいる。
+  最後のTAA Passの実行時に投影とCbPerCameraをジッターなしへ戻すので、PostEffect / Overlay UIは非ジッター。
+- **Velocity** (`AfterForward`): `FrameResource::Velocity`（RG16F、GBuffer PassがSV_Target6として0クリア）。
+  値は `uvCurrent - uvPrevious`（UV, +y下, ジッターなし）。GBuffer Shader自身はVelocityを書かず、TAAが次の2 Passで全画素を埋める。
+  - `TemporalAA.CameraVelocity`: GBuffer深度から全画面で再投影。背景 (depth=1) は無限遠扱いで回転のみ。
+    StaticBatch（Instancing描画はVelocityをBindしない）を含む静止物はこれで正しい。
+  - `TemporalAA.ObjectVelocity`: `RenderWorld` が (SceneContextID, Entity) ごとに前Frame World行列を保持し、
     `RenderPacketTransformSnapshot::previousWorldMatrix` で渡す。World行列が変化したModel / Terrain / Waveだけを
-    GBuffer深度に対し LESS_EQUAL (深度書き込みなし) で上書きする。Forward (半透明) 物体も同じ規則で上書きする。
-  - 制限: Skinning (GPU Skinning出力) の前Frame頂点は保持していないため、骨アニメーションの変形はObject Motionに含まれない
-    (World行列の移動分のみ)。Billboard / Sprite / Particle / Effectは速度を書かない。
-- **Resolve** (`TemporalAAResolvePS`): 3x3近傍をジッター位置に対するGaussian (Blackman-Harris近似) で再構成、
-  3x3で最も手前の画素の速度で履歴を再投影、Catmull-Rom 5 tapで履歴を読み、YCoCg分散AABB (gamma 1.25、min/maxと交差) へClip。
-  HDRは `c/(1+luma)` で圧縮した空間で合成し、今Frameと履歴の輝度差が大きいほどFeedbackを下げる (ちらつき/ゴースト抑制)。
-- **Sharpen** (`TemporalAASharpenPS`): アンシャープを掛けてLighting RTへ書き戻す。履歴には累積しない。
-- **History reset**: 初回、TAA無効→有効、解像度変更、カメラEntity変更、カメラカット (25 unit超の移動 / 30度超の回転)、Active Scene集合の変化。
+    GBuffer深度に対し LESS_EQUAL（深度書き込みなし）で上書きする。Forward（半透明）物体も同じ規則で上書きする。
+  - 制限: GPU Skinningの前Frame頂点は保持していないため、骨アニメーションの変形はObject Motionに含まれない（World行列の移動分のみ）。
+    Billboard / Sprite / Particle / Effectは速度を書かない。
+- **Resolve** (`TemporalAA.Resolve`, `TemporalAAResolvePS`): 3x3近傍をジッター位置に対するGaussian（Blackman-Harris近似）で再構成し、
+  3x3で最も手前の画素の速度で履歴を再投影、Catmull-Rom 5 tapで履歴を読み、YCoCg分散AABB（gamma 1.25、min/maxと交差）へClip。
+  HDRは `c/(1+luma)` で圧縮した空間で合成し、今Frameと履歴の輝度差が大きいほどFeedbackを下げる（ちらつき/ゴースト抑制）。
+  履歴は `Persistent("TemporalAA.HistoryA/B")` のping-pong。
+- **Sharpen** (`TemporalAA.Sharpen`): アンシャープを掛けて `Persistent("TemporalAA.Output")` へ書き、これを新しい `SceneColor` にする。
+  履歴には累積しない。Sharpness 0 のときはCopy。OutputはPlayerの最終結果になり得るため、Transientではなく View専用Persistent。
+- **History reset**: 初回・Persistent再生成、TAA無効→有効、解像度変更、カメラEntity変更、カメラカット（25 unit超の移動 / 30度超の回転）、Active Scene集合の変化。
 - **設定**: `EngineConfig.yaml` `Graphics.TemporalAA {Enabled, Feedback(0.5..0.98), Sharpness(0..1)}`、
   System Setting の「Anti-Aliasing」(None / TAA)。FXAAは存在しないため無効時はAAなし。
-- **起動引数** (自動検証用): `--taa on|off`、`--taa-verify-motion` (Frame番号で決まるカメラ運動、Edit modeでもPlay Viewを毎Frame 1280x720で描く)。
-- **GPU Timing**: `Player Velocity`、`Player Temporal AA`。
-- **Frame Graph移行**: [Rendering Roadmap](../Design/Rendering_Roadmap.md) §4 のFeature契約へ移す予定
-  (`PrepareView`→`OnBeginView`、`ResolveView`→`AfterForward`、Velocityは `FrameResource::Velocity`、履歴は `Persistent`)。
-  現在の挿入点は `PlayerPass.cpp` の `[TemporalAA]` 印付き2箇所。
+- **起動引数**（自動検証用）: `--taa on|off`、`--taa-verify-motion`（描画回数で決まるカメラ運動。stderrへ `[taa]` ログ）。
+  非表示起動ではPlay ViewタブがDockの裏になり1回しか描かれないため、時間方向の検証には毎Frame描画させる起動オプションが別途必要（render-graphへ依頼中）。
+- **GPU Timing**: Pass名（`TemporalAA.*`）と固定区間 `Player Velocity` / `Player Temporal AA`。
+  1280x720 / RTX 4070 / Debug で p50 Velocity 0.008 ms、TAA 0.045 ms。
 
 ## Post effect
 

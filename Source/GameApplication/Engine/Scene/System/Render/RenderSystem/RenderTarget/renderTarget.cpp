@@ -159,19 +159,6 @@ void RenderTarget::Resize(const Vector2& _size, GraphicsContext* _graphicsContex
                 dsv.Reset();
             }
             break;
-        case RENDERTARGET_TYPE_RG16F:
-            {
-                td.Format = DXGI_FORMAT_R16G16_FLOAT;
-                td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
-
-                HRESULT hr = device->CreateTexture2D(&td, nullptr, tex.ReleaseAndGetAddressOf());
-                if (FAILED(hr) || !tex) return;
-
-                device->CreateRenderTargetView(tex.Get(), nullptr, rtv.ReleaseAndGetAddressOf());
-                device->CreateShaderResourceView(tex.Get(), nullptr, srv.ReleaseAndGetAddressOf());
-                dsv.Reset();
-            }
-            break;
     }
 }
 
@@ -254,13 +241,6 @@ PickResult RenderTarget::Pick(const Vector2& uv, GraphicsContext* graphicsContex
 				result.u[1] = pUint[1];
 				result.u[2] = pUint[2];
 				result.u[3] = pUint[3];
-				break;
-			}
-			case RENDERTARGET_TYPE_RG16F:
-			{
-				const DirectX::PackedVector::HALF* pHalf = reinterpret_cast<const DirectX::PackedVector::HALF*>(mapped.pData);
-				result.f[0] = DirectX::PackedVector::XMConvertHalfToFloat(pHalf[0]);
-				result.f[1] = DirectX::PackedVector::XMConvertHalfToFloat(pHalf[1]);
 				break;
 			}
 			case RENDERTARGET_TYPE_DEPTH:

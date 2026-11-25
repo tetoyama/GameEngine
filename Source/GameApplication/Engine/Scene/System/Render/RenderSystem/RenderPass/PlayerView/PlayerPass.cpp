@@ -8,13 +8,14 @@
 #include "../Forward/ForwardPass.h"
 #include "../PostEffect/PostEffectPass.h"
 #include "../OverlayUI/OverlayUIPass.h"
-#include "../TemporalAA/TemporalAAPass.h"
 #include "System/Render/RenderSystem/RenderTarget/renderTarget.h"
 #include "Graphics/graphicsContext.h"
 #include "Graphics/mainRenderer.h"
 #include "Resources/resourceService.h"
 #include "Resources/Data/vertexShaderData.h"
 #include "Resources/Data/pixelShaderData.h"
+#include "System/Render/RenderSystem/FrameGraph/RenderFrameGraphRuntime.h"
+#include "System/Render/RenderSystem/FrameGraph/StandardViewGraph.h"
 
 #include <algorithm>
 
@@ -36,8 +37,6 @@ void PlayerPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* con
 	postEffectPass->Initialize(renderSystem, context);
 	overlayUIPass = std::make_unique<OverlayUIPass>();
 	overlayUIPass->Initialize(renderSystem, context);
-	temporalAAPass = std::make_unique<TemporalAAPass>();
-	temporalAAPass->Initialize(renderSystem, context);
 	playerRenderTarget = std::make_unique<RenderTarget>(
 		context->PlayerScreenSize,
 		context->graphics,
@@ -97,7 +96,6 @@ void PlayerPass::Finalize(){
 	m_runtimeUiDepthState.Reset();
 	m_runtimeUiBlendState.Reset();
 	m_runtimeUiCopyShader.reset();
-	if(temporalAAPass){ temporalAAPass->Finalize(); temporalAAPass.reset(); }
 	if(postEffectPass){ postEffectPass->Finalize(); postEffectPass.reset(); }
 	if(forwardPass){ forwardPass->Finalize(); forwardPass.reset(); }
 	if(lightingPass){ lightingPass->Finalize(); lightingPass.reset(); }
@@ -119,17 +117,24 @@ void PlayerPass::Execute(const RenderPassContext& context){
 	RenderPassContext viewContext = context;
 	viewContext.cullingViewKind = CullingViewKind::Player;
 	viewContext.cullingViewInstanceID = 0;
-
-	// [TemporalAA] (1/2) 投影ジッター。RenderGraphのPass登録契約へ移す時はここをView準備へ移す。
-	if(temporalAAPass){
-		temporalAAPass->PrepareView(viewContext);
-	}
-
 	m_renderSystem->PrepareRenderPacketView(viewContext);
 
 	float clearColor[4] = {0.0f, 1.0f, 0.0f, 1.0f};
 	playerRenderTarget->Resize(viewContext.screenSize, m_context->graphics);
 	playerRenderTarget->Clear(m_context->graphics->GetDeviceContext(), clearColor);
+	RenderFrameGraphRuntime* runtime = m_renderSystem->GetFrameGraphRuntime();
+	if(runtime && runtime->UseFrameGraph()){
+		ExecuteFrameGraph(viewContext, *runtime);
+	}else{
+		ExecuteLegacy(viewContext);
+		CompositeRuntimeUi(viewContext);
+		result = postEffectPass->resultSrv;
+	}
+	if(runtime) runtime->CaptureViewResult("Player", result);
+}
+
+// Legacy固定経路（--legacy-frame / Render Graph UIでOFF）。Frame Graph移行前と同一。
+void PlayerPass::ExecuteLegacy(RenderPassContext& viewContext){
 	GraphicsContext* graphics = m_context->renderer->GetGraphicsContext();
 	GpuPassTimingProfiler& profiler =
 		m_context->renderer->GetGpuPassTimingProfiler();
@@ -177,12 +182,6 @@ void PlayerPass::Execute(const RenderPassContext& context){
 		forwardPass->Execute(viewContext);
 	}
 
-	// [TemporalAA] (2/2) Velocity + TAA Resolve。Lighting/Forward後、PostEffect前。
-	// Lighting RTを解像結果で上書きし、viewContextの投影をジッターなしへ戻す。
-	if(temporalAAPass){
-		temporalAAPass->ResolveView(viewContext, *gBufferPass, *lightingPass->pRenderTarget);
-	}
-
 	ID3D11ShaderResourceView* initialSRV = lightingPass->pRenderTarget->srv.Get();
 	ID3D11RenderTargetView** initialRTV = lightingPass->pRenderTarget->rtv.GetAddressOf();
 	postEffectPass->SetInputs(initialSRV, initialRTV, gBufferPass.get());
@@ -205,6 +204,61 @@ void PlayerPass::Execute(const RenderPassContext& context){
 		overlayUIPass->Execute(viewContext);
 	}
 
+}
+
+// Frame Graph経路。Builtin構成はStandardViewGraphがLegacyと同順で登録する。
+void PlayerPass::ExecuteFrameGraph(RenderPassContext& viewContext, RenderFrameGraphRuntime& runtime){
+	GraphicsContext* graphics = m_context->renderer->GetGraphicsContext();
+	GpuPassTimingProfiler& profiler = m_context->renderer->GetGpuPassTimingProfiler();
+
+	StandardViewPasses passes;
+	passes.shadow = shadowMapPass.get();
+	passes.gBuffer = gBufferPass.get();
+	passes.lighting = lightingPass.get();
+	passes.forward = forwardPass.get();
+	passes.postEffect = postEffectPass.get();
+	passes.overlay = overlayUIPass.get();
+	const StandardViewTimingGroups timing{
+		GpuPassTimingScope::PlayerGBuffer,
+		GpuPassTimingScope::PlayerShadow,
+		GpuPassTimingScope::PlayerLighting,
+		GpuPassTimingScope::PlayerForward,
+		GpuPassTimingScope::PlayerPostEffect,
+		GpuPassTimingScope::PlayerOverlay
+	};
+
+	RenderFrameGraph graph(runtime, "Player");
+	RenderFrameView view;
+	view.name = "Player";
+	StandardViewState state;
+	BuildStandardViewGraph(graph, view, viewContext, passes, timing, runtime, graphics, state);
+
+	const FrameResourceHandle postOutput = view.Get(FrameResource::PostOutput);
+	RenderPassContext* context = &viewContext;
+	graph.AddPass("RuntimeUI",
+		[&](RenderFramePassBuilder& builder){
+			builder.WriteRenderTarget(postOutput);
+		},
+		[this, context](RenderFramePassContext&){
+			CompositeRuntimeUi(*context);
+		});
+	RunEndViewStage(graph, view, runtime);
+
+	const bool executed = graph.Compile() && graph.Execute(graphics, &profiler);
+	FinishStandardView(passes);
+	runtime.PublishDebug(graph.BuildDebugSnapshot());
+	if(!executed){
+		// Graph構築に失敗したFrameはLegacy経路で描画し、画面を欠落させない。
+		ExecuteLegacy(viewContext);
+		CompositeRuntimeUi(viewContext);
+	}
+	result = postEffectPass->resultSrv;
+}
+
+// CustomScriptのRuntime UI CommandをPlayerPass最終Textureへ合成する。
+void PlayerPass::CompositeRuntimeUi(const RenderPassContext& viewContext){
+	GraphicsContext* graphics = m_context->renderer->GetGraphicsContext();
+	ID3D11DeviceContext* deviceContext = graphics->GetDeviceContext();
 	// CustomScriptのRuntime UI CommandをPlayerPass最終Textureへ合成する。
 	// PlayViewはこのresultSrvを表示するため、Editor埋め込みとStandaloneで同一画面になる。
 	const UINT overlayWidth = static_cast<UINT>(
@@ -266,5 +320,5 @@ void PlayerPass::Execute(const RenderPassContext& context){
 		);
 	}
 
-	result = postEffectPass->resultSrv;
 }
+

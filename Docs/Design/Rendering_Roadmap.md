@@ -165,7 +165,7 @@ View毎のGraph構築時、Builtin Passの間で該当StageのFeatureを `order`
 | `AfterPostProcess` | Camera PostEffect Chainの後、Overlayの前 | PostOutput | Tonemap / Upscale / Debug可視化 |
 | `EndView` | View全Passの後 | 最終出力 | Debug Overlay |
 
-### 4.4 インタフェース（擬似コード。正確な宣言は `RenderFeature.h`）
+### 4.4 インタフェース（確定: `RenderSystem/FrameGraph/RenderFeature.h` / `RenderFrameGraph.h` / `RenderFrameView.h`）
 ```cpp
 class IRenderFeature {
 public:
@@ -188,8 +188,11 @@ Pass追加例:
 ```cpp
 void TaaFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& graph, RenderFrameView& view){
     if(stage != RenderStage::AfterForward) return;
-    const auto history = graph.Persistent("TAA.History", view, TextureDesc::Color(view.Size(), Format::RGBA16F));
-    const auto output  = graph.CreateTexture("TAA.Output", TextureDesc::Color(view.Size(), Format::RGBA16F));
+    bool historyCreated = false;   // 初回 / Resize時はtrue（内容未定義なのでClearする）
+    const auto history = graph.Persistent("TAA.History",
+        RHI::FrameResourceDesc::Texture(view.width, view.height, RHI::Format::RGBA16_Float), &historyCreated);
+    const auto output  = graph.CreateTexture("TAA.Output",
+        RHI::FrameResourceDesc::Texture(view.width, view.height, RHI::Format::RGBA16_Float));
     const auto color   = view.Get(FrameResource::SceneColor);
     const auto velocity= view.Get(FrameResource::Velocity);
     graph.AddPass("TAA.Resolve",
@@ -200,7 +203,8 @@ void TaaFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& graph, Re
         [=](RenderFramePassContext& ctx){
             ID3D11ShaderResourceView* srvs[] = {ctx.SRV(color), ctx.SRV(velocity), ctx.SRV(history)};
             ctx.SetRenderTarget(output);          // Viewport込み
-            ... // Draw
+            ctx.Context()->PSSetShaderResources(0, 3, srvs);
+            ... // ctx.Graphics()->DrawQuad(...) 等
         });
     graph.AddCopyPass("TAA.HistoryUpdate", output, history);
     view.Set(FrameResource::SceneColor, output);  // 以降のPost ChainはTAA結果を読む
@@ -218,7 +222,8 @@ void TaaFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& graph, Re
 8. **編集禁止ファイル**（rendering lead所有）: `mainRenderer.*`、`RenderSystem` のPass実行部、`PlayerPass.*` / `EditorPass.*`、`RHI/RHIRenderGraph.h`、`FrameGraph/*`。Contractの拡張が必要なら rendering lead へ依頼する。
 
 ### 4.6 Feature固有の事前合意
-- **TAA**: Jitterは `OnBeginView` で `view.projection` を変更し、非Jitter行列を `view.unjitteredProjection` に保存（Velocity / Cullingは非Jitterを使う）。Velocityは `FrameResource::Velocity`（RG16F）。
+- **TAA**: Jitterは `OnBeginView` で `view.passContext->projectionMatrix` を変更する（Graph構築前に `view.unjitteredProjection` へ非Jitter行列が保存済み。Velocity / Cullingは非Jitterを使う。View Cullingは BeginView より前に実行済み）。
+  Velocityは **Builtin GBuffer Passが作成**する `FrameResource::Velocity`（RG16F Transient、毎Frame 0クリア、`SV_Target6` = `kGBufferVelocitySlot`）。TAAはGBuffer Shaderに `SV_Target6` 出力を追加するだけでよい。StaticBatch Instancing描画はVelocityをBindしない（StaticBatch*のBind変更はTAA側で行ってよい）ので、未書込Pixel（0）のCamera MotionはDepthから再構成すること。HLSL側Slot定義の追加はShader変更と同時に（`commonDefine.h` はRuntime Shader Cacheのキー）。
 - **Clustered Lighting**: Grid / Light Index BufferはTransient Buffer。`BeforeLighting` で生成し `AddLightingInput` で渡す。Forward透明物も同じSlotを読む。
 - **GPU Culling**: HZBは `Persistent("GpuCulling.HZB")`（次FrameのBeforeGBufferで使用）。Indirect引数Bufferは `view.SetBlackboard<StaticBatchIndirectArgs>(...)`、StaticBatch側の消費コードはFeature所有者が変更してよい（StaticBatch*ファイル）。
 

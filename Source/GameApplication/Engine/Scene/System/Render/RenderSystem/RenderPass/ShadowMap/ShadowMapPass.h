@@ -24,11 +24,15 @@ public:
 	std::shared_ptr<PixelShaderData> m_RenderablePixelShader;
 
 	std::vector<IRenderable*> renderables;
+	// 現在のFrameで使うAtlas。Frame GraphがTransient資源を設定し、実行後にnullptrへ戻す。
+	// nullptrのままExecuteされた場合（Legacy経路）は自前Atlasを使う。
 	RenderTarget* shadowRenderTarget = nullptr;
+	RenderTarget* EnsureOwnedShadowTarget();
 	ID3D11SamplerState* shadowSampler = nullptr;
 	ID3D11RasterizerState* depthClampRS = nullptr;
 	ID3D11RasterizerState* perspectiveShadowRS = nullptr;
 
 private:
+	std::unique_ptr<RenderTarget> m_ownedShadowTarget;
 	void RenderShadowScene(const RenderPassContext& ctx);
 };
