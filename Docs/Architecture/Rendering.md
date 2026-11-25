@@ -195,6 +195,64 @@ Frame Graph経路のPlayer Viewだけで動く。Editor View / Gizmo / UI はジ
 - **GPU Timing**: Pass名（`TemporalAA.*`）と固定区間 `Player Velocity` / `Player Temporal AA`。
   1280x720 / RTX 4070 / Debug で p50 Velocity 0.008 ms、TAA 0.045 ms。
 
+## Clustered lighting (local lights)
+
+Point / Spot LightはView毎のFroxel Gridでカリングし、Deferred LightingとForwardのMaterial Shaderは
+そのPixelのClusterに入っているLightだけを評価する。
+
+- **Grid**: 16 x 9 画面Tile x 24 指数Depth Slice（Camera Near〜Far）= 3456 Cluster。TileはViewportの固定比率なので解像度に依存しない。
+- **構築**: `ClusteredLightCullingCS.hlsl`（1 Thread = 1 Cluster、Light境界球をgroupsharedでBatch処理）。
+  出力は Cluster毎の `uint2(offset, count)` と全体のLight Index List。Cluster内のLight順は常に昇順（CPU参照実装と同じ）。
+- **Light分類**（`ShadowMapPass` が `ClusteredLightGrid::IsClusterEligible` で判定）:
+  - **影なし・Ambient 0のPoint / Spot** だけを `StructuredBuffer<CLUSTER_LIGHT>`（`CLUSTER_LIGHT_MAX_COUNT` = 1024）へ送り、`CbPerFrame` には入れない。
+  - Directional / CSM、**影付き**Point / Spot、**Ambientが非0**のPoint / Spotは従来どおり `CbPerFrame.Lights`（`LIGHT_MAX_COUNT` = 64 Entry）の全Pixelループ。
+    旧ループは範囲外でもN·L > 0ならAmbientを加算するため、Ambient付きはCullingしない。影付きはShadow Atlasで数が限られ、
+    範囲外Pixelでは距離判定だけで抜けるため従来経路のままにした（Cluster側でShadowを評価する版はDebugで遅かった）。
+  - Packed Light形式・Shadow Atlas Tile割当・Point face layoutの契約は変更していない。Cluster LightはCbPerFrameへ入らないので
+    Shader側の読み飛ばし規則も不要。
+- **Slot**: b4 = `CbClusteredLighting`、t20 / t21 / t22 = Light / Grid / Index（`commonDefine.h` の `LightingInputSlot_*` で予約）。
+  契約の詳細は `Source/Shader/clusteredLightingDefine.h`。
+- **Mode**（`EngineConfig.yaml` の `Systems.RenderSystem.ClusteredLighting.Mode`、Lighting診断Windowからも変更可）:
+  `GPU`（既定）/ `CPU`（同じGridをCPUで構築してUpload、デバッグ用）/ `BruteForce`（Cullingなしで全Clustered Lightをループ）/
+  `Off`（旧経路。全LightをCbPerFrameへ詰める）。
+  Clustered Lightが8個以下ならGPU/CPU指定でもBruteForce、0個ならOffで動く（Grid参照とDispatchの固定費の方が高いため）。
+  非Perspective投影もBruteForceになる。
+- **上限**: 1 Viewあたり1024 Clustered Light（超過分は破棄して `droppedLights` に計上）、1 Clusterあたり128 Light（超過は `overflowClusters` /
+  `droppedIndices`）、Index List全体で 3456 x 32 = 110592。
+- **Debug**: Lighting診断Window「Clustered Lighting」でHeatmap（Cluster毎のLight数。青=少、赤=`HeatmapMaxLights`、マゼンタ=Overflow。GBuffer Pixelのみ）、
+  Counter（最大Light数 / Overflow / Index数、GPU値は数Frame遅れで非同期回収）、GPU結果とCPU参照実装の照合（60 Frame毎、Stallする）。
+- **検証用起動引数**（EngineConfigへは書き戻さない）: `--clustered-lighting <Off|GPU|CPU|BruteForce>` `--clustered-heatmap`
+  `--clustered-validate` `--clustered-log-stats`（stderrへ120 Frame毎にCounterを出力）。
+- **Render Feature**: `Source/GameApplication/Engine/Scene/System/Render/Features/ClusteredLighting/`（`ClusteredLightingFeature`、
+  [Rendering Roadmap](../Design/Rendering_Roadmap.md) §4）。
+  - `BeforeLighting`: `ClusteredLighting.Upload`（Light / 定数 / CPU Grid）→ `ClusteredLighting.Cull`（Compute）。
+    Light / Grid / Index / StatsはFrame GraphのTransient Buffer。`view.AddLightingInput` でt20-t22をLighting / Forwardへ渡す。
+    b4はUploadでBindし、Clusterを使わないFrameでは `ShadowMapPass` が外す。
+  - `AfterLighting`: `ClusteredLighting.Heatmap`（Heatmap表示時のみ）。
+  - Light収集は `ShadowMapPass` のまま。FeatureはGraph構築時（Shadow実行前）に `RenderSystem::GetClusteredLightViewFrame(view).requested`
+    を立て、ShadowMapPassはそれを消費したFrameだけLightをClusterへ振り分ける。`--legacy-frame` / Feature無効 / Mode Off では
+    FeatureがGraphに入らないので、全Lightが従来どおりCbPerFrameへ入る（Capture一致を確認済み）。
+- **Stress Scene**: Project Template `Templates/ClusteredLightsStress/`（pointlightsceneの部屋 + 影なし・Ambient 0の
+  Point Light 512個。Sceneは生成物でgit管理外、`generate_clustered_lights_scene.py`（標準ライブラリのみ）で生成。
+  `Invoke-EngineCheck.ps1 -Project <コピー>` はSceneが無ければ自動生成する）。使い方はTemplateのREADME。
+- **自動Test**: `Tests/ClusteredLightGridSmokeTest.cpp`（分類規則、Near/Far復元、Froxel参照とAABBの一致、Spot境界球、
+  Shading減衰に対するCullingの保守性、Overflow計上）。
+
+計測（2026-11-26、Debug x64、RTX 4070、Frame Graph経路、verifier `--perf-report` + `--player-view-realtime 1280x720`、
+Player Lighting GPU p50、各2回）。「Off」は `--clustered-lighting Off`（Featureが入らず従来のCbPerFrameループ＝変更前と同じ挙動）:
+
+| Scene | Off（従来） | BruteForce | Clustered (GPU) |
+|---|---|---|---|
+| 旧Stress Scene（現Template相当 + キャラクター） | 7.77 / 8.93 ms（CbPerFrame上限で約54灯しか描かれない） | 8.86 / 10.00 ms（512灯） | **1.02 / 1.50 ms（512灯すべて）** |
+| pointlightscene（CSM + 影付きPoint 1灯、Cluster対象0灯） | 10.03 / 10.42 ms | – | 10.05 / 10.02 ms（自動でOff経路） |
+
+Template経由（`-Project` に `Templates/ClusteredLightsStress` のコピー、Scene自動生成）: Player Lighting p50 Off 6.97 ms → GPU 1.05 ms、
+GPU / BruteForce Capture一致、GPU Grid検証の不一致0（最大108 Light / Cluster）。上表のStress行は旧Stress Scene（キャラクター入り）での値。
+
+Player View Capture（1260x626、Frame 300）: pointlightscene / scene.scene は変更前とPixel単位で一致（最大差0）。
+`--legacy-frame` のpointlightscene / Stress Sceneも変更前と一致。Stress SceneのGPUとBruteForceも一致し、GPU Gridは
+CPU参照実装と全3456 Clusterで一致（不一致0、最大107 Light / Cluster、Overflowなし）。
+
 ## Post effect
 
 Post effectはNode化された処理を持ち、現行Renderer上で利用される。

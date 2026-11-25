@@ -15,6 +15,7 @@ on:
       - "Tests/LocalLightShadowProjectionSmokeTest.cpp"
       - "Tests/PackedLightEntryTraversalSmokeTest.cpp"
       - "Tests/LightShadowParticipationSmokeTest.cpp"
+      - "Tests/ClusteredLightGridSmokeTest.cpp"
       - "Tests/RHISmokeTest.cpp"
       - "Tests/D3D11RHIBackendSmokeTest.cpp"
       - "Tests/PlayerViewRefreshPolicySmokeTest.cpp"
@@ -35,6 +36,7 @@ on:
       - "Tests/LocalLightShadowProjectionSmokeTest.cpp"
       - "Tests/PackedLightEntryTraversalSmokeTest.cpp"
       - "Tests/LightShadowParticipationSmokeTest.cpp"
+      - "Tests/ClusteredLightGridSmokeTest.cpp"
       - "Tests/RHISmokeTest.cpp"
       - "Tests/D3D11RHIBackendSmokeTest.cpp"
       - "Tests/PlayerViewRefreshPolicySmokeTest.cpp"
@@ -77,6 +79,7 @@ jobs:
             "LocalLightShadowProjectionSmokeTest",
             "PackedLightEntryTraversalSmokeTest",
             "LightShadowParticipationSmokeTest",
+            "ClusteredLightGridSmokeTest",
             "RHISmokeTest",
             "D3D11RHIBackendSmokeTest",
             "PlayerViewRefreshPolicySmokeTest",

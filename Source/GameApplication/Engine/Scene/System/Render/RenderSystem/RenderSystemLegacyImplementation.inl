@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <shellapi.h>
 #include <queue>
 #include <thread>
 
@@ -595,6 +596,47 @@ bool RenderSystem::decode(const YAML::Node& node){
 		}
 	}
 
+	if(const YAML::Node clustered = node["ClusteredLighting"]; clustered && clustered.IsMap()){
+		ClusteredLightingSettings settings{};
+		try{
+			if(clustered["Mode"]){
+				settings.mode = ClusteredLightingModeName::Parse(
+					clustered["Mode"].as<std::string>()
+				);
+			}
+			if(clustered["ShowHeatmap"]) settings.showHeatmap = clustered["ShowHeatmap"].as<bool>();
+			if(clustered["HeatmapMaxLights"]){
+				settings.heatmapMaxLights = clustered["HeatmapMaxLights"].as<std::uint32_t>();
+			}
+			if(clustered["Validate"]) settings.validate = clustered["Validate"].as<bool>();
+			if(clustered["LogStats"]) settings.logStats = clustered["LogStats"].as<bool>();
+		} catch(const YAML::Exception&){
+			settings = ClusteredLightingSettings{};
+		}
+		settings.Normalize();
+		m_clusteredLightingSettings = settings;
+	}
+
+	// 検証用の起動引数 (--clustered-lighting 等) は実行時だけ上書きし、EngineConfigへは書き戻さない。
+	m_clusteredLightingPersisted = m_clusteredLightingSettings;
+	{
+		std::vector<std::string> args;
+		int argc = 0;
+		if(LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc)){
+			for(int i = 0; i < argc; ++i){
+				// 対象の引数はASCIIのみ。非ASCIIの引数はASCII部分だけ残す。
+				std::string arg;
+				for(const wchar_t* c = argv[i]; *c; ++c){
+					if(*c < 0x80) arg.push_back(static_cast<char>(*c));
+				}
+				args.push_back(std::move(arg));
+			}
+			LocalFree(argv);
+		}
+		m_clusteredLightingOverridden =
+			ApplyClusteredLightingLaunchOverrides(m_clusteredLightingSettings, args);
+	}
+
 	// 登録済みマテリアルごとに専用PSを生成・ロードする
 	// (DeferredPSList / ForwardPSList / ForwardPSDebug を構築)
 	ReCompilePixelShaders();
@@ -613,6 +655,17 @@ YAML::Node RenderSystem::encode(){
 	}
 
 	node["ShaderMaterial"] = materialsNode;
+
+	const ClusteredLightingSettings& saved = m_clusteredLightingOverridden
+		? m_clusteredLightingPersisted
+		: m_clusteredLightingSettings;
+	YAML::Node clustered;
+	clustered["Mode"] = std::string(ClusteredLightingModeName::ToString(saved.mode));
+	clustered["ShowHeatmap"] = saved.showHeatmap;
+	clustered["HeatmapMaxLights"] = saved.heatmapMaxLights;
+	clustered["Validate"] = saved.validate;
+	clustered["LogStats"] = saved.logStats;
+	node["ClusteredLighting"] = clustered;
 
 	return node;
 }
@@ -1108,6 +1161,7 @@ void RenderSystem::ReCompilePixelShaders(){
 
 		addFile(shaderRoot / "commonDefine.h");
 		addFile(shaderRoot / "common.hlsl");
+		addFile(shaderRoot / "clusteredLightingDefine.h");
 		addFile(shaderRoot / "Material/MaterialDefine.hlsli");
 		addFile(shaderRoot / "Material/MaterialFunc.hlsli");
 		addFile(shaderRoot / "Material" / (forward ? "FowardFunc.hlsli" : "DeferredFunc.hlsli"));

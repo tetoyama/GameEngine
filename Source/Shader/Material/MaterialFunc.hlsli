@@ -21,6 +21,17 @@
 #include "../common.hlsl"
 #endif
 
+#ifndef CLUSTERED_LIGHTING_DEFINE_H
+#include "../clusteredLightingDefine.h"
+#endif
+
+// ===== Clustered local lights (b4 / t20-t22) =====
+// ClusterMode == CLUSTER_MODE_OFF (also when nothing is bound: the CB reads 0)
+// keeps the legacy CbPerFrame-only loop.
+StructuredBuffer<CLUSTER_LIGHT> ClusterLights : register(t20);
+StructuredBuffer<uint2> ClusterGrid : register(t21);
+StructuredBuffer<uint> ClusterLightIndices : register(t22);
+
 // ===== BRDF =====
 float3 FresnelSchlick(float cosTheta, float3 F0)
 {
@@ -382,6 +393,145 @@ bool ShouldEvaluateShadow(LIGHT light)
     return true;
 }
 
+// 1 Lightの拡散 / 鏡面 / Ambient寄与。CbPerFrameループとClusterループで共有する。
+void AccumulatePunctualLight(
+    inout LightingResult result,
+    float3 N,
+    float3 V,
+    float3 F0,
+    float roughness,
+    float3 L,
+    float NdotL,
+    float3 lightColor,
+    float attenuation,
+    float shadow,
+    float3 ambient)
+{
+    float NdotV = saturate(dot(N, V));
+    float toonShadow = lerp(0.1, 1.0, shadow);
+
+    float3 diffuse =
+        lightColor *
+        attenuation *
+        NdotL *
+        toonShadow;
+
+    float3 H = normalize(V + L);
+    float NdotH = saturate(dot(N, H));
+    float3 F = FresnelSchlick(saturate(dot(V, H)), F0);
+    float G = G_Smith(N, V, L, roughness);
+    float D = D_GTR2(NdotH, roughness);
+
+    float3 specBRDF =
+        (D * G * F) /
+        max(4.0 * NdotL * NdotV, 0.001);
+
+    float specularShadow =
+        lerp(1.0, shadow, saturate(1.0 - roughness));
+
+    float3 specular =
+        specBRDF *
+        lightColor *
+        attenuation *
+        NdotL *
+        specularShadow;
+
+    result.diffuse += saturate(diffuse);
+    result.specular += specular;
+    result.ambient += ambient;
+}
+
+// Point(6面) / SpotのShadow。lightは先頭Packed Entry、entryIndexはそのCbPerFrame Index。
+float EvaluatePackedLocalShadow(
+    float3 worldPos,
+    float3 N,
+    float3 L,
+    float NdotL,
+    LIGHT light,
+    int entryIndex,
+    int entrySpan,
+    ShadowPCFParams shadowParam)
+{
+    const float3 shadowWorldPos = ApplyShadowReceiverBias(
+        worldPos,
+        N,
+        L,
+        NdotL,
+        light);
+
+    if (light.LightType == LIGHT_TYPE_POINT && light.Dummy == -1)
+    {
+        const float receiverFaceAlignment =
+            ResolvePointReceiverFaceAlignment(
+                worldPos,
+                light.Position.xyz,
+                N);
+
+        return ShadowFactorPoint(
+            shadowWorldPos,
+            entryIndex,
+            entrySpan,
+            receiverFaceAlignment,
+            shadowParam);
+    }
+
+    return ShadowFactor(
+        shadowWorldPos,
+        light,
+        entryIndex,
+        NdotL,
+        shadowParam);
+}
+
+// World座標 → Froxel Index。C++ ClusteredLightGrid::ClusterIndexForViewPosition と同じ式。
+uint ResolveClusterIndex(float3 worldPos)
+{
+    float3 viewPos = mul(float4(worldPos, 1.0), ClusterView).xyz;
+    float viewZ = max(viewPos.z, 1.0e-4);
+    float2 ndc = viewPos.xy / viewZ * ClusterProjScale + ClusterProjOffset;
+    int tileX = (int) floor((ndc.x * 0.5 + 0.5) * CLUSTER_GRID_X);
+    int tileY = (int) floor((0.5 - ndc.y * 0.5) * CLUSTER_GRID_Y);
+    int slice = (int) floor(log(viewZ) * ClusterSliceScale + ClusterSliceBias);
+    tileX = clamp(tileX, 0, CLUSTER_GRID_X - 1);
+    tileY = clamp(tileY, 0, CLUSTER_GRID_Y - 1);
+    slice = clamp(slice, 0, CLUSTER_GRID_Z - 1);
+    return (uint) (tileX + CLUSTER_GRID_X * (tileY + CLUSTER_GRID_Y * slice));
+}
+
+// Clustered Light (影なし・Ambient 0のPoint / Spot)。影付き / Ambient付きLightは
+// CbPerFrameループ側で従来どおり評価するため、ここではShadowを扱わない。
+void AccumulateClusteredLight(
+    inout LightingResult result,
+    float3 worldPos,
+    float3 N,
+    float3 V,
+    float3 F0,
+    float roughness,
+    CLUSTER_LIGHT light)
+{
+    float3 toL = light.PositionWS - worldPos;
+    float dist = length(toL);
+
+    float3 L = toL / max(dist, 0.001);
+    float attenuation = saturate(1.0 - dist / max(light.Range, 0.001));
+
+    if (light.LightType == LIGHT_TYPE_SPOT)
+    {
+        float cosTheta = dot(L, -light.DirectionWS);
+        attenuation *= saturate(
+            (cosTheta - light.SpotCosOuter) /
+            max(light.SpotCosInner - light.SpotCosOuter, 0.001));
+    }
+
+    float NdotL = saturate(dot(N, L));
+    if (NdotL <= 0 || attenuation <= 0.0f)
+        return;
+
+    AccumulatePunctualLight(
+        result, N, V, F0, roughness, L, NdotL,
+        light.Color, attenuation, 1.0, float3(0.0, 0.0, 0.0));
+}
+
 LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFParams shadowParam)
 {
     LightingResult result = (LightingResult) 0;
@@ -399,6 +549,8 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
     int shadowAtlasOffset = 0;
     int csmDebugCascade = -1;
 
+    // ---- CbPerFrame: Directional / CSM / 影付き・Ambient付き局所Light (ClusterMode OFFでは全Light) ----
+    // Clustered LightはShadowMapPassがCbPerFrameへ入れないため、ここで読み飛ばす必要はない。
     [loop]
     while (entryIndex < activeEntryCount)
     {
@@ -451,7 +603,6 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
         }
 
         float NdotL = saturate(dot(N, L));
-        float NdotV = saturate(dot(N, V));
 
         if (NdotL <= 0)
             continue;
@@ -485,71 +636,45 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
             }
             else
             {
-                const float3 shadowWorldPos = ApplyShadowReceiverBias(
+                shadow = EvaluatePackedLocalShadow(
                     input.worldPos,
                     N,
                     L,
                     NdotL,
-                    light);
-
-                if (light.LightType == LIGHT_TYPE_POINT && light.Dummy == -1)
-                {
-                    const float receiverFaceAlignment =
-                        ResolvePointReceiverFaceAlignment(
-                            input.worldPos,
-                            light.Position.xyz,
-                            N);
-
-                    shadow = ShadowFactorPoint(
-                        shadowWorldPos,
-                        currentEntryIndex,
-                        entrySpan,
-                        receiverFaceAlignment,
-                        shadowParam);
-                }
-                else
-                {
-                    shadow = ShadowFactor(
-                        shadowWorldPos,
-                        light,
-                        currentEntryIndex,
-                        NdotL,
-                        shadowParam);
-                }
+                    light,
+                    currentEntryIndex,
+                    entrySpan,
+                    shadowParam);
             }
         }
 
-        float toonShadow = lerp(0.1, 1.0, shadow);
+        AccumulatePunctualLight(
+            result, N, V, F0, roughness, L, NdotL,
+            light.Diffuse.rgb, attenuation, shadow, light.Ambient.rgb);
+    }
 
-        float3 diffuse =
-            light.Diffuse.rgb *
-            attenuation *
-            NdotL *
-            toonShadow;
-
-        float3 H = normalize(V + L);
-        float NdotH = saturate(dot(N, H));
-        float3 F = FresnelSchlick(saturate(dot(V, H)), F0);
-        float G = G_Smith(N, V, L, roughness);
-        float D = D_GTR2(NdotH, roughness);
-
-        float3 specBRDF =
-            (D * G * F) /
-            max(4.0 * NdotL * NdotV, 0.001);
-
-        float specularShadow =
-            lerp(1.0, shadow, saturate(1.0 - roughness));
-
-        float3 specular =
-            specBRDF *
-            light.Diffuse.rgb *
-            attenuation *
-            NdotL *
-            specularShadow;
-
-        result.diffuse += saturate(diffuse);
-        result.specular += specular;
-        result.ambient += light.Ambient.rgb;
+    // ---- Clustered local lights (Point / Spot) ----
+    if (ClusterMode == CLUSTER_MODE_BRUTE_FORCE)
+    {
+        uint clusteredCount = min(ClusterLightCount, (uint) CLUSTER_LIGHT_MAX_COUNT);
+        [loop]
+        for (uint i = 0; i < clusteredCount; ++i)
+        {
+            AccumulateClusteredLight(
+                result, input.worldPos, N, V, F0, roughness,
+                ClusterLights[i]);
+        }
+    }
+    else if (ClusterMode != CLUSTER_MODE_OFF)
+    {
+        uint2 range = ClusterGrid[ResolveClusterIndex(input.worldPos)];
+        [loop]
+        for (uint i = 0; i < range.y; ++i)
+        {
+            AccumulateClusteredLight(
+                result, input.worldPos, N, V, F0, roughness,
+                ClusterLights[ClusterLightIndices[range.x + i]]);
+        }
     }
 
     // Step19A6切り分け用: 実際にSamplingへ採用されたCascadeを色分け表示する。
