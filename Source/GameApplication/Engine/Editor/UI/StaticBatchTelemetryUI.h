@@ -8,6 +8,9 @@
 #include "System/Render/RenderSystem/RenderPass/GBuffer/GBufferPass.h"
 #include "System/Render/RenderSystem/RenderPass/PlayerView/PlayerPass.h"
 #include "System/Render/StaticBatch/StaticBatchUploadSystem.h"
+#include "System/Render/StaticBatch/StaticBatchGpuCulling.h"
+#include "System/Render/StaticBatch/StaticBatchGpuDrivenView.h"
+#include "Config/configSystem.h"
 
 namespace StaticBatchTelemetryUI {
 
@@ -122,6 +125,112 @@ inline void DrawShadowTelemetry(const StaticBatchUploadSystem* upload){
 	);
 }
 
+inline void DrawGpuCounters(
+	const char* label,
+	const StaticBatchGpuCullCounters& counters
+){
+	if(!counters.valid){
+		ImGui::TextDisabled("%s: no GPU counters yet", label);
+		return;
+	}
+	ImGui::Text(
+		"%s (frame %llu): tested %u | frustum-culled %u | occlusion-culled %u | drawn %u (phase1 %u + phase2 %u)",
+		label,
+		static_cast<unsigned long long>(counters.frameSerial),
+		counters.tested,
+		counters.frustumCulled,
+		counters.occlusionCulled,
+		counters.Drawn(),
+		counters.drawnPhase1,
+		counters.drawnPhase2
+	);
+}
+
+inline void DrawGpuView(const char* label){
+	const StaticBatchGpuDrivenView* gpuView = StaticBatchGpuDriven::FindView(label);
+	if(!gpuView){
+		ImGui::TextDisabled("%s: GpuCulling feature has not run for this view.", label);
+		return;
+	}
+	const StaticBatchGpuDrivenViewState& view = gpuView->State();
+	ImGui::Text(
+		"%s: path %s%s | GPU-driven CPU %.3f ms | eligible groups %zu | indirect draws %zu",
+		label,
+		view.lastFrameUsedGpuPath ? "GPU" : "CPU",
+		view.lastFrameUsedOcclusion ? " + HZB" : "",
+		view.lastCpuSubmitMilliseconds,
+		gpuView->Stats().eligibleGroupCount,
+		view.lastIndirectDrawCount
+	);
+	if(view.lastFrameUsedGpuPath){
+		DrawGpuCounters(label, view.Counters().Latest());
+	}
+
+	StaticBatchGpuCullingSettings& settings = StaticBatchGpuCullingConfig::Settings();
+	const StaticBatchHzb& hzb = view.Hzb();
+	if(settings.visualizeHzb && hzb.VisualizationSrv() && hzb.Mip0Width() > 0){
+		const float width = ImGui::GetContentRegionAvail().x;
+		const float aspect = static_cast<float>(hzb.Mip0Height()) /
+			static_cast<float>(hzb.Mip0Width());
+		// The pyramid is padded to powers of two; show only the viewport part.
+		const ImVec2 uvMax(
+			static_cast<float>((hzb.ViewportWidth() + 1) / 2) / static_cast<float>(hzb.Mip0Width()),
+			static_cast<float>((hzb.ViewportHeight() + 1) / 2) / static_cast<float>(hzb.Mip0Height())
+		);
+		ImGui::Image(
+			(ImTextureRef)hzb.VisualizationSrv(),
+			ImVec2(width, width * aspect * uvMax.y / (uvMax.x > 0.0f ? uvMax.x : 1.0f)),
+			ImVec2(0, 0),
+			uvMax
+		);
+	}
+}
+
+inline void DrawGpuCulling(SceneManager* sceneManager, const StaticBatchUploadSystem* upload, RenderSystem* render){
+	ImGui::SeparatorText("GPU-driven Culling");
+	ConfigService* config = sceneManager && sceneManager->GetContext()
+		? sceneManager->GetContext()->config
+		: nullptr;
+	StaticBatchGpuCullingConfig::EnsureInitialized(config);
+	StaticBatchGpuCullingSettings& settings = StaticBatchGpuCullingConfig::Settings();
+	bool changed = false;
+	changed |= ImGui::Checkbox("GPU culling (off = CPU fallback)", &settings.gpuCulling);
+	ImGui::BeginDisabled(!settings.gpuCulling);
+	changed |= ImGui::Checkbox("HZB occlusion (two-phase, main view)", &settings.occlusionCulling);
+	ImGui::Checkbox("Shadow GPU frustum culling", &settings.shadowGpuCulling);
+	ImGui::Checkbox("Visualize HZB", &settings.visualizeHzb);
+	if(settings.visualizeHzb){
+		ImGui::SliderInt("HZB mip", &settings.visualizeHzbMip, 0, 12);
+	}
+	ImGui::EndDisabled();
+	if(changed){
+		StaticBatchGpuCullingConfig::StoreToConfig(config);
+	}
+
+	if(upload){
+		const StaticBatchGpuCullingTelemetry& t = upload->GetGpuCullingResources().Telemetry();
+		ImGui::Text(
+			"Shaders: %s | Source instances %zu / groups %zu | source uploads %zu | bounds refresh %zu (unbounded %zu) | args template uploads %zu",
+			t.shadersReady ? "Ready" : "Unavailable",
+			t.instanceCount,
+			t.groupCount,
+			t.sourceUploadCount,
+			t.boundsRefreshCount,
+			t.unboundedInstanceCount,
+			t.argsTemplateUploadCount
+		);
+		ImGui::Text(
+			"Shadow views last frame: %zu",
+			upload->GetGpuCullingResources().ShadowViewCount()
+		);
+		DrawGpuCounters("Shadow (all views)", upload->GetGpuCullingResources().ShadowCounters().Latest());
+	}
+
+	(void)render;
+	DrawGpuView("Player");
+	DrawGpuView("Editor");
+}
+
 inline void Draw(SceneManager* sceneManager){
 	SystemRegistry* registry =
 		sceneManager ? sceneManager->GetSystemRegistry() : nullptr;
@@ -177,6 +286,7 @@ inline void Draw(SceneManager* sceneManager){
 		);
 	}
 
+	DrawGpuCulling(sceneManager, upload, render);
 	DrawShadowTelemetry(upload);
 
 	const GBufferPass* playerPass =

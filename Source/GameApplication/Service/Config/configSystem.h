@@ -19,6 +19,10 @@
 struct EngineGraphicsConfig {
 	RHI::BackendType backend = RHI::BackendType::Direct3D11;
 	uint32_t maximumFrameLatency = 2;
+	// GPU-driven StaticBatch culling (compute + indirect draw). false = CPU path.
+	bool staticBatchGpuCulling = true;
+	// Two-phase HZB occlusion culling for the main view (GPU path only).
+	bool staticBatchOcclusionCulling = true;
 };
 
 struct EngineConfig {
@@ -226,6 +230,14 @@ private:
 					);
 				}
 			}
+			if(graphics["StaticBatchGpuCulling"]){
+				engineConfig.graphics.staticBatchGpuCulling =
+					graphics["StaticBatchGpuCulling"].as<bool>();
+			}
+			if(graphics["StaticBatchOcclusionCulling"]){
+				engineConfig.graphics.staticBatchOcclusionCulling =
+					graphics["StaticBatchOcclusionCulling"].as<bool>();
+			}
 		} catch(const YAML::Exception& exception){
 			OutputDebugStringA((
 				std::string("Invalid Graphics section in EngineConfig.yaml: ") +
@@ -243,6 +255,10 @@ private:
 		graphics["MaximumFrameLatency"] = static_cast<int>(
 			(std::max)(1u, (std::min)(3u, engineConfig.graphics.maximumFrameLatency))
 		);
+		graphics["StaticBatchGpuCulling"] =
+			engineConfig.graphics.staticBatchGpuCulling;
+		graphics["StaticBatchOcclusionCulling"] =
+			engineConfig.graphics.staticBatchOcclusionCulling;
 		editorConfig["Graphics"] = graphics;
 	}
 };
