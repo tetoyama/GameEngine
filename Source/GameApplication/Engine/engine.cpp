@@ -1,6 +1,10 @@
 #include "buildSetting.h"
 #include "engine.h"
 #include "engineContext.h"
+#include "Project/ProjectPaths.h"
+
+#include <chrono>
+#include <thread>
 
 #include <string>
 
@@ -266,7 +270,36 @@ void Engine::Run(EngineContext* context){
 #endif
 	}
 
+	// 起動オプションによる自動終了 / 非表示時のFrame制限。
+	const project::ProjectLaunchOptions& launch = project::LaunchOptions();
+	const auto launchStartTime = std::chrono::steady_clock::now();
+	auto lastHiddenFrameTime = launchStartTime;
+	unsigned long long launchFrameCount = 0;
+	bool launchQuitRequested = false;
+
 	while(!mainWindow->ShouldClose()){
+		// 自動終了は通常の「ウィンドウを閉じる」と同じ経路 (WM_CLOSE → WM_DESTROY → WM_QUIT) を通す。
+		// ループを直接breakするとServiceのShutdown後にウィンドウ破棄が走り、
+		// WndProc内で解放済みImGui等へ触れてクラッシュするため。
+		if(!launchQuitRequested){
+			const bool frameLimit = launch.quitAfterFrames != 0 && launchFrameCount >= launch.quitAfterFrames;
+			const bool timeLimit = launch.quitAfterSeconds > 0.0 &&
+				std::chrono::duration<double>(std::chrono::steady_clock::now() - launchStartTime).count() >= launch.quitAfterSeconds;
+			if(frameLimit || timeLimit){
+				if(debug) debug->Info("起動オプションの自動終了条件に到達したため終了を要求します", "Engine::Run");
+				launchQuitRequested = true;
+				PostMessage(mainWindow->GetHWND(), WM_CLOSE, 0, 0);
+			}
+		}
+		++launchFrameCount;
+
+		// 非表示ウィンドウではPresentがVSyncで待たないため、CPU/GPUを空回りさせないよう約60fpsへ制限する。
+		if(launch.windowMode == project::WindowLaunchMode::Hidden){
+			const auto nextFrameTime = lastHiddenFrameTime + std::chrono::microseconds(16667);
+			std::this_thread::sleep_until(nextFrameTime);
+			lastHiddenFrameTime = std::chrono::steady_clock::now();
+		}
+
 		time->Tick();
 		while(time->ShouldRunFixedUpdate()){
 			scenes->FixedUpdate(time->GetFixedDeltaTime());

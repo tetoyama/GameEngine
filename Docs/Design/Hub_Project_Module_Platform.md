@@ -72,6 +72,42 @@ Modules:
 
 このコマンドはWindowやGraphicsを初期化せずに終了しなければならない。
 
+## 起動オプション
+
+| オプション | 効果 |
+|---|---|
+| `--project <root>` | Project Rootを指定して起動 |
+| `--engine-root <dir>` | Engine Rootを明示 (既定はカレントディレクトリ) |
+| `--background` | 非アクティブ・最背面で表示。前面化しない |
+| `--hidden` | ウィンドウを表示せず描画ループだけ回す (約60fpsに制限) |
+| `--quit-after-frames <n>` | nフレーム後に確認なしで正常終了 |
+| `--quit-after-seconds <s>` | s秒後に確認なしで正常終了 |
+| `--dump-module-catalog <path>` | Module catalogを書き出して即終了 (engine-modules) |
+
+`--background` / `--hidden` (= 非対話起動, `project::IsInteractiveLaunch() == false`) では次を抑止する。
+
+- `SetForegroundWindow` / 起動時フルスクリーン
+- 終了確認ダイアログ (WM_CLOSEで即終了)
+- 致命的エラーの `MessageBox` (stderr / OutputDebugStringへ出し、終了コード -1)
+- ImGuiマルチビューポート (パネルが独立OSウィンドウとして出ない)
+
+新しくモーダルダイアログや前面化を追加する場合は `project::IsInteractiveLaunch()` を確認すること。
+
+自動検証の標準形:
+
+```powershell
+GameEngine.exe --project <root> --hidden --quit-after-seconds 10
+```
+
+## 将来: Automation / MCP
+
+非対話起動はEngineを外部から操作する入口の第一段階とする。次段階の候補:
+
+- **Automation Server**: `--automation-port <port>` でローカルのみ (127.0.0.1) のJSON-RPCを開き、Scene読込、Play/Stop、Entity / Component問い合わせ、スクリーンショット取得、ログ購読を公開する。
+- **MCP Bridge**: 上記JSON-RPCをMCP Tool (`load_scene`, `play`, `query_entities`, `capture_view`, `read_log` など) として公開する小さな別プロセス。HubからもProject単位で起動できるようにする。
+- AgentOS既存のTool境界と重複させず、AgentOS Toolの実行基盤をAutomation Server経由でも呼べる形を検討する。
+- Engine Moduleとして `engine.automation` を用意し、不要なProjectでは無効化できるようにする。
+
 ## 作業分担 (ファイル所有)
 
 | セッション | 所有範囲 | 触らないもの |

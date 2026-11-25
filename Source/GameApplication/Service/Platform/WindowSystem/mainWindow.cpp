@@ -18,6 +18,7 @@
 #include "Platform/InputSystem/InputSystem.h"
 #include <Icon/icon.h>
 #include "Config/appConfig.h"
+#include "Project/ProjectPaths.h"
 
 #define MAINWINDOW_LOG(level, msg) do { if(m_debugLog) { m_debugLog->Log(level, msg, __FUNCTION__, __FILE__, __LINE__); } } while(0)
 
@@ -97,7 +98,22 @@ bool MainWindow::Create(const HINSTANCE hInstance, const int nCmdShow, const APP
 	}
 
 	// ウィンドウの表示
-	ShowWindow(m_HWND, nCmdShow);
+	// --hidden / --background 起動では検証中に前面へ割り込まないようにする。
+	const project::WindowLaunchMode launchMode = project::LaunchOptions().windowMode;
+	switch(launchMode){
+	case project::WindowLaunchMode::Hidden:
+		ShowWindow(m_HWND, SW_HIDE);
+		MAINWINDOW_LOG(LogLevel::Info, "--hidden 起動: メインウィンドウを表示しません");
+		break;
+	case project::WindowLaunchMode::Background:
+		ShowWindow(m_HWND, SW_SHOWNOACTIVATE);
+		SetWindowPos(m_HWND, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
+		MAINWINDOW_LOG(LogLevel::Info, "--background 起動: メインウィンドウを非アクティブで背面表示します");
+		break;
+	default:
+		ShowWindow(m_HWND, nCmdShow);
+		break;
+	}
 	UpdateWindow(m_HWND);
 
 	// アイコンの設定
@@ -108,7 +124,7 @@ bool MainWindow::Create(const HINSTANCE hInstance, const int nCmdShow, const APP
 	}
 	PollEvents();
 
-	if(appconfig.FullScreen){
+	if(appconfig.FullScreen && project::IsInteractiveLaunch()){
 		SetBorderlessFullscreen(true);
 	}
 
@@ -157,8 +173,10 @@ void MainWindow::SetBorderlessFullscreen(bool enable){
 						 SWP_NOOWNERZORDER | SWP_FRAMECHANGED);
 
 			// 前面に出す
-			ShowWindow(m_HWND, SW_SHOW);
-			SetForegroundWindow(m_HWND);
+			if(project::IsInteractiveLaunch()){
+				ShowWindow(m_HWND, SW_SHOW);
+				SetForegroundWindow(m_HWND);
+			}
 
 			// レンダラーのリサイズ
 			if(m_mainRenderer){
@@ -191,8 +209,10 @@ void MainWindow::SetBorderlessFullscreen(bool enable){
 		SetWindowPos(m_HWND, NULL, m_wpPrev.rcNormalPosition.left, m_wpPrev.rcNormalPosition.top,
 					 winWidth, winHeight, SWP_NOZORDER | SWP_FRAMECHANGED);
 
-		ShowWindow(m_HWND, SW_SHOW);
-		SetForegroundWindow(m_HWND);
+		if(project::IsInteractiveLaunch()){
+			ShowWindow(m_HWND, SW_SHOW);
+			SetForegroundWindow(m_HWND);
+		}
 
 		// レンダラーのリサイズ
 		if(m_mainRenderer){
@@ -288,6 +308,14 @@ LRESULT MainWindow::WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
 			}
 			break;
 		case WM_CLOSE://ウィンドウを閉じたい
+			if(!project::IsInteractiveLaunch() ||
+				project::LaunchOptions().quitAfterFrames != 0 ||
+				project::LaunchOptions().quitAfterSeconds > 0.0){
+				// 自動検証 / 外部制御起動では確認ダイアログで停止させない。
+				MAINWINDOW_LOG(LogLevel::Info, "非対話起動のため確認なしで終了します");
+				DestroyWindow(hwnd);
+				break;
+			}
 			MAINWINDOW_LOG(LogLevel::Info, "ウィンドウ終了確認ダイアログを表示します");
 			if(IDOK == MessageBox(hwnd, L"本当に終了してよろしいですか？", L"確認", MB_OKCANCEL | MB_DEFBUTTON2 | MB_ICONQUESTION)){	//OKが押された
 				MAINWINDOW_LOG(LogLevel::Info, "ウィンドウ終了が承認されました");

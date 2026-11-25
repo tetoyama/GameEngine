@@ -5,7 +5,9 @@
 // =======================================================================
 #include "ProjectPaths.h"
 
+#include <cstdlib>
 #include <cwchar>
+#include <optional>
 #include <system_error>
 
 #ifdef _WIN32
@@ -18,6 +20,7 @@ namespace project {
 namespace {
 
 struct State {
+	ProjectLaunchOptions options;
 	std::filesystem::path engineRoot;
 	std::filesystem::path projectRoot;
 	ProjectManifest manifest;
@@ -49,6 +52,35 @@ std::filesystem::path Resolve(const std::filesystem::path& root, std::string_vie
 	return (root / relative).lexically_normal();
 }
 
+// 共通オプション解析。値を取るオプションは `next` で次の引数を受け取る。
+template<typename StringView, typename NextValue, typename ToPath, typename ToNarrow>
+bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& next, ToPath&& toPath, ToNarrow&& toNarrow) {
+	auto is = [&](const char* name) {
+		const std::string_view expected(name);
+		if(option.size() != expected.size()) return false;
+		for(size_t i = 0; i < expected.size(); ++i){
+			if(static_cast<wchar_t>(option[i]) != static_cast<wchar_t>(expected[i])) return false;
+		}
+		return true;
+	};
+	if(is("--project") || is("-project")){
+		if(auto value = next()) options.projectRoot = toPath(*value);
+	} else if(is("--engine-root")){
+		if(auto value = next()) options.engineRoot = toPath(*value);
+	} else if(is("--hidden")){
+		options.windowMode = WindowLaunchMode::Hidden;
+	} else if(is("--background")){
+		options.windowMode = WindowLaunchMode::Background;
+	} else if(is("--quit-after-frames")){
+		if(auto value = next()) options.quitAfterFrames = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
+	} else if(is("--quit-after-seconds")){
+		if(auto value = next()) options.quitAfterSeconds = std::strtod(toNarrow(*value).c_str(), nullptr);
+	} else {
+		return false;
+	}
+	return true;
+}
+
 } // namespace
 
 ProjectLaunchOptions ParseLaunchOptions(std::wstring_view commandLine) {
@@ -61,11 +93,13 @@ ProjectLaunchOptions ParseLaunchOptions(std::wstring_view commandLine) {
 	if(!argv) return options;
 	for(int i = 0; i < argc; ++i){
 		const std::wstring_view option = argv[i];
-		if((option == L"--project" || option == L"-project") && i + 1 < argc){
-			options.projectRoot = argv[++i];
-		} else if(option == L"--engine-root" && i + 1 < argc){
-			options.engineRoot = argv[++i];
-		}
+		ApplyOption(options, option,
+			[&]() -> std::optional<std::wstring_view> {
+				if(i + 1 >= argc) return std::nullopt;
+				return std::wstring_view(argv[++i]);
+			},
+			[](std::wstring_view value) { return std::filesystem::path(value); },
+			[](std::wstring_view value) { return std::filesystem::path(value).string(); });
 	}
 	LocalFree(argv);
 #else
@@ -78,11 +112,15 @@ ProjectLaunchOptions ParseLaunchOptions(int argc, char** argv) {
 	ProjectLaunchOptions options;
 	for(int i = 1; i < argc; ++i){
 		const std::string_view option = argv[i];
-		if((option == "--project" || option == "-project") && i + 1 < argc){
-			options.projectRoot = std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(argv[++i])));
-		} else if(option == "--engine-root" && i + 1 < argc){
-			options.engineRoot = std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(argv[++i])));
-		}
+		ApplyOption(options, option,
+			[&]() -> std::optional<std::string_view> {
+				if(i + 1 >= argc) return std::nullopt;
+				return std::string_view(argv[++i]);
+			},
+			[](std::string_view value) {
+				return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(value.data()), value.size()));
+			},
+			[](std::string_view value) { return std::string(value); });
 	}
 	return options;
 }
@@ -90,6 +128,7 @@ ProjectLaunchOptions ParseLaunchOptions(int argc, char** argv) {
 bool Initialize(const ProjectLaunchOptions& options, std::string* error) {
 	State& state = GetState();
 	state = State{};
+	state.options = options;
 
 	// 従来はカレントディレクトリ(リポジトリ直下)を両Rootとして扱っていた。
 	state.engineRoot = Normalize(options.engineRoot.empty() ? CurrentDirectory() : options.engineRoot);
@@ -126,6 +165,23 @@ std::filesystem::path ResolveProjectPath(std::string_view relativePath) {
 
 std::filesystem::path ResolveEnginePath(std::string_view relativePath) {
 	return Resolve(GetState().engineRoot, relativePath);
+}
+
+const ProjectLaunchOptions& LaunchOptions() {
+	const State& state = GetState();
+	if(state.initialized) return state.options;
+	// Initialize()より前 (例: 起動直後の致命的エラー表示) でも起動モードを尊重できるよう、
+	// プロセスのコマンドラインを一度だけ解析しておく。
+#ifdef _WIN32
+	static const ProjectLaunchOptions fallback = ParseLaunchOptions(GetCommandLineW());
+#else
+	static const ProjectLaunchOptions fallback{};
+#endif
+	return fallback;
+}
+
+bool IsInteractiveLaunch() {
+	return LaunchOptions().windowMode == WindowLaunchMode::Normal;
 }
 
 ManifestResult SaveActiveManifest(const ProjectManifest& manifest) {
