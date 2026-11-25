@@ -124,13 +124,29 @@ bool StartProcess(const ProcessOptions& options, DWORD extraFlags, PROCESS_INFOR
 	DWORD flags = extraFlags | CREATE_UNICODE_ENVIRONMENT;
 	if(options.hidden) flags |= CREATE_NO_WINDOW;
 
-	const std::wstring workingDirectory = options.workingDirectory.wstring();
-	if(!CreateProcessW(options.executable.c_str(), commandLine.data(), nullptr, nullptr, FALSE, flags, nullptr,
-		workingDirectory.empty() ? nullptr : workingDirectory.c_str(), &startup, &info)){
-		if(error) *error = LastErrorMessage("CreateProcess failed");
-		return false;
+	HANDLE output = INVALID_HANDLE_VALUE;
+	HANDLE input = INVALID_HANDLE_VALUE;
+	if(!options.outputFile.empty()){
+		SECURITY_ATTRIBUTES inherit{ sizeof(inherit), nullptr, TRUE };
+		output = CreateFileW(options.outputFile.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit,
+			CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+		input = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, nullptr);
+		if(output != INVALID_HANDLE_VALUE){
+			startup.dwFlags |= STARTF_USESTDHANDLES;
+			startup.hStdOutput = output;
+			startup.hStdError = output;
+			startup.hStdInput = input;
+		}
 	}
-	return true;
+	const BOOL inheritHandles = output != INVALID_HANDLE_VALUE ? TRUE : FALSE;
+
+	const std::wstring workingDirectory = options.workingDirectory.wstring();
+	const BOOL created = CreateProcessW(options.executable.c_str(), commandLine.data(), nullptr, nullptr, inheritHandles, flags, nullptr,
+		workingDirectory.empty() ? nullptr : workingDirectory.c_str(), &startup, &info);
+	if(!created && error) *error = LastErrorMessage("CreateProcess failed");
+	if(output != INVALID_HANDLE_VALUE) CloseHandle(output);
+	if(input != INVALID_HANDLE_VALUE) CloseHandle(input);
+	return created != FALSE;
 }
 
 } // namespace
@@ -143,7 +159,7 @@ bool LaunchDetached(const ProcessOptions& options, std::string* error) {
 	return true;
 }
 
-ProcessResult RunAndWait(const ProcessOptions& options, std::uint32_t timeoutMs) {
+ProcessResult RunAndWait(const ProcessOptions& options, std::uint32_t timeoutMs, const std::atomic<bool>* cancel) {
 	ProcessResult result;
 
 	// タイムアウト時に子プロセスごと確実に終了できるよう Job Object に入れる。
@@ -164,9 +180,21 @@ ProcessResult RunAndWait(const ProcessOptions& options, std::uint32_t timeoutMs)
 	ResumeThread(info.hThread);
 	CloseHandle(info.hThread);
 
-	const DWORD wait = WaitForSingleObject(info.hProcess, timeoutMs);
+	// cancel を見られるよう短い間隔で待つ。
+	const ULONGLONG deadline = GetTickCount64() + timeoutMs;
+	DWORD wait = WAIT_TIMEOUT;
+	for(;;){
+		const ULONGLONG now = GetTickCount64();
+		if(now >= deadline) break;
+		wait = WaitForSingleObject(info.hProcess, static_cast<DWORD>(std::min<ULONGLONG>(200, deadline - now)));
+		if(wait != WAIT_TIMEOUT) break;
+		if(cancel && cancel->load()){
+			result.cancelled = true;
+			break;
+		}
+	}
 	if(wait == WAIT_TIMEOUT){
-		result.timedOut = true;
+		result.timedOut = !result.cancelled;
 		if(job) TerminateJobObject(job, 1);
 		else TerminateProcess(info.hProcess, 1);
 		WaitForSingleObject(info.hProcess, 5000);
@@ -204,6 +232,17 @@ bool NamedMutexGuard::Acquire(const wchar_t* name, std::uint32_t timeoutMs, std:
 }
 
 // ---------------------------------------------------------------- shell
+
+std::filesystem::path FindOnPath(const wchar_t* fileName) {
+	wchar_t buffer[MAX_PATH * 2] = {};
+	const DWORD length = SearchPathW(nullptr, fileName, nullptr, static_cast<DWORD>(std::size(buffer)), buffer, nullptr);
+	if(length == 0 || length >= std::size(buffer)) return {};
+	return std::filesystem::path(buffer);
+}
+
+void OpenWithShell(const std::filesystem::path& path) {
+	ShellExecuteW(nullptr, L"open", path.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+}
 
 void RevealInExplorer(const std::filesystem::path& path) {
 	std::error_code ec;

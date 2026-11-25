@@ -70,25 +70,6 @@ std::vector<std::filesystem::path> DetectEngineCandidates(const std::filesystem:
 	return result;
 }
 
-std::vector<ProjectTemplate> ListTemplates(const std::filesystem::path& engineRoot) {
-	std::vector<ProjectTemplate> result;
-	std::error_code ec;
-	const std::filesystem::path templates = engineRoot / L"Templates";
-	if(!std::filesystem::is_directory(templates, ec)) return result;
-	for(const auto& entry : std::filesystem::directory_iterator(templates, ec)){
-		if(!entry.is_directory(ec)) continue;
-		result.push_back(ProjectTemplate{ PathToUtf8(entry.path().filename()), entry.path() });
-	}
-	std::sort(result.begin(), result.end(), [](const ProjectTemplate& a, const ProjectTemplate& b) {
-		// BlankProject を先頭に。
-		const bool aBlank = a.name == "BlankProject";
-		const bool bBlank = b.name == "BlankProject";
-		if(aBlank != bBlank) return aBlank;
-		return a.name < b.name;
-	});
-	return result;
-}
-
 std::string ValidateProjectName(const std::string& name) {
 	if(name.empty()) return "Enter a project name.";
 	if(name.size() > 64) return "Project name is too long (max 64 bytes).";

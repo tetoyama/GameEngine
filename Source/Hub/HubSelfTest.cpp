@@ -63,10 +63,14 @@ int RunSelfTest(const std::vector<std::wstring>& arguments) {
 	std::filesystem::path enginePath;
 	std::filesystem::path catalogPath;
 	bool quickCheck = false;
+	std::string templateName;
+	std::string regressionTemplate;
 	for(size_t i = 2; i < arguments.size(); ++i){
 		if(arguments[i] == L"--engine" && i + 1 < arguments.size()) enginePath = std::filesystem::absolute(arguments[++i]);
 		else if(arguments[i] == L"--catalog" && i + 1 < arguments.size()) catalogPath = std::filesystem::absolute(arguments[++i]);
 		else if(arguments[i] == L"--quick-check") quickCheck = true;
+		else if(arguments[i] == L"--template" && i + 1 < arguments.size()) templateName = Narrow(arguments[++i]);
+		else if(arguments[i] == L"--regression" && i + 1 < arguments.size()) regressionTemplate = Narrow(arguments[++i]);
 	}
 
 	std::error_code ec;
@@ -126,18 +130,56 @@ int RunSelfTest(const std::vector<std::wstring>& arguments) {
 	log.Check(!ValidateProjectName("Bad:Name").empty(), "Invalid project name rejected");
 	log.Check(ValidateProjectName(projectName).empty(), "Japanese project name accepted");
 
-	const auto templates = ListTemplates(EffectiveEngineRoot(engine));
+	const auto templates = LoadTemplates(EffectiveEngineRoot(engine));
 	log.Info("Templates found: " + std::to_string(templates.size()));
+	for(const auto& projectTemplate : templates){
+		log.Info("  [" + projectTemplate.category + "] " + projectTemplate.name + " \"" + projectTemplate.displayName + "\" order=" +
+			std::to_string(projectTemplate.order) + " tags=" + std::to_string(projectTemplate.tags.size()) +
+			" cases=" + std::to_string(projectTemplate.verification.size()) + (projectTemplate.generator.empty() ? "" : " generator") +
+			(projectTemplate.thumbnail.empty() ? "" : " thumbnail") + (projectTemplate.loadWarning.empty() ? "" : " WARN " + projectTemplate.loadWarning));
+	}
+	int templateIndex = FindDefaultTemplate(templates);
+	if(!templateName.empty()){
+		templateIndex = -1;
+		for(size_t i = 0; i < templates.size(); ++i){
+			if(templates[i].name == templateName) templateIndex = static_cast<int>(i);
+		}
+		log.Check(templateIndex >= 0, "Template " + templateName + " found");
+	}
+	const ProjectTemplate* chosen = templateIndex >= 0 ? &templates[static_cast<size_t>(templateIndex)] : nullptr;
+	if(chosen) log.Info("Using template " + chosen->name);
+
+	// ---- render regression (Tools/Verify/Invoke-RenderRegression.ps1)
+	if(!regressionTemplate.empty()){
+		const std::filesystem::path script = FindRegressionScript(EffectiveEngineRoot(engine));
+		log.Check(!script.empty(), "Regression script: " + PathToUtf8(script));
+		if(!script.empty()){
+			const RegressionResult regression = RunRenderRegression(EffectiveEngineRoot(engine), regressionTemplate,
+				workDirectory / L"regression.log");
+			char line[128] = {};
+			std::snprintf(line, sizeof(line), "Regression %s exit=%u in %.1f s", regressionTemplate.c_str(), regression.exitCode, regression.seconds);
+			log.Check(regression.Passed(), line + (regression.error.empty() ? std::string{} : " " + regression.error));
+			log.Info("summary:\n" + regression.summary);
+			log.Check(!regression.report.empty(), "HTML report found: " + PathToUtf8(regression.report));
+		}
+	}
 
 	CreateProjectRequest request;
 	request.name = projectName;
 	request.location = projectsDirectory;
-	if(!templates.empty()) request.templateDirectory = templates.front().directory;
+	if(chosen) request.templateDirectory = chosen->directory;
 	request.catalog = catalog;
 	request.engineVersion = catalog ? catalog->engineVersion : std::string{};
 	const CreateProjectResult created = CreateProject(request);
 	log.Check(created.ok, "Create project " + PathToUtf8(created.root) + " " + created.error);
 	for(const auto& note : created.notes) log.Info("note: " + note);
+	if(created.ok && chosen && !chosen->generator.empty()){
+		const GeneratorResult generated = RunTemplateGenerator(*chosen, created.root);
+		char seconds[32] = {};
+		std::snprintf(seconds, sizeof(seconds), "%.1f s", generated.seconds);
+		log.Check(generated.ok, "Generator " + PathToUtf8(chosen->generator.filename()) + ": " + generated.message + " (" + seconds + ")");
+		if(!generated.ok && !generated.outputTail.empty()) log.Info(generated.outputTail);
+	}
 	if(!created.ok) return 1;
 
 	log.Check(project::IsProjectDirectory(created.root), "Project.geproject written");

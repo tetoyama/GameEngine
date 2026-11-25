@@ -10,6 +10,7 @@
 
 #include "HubPlatform.h"
 #include "HubSettings.h"
+#include "HubTextures.h"
 #include "ModuleCatalog.h"
 #include "ProjectOps.h"
 
@@ -24,6 +25,9 @@
 #include <string>
 #include <vector>
 
+struct ID3D11Device;
+struct ImVec2;
+
 namespace hub {
 
 class HubApp {
@@ -32,9 +36,14 @@ public:
 
 	~HubApp();
 
+	// サムネイル用テクスチャの作成に使う。
+	void SetDevice(ID3D11Device* device) { textures_.SetDevice(device); }
+
 	void Draw();
 	// `--modules <projectRoot>`: 起動直後にそのProjectのModules画面を開く (未登録なら一覧にも追加)。
 	void OpenModulesFor(const std::filesystem::path& projectRoot);
+	// `--new-project [template]`: New Project ダイアログを開き、指定テンプレートを選択する。
+	void OpenNewProject(const std::string& templateName);
 	// フォント読み込み用。既定Engine の Engine Root を返す (無ければ空)。
 	std::filesystem::path PreferredEngineRoot() const;
 
@@ -72,6 +81,16 @@ private:
 	void DrawModulesScreen();
 	void DrawEnginesScreen();
 	void DrawNewProjectDialog();
+	void BeginNewProject();
+	void ReloadTemplates(bool force);
+	const ProjectTemplate* SelectedTemplate() const;
+	void DrawTemplateCard(const ProjectTemplate& projectTemplate, float width);
+	void DrawTemplateThumbnail(const ProjectTemplate& projectTemplate, ImVec2 min, ImVec2 max, float rounding);
+	void DrawTemplateDetails(const ProjectTemplate& projectTemplate);
+	void StartCreateProject();
+	void PollCreateProject();
+	void StartRegression(const ProjectTemplate& projectTemplate);
+	void PollRegression();
 	void DrawDisableConfirmDialog();
 	void DrawStatusBar();
 	void DrawEngineCombo(const char* label, std::filesystem::path& selection, float width);
@@ -106,11 +125,46 @@ private:
 
 	// New Project dialog
 	bool openNewProject_ = false;
+	bool closeNewProject_ = false;          // 作成成功時にダイアログを閉じる
 	std::string newName_;
 	std::string newLocation_;
 	std::filesystem::path newEngine_;
-	int newTemplateIndex_ = 0;
 	std::string newError_;
+
+	// Template gallery (HubNewProject.cpp)
+	std::vector<ProjectTemplate> templates_;
+	std::filesystem::path templatesRoot_;
+	std::string selectedTemplate_;          // ProjectTemplate::name
+	std::string templateSearch_;
+	std::string activeCategory_ = "Starter";
+	bool showTestTemplates_ = false;
+	bool selectCategoryTab_ = false;        // 次フレームでタブを activeCategory_ に合わせる
+	TextureCache textures_;
+
+	// New Project の作成 (コピー + 生成スクリプト) はワーカースレッドで行う。
+	struct CreateOutcome {
+		CreateProjectResult project;
+		GeneratorResult generator;
+	};
+	struct CreateJob {
+		std::string projectName;
+		std::string generatorName;
+		std::shared_ptr<std::atomic<int>> step;     // 0 = copy, 1 = generate
+		std::shared_ptr<std::atomic<bool>> cancel;
+		std::future<CreateOutcome> pending;
+		double startedAt = 0.0;
+	};
+	CreateJob createJob_;
+
+	// Test テンプレートの Run regression
+	struct RegressionJob {
+		std::string templateName;
+		std::shared_ptr<std::atomic<bool>> cancel;
+		std::future<RegressionResult> pending;
+		std::optional<RegressionResult> result;
+		double startedAt = 0.0;
+	};
+	RegressionJob regressionJob_;
 
 	// Modules
 	std::filesystem::path modulesProject_;

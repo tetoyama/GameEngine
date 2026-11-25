@@ -7,6 +7,7 @@
 // =======================================================================
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
 #include <optional>
@@ -24,20 +25,29 @@ struct ProcessOptions {
 	std::filesystem::path workingDirectory;
 	// trueなら Console / Window を出さない。
 	bool hidden = false;
+	// 空でなければ stdout / stderr をこのファイルへ書き出す (上書き)。
+	std::filesystem::path outputFile;
 };
 
 // 起動して即座に戻る (Engine起動用)。
 bool LaunchDetached(const ProcessOptions& options, std::string* error = nullptr);
 
 struct ProcessResult {
+	bool cancelled = false;
 	bool started = false;
 	bool timedOut = false;
 	std::uint32_t exitCode = 0;
 	std::string error;
 };
 
-// 終了まで最大 timeoutMs 待つ。タイムアウト時はプロセスツリーごと終了させる。
-ProcessResult RunAndWait(const ProcessOptions& options, std::uint32_t timeoutMs);
+// 終了まで最大 timeoutMs 待つ。タイムアウト時、または cancel が true になった時はプロセスツリーごと終了させる。
+ProcessResult RunAndWait(const ProcessOptions& options, std::uint32_t timeoutMs, const std::atomic<bool>* cancel = nullptr);
+
+// PATH から実行ファイルを探す (例: L"python.exe")。見つからなければ空。
+std::filesystem::path FindOnPath(const wchar_t* fileName);
+
+// 既定のアプリで開く (HTMLレポートなど)。
+void OpenWithShell(const std::filesystem::path& path);
 
 // マシン全体で共有する名前付きMutex。Tools/Verify/Invoke-EngineCheck.ps1 と同じ名前を使い、
 // Engineの検証起動を直列化する。取得したスレッドで解放すること (デストラクタ)。
