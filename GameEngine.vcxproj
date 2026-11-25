@@ -2671,6 +2671,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Project\ProjectAssetPaths.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\EngineModule.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\ModuleRegistry.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\D2DRenderer.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\renderEffectSystem.h" />
@@ -3615,6 +3616,7 @@
     <ClCompile Include="Source\GameApplication\Engine\Project\ProjectManifest.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Project\ProjectPaths.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\ModuleRegistry.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\BuiltinModules.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Graphics\D2DRenderer.cpp" />
