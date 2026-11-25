@@ -11,6 +11,7 @@
 #include "System/Render/RenderSystem/RenderPass/RenderPassContext.h"
 #include "System/Render/RenderSystem/RenderPass/ShadowMap/ShadowMapPass.h"
 #include "System/Render/RenderSystem/RenderPass/GBuffer/GBufferPass.h"
+#include "System/Render/RenderSystem/RenderPass/GBuffer/GBufferExtension.h"
 #include "System/Render/RenderSystem/RenderPass/LightingPass/LightingPass.h"
 #include "System/Render/RenderSystem/RenderPass/Forward/ForwardPass.h"
 #include "System/Render/RenderSystem/RenderPass/PostEffect/PostEffectPass.h"
@@ -130,9 +131,12 @@ void BuildStandardViewGraph(
 				builder.WriteDepth(view.Get(FrameResource::SceneDepth));
 				builder.SetTimingGroup(timing.gBuffer);
 			},
-			[gBuffer, context, velocity](RenderFramePassContext& pass){
+			[gBuffer, context, velocity, viewPtr = &view](RenderFramePassContext& pass){
 				gBuffer->velocityRtv = pass.RTV(velocity);
+				// FeatureがBeforeGBuffer以前にBlackboardへ置いたHook（GBufferExtension.h）。
+				gBuffer->staticBatchSubmitter = viewPtr->GetBlackboard<IGBufferStaticBatchSubmitter>();
 				gBuffer->Execute(*context);
+				gBuffer->staticBatchSubmitter = nullptr;
 				gBuffer->velocityRtv = nullptr;
 			});
 	}
@@ -283,5 +287,8 @@ void RunEndViewStage(RenderFrameGraph& graph, RenderFrameView& view, RenderFrame
 void FinishStandardView(const StandardViewPasses& passes){
 	// Transient Atlasは次のGraph（別View）で再利用されるため、ポインタを残さない。
 	if(passes.shadow) passes.shadow->shadowRenderTarget = nullptr;
-	if(passes.gBuffer) passes.gBuffer->velocityRtv = nullptr;
+	if(passes.gBuffer){
+		passes.gBuffer->velocityRtv = nullptr;
+		passes.gBuffer->staticBatchSubmitter = nullptr;
+	}
 }

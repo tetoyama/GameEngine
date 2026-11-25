@@ -16,6 +16,7 @@
 #include "System/Render/StaticBatch/StaticBatchVisibleInstanceBuffer.h"
 
 class IRenderable;
+class IGBufferStaticBatchSubmitter;
 struct RenderTarget;
 
 struct PixelShaderData;
@@ -49,6 +50,13 @@ public:
 	// Frame GraphのVelocity Transient（RG16F）。設定されていればExecuteで0クリアし、
 	// SV_Target6(kGBufferVelocitySlot)としてBindする。Legacy経路ではnullptr（Bindしない）。
 	ID3D11RenderTargetView* velocityRtv = nullptr;
+	// Render Feature Hook（GBufferExtension.h）。Frame GraphがView Blackboardの
+	// IGBufferStaticBatchSubmitterをExecute中だけ設定する。Legacy経路ではnullptr。
+	IGBufferStaticBatchSubmitter* staticBatchSubmitter = nullptr;
+	// GBuffer Pass外のFeature Pass（AfterGBuffer等）がGBufferへ追加描画するための材質Stencil State。
+	ID3D11DepthStencilState* MaterialStencilWriteState() const noexcept {
+		return m_materialStencilWriteState.Get();
+	}
 
 	ID3D11SamplerState* sampler = nullptr;
 

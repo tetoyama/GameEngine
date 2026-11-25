@@ -231,6 +231,8 @@ void TaaFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& graph, Re
   Velocityは **Builtin GBuffer Passが作成**する `FrameResource::Velocity`（RG16F Transient、毎Frame 0クリア、`SV_Target6` = `kGBufferVelocitySlot`）。TAAはGBuffer Shaderに `SV_Target6` 出力を追加するだけでよい。StaticBatch Instancing描画はVelocityをBindしない（StaticBatch*のBind変更はTAA側で行ってよい）ので、未書込Pixel（0）のCamera MotionはDepthから再構成すること。HLSL側Slot定義の追加はShader変更と同時に（`commonDefine.h` はRuntime Shader Cacheのキー）。
 - **Clustered Lighting**: Grid / Light Index BufferはTransient Buffer。`BeforeLighting` で生成し `AddLightingInput` で渡す。Forward透明物も同じSlotを読む。
 - **GPU Culling**: HZBは `Persistent("GpuCulling.HZB")`（次FrameのBeforeGBufferで使用）。Indirect引数Bufferは `view.SetBlackboard<StaticBatchIndirectArgs>(...)`、StaticBatch側の消費コードはFeature所有者が変更してよい（StaticBatch*ファイル）。
+  - **GBuffer Hook（確定）**: `RenderPass/GBuffer/GBufferExtension.h` の `IGBufferStaticBatchSubmitter` を `view.SetBlackboard<IGBufferStaticBatchSubmitter>(ptr)`（BeforeGBuffer以前）で置く。Builtin GBufferはExecute中にCPU StaticBatch Submissionの代わりに `SubmitStaticBatches(ctx)` を呼ぶ（false = CPU経路にFallback）。ctxはPacket / ReplacementSet / Bind済みMRT（Velocity含む）/ Depth / 材質Stencil State。GBuffer外のFeature Pass（Phase 2等）はGraph Handle（GBuffer* / Velocity / SceneDepth）でTargetをBindし、`GBufferPass::MaterialStencilWriteState()` と `GBufferMaterialStencilRef(key)` を使う。GBufferPass.cpp / .h へのFeature固有コード追加は不要。
+- **Timing Group**: `SetTimingGroup` は同一Frameで複数Passに付けてよい。固定区間（例 `Player GBuffer`）へ合算される。
 
 ## 5. 未決事項
 - Editor ViewとPlayer Viewで同一解像度のときGBufferもPool共有するか（Editor PickingがEditor GBuffer Paramを後で読むため、Editor側はImport/Extract扱いが必要）。
