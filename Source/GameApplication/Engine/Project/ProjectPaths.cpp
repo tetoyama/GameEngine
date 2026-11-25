@@ -136,6 +136,8 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		if(auto value = next()) options.quitAfterFrames = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
 	} else if(is("--quit-after-seconds")){
 		if(auto value = next()) options.quitAfterSeconds = std::strtod(toNarrow(*value).c_str(), nullptr);
+	} else if(is("--disable-module")){
+		if(auto value = next()) options.disabledModules.push_back(toNarrow(*value));
 	} else {
 		return false;
 	}

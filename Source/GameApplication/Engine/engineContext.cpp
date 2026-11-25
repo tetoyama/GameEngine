@@ -5,6 +5,7 @@
 // =======================================================================
 
 #include <memory>
+#include <cstdio>
 #include <string>
 #include "engineContext.h"
 
@@ -22,7 +23,7 @@ std::unique_ptr<EngineContext> EngineContextBuilder::Build(){
 
 std::unique_ptr<EngineContext> EngineContextBuilder::Build(const project::ProjectManifest& manifest, bool hasProject){
 	module::ModuleRegistry& registry = module::ModuleRegistry::Builtin();
-	module::ModuleResolution resolution = registry.Resolve(manifest, hasProject);
+	module::ModuleResolution resolution = registry.Resolve(manifest, hasProject, project::LaunchOptions().disabledModules);
 
 	for(const std::string& warning : resolution.warnings){
 		OutputDebugStringA(("EngineModule warning: " + warning + "\n").c_str());
@@ -31,12 +32,20 @@ std::unique_ptr<EngineContext> EngineContextBuilder::Build(const project::Projec
 		OutputDebugStringA(("EngineModule error: " + error + "\n").c_str());
 	}
 
+	if(!project::IsInteractiveLaunch()){
+		// 非対話起動 (自動検証) ではstderrへも出す。Invoke-EngineCheck.ps1 がログに残す。
+		for(const std::string& warning : resolution.warnings) std::fprintf(stderr, "EngineModule warning: %s\n", warning.c_str());
+		std::string active;
+		for(const std::string& id : resolution.order) active += " " + id;
+		std::fprintf(stderr, "EngineModule active:%s\n", active.c_str());
+	}
+
 	module::SetBootResolution(resolution);
 	if(!resolution.ok){
 		std::string message = "Engine module configuration is invalid:\n";
 		for(const std::string& error : resolution.errors) message += "- " + error + "\n";
 		if(project::IsInteractiveLaunch()) MessageBoxA(nullptr, message.c_str(), "GameEngine", MB_OK | MB_ICONERROR);
-		else OutputDebugStringA(message.c_str());
+		else{ OutputDebugStringA(message.c_str()); std::fputs(message.c_str(), stderr); } // Invoke-EngineCheck.ps1 captures stderr
 		return nullptr;
 	}
 
