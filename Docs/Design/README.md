@@ -6,5 +6,6 @@
 
 - [Render Observability / AgentOS Integration](Render_Observability_AgentOS.md)
 - [Occluded Silhouette / RenderGraph](Occluded_Silhouette.md)
+- [Rendering Roadmap / Render Feature Contract](Rendering_Roadmap.md)
 
 Designが実装へ定着したら、必要な契約だけCanonical Architectureへ移し、この文書はArchiveへ送る。
