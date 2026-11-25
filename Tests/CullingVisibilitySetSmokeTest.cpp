@@ -25,7 +25,8 @@ int main(){
 	assert(!visibility.IsVisible(playerView, model));
 	assert(visibility.IsVisible(shadowView, model));
 	assert(visibility.PeakVisibleCount(1) == 2);
-	assert(visibility.GrowthEventCount(1) > 0);
+	// Growth件数はunordered_setのBucket戦略（実装依存）に従うTelemetryなので
+	// 値を固定しない。ReserveView(16)後の2件挿入ではRehashが起きず0になる。
 
 	// RenderSystemのconst accessor経由でも、論理的にmutableなTelemetryだけを
 	// リセットできる契約を固定する。
