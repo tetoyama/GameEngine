@@ -2391,6 +2391,9 @@
     <ClInclude Include="Source\GameApplication\Service\Graphics\RHI\D3D11\D3D11FrameGraphResources.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\GBuffer\GBufferExtension.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\RenderPassContext.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2993,6 +2996,15 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\GBuffer\GBufferPass.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchGpuCulling.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchGpuDrivenView.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\GpuCulling\GpuCullingFeature.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\ShadowMap\ShadowMapPass.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -3486,6 +3498,9 @@
     <FxCompile Include="Source\Shader\Compute\SkinningCS.hlsl" />
     <FxCompile Include="Source\Shader\Compute\ClusteredLightCullingCS.hlsl" />
     <FxCompile Include="Source\Shader\ClusteredLightHeatmapPS.hlsl" />
+    <FxCompile Include="Source\Shader\Compute\StaticBatchCullCS.hlsl" />
+    <FxCompile Include="Source\Shader\Compute\HZBBuildCS.hlsl" />
+    <FxCompile Include="Source\Shader\Compute\HZBVisualizeCS.hlsl" />
     <FxCompile Include="Source\Shader\LightingVS.hlsl" />
     <FxCompile Include="Source\Shader\PhysX\DebugLineVS.hlsl" />
     <FxCompile Include="Source\Shader\PostEffect\DepthBlur.hlsl" />

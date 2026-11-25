@@ -64,6 +64,9 @@ struct ProjectLaunchOptions {
 	std::filesystem::path perfReportPath;
 	unsigned long long perfFrames = 300;
 	unsigned long long perfWarmupFrames = 120;
+	// `--imgui-ini <path>`: 非対話起動で読み込む固定レイアウト (読み込みのみ、保存しない)。
+	// 非対話起動では Asset/imgui.ini を読みも書きもしないので、未指定なら ImGui の既定レイアウトになる。
+	std::filesystem::path imguiIniPath;
 };
 
 // コマンドライン (WinMainのlpCmdLine / argv) から `--project <path>` を取り出す。

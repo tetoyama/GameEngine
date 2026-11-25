@@ -12,6 +12,7 @@
 #include "System/Render/RenderSystem/RenderPacket/RenderPacketBuffer.h"
 #include "System/Render/StaticBatch/StaticBatchD3D11VertexInputState.h"
 #include "System/Render/StaticBatch/StaticBatchDrawSubmission.h"
+#include "System/Render/StaticBatch/StaticBatchGpuCulling.h"
 #include "System/Render/StaticBatch/StaticBatchPacketReplacementSet.h"
 #include "System/Render/StaticBatch/StaticBatchShadowGroupEligibility.h"
 #include "System/Render/StaticBatch/StaticBatchShadowPixelState.h"
@@ -57,6 +58,167 @@ private:
 	StaticBatchShadowSubmissionTelemetry& m_telemetry;
 };
 
+// GPU-driven shadow path: per light view GPU frustum culling (no HZB) into
+// the shared compacted instance buffer + one indirect draw per group.
+// Returns false (with no side effects on replacements) when the GPU path is
+// unavailable, so the CPU path can run instead.
+inline bool SubmitGpuCulled(
+	GraphicsContext& graphics,
+	const RenderPacketFrameBuffer& frameBuffer,
+	const StaticBatchUploadSystem& uploadSystem,
+	const RenderPacketCullingView& cullingView,
+	const bool* renderLayerVisibility,
+	std::size_t renderLayerCount,
+	StaticBatchPacketReplacementSet& replacements,
+	StaticBatchShadowSubmissionTelemetry& telemetry
+){
+	const StaticBatchGpuCullingSettings& settings =
+		StaticBatchGpuCullingConfig::Settings();
+	if(!settings.gpuCulling || !settings.shadowGpuCulling) return false;
+	SceneManager* sceneManager = uploadSystem.GetSceneManager();
+	ID3D11Device* device = graphics.GetDevice();
+	ID3D11DeviceContext* context = graphics.GetDeviceContext();
+	if(!sceneManager || !device || !context) return false;
+
+	const StaticBatchInstanceDataBuffer& source = frameBuffer.StaticBatchInstances();
+	const StaticBatchPacketCache& cache = frameBuffer.StaticBatchCache();
+	StaticBatchGpuCullingResources& gpu = uploadSystem.GetGpuCullingResources();
+	// Only in frames armed by the GpuCulling render feature (frame graph path).
+	if(!gpu.IsShadowArmed(frameBuffer.Generation())) return false;
+	if(!gpu.Synchronize(
+		device, context, frameBuffer, *sceneManager,
+		uploadSystem.GetGeometryBindingCache())){
+		return false;
+	}
+
+	const std::span<const RenderPacket> packets = frameBuffer.Packets();
+	const std::span<const StaticBatchInstanceGroup> groups = source.Groups();
+	const std::span<const StaticBatchPacketCacheEntry> cacheEntries = cache.Entries();
+	const std::span<const std::size_t> packetIndices = cache.PacketIndices();
+
+	struct GpuShadowDraw {
+		std::size_t groupIndex = 0;
+		const StaticBatchD3D11GeometryBinding* geometry = nullptr;
+		StaticBatchModelMaterialState material;
+	};
+	std::vector<GpuShadowDraw> draws;
+	draws.reserve(groups.size());
+	StaticBatchShadowPixelState pixelBindings(context, TextureSlot_Albedo);
+	for(std::size_t groupIndex = 0; groupIndex < groups.size(); ++groupIndex){
+		const StaticBatchInstanceGroup& group = groups[groupIndex];
+		if(groupIndex >= cacheEntries.size() ||
+			!IsGroupMappingEquivalent(group, cacheEntries[groupIndex])){
+			++telemetry.mappingFallbackCount;
+			continue;
+		}
+		if(group.instanceCount < 2){
+			++telemetry.singleInstanceFallbackCount;
+			continue;
+		}
+		const StaticBatchShadowGroupEligibilityResult eligibility =
+			StaticBatchShadowGroupEligibility::Resolve(group, packetIndices, packets);
+		if(!eligibility.IsEligible()){
+			++telemetry.eligibilityFallbackCount;
+			continue;
+		}
+		const int layerIndex = static_cast<int>(group.key.layer);
+		if(layerIndex < 0 ||
+			static_cast<std::size_t>(layerIndex) >= renderLayerCount ||
+			!renderLayerVisibility[layerIndex]){
+			++telemetry.layerFallbackCount;
+			continue;
+		}
+		const StaticBatchD3D11GeometryBinding* geometry =
+			uploadSystem.GetGeometryBindingCache().FindByGroupIndex(groupIndex);
+		if(!geometry || !geometry->IsReady() ||
+			geometry->GeometryResourceKey() != group.key.geometryKey ||
+			!gpu.IsGroupDrawable(groupIndex)){
+			++telemetry.geometryFallbackCount;
+			continue;
+		}
+		if(eligibility.material.UsesDiffuseTexture() &&
+			!pixelBindings.CanSampleDiffuseTexture()){
+			++telemetry.textureBindingFallbackCount;
+			continue;
+		}
+		draws.push_back({groupIndex, geometry, eligibility.material});
+	}
+	if(draws.empty()) return false;
+
+	RHI::IRHIDevice* rhiDevice = nullptr;
+	if(RHI::RenderHardwareInterfaceService* service = graphics.GetRHIService()){
+		rhiDevice = service->GetDevice();
+	}
+	if(!rhiDevice) return false;
+	RHI::CommandListCreateDesc commandDesc;
+	commandDesc.queueType = RHI::CommandQueueType::Graphics;
+	std::unique_ptr<RHI::IRHICommandList> commandList =
+		rhiDevice->CreateCommandList(commandDesc);
+	RHI::IRHICommandQueue* queue = rhiDevice->GetQueue(RHI::CommandQueueType::Graphics);
+	if(!commandList || !queue){
+		++telemetry.drawFailureCount;
+		return false;
+	}
+
+	gpu.BeginShadowFrame(context, frameBuffer.Generation());
+	gpu.CountShadowView();
+
+	StaticBatchGpuCullDispatchDesc dispatch;
+	StaticBatchGpuCulling::FillView(
+		dispatch,
+		RenderPacketViewCulling::BuildFrustum(cullingView),
+		cullingView.viewProjection
+	);
+	dispatch.mode = StaticBatchGpuCullMode::FrustumOnly;
+	dispatch.argsRegion = 0;
+	dispatch.countersUav = gpu.ShadowCounters().Uav();
+	gpu.ResetArgs(context);
+	gpu.Dispatch(context, dispatch);
+
+	commandList->Begin();
+	const bool pipelineBound = commandList->SetPipelineState(
+		uploadSystem.GetShadowPipelineResources().PipelineState()
+	);
+	for(const GpuShadowDraw& entry : draws){
+		if(!pipelineBound) break;
+		if(!pixelBindings.BindDiffuseTexture(entry.material.diffuseTexture)){
+			++telemetry.textureBindingFallbackCount;
+			continue;
+		}
+		if(!commandList->SetVertexBuffer(
+				0, entry.geometry->VertexBuffer(), entry.geometry->VertexStride(), 0) ||
+			!commandList->SetIndexBuffer(
+				entry.geometry->IndexBuffer(), entry.geometry->IndexFormat(), 0)){
+			++telemetry.drawFailureCount;
+			continue;
+		}
+		graphics.SetMaterial(entry.material.material);
+		graphics.SetUVMatrixBuffer(entry.material.uv);
+		gpu.DrawGroupIndirect(context, entry.groupIndex, 0);
+	}
+	gpu.UnbindInstanceStream(context);
+	commandList->End();
+	std::array<RHI::IRHICommandList*, 1> commandLists{commandList.get()};
+	RHI::QueueSubmitDesc submitDesc;
+	submitDesc.commandLists = commandLists;
+	if(!queue->Submit(submitDesc)){
+		++telemetry.queueFailureCount;
+	}
+
+	// A group whose draw was skipped above is still replaced: the GPU path
+	// owns every eligible group, matching the GBuffer contract. Skips only
+	// happen on binding failures, which are reported in telemetry.
+	for(const GpuShadowDraw& entry : draws){
+		const StaticBatchInstanceGroup& group = groups[entry.groupIndex];
+		if(!replacements.AddGroup(group, packetIndices)) continue;
+		++telemetry.submittedGroupCount;
+		telemetry.submittedInstanceCount += group.instanceCount;
+	}
+	// Per-instance visible/culled counts come from the GPU counters
+	// (StaticBatchGpuCullingResources::ShadowCounters), not this telemetry.
+	return true;
+}
+
 inline StaticBatchShadowSubmissionTelemetry Submit(
 	RHI::IRHIDevice& device,
 	GraphicsContext& graphics,
@@ -97,6 +259,20 @@ inline StaticBatchShadowSubmissionTelemetry Submit(
 		cache.SourceRevision() != source.SourceRevision() ||
 		cache.Entries().size() != source.Groups().size() ||
 		cache.PacketIndices().size() != source.Instances().size()){
+		return telemetry;
+	}
+
+	// [GPU-driven StaticBatch] shadow views: GPU frustum culling per view.
+	if(SubmitGpuCulled(
+		graphics,
+		frameBuffer,
+		uploadSystem,
+		cullingView,
+		renderLayerVisibility,
+		renderLayerCount,
+		replacements,
+		telemetry
+	)){
 		return telemetry;
 	}
 

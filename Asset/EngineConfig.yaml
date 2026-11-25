@@ -1,6 +1,8 @@
 Graphics:
   Backend: Direct3D11
   MaximumFrameLatency: 3
+  StaticBatchGpuCulling: true
+  StaticBatchOcclusionCulling: true
 Systems:
   ScriptSystem: ~
   TransformSystem: ~

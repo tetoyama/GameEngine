@@ -82,6 +82,17 @@ bool ImGuiService::Initialize(IWindow* window, GraphicsContext* graphics){
 
 
 	io.IniFilename = "Asset\\imgui.ini"; // デフォルトでimgui.iniに保存されます
+	if(!project::IsInteractiveLaunch()){
+		// 自動検証 (--hidden / --background) では追跡ファイル Asset/imgui.ini を読みも書きもしない。
+		// 前回の実行が保存したタブ選択などで次の検証の View サイズが変わり、結果が揺れるため。
+		// --imgui-ini があればその固定レイアウトを読み込むだけ (保存はしない)。
+		io.IniFilename = nullptr;
+		const std::filesystem::path& layout = project::LaunchOptions().imguiIniPath;
+		if(!layout.empty()){
+			const std::u8string utf8 = layout.u8string();
+			ImGui::LoadIniSettingsFromDisk(reinterpret_cast<const char*>(utf8.c_str()));
+		}
+	}
 
 	//io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
 	//io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls

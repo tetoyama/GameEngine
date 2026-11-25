@@ -34,7 +34,7 @@
 param(
     # 検証するworktreeのルート。既定はこのスクリプトから見たリポジトリルート。
     [string]$RepositoryRoot = '',
-    [ValidateSet('Debug', 'Release')]
+    # Debug 専用 (ユーザー要件: 検証を Release にしない)。Debug 以外を渡すと exit 2。
     [string]$Configuration = 'Debug',
     # Project Root。空なら従来互換モード (リポジトリ自身)。
     [string]$Project = '',
@@ -79,6 +79,9 @@ param(
     # 比較対象の過去の perf report。悪化があれば exit 126。
     [string]$Baseline = '',
     [double]$RegressionThresholdPercent = 10,
+    # 検証で使う固定の ImGui レイアウト (--imgui-ini)。既定は Tools/Verify/CheckLayout.ini。
+    # 'none' なら ImGui の既定レイアウト。非対話起動の Engine は Asset/imgui.ini を読みも書きもしない。
+    [string]$ImGuiLayout = '',
     # Engineへそのまま渡す追加引数。
     [string[]]$ExtraArguments = @()
 )
@@ -94,6 +97,11 @@ if (-not $RepositoryRoot) {
 if ($Mode -eq 'Background' -and -not $AllowVisible) {
     [Console]::Error.WriteLine("[verify] -Mode Background shows a window; pass -AllowVisible only when a visual check was requested.")
     exit 3
+}
+
+if ($Configuration -ne 'Debug') {
+    [Console]::Error.WriteLine("[verify] Engine checks are Debug-only: -Configuration '$Configuration' is refused. Build Debug x64 and drop -Configuration. Dialogs are suppressed by the engine's non-interactive mode, not by Release.")
+    exit 2
 }
 
 $exe = Join-Path $RepositoryRoot "GameEngine\x64\$Configuration\GameEngine.exe"
@@ -141,32 +149,83 @@ $arguments = @()
 if ($Project) { $arguments += @('--project', $Project) }
 $arguments += @(if ($Mode -eq 'Hidden') { '--hidden' } else { '--background' })
 foreach ($id in $disabled) { $arguments += @('--disable-module', $id) }
-if ($Scene) {
+# ---- scene: resolve -Scene / the project's StartScene, generating it when a generator is available ----
+$sceneGenerated = $false
+$sceneGenerator = ''
+$sceneGenerateSeconds = 0
+if ($Scene -or $Project) {
     # -Scene は Project Root (legacyモードはリポジトリ) 相対で渡す。
     # 短い名前 ("pointlightscene") や拡張子なしは <AssetDirectory>/Scene/ と .scene / .yaml で補完する。
     # 見つからない / 曖昧なら起動前に exit 2 (Engine は黙って既定Sceneで続行してしまうため)。
+    # -Project の Scene (-Scene か manifest の StartScene) が無く、Project Root に generate*.py が1つあれば
+    # それで生成してから起動する (例: Templates/RenderTest の Main.scene は git 管理外で生成物)。
     $sceneRoot = if ($Project) { [IO.Path]::GetFullPath($Project) } else { $RepositoryRoot }
     $assetDirectory = 'Asset'
+    $startScene = ''
     $manifestPath = Join-Path $sceneRoot 'Project.geproject'
     if ($Project -and (Test-Path $manifestPath)) {
-        $line = Get-Content -Encoding UTF8 $manifestPath | Where-Object { $_ -match '^\s*AssetDirectory\s*:\s*(.+?)\s*$' } | Select-Object -First 1
-        if ($line -and $Matches[1]) { $assetDirectory = $Matches[1].Trim('"', "'") }
+        foreach ($line in Get-Content -Encoding UTF8 $manifestPath) {
+            if ($line -match '^\s*AssetDirectory\s*:\s*(.+?)\s*$') { $assetDirectory = $Matches[1].Trim('"', "'") }
+            elseif ($line -match '^\s*StartScene\s*:\s*(.+?)\s*$') { $startScene = $Matches[1].Trim('"', "'") }
+        }
     }
     $sceneDirectory = Join-Path $sceneRoot (Join-Path $assetDirectory 'Scene')
-    $bases = New-Object System.Collections.Generic.List[string]
-    if ([IO.Path]::IsPathRooted($Scene)) { $bases.Add($Scene) }
-    else {
-        $bases.Add((Join-Path $sceneRoot $Scene))
-        if ($Scene -notmatch '[\\/]') { $bases.Add((Join-Path $sceneDirectory $Scene)) }
-    }
+
     $candidates = New-Object System.Collections.Generic.List[string]
-    foreach ($base in $bases) {
-        $candidates.Add($base)
-        if (-not [IO.Path]::GetExtension($base)) { $candidates.Add("$base.scene"); $candidates.Add("$base.yaml") }
+    $generateTarget = ''
+    if ($Scene) {
+        $bases = New-Object System.Collections.Generic.List[string]
+        if ([IO.Path]::IsPathRooted($Scene)) { $bases.Add($Scene) }
+        else {
+            if ($Scene -notmatch '[\\/]') { $bases.Add((Join-Path $sceneDirectory $Scene)) }
+            $bases.Add((Join-Path $sceneRoot $Scene))
+        }
+        foreach ($base in $bases) {
+            $candidates.Add($base)
+            if (-not [IO.Path]::GetExtension($base)) { $candidates.Add("$base.scene"); $candidates.Add("$base.yaml") }
+        }
+        $generateTarget = $bases[0] + $(if ([IO.Path]::GetExtension($bases[0])) { '' } else { '.scene' })
+    } elseif ($startScene) {
+        $generateTarget = Join-Path $sceneRoot $startScene
+        $candidates.Add($generateTarget)
     }
+
     $found = @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique)
-    if ($found.Count -eq 0) {
-        [Console]::Error.WriteLine("[verify] scene not found: '$Scene'. Tried:")
+    if ($found.Count -eq 0 -and $Project -and $generateTarget) {
+        $generators = @(Get-ChildItem -Path $sceneRoot -Filter 'generate*.py' -File -ErrorAction SilentlyContinue)
+        if ($generators.Count -gt 1) {
+            [Console]::Error.WriteLine("[verify] scene missing and several generators in ${sceneRoot}: $(($generators | ForEach-Object Name) -join ', ')")
+            exit 2
+        }
+        if ($generators.Count -eq 1) {
+            $generator = $generators[0].FullName
+            $python = (Get-Command python -ErrorAction SilentlyContinue).Source
+            if (-not $python) { [Console]::Error.WriteLine('[verify] scene generator needs python on PATH'); exit 2 }
+            $target = [IO.Path]::GetFullPath($generateTarget)
+            # Store 版 Python は AppData 配下の書き込みを仮想化することがあるので、%TEMP% に書かせてから PowerShell 側で移動する。
+            $temporary = Join-Path $env:TEMP "ge-scene-$PID-$([guid]::NewGuid().ToString('N').Substring(0, 8))$([IO.Path]::GetExtension($target))"
+            Write-Host "[verify] scene missing; generating with $($generators[0].Name) -> $target"
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $generatorOutput = & $python -I $generator --out $temporary 2>&1 | ForEach-Object { "$_" }
+            $generatorExit = $LASTEXITCODE
+            $sceneGenerateSeconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
+            $generatorOutput | Select-Object -Last 3 | ForEach-Object { Write-Host "[verify]   $_" }
+            if ($generatorExit -ne 0 -or -not (Test-Path -LiteralPath $temporary -PathType Leaf)) {
+                [Console]::Error.WriteLine("[verify] scene generator failed (exit $generatorExit): $generator")
+                Remove-Item -LiteralPath $temporary -ErrorAction SilentlyContinue
+                exit 2
+            }
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Move-Item -Force -LiteralPath $temporary -Destination $target
+            $sceneGenerated = $true
+            $sceneGenerator = $generator
+            $found = @($target)
+        }
+    }
+
+    if ($found.Count -eq 0 -and ($Scene -or $startScene)) {
+        $what = if ($Scene) { "scene not found: '$Scene'" } else { "the project's StartScene '$startScene' does not exist" }
+        [Console]::Error.WriteLine("[verify] $what (and no generate*.py in the project root). Tried:")
         $candidates | ForEach-Object { [Console]::Error.WriteLine("    $_") }
         if (Test-Path $sceneDirectory) {
             $available = (Get-ChildItem $sceneDirectory -File | Where-Object { $_.Extension -in '.scene', '.yaml' } | ForEach-Object { $_.BaseName + $_.Extension }) -join ', '
@@ -178,14 +237,16 @@ if ($Scene) {
         [Console]::Error.WriteLine("[verify] scene '$Scene' is ambiguous; pass the extension: $($found -join ', ')")
         exit 2
     }
-    $sceneFull = $found[0]
-    $rootWithSlash = $sceneRoot.TrimEnd('\') + '\'
-    if (-not $sceneFull.StartsWith($rootWithSlash, [StringComparison]::OrdinalIgnoreCase)) {
-        [Console]::Error.WriteLine("[verify] scene must be inside $sceneRoot (scene assets resolve from there): $sceneFull")
-        exit 2
+    if ($Scene) {
+        $sceneFull = $found[0]
+        $rootWithSlash = $sceneRoot.TrimEnd('\') + '\'
+        if (-not $sceneFull.StartsWith($rootWithSlash, [StringComparison]::OrdinalIgnoreCase)) {
+            [Console]::Error.WriteLine("[verify] scene must be inside $sceneRoot (scene assets resolve from there): $sceneFull")
+            exit 2
+        }
+        $Scene = $sceneFull.Substring($rootWithSlash.Length).Replace('\', '/')
+        $arguments += @('--scene', $Scene)
     }
-    $Scene = $sceneFull.Substring($rootWithSlash.Length).Replace('\', '/')
-    $arguments += @('--scene', $Scene)
 }
 if ($Capture) {
     $Capture = [IO.Path]::GetFullPath($Capture)
@@ -201,13 +262,55 @@ if ($Baseline) {
     $Baseline = (Resolve-Path $Baseline).Path
 }
 if (($Capture -or $PerfReport) -and -not $PSBoundParameters.ContainsKey('Seconds')) {
-    # 診断が終わればEngineは自分で終了する。-Seconds はそこまでの上限 (hiddenは約60fps)。
-    $frames = [math]::Max($(if ($Capture) { $CaptureFrame } else { 0 }), $(if ($PerfReport) { $PerfWarmup + $PerfFrames } else { 0 }))
-    $Seconds = [math]::Max($Seconds, [math]::Ceiling($frames / 50) + 10)
+    # 診断が終わればEngineは自分で終了するので、-Seconds は「それでも終わらない時」の上限でよい。
+    # 重いScene (Templates/RenderTest の密シーンは Debug で約5fps) でも要求Frameに届くよう、タイムアウト直前まで待つ。
+    $Seconds = [math]::Max($Seconds, $TimeoutSeconds - 5)
+}
+if ($ImGuiLayout -ne 'none') {
+    $layoutPath = if ($ImGuiLayout) { [IO.Path]::GetFullPath($ImGuiLayout) } else { Join-Path $scriptDirectory 'CheckLayout.ini' }
+    if (-not (Test-Path -LiteralPath $layoutPath)) { [Console]::Error.WriteLine("[verify] ImGui layout not found: $layoutPath"); exit 2 }
+    $arguments += @('--imgui-ini', $layoutPath)
 }
 $arguments += @('--quit-after-seconds', [string]$Seconds)
 $arguments += $ExtraArguments
 $argumentLine = ($arguments | ForEach-Object { Quote-Argument $_ }) -join ' '
+
+# ---- tracked-file guard: the check must not modify Asset/ or the project (Asset/Temp, Logs excluded) ----
+# git 管理下は `git status` の前後差 (内容ベースで速い)。チェック前から変更済みのファイルは内容ハッシュも比べる。
+# git 管理外の Project (例: %TEMP% のコピー) はファイルの (サイズ, 更新時刻) の前後差。
+function Get-TreeSnapshot([string]$root, [string[]]$pathspec) {
+    # git の stderr (例: "not a git repository") を PowerShell 5.1 が終了エラーにしないよう、この関数内だけ Continue。
+    $ErrorActionPreference = 'Continue'
+    $snapshot = @{}
+    $inGit = $false
+    $top = & git -C $root rev-parse --show-toplevel 2>$null
+    if ($LASTEXITCODE -eq 0 -and $top) {
+        $inGit = $true
+        $raw = & git -C $root -c core.quotepath=off status --porcelain=v1 -z --untracked-files=all -- @($pathspec + @(':(exclude)Asset/Temp', ':(exclude)**/Asset/Temp/**', ':(exclude)Logs', ':(exclude)**/Logs/**')) 2>$null
+        foreach ($entry in (($raw -join "`0") -split "`0")) {
+            if ($entry.Length -lt 4) { continue }
+            $relative = $entry.Substring(3)
+            $full = Join-Path $root $relative
+            $hash = if (Test-Path -LiteralPath $full -PathType Leaf) { (Get-FileHash -Algorithm SHA256 -LiteralPath $full).Hash } else { 'missing' }
+            $snapshot[$relative.Replace('\', '/')] = $entry.Substring(0, 2) + ':' + $hash
+        }
+    }
+    if (-not $inGit) {
+        foreach ($item in Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyContinue) {
+            $relative = $item.FullName.Substring($root.TrimEnd('\').Length + 1).Replace('\', '/')
+            if ($relative -match '^(Asset/Temp|Logs)/') { continue }
+            $snapshot[$relative] = "$($item.Length):$($item.LastWriteTimeUtc.Ticks)"
+        }
+    }
+    return $snapshot
+}
+function Compare-TreeSnapshot($before, $after, [string]$prefix) {
+    $changed = New-Object System.Collections.Generic.List[string]
+    foreach ($key in @($before.Keys) + @($after.Keys) | Select-Object -Unique) {
+        if ($before[$key] -ne $after[$key]) { $changed.Add("$prefix$key") }
+    }
+    return $changed
+}
 
 function Get-StrayEngines {
     # 検証用の起動 (--hidden / --quit-after-*) だけを残留とみなす。キューを持っている間に生きているなら前回の取り残し。
@@ -245,6 +348,19 @@ function Invoke-QueuedCheck {
     # 実行時シェーダーキャッシュ。チェック後に変わっていればキャッシュミス (再コンパイルで起動が遅い)。
     $shaderCachePath = Join-Path $RepositoryRoot 'Source\Shader\AutoGen\ShaderCompileCache.yaml'
     $shaderCacheBefore = if (Test-Path $shaderCachePath) { (Get-FileHash -Algorithm SHA256 $shaderCachePath).Hash } else { '' }
+    # Engine が imgui.ini を書き換えたら検出する (次の検証のレイアウト = View サイズが変わってしまうため)。
+    $iniPaths = @((Join-Path $RepositoryRoot 'Asset\imgui.ini'))
+    if ($Project) { $iniPaths += (Join-Path ([IO.Path]::GetFullPath($Project)) 'Asset\imgui.ini') }
+    $iniPaths = @($iniPaths | Select-Object -Unique)
+    $iniBefore = @{}
+    foreach ($ini in $iniPaths) { $iniBefore[$ini] = if (Test-Path -LiteralPath $ini) { (Get-FileHash -Algorithm SHA256 -LiteralPath $ini).Hash } else { '' } }
+    $treeRoots = @(@{ Root = $RepositoryRoot; Pathspec = @('Asset'); Prefix = '' })
+    if ($Project) {
+        $projectFull = [IO.Path]::GetFullPath($Project).TrimEnd('\')
+        if ($projectFull -ne $RepositoryRoot.TrimEnd('\')) { $treeRoots += @{ Root = $projectFull; Pathspec = @('.'); Prefix = "$projectFull\" } }
+    }
+    $treeBefore = @{}
+    foreach ($tree in $treeRoots) { $treeBefore[$tree.Root] = Get-TreeSnapshot $tree.Root $tree.Pathspec }
     # 前回の成果物が残っていると成功と誤判定するので消しておく。
     foreach ($artifact in @($Capture, $PerfReport)) { if ($artifact -and (Test-Path $artifact)) { Remove-Item -Force $artifact } }
 
@@ -267,6 +383,14 @@ function Invoke-QueuedCheck {
     $engineExitHex = '0x{0:X8}' -f [int64]$run.EngineExitCode
     $shaderCacheAfter = if (Test-Path $shaderCachePath) { (Get-FileHash -Algorithm SHA256 $shaderCachePath).Hash } else { '' }
     $shaderCacheMiss = $shaderCacheBefore -ne $shaderCacheAfter
+    $trackedFilesChanged = New-Object System.Collections.Generic.List[string]
+    foreach ($tree in $treeRoots) {
+        $after = Get-TreeSnapshot $tree.Root $tree.Pathspec
+        foreach ($file in (Compare-TreeSnapshot $treeBefore[$tree.Root] $after $tree.Prefix)) { $trackedFilesChanged.Add($file) }
+    }
+    $imguiIniChanged = @($iniPaths | Where-Object {
+        $after = if (Test-Path -LiteralPath $_) { (Get-FileHash -Algorithm SHA256 -LiteralPath $_).Hash } else { '' }
+        $after -ne $iniBefore[$_] })
     $logTail = @()
     $logLines = @()
     $activeModules = ''
@@ -301,7 +425,11 @@ function Invoke-QueuedCheck {
                 cpuFrameP95Ms  = $perf.cpuMs.frame.p95
                 peakVramMB     = $perf.memoryMB.peakVramLocal
             }
-            if (-not $perf.complete) { $failures.Add("perf: report incomplete ($($perf.measuredFrames)/$($perf.requestedFrames) frames)") }
+            if (-not $perf.complete) {
+                # よくある原因: --quit-after-seconds (-Seconds) が warm-up + 計測より先に切れた。
+                $reason = if ($run.RunSeconds -ge $Seconds) { "; -Seconds $Seconds elapsed first (run $($run.RunSeconds)s). Omit -Seconds: the engine quits by itself when the report is written" } else { '' }
+                $failures.Add("perf: report incomplete ($($perf.measuredFrames)/$($perf.requestedFrames) frames after $($perf.warmupFrames) warm-up)$reason")
+            }
             if ($Baseline) {
                 $comparison = & (Join-Path $scriptDirectory 'Compare-PerfReport.ps1') -Baseline $Baseline -Current $PerfReport -ThresholdPercent $RegressionThresholdPercent -PassThru
                 foreach ($regression in $comparison.regressions) { $failures.Add("perfRegression: $regression") }
@@ -351,6 +479,9 @@ function Invoke-QueuedCheck {
         runSeconds        = $run.RunSeconds
         firstWindowSeconds = $run.FirstWindowSeconds
         shaderCacheMiss   = $shaderCacheMiss
+        imguiLayout       = $(if ($ImGuiLayout -eq 'none') { 'none' } else { $layoutPath })
+        imguiIniChanged   = @($imguiIniChanged)
+        trackedFilesChanged = @($trackedFilesChanged)
         cpuSeconds        = $run.CpuSeconds
         timedOut          = $run.TimedOut
         memoryLimitMB     = $MemoryLimitMB
@@ -370,6 +501,9 @@ function Invoke-QueuedCheck {
         pid               = $run.ProcessId
         logPath           = $logPath
         scene             = $Scene
+        sceneGenerated    = $sceneGenerated
+        sceneGenerator    = $sceneGenerator
+        sceneGenerateSeconds = $sceneGenerateSeconds
         capturePath       = $Capture
         captureView       = $(if ($Capture) { $CaptureView } else { '' })
         captureFrame      = $(if ($Capture) { $CaptureFrame } else { 0 })
@@ -392,6 +526,13 @@ function Invoke-QueuedCheck {
         foreach ($warning in $comparison.warnings) { Write-Host "[verify]   baseline WARNING: $warning" }
         $comparison.rows | Where-Object { $_.metric -like '*p50' -or $_.regression } |
             ForEach-Object { Write-Host ("[verify]   {0,-32} {1,10} -> {2,10} {3} {4}{5}" -f $_.metric, $_.baseline, $_.current, $_.unit, $(if ($null -ne $_.deltaPercent) { "($($_.deltaPercent)%)" } else { '' }), $(if ($_.regression) { '  REGRESSION' } else { '' })) }
+    }
+    if ($trackedFilesChanged.Count -gt 0) {
+        Write-Host "[verify] WARNING: this check modified files under Asset/ or the project (Asset/Temp and Logs excluded). Restore them before committing; they can change the next check:"
+        $trackedFilesChanged | ForEach-Object { Write-Host "    $_" }
+    }
+    foreach ($ini in $imguiIniChanged) {
+        Write-Host "[verify] WARNING: $ini was modified by this check. The next check's editor layout (and view sizes) would change; restore it (git checkout -- Asset/imgui.ini). An engine built before --imgui-ini support still saves it."
     }
     if ($shaderCacheMiss) {
         Write-Host "[verify] WARNING: shader cache miss: $shaderCachePath was modified by this check (runtime shader recompile; startup is slow). Do not commit it unless the shader sources changed on purpose."

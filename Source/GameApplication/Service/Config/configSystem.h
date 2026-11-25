@@ -19,6 +19,10 @@
 struct EngineGraphicsConfig {
 	RHI::BackendType backend = RHI::BackendType::Direct3D11;
 	uint32_t maximumFrameLatency = 2;
+	// GPU-driven StaticBatch culling (compute + indirect draw). false = CPU path.
+	bool staticBatchGpuCulling = true;
+	// Two-phase HZB occlusion culling for the main view (GPU path only).
+	bool staticBatchOcclusionCulling = true;
 };
 
 struct EngineConfig {
@@ -83,9 +87,15 @@ public:
 	}
 
 	void Shutdown() override {
+		// 自動検証 (非対話起動) では追跡ファイル EngineConfig.yaml / ApplicationConfig.yaml を書き戻さない。
+		// 新しい既定キーが追記されて作業ツリーが汚れ、次の検証の条件も変わるため。読み込みは従来どおり。
+		if(!persistOnShutdown) return;
 		SaveEditorConfig(EDITOR_CONFIG_PATH);
 		SaveApplicationConfig(APPLICATION_CONFIG_PATH);
 	}
+
+	// false なら Shutdown で設定ファイルを保存しない (Engine が非対話起動時に設定する)。
+	bool persistOnShutdown = true;
 
 	APPCONFIG appConfig;
 	EngineConfig engineConfig;
@@ -226,6 +236,14 @@ private:
 					);
 				}
 			}
+			if(graphics["StaticBatchGpuCulling"]){
+				engineConfig.graphics.staticBatchGpuCulling =
+					graphics["StaticBatchGpuCulling"].as<bool>();
+			}
+			if(graphics["StaticBatchOcclusionCulling"]){
+				engineConfig.graphics.staticBatchOcclusionCulling =
+					graphics["StaticBatchOcclusionCulling"].as<bool>();
+			}
 		} catch(const YAML::Exception& exception){
 			OutputDebugStringA((
 				std::string("Invalid Graphics section in EngineConfig.yaml: ") +
@@ -243,6 +261,10 @@ private:
 		graphics["MaximumFrameLatency"] = static_cast<int>(
 			(std::max)(1u, (std::min)(3u, engineConfig.graphics.maximumFrameLatency))
 		);
+		graphics["StaticBatchGpuCulling"] =
+			engineConfig.graphics.staticBatchGpuCulling;
+		graphics["StaticBatchOcclusionCulling"] =
+			engineConfig.graphics.staticBatchOcclusionCulling;
 		editorConfig["Graphics"] = graphics;
 	}
 };

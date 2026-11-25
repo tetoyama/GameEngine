@@ -34,7 +34,7 @@ The last line of output is `[verify] result: {json}`, the same object that is ap
 | Parameter | Default | Meaning |
 |---|---|---|
 | `-RepositoryRoot` | repo containing the script | Worktree whose `GameEngine\x64\<Config>\GameEngine.exe` is run (cwd = this root) |
-| `-Configuration` | `Debug` | `Debug` / `Release` |
+| `-Configuration` | `Debug` | **Debug only.** Any other value (for example `Release`) is refused with exit 2. Verification never runs Release; dialogs are suppressed by the engine's non-interactive mode |
 | `-Project` | (none) | Passed as `--project` |
 | `-Seconds` | `10` | Engine quits normally after this many seconds of main loop (`--quit-after-seconds`) |
 | `-TimeoutSeconds` | `180` | Hard kill of the whole process tree after this |
@@ -76,6 +76,34 @@ Engine options behind these (usable with `-ExtraArguments` too):
 `Source/GameApplication/Engine/Diagnostics/LaunchDiagnostics.*`, called once per frame just before Present from
 `Engine::Run`. Nothing in the renderer was changed.
 
+### Fixed editor layout (`imgui.ini`)
+
+In non-interactive launches (`--hidden` / `--background`), the engine **never loads or saves `Asset/imgui.ini`**. It loads
+only the read-only layout given by `--imgui-ini <file>`. The script always passes `Tools/Verify/CheckLayout.ini`, a copy
+of the committed `Asset/imgui.ini`, so every check starts from the same layout and the same view sizes: player
+1260x626, regardless of what an earlier run or the user's editor left in `Asset/imgui.ini`.
+- Verified: emptying the working-tree `Asset/imgui.ini` left the player capture pixel-identical, and the file was not rewritten.
+- `-ImGuiLayout <file>` uses another layout. `-ImGuiLayout none` uses ImGui's built-in default, in which the Play View
+  window is not laid out, so `player` captures fail. Use it only for layout experiments.
+- The script hashes `Asset/imgui.ini` (and the project's, with `-Project`) around the run. If either changed, it prints a
+  warning and records `imguiIniChanged`. That happens with engine builds made before `--imgui-ini` support, which still save it.
+- If you change the editor layout on purpose and want checks to follow it, update `CheckLayout.ini` in the same commit,
+  and expect capture and perf baselines to change.
+
+### Checks never modify the tree
+
+- Non-interactive launches don't save `Asset/EngineConfig.yaml` or `Asset/ApplicationConfig.yaml` (`ConfigService::Shutdown`
+  is skipped via `persistOnShutdown`, set in `BuiltinModules.cpp`). Reading is unchanged. Before this, a check appended new
+  default keys such as `StaticBatchGpuCulling` on exit. Verified: with that key removed from the working tree, a check
+  left the file byte-identical.
+- The script compares the tree before and after every check, and reports any changed file as `trackedFilesChanged` with a
+  WARNING. `Asset/Temp/` and `Logs/` are excluded.
+  - Under git (the repo's `Asset/`, or a project inside a git work tree), it compares `git status` output. Files already
+    dirty before the check are also compared by content hash.
+  - For a project outside git, such as a `%TEMP%` copy, it compares every file's size and modification time.
+  - Verified: a tracked file changed during the run was reported in both modes. An untouched project copy reports
+    nothing, even though AgentOS writes `Logs/` there.
+
 ### Capture views
 
 | View | Source | Use |
@@ -98,6 +126,10 @@ In Edit mode the player view refreshes about once per second; the capture reads 
   `drawCalls` is `null` because there is no draw-call counter in the renderer yet.
 - `memoryMB`: peak working set, peak private bytes, and peak local VRAM (`IDXGIAdapter3::QueryVideoMemoryInfo`).
 - `complete`, `measuredFrames`, `backBuffer`, `adapter`, `scene`, `project`.
+- **Incomplete reports** (`complete: false`, exit 127) almost always mean `-Seconds` (`--quit-after-seconds`) ran out
+  before warm-up plus the measured frames finished. Seen as 0/300 with `-Seconds 19` and 812/1500 with a slow scene.
+  When `-Seconds` is omitted, the bound is just under `-TimeoutSeconds`, and the engine quits by itself as soon as the
+  report is written, so **omit `-Seconds` for perf and capture runs**. When the bound was the cause, the failure text says so.
 - The perf window (warm-up + measured frames) runs **uncapped** even under `--hidden`, so GPU clocks don't idle between
   frames. That is about 2 s of full load at BelowNormal priority.
 
@@ -122,8 +154,24 @@ Use legacy mode (no `-Project`) with a repository scene, so the scene's models a
 | `Asset/Scene/scene.scene` / `default_scene.yaml` | 6 lights | Clustered lighting |
 | `Asset/Scene/terrain_scene.yaml` | Terrain, about 670k primitives per frame, 470 MB VRAM | GPU culling, heavy pass timings |
 
-A `Templates/RenderTest` project would need its own copies of those assets, because project mode resolves `Asset/` against
-the project. That's only worth doing if a scene has to be authored specifically for rendering (fixed camera paths, light grids).
+**Generated project scenes.** When `-Project` points at a project (a copy of a template, or the template itself) whose
+scene is missing, and its root holds exactly one `generate*.py`, the check generates the scene before launching. The
+missing scene is either the `-Scene` file or the manifest's `StartScene`.
+- The generator runs as `python -I <generate*.py> --out <file>`. That is the contract of
+  `Templates/RenderTest/generate_dense_scene.py`, which lands with the gpu-culling branch.
+- It writes to `%TEMP%` first, and PowerShell then moves the file into place, because the Microsoft Store Python
+  virtualizes some `AppData` writes.
+- The result records `sceneGenerated: true`, `sceneGenerator`, and `sceneGenerateSeconds`.
+- With no generator, a missing scene fails before launch with exit 2.
+
+Example: a RenderTest copy with no `Main.scene` generated 4100 entities in 0.2 s, and a player capture at frame 60 passed.
+That took 128 s on Debug without the gpu-culling code, so for that scene use a small `-CaptureFrame` or a larger
+`-TimeoutSeconds`.
+
+When `-Capture` or `-PerfReport` is given and `-Seconds` is not, the engine's own quit bound is set just under
+`-TimeoutSeconds`. The engine exits by itself once the artifact is written, so slow scenes still reach the requested frame.
+
+Use Debug for these checks, as everywhere in `Tools/Verify`.
 
 ## Smoke tests (`Invoke-SmokeTest.ps1`)
 
@@ -140,13 +188,24 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTes
   Separate several with commas; with `powershell -File`, an array arrives as one comma-joined string anyway.
   `-Suite ci` runs the list in `.github/workflows/core-smoke-tests.yml`.
 - **Debug only.** There is no Release option. Dialog suppression comes from the `NoCrtDialogs.h` forced include, not from
-  the build configuration, so asserts stay on. `-ExtraCompileArgs` that would change that (`/MT`, `/MD`, `/O1`, `/O2`, `/Ox`,
-  `/GL`, `/DNDEBUG`, `/U_DEBUG`, ...) are refused with exit 2. `/Od` is allowed.
-- **Build:** the same `cl` flags as CI (`/nologo /utf-8 /std:c++20 /EHsc /W4 /MTd`, the same `/I` list,
-  `d3d11.lib dxgi.lib user32.lib`), plus `/FI Tools/Verify/NoCrtDialogs.h`. `-ExtraCompileArgs` adds sources, `/D`, or
-  libraries for tests that need them. MSVC is found with vswhere, and the `vcvars64` environment is cached in
-  `%LOCALAPPDATA%\GameEngineVerify\bin`. Output goes to `%LOCALAPPDATA%\GameEngineVerify\smoke\<worktree>-<hash>\`, never into
-  the repo. Compiles run at BelowNormal priority with English diagnostics (`VSLANG=1033`). `-NoBuild` reruns the existing exe.
+  the build configuration, so asserts stay on. Both Debug CRTs are allowed (`/MTd`, `/MDd`). `-ExtraCompileArgs` that would
+  leave Debug (`/MT`, `/MD`, `/LD`, `/O1`, `/O2`, `/Ox`, `/GL`, `/DNDEBUG`, `/U_DEBUG`, ...) are refused with exit 2. `/Od` is allowed.
+- **Build:** the same `cl` flags as CI (`/nologo /utf-8 /std:c++20 /EHsc /W4`, the same `/I` list,
+  `d3d11.lib dxgi.lib user32.lib`), plus `/FI Tools/Verify/NoCrtDialogs.h`.
+  - **Dependencies are detected per test**, by scanning the test's `#include`s recursively (its own directory plus the `/I` list):
+    - yaml-cpp reached directly or through engine headers: build with **`/MDd`** and link `Backends/yaml-cpp/yaml-cppd.lib`.
+      That lib is built `/MDd` (`RuntimeLibrary=MDd_DynamicDebug`), so `/MTd` cannot link it.
+    - `<d3dcompiler.h>`: link `d3dcompiler.lib`.
+    - Otherwise `/MTd`, as in CI.
+    The chosen CRT and the added libraries are printed on each test line (`PASS Foo ... /MDd yaml-cppd.lib`) and recorded
+    as `crt` / `autoLibraries` in history. An explicit `/MTd` or `/MDd` in `-ExtraCompileArgs` overrides the choice.
+    The scan ignores `#ifdef`, so it errs toward linking more, which is harmless.
+  - `-ExtraCompileArgs` adds sources, `/D`, or libraries. Tests that need engine TUs (`ComponentType::s_nextID`,
+    `project::ResolveAssetFsPath`, ImGui, ...) still fail to link standalone; that is tracked separately.
+  - MSVC is found with vswhere, and the `vcvars64` environment is cached in `%LOCALAPPDATA%\GameEngineVerify\bin`. Output goes to
+    `%LOCALAPPDATA%\GameEngineVerify\smoke\<worktree>-<hash>\`, never into the repo.
+  - Compiles run at BelowNormal priority with English cl diagnostics (`VSLANG=1033`). Linker output is decoded with the OEM
+    code page, so Japanese `link.exe` messages are readable. `-NoBuild` reruns the existing exe.
 - **`NoCrtDialogs.h`** (force-included, never `#include` it yourself) runs from the CRT initializer table `.CRT$XCT`, before
   the test's own static initializers. It sets `SetErrorMode` (no WER, no critical-error boxes),
   `_set_abort_behavior(0, ...)`, and `_set_error_mode(_OUT_TO_STDERR)`. In Debug it also installs a `_CrtSetReportHook2`
@@ -212,6 +271,9 @@ History (`history.jsonl`): one line per test with `kind: "smoke"`, `test`, `sour
 | `focusViolation`, `visibleWindow`, `violations` | Window and focus monitor results, with window class and title and time |
 | `pid`, `logPath` | Engine pid and its captured stdout/stderr (`%LOCALAPPDATA%\GameEngineVerify\logs\`, last 200 kept) |
 | `scene`, `capturePath`, `captureView`, `captureFrame`, `captureOk` | Capture request and whether the PNG was written |
+| `sceneGenerated`, `sceneGenerator`, `sceneGenerateSeconds` | Whether the project's scene was generated by its `generate*.py` before launch |
+| `trackedFilesChanged` | Files under `Asset/` or the project that the check changed (should be empty) |
+| `imguiLayout`, `imguiIniChanged` | Layout file passed with `--imgui-ini`, and any `imgui.ini` the run modified (should be empty) |
 | `perfReportPath`, `perf` | Report path, plus a summary (`gpuFrameP50Ms`, `gpuFrameP95Ms`, `cpuFrameP50Ms`, `peakVramMB`, `complete`) |
 | `baseline`, `perfRegressions` | Baseline used and the regressions found |
 | `diagnostics` | The engine's `[diagnostics]` log lines (capture and perf results or errors) |
@@ -223,7 +285,7 @@ Older lines written by the previous script version only have the basic fields.
 | Code | Meaning |
 |---|---|
 | 0 | Pass |
-| 2 | `GameEngine.exe` not found (build first), or `-Scene` not found or ambiguous |
+| 2 | `GameEngine.exe` not found (build first), `-Scene` not found or ambiguous, or `-Configuration` other than Debug |
 | 3 | Refused: `-Mode Background` without `-AllowVisible` |
 | 4 | Refused: a leftover check engine is still running (rerun with `-KillStray`) |
 | 120 | A window became visible or took the foreground |

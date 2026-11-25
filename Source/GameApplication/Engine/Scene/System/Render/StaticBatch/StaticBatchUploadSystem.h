@@ -16,6 +16,7 @@
 #include "System/Render/RenderSystem/renderSystem.h"
 #include "System/Render/RenderSystem/RenderPacket/StaticBatchGpuInstanceBuffer.h"
 #include "System/Render/StaticBatch/StaticBatchGeometryBindingCache.h"
+#include "System/Render/StaticBatch/StaticBatchGpuCulling.h"
 #include "System/Render/StaticBatch/StaticBatchModelGeometryRuntimeStorage.h"
 #include "System/Render/StaticBatch/StaticBatchPipelineBootstrap.h"
 #include "System/Render/StaticBatch/StaticBatchPipelineResources.h"
@@ -108,6 +109,16 @@ public:
 				UploadInstances();
 			}
 		);
+	}
+
+	// GPU-driven culling resources shared by the Player / Editor GBuffer and
+	// every shadow view (native D3D11; released with the other GPU resources).
+	StaticBatchGpuCullingResources& GetGpuCullingResources() const noexcept {
+		return m_gpuCulling;
+	}
+
+	SceneManager* GetSceneManager() const noexcept {
+		return m_context ? m_context->sceneManager : nullptr;
 	}
 
 	const StaticBatchGpuInstanceBuffer& GetGpuInstanceBuffer() const noexcept {
@@ -358,6 +369,7 @@ private:
 	}
 
 	bool ReleaseAllGpuResources(RHI::IRHIDevice& device) noexcept {
+		m_gpuCulling.Release();
 		bool releasedAll = true;
 		if(!m_shadowVisibleGpuInstanceBuffer.Release(device)){
 			releasedAll = false;
@@ -389,6 +401,7 @@ private:
 
 	void AbandonAllGpuResources() noexcept {
 		const bool hadAllocatedResources = HasAllocatedGpuResources();
+		m_gpuCulling.Release();
 		m_shadowVisibleGpuInstanceBuffer.Abandon();
 		m_shadowPipelineResources.Abandon();
 		m_geometryBindingCache.Abandon();
@@ -574,6 +587,7 @@ private:
 	mutable StaticBatchVisibleInstanceBuffer m_shadowVisibleInstances;
 	mutable StaticBatchGpuInstanceBuffer m_shadowVisibleGpuInstanceBuffer;
 	mutable StaticBatchShadowSubmissionTelemetry m_shadowSubmissionTelemetry;
+	mutable StaticBatchGpuCullingResources m_gpuCulling;
 	std::size_t m_rhiDeviceTransitionCount = 0;
 	std::size_t m_rhiResetCount = 0;
 	std::size_t m_rhiResetFailureCount = 0;
