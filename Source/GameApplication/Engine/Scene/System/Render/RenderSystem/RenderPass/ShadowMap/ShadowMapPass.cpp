@@ -180,7 +180,7 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 	// [ClusteredLighting] ClusteredLighting Render FeatureがこのView・このFrameで動く場合だけ
 	// (Frame Graph構築時に requested を立てる)、影なし・Ambient 0のPoint / Spotを
 	// CbPerFrame(LIGHT_MAX_COUNT)ではなくClustered Light Buffer(CLUSTER_LIGHT_MAX_COUNT)へ送る。
-	// 影付きはShadow EntryをCbPerFrameに残し、照明計算だけClusterで行う(ShadowEntryで参照)。
+	// 影付き・Ambient付き局所Light、Directional / CSMは従来どおりCbPerFrameで評価する。
 	// --legacy-frame / Feature無効 / Mode Off では従来と同じPackingになる。
 	ClusteredLightViewFrame* clusterFrame = m_renderSystem
 		? &m_renderSystem->GetClusteredLightViewFrame(ctx.cullingViewKind)
@@ -289,16 +289,7 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 				continue;
 			}
 
-			// CbPerFrameが満杯ならShadowは生成できない。Cluster対象なら影なしで照明だけ残す。
 			if(lightCount >= LIGHT_MAX_COUNT){
-				if(clusterLight){
-					pushClusterLight(
-						LightGpuSubmissionPolicy::MakeUnshadowedLogicalEntry(lightData),
-						-1,
-						0
-					);
-					foundLight = true;
-				}
 				continue;
 			}
 
@@ -573,9 +564,6 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 					XMMatrixTranspose(lightProj)
 				);
 
-				if(clusterLight){
-					pushClusterLight(lightData, lightCount, 1);
-				}
 				light.Lights[lightCount] = lightData;
 				lightCount++;
 				shadowCount++;
@@ -654,23 +642,12 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 					light.Lights[firstPointFaceSlot].Position.w =
 						(float)addedPointFaces;
 				}
-				if(clusterLight){
-					pushClusterLight(
-						lightData,
-						addedPointFaces > 0 ? firstPointFaceSlot : -1,
-						addedPointFaces
-					);
-				}
 
 				foundLight = true;
 				continue;
 			}
 
 			// Shadow対象外の通常Lightも単一Entryとして保持する。
-			if(clusterLight){
-				// CbPerFrame側のEntryはShaderがCluster対象として読み飛ばす。
-				pushClusterLight(lightData, -1, 0);
-			}
 			light.Lights[lightCount] = lightData;
 			lightCount++;
 			if(lightData.CastShadow){

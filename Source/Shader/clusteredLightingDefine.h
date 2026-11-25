@@ -72,11 +72,11 @@ struct CLUSTER_LIGHT
     int LightType;          // LIGHT_TYPE_POINT / LIGHT_TYPE_SPOT
 
     float3 DirectionWS;     // spot axis (light shines along +DirectionWS)
-    int ShadowEntry;        // first CbPerFrame.Lights entry of the shadowed light, -1 = unshadowed
+    int ShadowEntry;        // reserved: -1 (shadowed lights stay in CbPerFrame)
 
     float SpotCosInner;
     float SpotCosOuter;
-    int ShadowSpan;         // packed entry span (point shadow face count, 1 for spot)
+    int ShadowSpan;         // reserved: 0
     int _Pad0;
 
     float4 BoundsVS;        // xyz: view-space sphere center, w: radius

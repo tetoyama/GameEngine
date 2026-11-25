@@ -393,16 +393,6 @@ bool ShouldEvaluateShadow(LIGHT light)
     return true;
 }
 
-// 局所ライト(Point / Spot)のCbPerFrame Entryのうち、Clustered Light Bufferへ移したもの。
-// C++側 ClusteredLightGrid::IsClusterEligible と同じ規則で判定する。
-// Ambientが非0のLightは範囲外でもAmbientを加算する旧挙動を保つため、従来ループに残す。
-bool IsClusteredPackedEntry(LIGHT light)
-{
-    return ClusterMode != CLUSTER_MODE_OFF &&
-        (light.LightType == LIGHT_TYPE_POINT || light.LightType == LIGHT_TYPE_SPOT) &&
-        all(light.Ambient.rgb == 0.0);
-}
-
 // 1 Lightの拡散 / 鏡面 / Ambient寄与。CbPerFrameループとClusterループで共有する。
 void AccumulatePunctualLight(
     inout LightingResult result,
@@ -508,6 +498,8 @@ uint ResolveClusterIndex(float3 worldPos)
     return (uint) (tileX + CLUSTER_GRID_X * (tileY + CLUSTER_GRID_Y * slice));
 }
 
+// Clustered Light (影なし・Ambient 0のPoint / Spot)。影付き / Ambient付きLightは
+// CbPerFrameループ側で従来どおり評価するため、ここではShadowを扱わない。
 void AccumulateClusteredLight(
     inout LightingResult result,
     float3 worldPos,
@@ -515,8 +507,7 @@ void AccumulateClusteredLight(
     float3 V,
     float3 F0,
     float roughness,
-    CLUSTER_LIGHT light,
-    ShadowPCFParams shadowParam)
+    CLUSTER_LIGHT light)
 {
     float3 toL = light.PositionWS - worldPos;
     float dist = length(toL);
@@ -536,27 +527,9 @@ void AccumulateClusteredLight(
     if (NdotL <= 0 || attenuation <= 0.0f)
         return;
 
-    float shadow = 1.0;
-    if (light.ShadowEntry >= 0 && light.ShadowEntry < LIGHT_MAX_COUNT)
-    {
-        LIGHT packed = Lights[light.ShadowEntry];
-        if (ShouldEvaluateShadow(packed))
-        {
-            shadow = EvaluatePackedLocalShadow(
-                worldPos,
-                N,
-                L,
-                NdotL,
-                packed,
-                light.ShadowEntry,
-                light.ShadowSpan,
-                shadowParam);
-        }
-    }
-
     AccumulatePunctualLight(
         result, N, V, F0, roughness, L, NdotL,
-        light.Color, attenuation, shadow, float3(0.0, 0.0, 0.0));
+        light.Color, attenuation, 1.0, float3(0.0, 0.0, 0.0));
 }
 
 LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFParams shadowParam)
@@ -576,7 +549,8 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
     int shadowAtlasOffset = 0;
     int csmDebugCascade = -1;
 
-    // ---- Global lights: Directional / CSM / Ambient付き局所Light (ClusterMode OFFでは全Light) ----
+    // ---- CbPerFrame: Directional / CSM / 影付き・Ambient付き局所Light (ClusterMode OFFでは全Light) ----
+    // Clustered LightはShadowMapPassがCbPerFrameへ入れないため、ここで読み飛ばす必要はない。
     [loop]
     while (entryIndex < activeEntryCount)
     {
@@ -598,10 +572,6 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
         if (light.LightType == LIGHT_TYPE_POINT && light.Dummy < -1)
             continue;
         if (light.LightType == LIGHT_TYPE_DIRECTIONAL_CSM && light.Dummy > 1)
-            continue;
-
-        // Clusterループで評価する(Shadow EntryはCbPerFrameに残る)。
-        if (IsClusteredPackedEntry(light))
             continue;
 
         float3 L;
@@ -692,7 +662,7 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
         {
             AccumulateClusteredLight(
                 result, input.worldPos, N, V, F0, roughness,
-                ClusterLights[i], shadowParam);
+                ClusterLights[i]);
         }
     }
     else if (ClusterMode != CLUSTER_MODE_OFF)
@@ -703,7 +673,7 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
         {
             AccumulateClusteredLight(
                 result, input.worldPos, N, V, F0, roughness,
-                ClusterLights[ClusterLightIndices[range.x + i]], shadowParam);
+                ClusterLights[ClusterLightIndices[range.x + i]]);
         }
     }
 

@@ -66,6 +66,9 @@ int main(){
 	LIGHT disabled = point;
 	disabled.Enable = 0;
 	assert(!ClusteredLightGrid::IsClusterEligible(disabled));
+	LIGHT shadowedPoint = point;
+	shadowedPoint.CastShadow = 1;
+	assert(!ClusteredLightGrid::IsClusterEligible(shadowedPoint));
 	LIGHT directional = point;
 	directional.LightType = LIGHT_TYPE_DIRECTIONAL;
 	assert(!ClusteredLightGrid::IsClusterEligible(directional));

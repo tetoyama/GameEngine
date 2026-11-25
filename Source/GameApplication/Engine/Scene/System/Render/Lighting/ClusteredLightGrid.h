@@ -23,12 +23,18 @@ inline bool IsLocalLightType(int lightType) noexcept {
 	return lightType == LIGHT_TYPE_POINT || lightType == LIGHT_TYPE_SPOT;
 }
 
-// The legacy per-pixel loop adds a light's Ambient whenever N.L > 0, even outside
-// its range. Culling would change that, so lights with a non-zero Ambient stay in
-// the global CbPerFrame loop. MaterialFunc.hlsli applies the same rule
-// (IsClusteredPackedEntry) to skip the clustered entries of CbPerFrame.
+// Only unshadowed, zero-Ambient point / spot lights are clustered.
+// - The legacy per-pixel loop adds a light's Ambient whenever N.L > 0, even outside
+//   its range. Culling would change that, so Ambient lights stay in CbPerFrame.
+// - Shadowed local lights keep their packed shadow entries and are lit by the
+//   CbPerFrame loop exactly as before (they are few: bounded by the shadow atlas,
+//   and cost one distance test per pixel outside their range). Evaluating their
+//   shadows from the cluster loop measured slower (pointlightscene, 1280x720:
+//   10.5 -> 13.6 ms in Debug).
+// Clustered lights are never written to CbPerFrame, so the shader needs no skip rule.
 inline bool IsClusterEligible(const LIGHT& light) noexcept {
 	return light.Enable != 0 &&
+		light.CastShadow == 0 &&
 		IsLocalLightType(light.LightType) &&
 		light.Ambient.x == 0.0f &&
 		light.Ambient.y == 0.0f &&
