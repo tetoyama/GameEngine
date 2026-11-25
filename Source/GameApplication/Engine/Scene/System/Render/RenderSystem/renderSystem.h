@@ -27,6 +27,7 @@
 #include "System/Render/RenderSystem/RenderPass/RenderPassContext.h"
 #include "System/Render/Animation/ModelRendererGpuRuntimeStorage.h"
 #include "System/Render/Model/ModelGeometryRuntimeStorage.h"
+#include "System/Render/RenderSystem/FrameGraph/RenderFrameGraphRuntime.h"
 
 struct SceneManagerContext;
 struct PixelShaderData;
@@ -247,6 +248,11 @@ public:
 		return m_modelGeometryRuntime;
 	}
 
+	// Frame Graph実行基盤（Transient Pool / Render Feature / Debug View）。
+	RenderFrameGraphRuntime* GetFrameGraphRuntime() noexcept {
+		return &m_frameGraphRuntime;
+	}
+
 	RenderPacketFrameBuffer& GetRenderPacketBuffer() noexcept {
 		return m_renderWorld.Packets();
 	}
@@ -306,6 +312,7 @@ private:
 	void UpdateSkyBoxEnvironmentMap();
 	void ControlButton();
 	void DrawRenderLayerToggleUI();
+	void DrawShadowAtlasDebugImage(class ShadowMapPass* shadowPass, const char* viewName, float width);
 	void EditorView();
 	void PlayerView();
 
@@ -330,6 +337,8 @@ private:
 	std::vector<std::shared_ptr<PixelShaderData>> ForwardPSList;
 	std::shared_ptr<PixelShaderData> ForwardPSDebug;
 	CbLightingDebug m_lightingDebugSettings{};
+
+	RenderFrameGraphRuntime m_frameGraphRuntime;
 
 	// Step 18-A: Frame-local描画データの所有権をRenderWorldへ集約する。
 	RenderWorld m_renderWorld;
