@@ -180,6 +180,10 @@ struct RenderPacketTransformSnapshot {
 	RenderPacketMatrix4x4 worldMatrix;
 	RenderPacketMatrix4x4 parentWorldMatrix;
 	bool hasParentWorld = false;
+	// 直前に抽出されたFrameのWorld行列 (Motion Vector用)。
+	// 初登場のEntityはworldMatrixと同値で、hasPreviousWorld=false。
+	RenderPacketMatrix4x4 previousWorldMatrix;
+	bool hasPreviousWorld = false;
 };
 
 // Imported MaterialはModelData内を参照し、Custom MaterialだけFrame-local

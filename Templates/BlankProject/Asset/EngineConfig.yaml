@@ -1,6 +1,10 @@
 Graphics:
   Backend: Direct3D11
   MaximumFrameLatency: 3
+  TemporalAA:
+    Enabled: true
+    Feedback: 0.920
+    Sharpness: 0.250
 Systems:
   ScriptSystem: ~
   TransformSystem: ~

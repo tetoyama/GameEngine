@@ -85,6 +85,7 @@ public:
 		);
 		telemetry.sceneCount = scenes.size();
 
+		renderWorld.BeginPreviousTransformFrame();
 		for(const SceneEntry& sceneEntry : scenes){
 			ComponentRegistry* components = sceneEntry.context->component;
 			auto entities = components->FindEntitiesWithComponent<TransformComponent>();
@@ -160,6 +161,12 @@ public:
 					snapshot.worldMatrix,
 					transform->CalculateWorldMatrix(transform, components)
 				);
+				snapshot.hasPreviousWorld = renderWorld.ExchangePreviousWorld(
+					sceneEntry.contextID,
+					entity.GetPackedValue(),
+					snapshot.worldMatrix,
+					snapshot.previousWorldMatrix
+				);
 				if(transform->parent){
 					if(TransformComponent* parentTransform =
 						components->GetComponent<TransformComponent>(transform->parent)){
@@ -224,6 +231,7 @@ public:
 			}
 		}
 
+		renderWorld.EndPreviousTransformFrame();
 		telemetry.packetCount = worker.Size();
 		Publish(renderWorld, generation, workerBuffers);
 		return telemetry;

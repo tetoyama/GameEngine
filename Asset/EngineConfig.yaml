@@ -3,6 +3,10 @@ Graphics:
   MaximumFrameLatency: 3
   StaticBatchGpuCulling: true
   StaticBatchOcclusionCulling: true
+  TemporalAA:
+    Enabled: true
+    Feedback: 0.920
+    Sharpness: 0.250
 Systems:
   ScriptSystem: ~
   TransformSystem: ~

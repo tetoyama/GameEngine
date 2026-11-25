@@ -10,6 +10,7 @@
 
 #include <cstdint>
 #include <span>
+#include <unordered_map>
 
 #include "Scene/System/Render/Culling/RenderPacketViewCulling.h"
 #include "Scene/System/Render/RenderSystem/RenderPacket/RenderPacketBuffer.h"
@@ -36,6 +37,7 @@ public:
 		m_packets.Reset();
 		m_visibility.BeginFrame(0);
 		m_lastSubmittedGeneration = 0;
+		m_previousTransforms.clear();
 	}
 
 	bool MarkSubmitted() noexcept {
@@ -110,7 +112,68 @@ public:
 		);
 	}
 
+	// Motion Vector用の前Frame World行列キャッシュ。
+	// Extractionが (SceneContextID, Entity) ごとに今Frameの行列と交換し、
+	// 前Frameの行列を返す。EndPreviousTransformFrameで今Frame触れなかった項目を捨てる。
+	bool ExchangePreviousWorld(
+		std::uint32_t sceneContextID,
+		std::uint64_t entityPackedValue,
+		const RenderPacketMatrix4x4& current,
+		RenderPacketMatrix4x4& previous
+	){
+		const std::uint64_t key =
+			(entityPackedValue * 0x9e3779b97f4a7c15ull) ^ sceneContextID;
+		PreviousTransformEntry& entry = m_previousTransforms[key];
+		const bool found = entry.generation != 0 &&
+			entry.sceneContextID == sceneContextID &&
+			entry.entityPackedValue == entityPackedValue;
+		previous = found ? entry.matrix : current;
+		// 同一Frameで同じEntityから複数Packet (Model + Billboard等) が出ても
+		// 2個目以降が今Frameの値を前Frameとして読まないようにする。
+		if(found && entry.generation == m_previousTransformGeneration){
+			previous = entry.previous;
+			return entry.hadPrevious;
+		}
+		entry.previous = previous;
+		entry.hadPrevious = found;
+		entry.matrix = current;
+		entry.sceneContextID = sceneContextID;
+		entry.entityPackedValue = entityPackedValue;
+		entry.generation = m_previousTransformGeneration;
+		return found;
+	}
+
+	void BeginPreviousTransformFrame() noexcept {
+		++m_previousTransformGeneration;
+		if(m_previousTransformGeneration == 0) m_previousTransformGeneration = 1;
+	}
+
+	void EndPreviousTransformFrame(){
+		for(auto it = m_previousTransforms.begin(); it != m_previousTransforms.end();){
+			if(it->second.generation != m_previousTransformGeneration){
+				it = m_previousTransforms.erase(it);
+			} else {
+				++it;
+			}
+		}
+	}
+
+	void ResetPreviousTransforms() noexcept {
+		m_previousTransforms.clear();
+	}
+
 private:
+	struct PreviousTransformEntry {
+		RenderPacketMatrix4x4 matrix;
+		RenderPacketMatrix4x4 previous;
+		std::uint64_t entityPackedValue = 0;
+		std::uint64_t generation = 0;
+		std::uint32_t sceneContextID = 0;
+		bool hadPrevious = false;
+	};
+
+	std::unordered_map<std::uint64_t, PreviousTransformEntry> m_previousTransforms;
+	std::uint64_t m_previousTransformGeneration = 1;
 	RenderPacketFrameBuffer m_packets;
 	CullingVisibilitySet m_visibility;
 	std::uint64_t m_lastSubmittedGeneration = 0;
