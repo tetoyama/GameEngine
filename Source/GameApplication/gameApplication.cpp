@@ -12,7 +12,10 @@
 
 #include "engine.h"
 #include "engineContext.h"
+#include "Module/ModuleRegistry.h"
 #include "Project/ProjectPaths.h"
+
+#include <cstdio>
 
 namespace {
 
@@ -24,8 +27,17 @@ std::wstring Utf8ToWide(const std::string& text){
 	return result;
 }
 
+// 対話起動ではダイアログ、--hidden / --background ではデバッガ出力とstderrへ書く。
+// どちらの場合も呼び出し側が非0の終了コードで終了する。
 void ShowProjectError(const std::wstring& message){
-	MessageBoxW(nullptr, message.c_str(), L"GameEngine - Project Error", MB_OK | MB_ICONERROR);
+	if(project::IsInteractiveLaunch()){
+		MessageBoxW(nullptr, message.c_str(), L"GameEngine - Project Error", MB_OK | MB_ICONERROR);
+		return;
+	}
+	OutputDebugStringW((L"Project Error: " + message + L"\n").c_str());
+	const std::u8string utf8 = std::filesystem::path(message).u8string();
+	std::fprintf(stderr, "Project Error: %s\n", reinterpret_cast<const char*>(utf8.c_str()));
+	std::fflush(stderr);
 }
 
 // `--project <root>` を解釈し、Engine Root / Project Root を確定する。
@@ -61,6 +73,7 @@ bool InitializeProject(){
 } // namespace
 
 int GameApplication::Run(HINSTANCE hInstance, int nCmdShow){
+	if(auto code = module::TryRunCatalogDump()) return *code; // --dump-module-catalog: Window/Device生成前に終了
 	HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 	if(FAILED(hr)){
 		OutputDebugStringA("CoInitializeEx failed\n");

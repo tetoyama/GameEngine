@@ -24,11 +24,29 @@
 
 namespace project {
 
+// メインウィンドウの起動表示モード。
+//   Normal     : 従来通り (nCmdShowに従い前面表示)
+//   Background : 表示するがアクティブ化せず最背面へ置く (--background)
+//   Hidden     : ウィンドウを表示せず描画ループだけ回す (--hidden)
+// Normal以外では前面化、終了確認ダイアログ、エラーダイアログ、
+// ImGuiのマルチビューポート(別OSウィンドウ)を抑止する。
+enum class WindowLaunchMode {
+	Normal,
+	Background,
+	Hidden,
+};
+
 struct ProjectLaunchOptions {
 	// 空なら従来互換モード。
 	std::filesystem::path projectRoot;
 	// 空なら実行ファイルの位置から推定する。
 	std::filesystem::path engineRoot;
+
+	WindowLaunchMode windowMode = WindowLaunchMode::Normal;
+	// 0以外なら指定Frame数 / 秒数経過後に確認なしで正常終了する (--quit-after-frames / --quit-after-seconds)。
+	// 自動検証やHub / MCP経由の起動確認用。
+	unsigned long long quitAfterFrames = 0;
+	double quitAfterSeconds = 0.0;
 };
 
 // コマンドライン (WinMainのlpCmdLine / argv) から `--project <path>` を取り出す。
@@ -48,6 +66,11 @@ bool HasProject();
 std::filesystem::path ResolveProjectPath(std::string_view relativePath);
 // Engine同梱資産 (Shader, Editor resource) を Engine Root 基準で解決する。
 std::filesystem::path ResolveEnginePath(std::string_view relativePath);
+
+// 起動オプション。Initialize()前に呼ばれた場合はプロセスのコマンドラインを解析した値を返す。
+const ProjectLaunchOptions& LaunchOptions();
+// 人が操作する通常起動か。falseならモーダルダイアログや前面化を行ってはならない。
+bool IsInteractiveLaunch();
 
 // 変更をProject.geprojectへ書き戻す (Editor の Module Manager 用)。
 ManifestResult SaveActiveManifest(const ProjectManifest& manifest);

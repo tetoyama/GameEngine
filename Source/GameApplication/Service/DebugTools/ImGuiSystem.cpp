@@ -8,6 +8,7 @@
 #include <string>
 #include "ImGuiSystem.h"
 #include "Project/ProjectAssetPaths.h"
+#include "Project/ProjectPaths.h"
 
 #include "Backends/ImGui/imgui.h"
 #include "Backends/ImGui/imgui_impl_win32.h"
@@ -43,7 +44,11 @@ bool ImGuiService::Initialize(IWindow* window, GraphicsContext* graphics){
 
 	// Enable docking(available in imgui `docking` branch at the moment)
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-	io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+	// 非対話起動 (--hidden / --background) では、ドッキング外のパネルが
+	// 独立したOSウィンドウとして前面に出ないようマルチビューポートを無効にする。
+	if(project::IsInteractiveLaunch()){
+		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+	}
 
 	io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors;
 	io.ConfigWindowsResizeFromEdges = true;
