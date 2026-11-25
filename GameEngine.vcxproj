@@ -2666,6 +2666,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\menuBar.h" />
     <ClInclude Include="Source\GameApplication\Engine\engine.h" />
     <ClInclude Include="Source\GameApplication\Engine\engineContext.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Project\ProjectManifest.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Project\ProjectPaths.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Module\EngineModule.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\D2DRenderer.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\renderEffectSystem.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\graphicsContext.h" />
@@ -3602,6 +3605,8 @@
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\menuBar.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\engine.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\engineContext.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Project\ProjectManifest.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Project\ProjectPaths.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Graphics\D2DRenderer.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Graphics\renderEffectSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Graphics\graphicsContext.cpp" />
