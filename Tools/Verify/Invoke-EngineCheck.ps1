@@ -141,7 +141,52 @@ $arguments = @()
 if ($Project) { $arguments += @('--project', $Project) }
 $arguments += @(if ($Mode -eq 'Hidden') { '--hidden' } else { '--background' })
 foreach ($id in $disabled) { $arguments += @('--disable-module', $id) }
-if ($Scene) { $arguments += @('--scene', $Scene) }
+if ($Scene) {
+    # -Scene は Project Root (legacyモードはリポジトリ) 相対で渡す。
+    # 短い名前 ("pointlightscene") や拡張子なしは <AssetDirectory>/Scene/ と .scene / .yaml で補完する。
+    # 見つからない / 曖昧なら起動前に exit 2 (Engine は黙って既定Sceneで続行してしまうため)。
+    $sceneRoot = if ($Project) { [IO.Path]::GetFullPath($Project) } else { $RepositoryRoot }
+    $assetDirectory = 'Asset'
+    $manifestPath = Join-Path $sceneRoot 'Project.geproject'
+    if ($Project -and (Test-Path $manifestPath)) {
+        $line = Get-Content -Encoding UTF8 $manifestPath | Where-Object { $_ -match '^\s*AssetDirectory\s*:\s*(.+?)\s*$' } | Select-Object -First 1
+        if ($line -and $Matches[1]) { $assetDirectory = $Matches[1].Trim('"', "'") }
+    }
+    $sceneDirectory = Join-Path $sceneRoot (Join-Path $assetDirectory 'Scene')
+    $bases = New-Object System.Collections.Generic.List[string]
+    if ([IO.Path]::IsPathRooted($Scene)) { $bases.Add($Scene) }
+    else {
+        $bases.Add((Join-Path $sceneRoot $Scene))
+        if ($Scene -notmatch '[\\/]') { $bases.Add((Join-Path $sceneDirectory $Scene)) }
+    }
+    $candidates = New-Object System.Collections.Generic.List[string]
+    foreach ($base in $bases) {
+        $candidates.Add($base)
+        if (-not [IO.Path]::GetExtension($base)) { $candidates.Add("$base.scene"); $candidates.Add("$base.yaml") }
+    }
+    $found = @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique)
+    if ($found.Count -eq 0) {
+        [Console]::Error.WriteLine("[verify] scene not found: '$Scene'. Tried:")
+        $candidates | ForEach-Object { [Console]::Error.WriteLine("    $_") }
+        if (Test-Path $sceneDirectory) {
+            $available = (Get-ChildItem $sceneDirectory -File | Where-Object { $_.Extension -in '.scene', '.yaml' } | ForEach-Object { $_.BaseName + $_.Extension }) -join ', '
+            [Console]::Error.WriteLine("[verify] scenes in ${sceneDirectory}: $available")
+        }
+        exit 2
+    }
+    if ($found.Count -gt 1) {
+        [Console]::Error.WriteLine("[verify] scene '$Scene' is ambiguous; pass the extension: $($found -join ', ')")
+        exit 2
+    }
+    $sceneFull = $found[0]
+    $rootWithSlash = $sceneRoot.TrimEnd('\') + '\'
+    if (-not $sceneFull.StartsWith($rootWithSlash, [StringComparison]::OrdinalIgnoreCase)) {
+        [Console]::Error.WriteLine("[verify] scene must be inside $sceneRoot (scene assets resolve from there): $sceneFull")
+        exit 2
+    }
+    $Scene = $sceneFull.Substring($rootWithSlash.Length).Replace('\', '/')
+    $arguments += @('--scene', $Scene)
+}
 if ($Capture) {
     $Capture = [IO.Path]::GetFullPath($Capture)
     $arguments += @('--capture-frame', [string]$CaptureFrame, '--capture-path', $Capture, '--capture-view', $CaptureView)
@@ -265,7 +310,9 @@ function Invoke-QueuedCheck {
             $failures.Add('perf: report was not written (see [diagnostics] lines)')
         }
     }
-    $diagnosticsFailed = ($Capture -and -not $captureOk) -or ($PerfReport -and (-not $perf -or -not $perf.complete))
+    $failedDiagnostics = @($diagnosticLines | Where-Object { $_ -match 'FAILED' })
+    foreach ($line in $failedDiagnostics) { if ($line -notmatch 'capture FAILED|perf FAILED') { $failures.Add("engine: $line") } }
+    $diagnosticsFailed = ($Capture -and -not $captureOk) -or ($PerfReport -and (-not $perf -or -not $perf.complete)) -or $failedDiagnostics.Count -gt 0
     $perfRegressed = $comparison -and $comparison.regressions.Count -gt 0
     $budgetExceeded = $MemoryBudgetMB -gt 0 -and $peakPrivateMB -gt $MemoryBudgetMB
     if ($run.MemoryLimitHit) { $failures.Add("memoryLimit: job limit $MemoryLimitMB MB reached, process tree killed") }
