@@ -5,6 +5,7 @@
 .DESCRIPTION
   - ビルド: CI (.github/workflows/core-smoke-tests.yml) と同じ cl フラグ
       /nologo /utf-8 /std:c++20 /EHsc /W4 /MTd + 同じ /I 群 + d3d11.lib dxgi.lib user32.lib
+    yaml-cpp を (間接的にでも) include するテストは /MDd + yaml-cppd.lib、<d3dcompiler.h> は d3dcompiler.lib を自動で足す。
     に加えて /FI Tools/Verify/NoCrtDialogs.h を強制インクルードする
     (CRT assert / error / abort のダイアログと WER を止め、stderr へ流して終了コードで返す)。
     出力 (.exe / .obj / .pdb) は %LOCALAPPDATA%\GameEngineVerify\smoke\<worktree>\ に置き、リポジトリを汚さない。
@@ -69,8 +70,8 @@ if ($Suite -eq 'ci') {
 }
 # Debug ビルド専用 (ユーザー要件)。ダイアログ抑止は NoCrtDialogs.h の強制インクルードで行い、
 # Release CRT や NDEBUG で assert を消して「通ったように見せる」ことはしない。
-# cl は最後の /M* を採用するので、構成を変える追加引数は拒否する。
-$forbidden = @($ExtraCompileArgs | Where-Object { $_ -match '^[/-](MT|MD|MDd|LD|LDd|O[12xstg]|GL)$' -or $_ -match '^[/-]D\s*"?NDEBUG' -or $_ -match '^[/-]U\s*"?_DEBUG' })
+# cl は最後の /M* を採用するので、構成を変える追加引数は拒否する (/MTd と /MDd はどちらも Debug CRT なので可)。
+$forbidden = @($ExtraCompileArgs | Where-Object { $_ -match '^[/-](MT|MD|LD|LDd|O[12xstg]|GL)$' -or $_ -match '^[/-]D\s*"?NDEBUG' -or $_ -match '^[/-]U\s*"?_DEBUG' })
 if ($forbidden.Count -gt 0) {
     [Console]::Error.WriteLine("[smoke] Debug-only runner: these compile args are not allowed: $($forbidden -join ' ') (tests always build /MTd with asserts on)")
     exit 2
@@ -135,16 +136,72 @@ if (-not ('GameEngineVerify.Runner' -as [type])) {
     Add-Type -Path $nativeDll
 }
 
-$includeArgs = @('Source', 'Source/GameApplication', 'Source/GameApplication/Backends', 'Source/GameApplication/Engine',
-    'Source/GameApplication/Engine/Scene', 'Source/GameApplication/Service') | ForEach-Object { '/I'; (Join-Path $RepositoryRoot $_) }
+$includeDirectories = @('Source', 'Source/GameApplication', 'Source/GameApplication/Backends', 'Source/GameApplication/Engine',
+    'Source/GameApplication/Engine/Scene', 'Source/GameApplication/Service') | ForEach-Object { Join-Path $RepositoryRoot $_ }
+$includeArgs = $includeDirectories | ForEach-Object { '/I'; $_ }
 
-function Invoke-Compile([string]$source, [string]$name, [string]$compileLog) {
+# ---- per-test dependencies (transitive include scan) ----
+# yaml-cpp: Backends/yaml-cpp/yaml-cppd.lib は /MDd でビルドされている (RuntimeLibrary=MDd_DynamicDebug)。
+#           yaml を (間接的にでも) include するテストは /MDd + yaml-cppd.lib でビルドする。どちらも Debug CRT。
+# d3dcompiler: <d3dcompiler.h> を include するテストに d3dcompiler.lib を足す。
+# それ以外は CI と同じ /MTd。include は #ifdef を見ずに拾うので、検出は多めに倒れる (余分なリンクは無害)。
+$yamlDirectory = Join-Path $RepositoryRoot 'Source\GameApplication\Backends\yaml-cpp'
+$yamlDebugLib = Join-Path $yamlDirectory 'yaml-cppd.lib'
+$includeScanCache = @{}
+function Get-FileIncludeInfo([string]$path) {
+    if ($includeScanCache.ContainsKey($path)) { return $includeScanCache[$path] }
+    $info = [pscustomobject]@{ Children = New-Object System.Collections.Generic.List[string]; Yaml = $false; D3DCompiler = $false }
+    $includeScanCache[$path] = $info
+    $directory = Split-Path -Parent $path
+    foreach ($line in [IO.File]::ReadLines($path)) {
+        $m = [regex]::Match($line, '^\s*#\s*include\s*[<"]([^>"]+)[>"]')
+        if (-not $m.Success) { continue }
+        $name = $m.Groups[1].Value
+        if ($name -match '(^|/)d3dcompiler\.h$') { $info.D3DCompiler = $true; continue }
+        if ($name -match '(^|/)yaml-cpp/') { $info.Yaml = $true }
+        foreach ($root in @($directory) + $includeDirectories) {
+            $candidate = Join-Path $root $name
+            if ([IO.File]::Exists($candidate)) {
+                $full = [IO.Path]::GetFullPath($candidate)
+                if ($full.StartsWith($yamlDirectory, [StringComparison]::OrdinalIgnoreCase)) { $info.Yaml = $true }
+                else { $info.Children.Add($full) }
+                break
+            }
+        }
+    }
+    return $info
+}
+function Get-TestDependencies([string]$source) {
+    $visited = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+    $stack = New-Object System.Collections.Generic.Stack[string]
+    $stack.Push([IO.Path]::GetFullPath($source))
+    $yaml = $false; $d3dcompiler = $false
+    while ($stack.Count -gt 0) {
+        $file = $stack.Pop()
+        if (-not $visited.Add($file)) { continue }
+        $info = Get-FileIncludeInfo $file
+        if ($info.Yaml) { $yaml = $true }
+        if ($info.D3DCompiler) { $d3dcompiler = $true }
+        foreach ($child in $info.Children) { if (-not $visited.Contains($child)) { $stack.Push($child) } }
+    }
+    $libs = @()
+    if ($yaml) { $libs += $yamlDebugLib }
+    if ($d3dcompiler) { $libs += 'd3dcompiler.lib' }
+    # -ExtraCompileArgs で /MTd か /MDd を明示したら (最後のものが) 優先。表示と実際のビルドを一致させる。
+    $explicitCrt = @($ExtraCompileArgs | Where-Object { $_ -match '^[/-]M[TD]d$' } | Select-Object -Last 1)
+    $crt = if ($explicitCrt.Count -gt 0) { '/' + $explicitCrt[0].Substring(1) } elseif ($yaml) { '/MDd' } else { '/MTd' }
+    return [pscustomobject]@{ Crt = $crt; Libraries = $libs; Yaml = $yaml; D3DCompiler = $d3dcompiler; ScannedFiles = $visited.Count }
+}
+
+function Invoke-Compile([string]$source, [string]$name, [string]$compileLog, $deps) {
     $outDir = Join-Path $buildDirectory $name
     New-Item -ItemType Directory -Force -Path $outDir | Out-Null
     $exe = Join-Path $outDir "$name.exe"
     if (Test-Path $exe) { Remove-Item -Force $exe }
-    $clArgs = @('/nologo', '/utf-8', '/std:c++20', '/EHsc', '/W4', '/MTd', '/FI', $noDialogsHeader) + $includeArgs +
-        @($source) + $ExtraCompileArgs + @('d3d11.lib', 'dxgi.lib', 'user32.lib', "/Fe:$exe", "/Fo:$outDir\", "/Fd:$outDir\")
+    # 旧ビルドの .obj が別CRTのまま残るとリンクが混ざるので掃除する。
+    Get-ChildItem $outDir -Filter *.obj -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    $clArgs = @('/nologo', '/utf-8', '/std:c++20', '/EHsc', '/W4', $deps.Crt, '/FI', $noDialogsHeader) + $includeArgs +
+        @($source) + @($ExtraCompileArgs | Where-Object { $_ -notmatch '^[/-]M[TD]d$' }) + @('d3d11.lib', 'dxgi.lib', 'user32.lib') + $deps.Libraries + @("/Fe:$exe", "/Fo:$outDir\", "/Fd:$outDir\")
     $quoted = ($clArgs | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = 'cl.exe'
@@ -154,6 +211,10 @@ function Invoke-Compile([string]$source, [string]$name, [string]$compileLog) {
     $info.CreateNoWindow = $true
     $info.RedirectStandardOutput = $true
     $info.RedirectStandardError = $true
+    # link.exe は VSLANG を見ずに OEM コードページ (日本語環境なら CP932) で出力するので、その符号化で読む。
+    $oem = [Text.Encoding]::GetEncoding([Globalization.CultureInfo]::CurrentCulture.TextInfo.OEMCodePage)
+    $info.StandardOutputEncoding = $oem
+    $info.StandardErrorEncoding = $oem
     $process = [System.Diagnostics.Process]::Start($info)
     try { $process.PriorityClass = 'BelowNormal' } catch {}
     $stdout = $process.StandardOutput.ReadToEndAsync()
@@ -187,10 +248,12 @@ try {
             $compileSeconds = 0.0
             $exe = Join-Path (Join-Path $buildDirectory $name) "$name.exe"
             $run = $null
+            $deps = $null
 
             if (-not $NoBuild) {
                 $clock = [Diagnostics.Stopwatch]::StartNew()
-                $compile = Invoke-Compile $source $name $compileLog
+                $deps = Get-TestDependencies $source
+                $compile = Invoke-Compile $source $name $compileLog $deps
                 $compileSeconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
                 if ($compile.ExitCode -ne 0 -or -not (Test-Path $exe)) { $failures.Add("compile: cl exit $($compile.ExitCode)") }
             } elseif (-not (Test-Path $exe)) {
@@ -236,6 +299,8 @@ try {
                 failures         = @($failures)
                 repository       = $RepositoryRoot
                 compileSeconds   = $compileSeconds
+                crt              = $(if ($deps) { $deps.Crt } else { '' })
+                autoLibraries    = $(if ($deps) { @($deps.Libraries | ForEach-Object { Split-Path -Leaf $_ }) } else { @() })
                 runSeconds       = $(if ($run) { $run.RunSeconds } else { 0 })
                 timedOut         = $(if ($run) { $run.TimedOut } else { $false })
                 memoryLimitMB    = $MemoryLimitMB
@@ -254,8 +319,9 @@ try {
             $results.Add([pscustomobject]$result)
 
             $line = if ($passed) { 'PASS' } else { 'FAIL' }
-            Write-Host ("[smoke] {0} {1}  exit={2} compile={3}s run={4}s peakWS={5}MB{6}" -f $line, $name, $exitValue, $compileSeconds,
-                $result.runSeconds, $result.peakWorkingSetMB, $(if ($passed) { '' } else { "  ($($failures -join '; '))" }))
+            $depText = if ($deps) { ' ' + (@($deps.Crt) + @($result.autoLibraries) -join ' ') } else { '' }
+            Write-Host ("[smoke] {0} {1}  exit={2} compile={3}s run={4}s peakWS={5}MB{6}{7}" -f $line, $name, $exitValue, $compileSeconds,
+                $result.runSeconds, $result.peakWorkingSetMB, $depText, $(if ($passed) { '' } else { "  ($($failures -join '; '))" }))
             if (-not $passed) {
                 foreach ($violation in $result.violations) { Write-Host "[smoke]     $violation" }
                 $tail | ForEach-Object { Write-Host "    | $_" }
