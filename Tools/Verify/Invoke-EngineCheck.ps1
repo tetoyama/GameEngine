@@ -24,7 +24,8 @@
 
   終了コード (詳細は Tools/Verify/README.md):
     0 合格 / 2 exe無し / 3 引数拒否 / 4 残留Engineあり / 120 表示・フォーカス違反 / 121 メモリ予算超過
-    122 Jobメモリ上限で強制終了 / 124 タイムアウト / 125 キュー待ちタイムアウト / その他 = Engineの終了コード
+    122 Jobメモリ上限で強制終了 / 124 タイムアウト / 125 キュー待ちタイムアウト / 126 性能悪化 (-Baseline)
+    127 キャプチャ / perf report が書かれなかった / その他 = Engineの終了コード
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-EngineCheck.ps1 -Label "project-paths blank project" -Project C:\tmp\Blank
@@ -64,6 +65,20 @@ param(
     [switch]$KillStray,
     # 誰が何のために起動したか (ログ用)。
     [string]$Label = '',
+    # 開始Sceneの上書き (--scene)。Project相対 (legacyモードならリポジトリ相対) のパス。
+    [string]$Scene = '',
+    # --capture-frame / --capture-path: n Frame目の描画結果をPNGへ保存する。
+    [string]$Capture = '',
+    [int]$CaptureFrame = 120,
+    [ValidateSet('final', 'editor', 'player')]
+    [string]$CaptureView = 'final',
+    # --perf-report: warm-up後 PerfFrames Frame の GPU/CPU/メモリをJSONへ。
+    [string]$PerfReport = '',
+    [int]$PerfFrames = 300,
+    [int]$PerfWarmup = 120,
+    # 比較対象の過去の perf report。悪化があれば exit 126。
+    [string]$Baseline = '',
+    [double]$RegressionThresholdPercent = 10,
     # Engineへそのまま渡す追加引数。
     [string[]]$ExtraArguments = @()
 )
@@ -125,8 +140,27 @@ function Quote-Argument([string]$value) {
 $arguments = @()
 if ($Project) { $arguments += @('--project', $Project) }
 $arguments += @(if ($Mode -eq 'Hidden') { '--hidden' } else { '--background' })
-$arguments += @('--quit-after-seconds', [string]$Seconds)
 foreach ($id in $disabled) { $arguments += @('--disable-module', $id) }
+if ($Scene) { $arguments += @('--scene', $Scene) }
+if ($Capture) {
+    $Capture = [IO.Path]::GetFullPath($Capture)
+    $arguments += @('--capture-frame', [string]$CaptureFrame, '--capture-path', $Capture, '--capture-view', $CaptureView)
+}
+if ($PerfReport) {
+    $PerfReport = [IO.Path]::GetFullPath($PerfReport)
+    $arguments += @('--perf-report', $PerfReport, '--perf-frames', [string]$PerfFrames, '--perf-warmup', [string]$PerfWarmup)
+}
+if ($Baseline) {
+    if (-not $PerfReport) { [Console]::Error.WriteLine('[verify] -Baseline needs -PerfReport'); exit 3 }
+    if (-not (Test-Path $Baseline)) { [Console]::Error.WriteLine("[verify] baseline not found: $Baseline"); exit 3 }
+    $Baseline = (Resolve-Path $Baseline).Path
+}
+if (($Capture -or $PerfReport) -and -not $PSBoundParameters.ContainsKey('Seconds')) {
+    # 診断が終わればEngineは自分で終了する。-Seconds はそこまでの上限 (hiddenは約60fps)。
+    $frames = [math]::Max($(if ($Capture) { $CaptureFrame } else { 0 }), $(if ($PerfReport) { $PerfWarmup + $PerfFrames } else { 0 }))
+    $Seconds = [math]::Max($Seconds, [math]::Ceiling($frames / 50) + 10)
+}
+$arguments += @('--quit-after-seconds', [string]$Seconds)
 $arguments += $ExtraArguments
 $argumentLine = ($arguments | ForEach-Object { Quote-Argument $_ }) -join ' '
 
@@ -166,6 +200,8 @@ function Invoke-QueuedCheck {
     # 実行時シェーダーキャッシュ。チェック後に変わっていればキャッシュミス (再コンパイルで起動が遅い)。
     $shaderCachePath = Join-Path $RepositoryRoot 'Source\Shader\AutoGen\ShaderCompileCache.yaml'
     $shaderCacheBefore = if (Test-Path $shaderCachePath) { (Get-FileHash -Algorithm SHA256 $shaderCachePath).Hash } else { '' }
+    # 前回の成果物が残っていると成功と誤判定するので消しておく。
+    foreach ($artifact in @($Capture, $PerfReport)) { if ($artifact -and (Test-Path $artifact)) { Remove-Item -Force $artifact } }
 
     Write-Host "[verify] Launching ($Mode, profile $Profile, limit $MemoryLimitMB MB, $Seconds s): $exe $argumentLine"
     $options = New-Object GameEngineVerify.RunOptions
@@ -187,15 +223,50 @@ function Invoke-QueuedCheck {
     $shaderCacheAfter = if (Test-Path $shaderCachePath) { (Get-FileHash -Algorithm SHA256 $shaderCachePath).Hash } else { '' }
     $shaderCacheMiss = $shaderCacheBefore -ne $shaderCacheAfter
     $logTail = @()
+    $logLines = @()
     $activeModules = ''
     if (Test-Path $logPath) {
-        $logLines = @(Get-Content -Path $logPath -ErrorAction SilentlyContinue)
+        $logLines = @(Get-Content -Encoding UTF8 -Path $logPath -ErrorAction SilentlyContinue)
         $logTail = @($logLines | Select-Object -Last 15)
         $activeLine = $logLines | Where-Object { $_ -like 'EngineModule active:*' } | Select-Object -Last 1
         if ($activeLine) { $activeModules = $activeLine.Substring('EngineModule active:'.Length).Trim() }
     }
 
+    $diagnosticLines = @($logLines | Where-Object { $_ -like '`[diagnostics`]*' } | ForEach-Object { [string]$_ })
     $failures = New-Object System.Collections.Generic.List[string]
+
+    # ---- capture / perf artifacts ----
+    $captureOk = $null
+    if ($Capture) {
+        $captureOk = (Test-Path $Capture) -and ((Get-Item $Capture).Length -gt 0)
+        if (-not $captureOk) { $failures.Add('capture: PNG was not written (see [diagnostics] lines)') }
+    }
+    $perf = $null
+    $perfSummary = $null
+    $comparison = $null
+    if ($PerfReport) {
+        if (Test-Path $PerfReport) {
+            $perf = Get-Content -Raw -Encoding UTF8 -Path $PerfReport | ConvertFrom-Json
+            $perfSummary = [ordered]@{
+                complete       = $perf.complete
+                measuredFrames = $perf.measuredFrames
+                gpuFrameP50Ms  = $perf.gpuMs.frame.p50
+                gpuFrameP95Ms  = $perf.gpuMs.frame.p95
+                cpuFrameP50Ms  = $perf.cpuMs.frame.p50
+                cpuFrameP95Ms  = $perf.cpuMs.frame.p95
+                peakVramMB     = $perf.memoryMB.peakVramLocal
+            }
+            if (-not $perf.complete) { $failures.Add("perf: report incomplete ($($perf.measuredFrames)/$($perf.requestedFrames) frames)") }
+            if ($Baseline) {
+                $comparison = & (Join-Path $scriptDirectory 'Compare-PerfReport.ps1') -Baseline $Baseline -Current $PerfReport -ThresholdPercent $RegressionThresholdPercent -PassThru
+                foreach ($regression in $comparison.regressions) { $failures.Add("perfRegression: $regression") }
+            }
+        } else {
+            $failures.Add('perf: report was not written (see [diagnostics] lines)')
+        }
+    }
+    $diagnosticsFailed = ($Capture -and -not $captureOk) -or ($PerfReport -and (-not $perf -or -not $perf.complete))
+    $perfRegressed = $comparison -and $comparison.regressions.Count -gt 0
     $budgetExceeded = $MemoryBudgetMB -gt 0 -and $peakPrivateMB -gt $MemoryBudgetMB
     if ($run.MemoryLimitHit) { $failures.Add("memoryLimit: job limit $MemoryLimitMB MB reached, process tree killed") }
     if ($run.TimedOut) { $failures.Add("timeout: exceeded $TimeoutSeconds s") }
@@ -208,7 +279,10 @@ function Invoke-QueuedCheck {
     elseif ($run.TimedOut) { $scriptExit = 124 }
     elseif ($run.FocusViolation -or ($run.VisibleWindow -and -not $AllowVisible)) { $scriptExit = 120 }
     elseif ($budgetExceeded) { $scriptExit = 121 }
-    else { $scriptExit = [int]$engineExit }
+    elseif ($engineExit -ne 0) { $scriptExit = [int]$engineExit }
+    elseif ($diagnosticsFailed) { $scriptExit = 127 }
+    elseif ($perfRegressed) { $scriptExit = 126 }
+    else { $scriptExit = 0 }
 
     $result = [ordered]@{
         time              = (Get-Date).ToString('o')
@@ -247,6 +321,16 @@ function Invoke-QueuedCheck {
         violations        = @($run.Violations)
         pid               = $run.ProcessId
         logPath           = $logPath
+        scene             = $Scene
+        capturePath       = $Capture
+        captureView       = $(if ($Capture) { $CaptureView } else { '' })
+        captureFrame      = $(if ($Capture) { $CaptureFrame } else { 0 })
+        captureOk         = $captureOk
+        perfReportPath    = $PerfReport
+        perf              = $perfSummary
+        baseline          = $Baseline
+        perfRegressions   = $(if ($comparison) { @($comparison.regressions) } else { @() })
+        diagnostics       = @($diagnosticLines)
     }
     $json = $result | ConvertTo-Json -Compress -Depth 4
     $json | Add-Content -Path $historyPath -Encoding UTF8
@@ -255,6 +339,12 @@ function Invoke-QueuedCheck {
     Write-Host ("[verify] {0} exit={1} run={2}s queue={3}s peakWS={4}MB peakPrivate={5}MB cpu={6}s modules=[{7}]" -f `
         $statusText, $scriptExit, $run.RunSeconds, $waitSeconds, $result.peakWorkingSetMB, $peakPrivateMB, $run.CpuSeconds, $activeModules)
     foreach ($violation in $run.Violations) { Write-Host "[verify]   $violation" }
+    foreach ($line in $diagnosticLines) { Write-Host "[verify]   $line" }
+    if ($comparison) {
+        foreach ($warning in $comparison.warnings) { Write-Host "[verify]   baseline WARNING: $warning" }
+        $comparison.rows | Where-Object { $_.metric -like '*p50' -or $_.regression } |
+            ForEach-Object { Write-Host ("[verify]   {0,-32} {1,10} -> {2,10} {3} {4}{5}" -f $_.metric, $_.baseline, $_.current, $_.unit, $(if ($null -ne $_.deltaPercent) { "($($_.deltaPercent)%)" } else { '' }), $(if ($_.regression) { '  REGRESSION' } else { '' })) }
+    }
     if ($shaderCacheMiss) {
         Write-Host "[verify] WARNING: shader cache miss: $shaderCachePath was modified by this check (runtime shader recompile; startup is slow). Do not commit it unless the shader sources changed on purpose."
     }
