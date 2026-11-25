@@ -2757,6 +2757,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Effect\effectSystem.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Particle\particleSystem.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\physicSystem.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsQuery.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsQueryFilter.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsBackendConversion.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\cameraEntityData.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\IRenderable.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\BillBoard\RenderableBillBoard.h" />
@@ -3630,6 +3633,7 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Script\customScriptSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Particle\particleSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\physicSystem.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsSceneQuery.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\BillBoard\RenderableBillBoard.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Mesh\RenderableMesh.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Model\RenderableModel.cpp" />

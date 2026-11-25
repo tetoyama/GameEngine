@@ -9,25 +9,31 @@
 
 #include <cmath>
 
-// Platformer-only physics query adapter. Gameplay probes must see static course
-// geometry even when the player and old authored stage shapes share a stale
-// Default layer. Dynamic actors and triggers are rejected by shape/actor type,
-// rather than by excluding an entire layer bit.
+// Platformer-only physics query adapter built on PhysicSystem's query API.
+// Gameplay probes must see static course geometry even when the player and old
+// authored stage shapes share a stale Default layer, so short probes select
+// static, non-trigger colliders through PhysicsQueryFilter instead of excluding
+// an entire layer bit. No PhysX types are used here.
 class PlatformerPhysicsProbe {
 public:
 	void Bind(PhysicSystem* value) { physics = value; }
 
-	RayHit RaycastWithMask(
-		const physx::PxVec3& origin,
-		const physx::PxVec3& direction,
-		physx::PxReal maxDistance,
-		physx::PxU32 layerMask
+	// excludeLayers: layer bits that long probes (camera occlusion) never hit.
+	// ignore: optional entity (usually the caller itself) excluded from every probe.
+	PhysicsQueryHit Raycast(
+		const Vector3& origin,
+		const Vector3& direction,
+		float maxDistance,
+		uint32_t excludeLayers,
+		const EntityRef& ignore = {}
 	) const {
 		if(!physics) return {};
 
 		const bool shortGameplayProbe = maxDistance <= 0.75f;
 		if(!shortGameplayProbe) {
-			return physics->RaycastWithMask(origin, direction, maxDistance, layerMask);
+			PhysicsQueryFilter filter;
+			filter.ExcludeLayers(excludeLayers).Ignore(ignore);
+			return physics->Raycast(origin, direction, maxDistance, filter);
 		}
 
 		const bool downwardGroundProbe =
@@ -35,31 +41,32 @@ public:
 			std::abs(direction.x) < 0.1f &&
 			std::abs(direction.z) < 0.1f;
 		if(!downwardGroundProbe) {
-			return RaycastStaticSurface(origin, direction, maxDistance);
+			return RaycastStaticSurface(origin, direction, maxDistance, ignore);
 		}
 
 		// Keep the probe footprint well inside the 0.25 m capsule radius. A centre
 		// plus four-point cross preserves support across mesh seams without allowing
 		// one trailing corner to keep the player grounded after leaving a ledge.
 		constexpr float probeRadius = 0.15f;
-		const physx::PxVec3 offsets[] = {
-			physx::PxVec3(0.0f, 0.0f, 0.0f),
-			physx::PxVec3(probeRadius, 0.0f, 0.0f),
-			physx::PxVec3(-probeRadius, 0.0f, 0.0f),
-			physx::PxVec3(0.0f, 0.0f, probeRadius),
-			physx::PxVec3(0.0f, 0.0f, -probeRadius)
+		const Vector3 offsets[] = {
+			Vector3(0.0f, 0.0f, 0.0f),
+			Vector3(probeRadius, 0.0f, 0.0f),
+			Vector3(-probeRadius, 0.0f, 0.0f),
+			Vector3(0.0f, 0.0f, probeRadius),
+			Vector3(0.0f, 0.0f, -probeRadius)
 		};
 
-		RayHit best{};
+		PhysicsQueryHit best{};
 		bool centreSupported = false;
 		int peripheralSupportCount = 0;
 		float peripheralReferenceDistance = 0.0f;
 
 		for(int index = 0; index < 5; ++index) {
-			const RayHit candidate = RaycastStaticSurface(
+			const PhysicsQueryHit candidate = RaycastStaticSurface(
 				origin + offsets[index],
 				direction,
-				maxDistance);
+				maxDistance,
+				ignore);
 			if(!candidate.hit || candidate.normal.y <= 0.35f) continue;
 
 			if(index == 0) {
@@ -89,82 +96,23 @@ public:
 		return best;
 	}
 
-	// Existing platformer callers use Raw() only to perform more gameplay rays.
-	// Returning the adapter keeps those rays on the same actor/trigger-safe path
-	// instead of falling back to layer-mask exclusion and hiding Default-layer
-	// course geometry together with the player.
-	PlatformerPhysicsProbe* Raw() { return this; }
-	const PlatformerPhysicsProbe* Raw() const { return this; }
+	static bool IsStaticSolid(const PhysicsQueryHit& hit) {
+		return hit.hit &&
+			!hit.collider.isTrigger &&
+			hit.collider.bodyType == PhysicsBodyType::Static;
+	}
 
 private:
-	class StaticSurfaceFilter final : public physx::PxQueryFilterCallback {
-	public:
-		physx::PxQueryHitType::Enum preFilter(
-			const physx::PxFilterData&,
-			const physx::PxShape* shape,
-			const physx::PxRigidActor* actor,
-			physx::PxHitFlags&
-		) override {
-			if(!shape) return physx::PxQueryHitType::eNONE;
-			if(shape->getFlags().isSet(physx::PxShapeFlag::eTRIGGER_SHAPE)) {
-				return physx::PxQueryHitType::eNONE;
-			}
-			if(actor && actor->getType() == physx::PxActorType::eRIGID_DYNAMIC) {
-				return physx::PxQueryHitType::eNONE;
-			}
-			return physx::PxQueryHitType::eBLOCK;
-		}
-
-		physx::PxQueryHitType::Enum postFilter(
-			const physx::PxFilterData&,
-			const physx::PxQueryHit&,
-			const physx::PxShape*,
-			const physx::PxRigidActor*
-		) override {
-			return physx::PxQueryHitType::eBLOCK;
-		}
-	};
-
-	RayHit RaycastStaticSurface(
-		const physx::PxVec3& origin,
-		const physx::PxVec3& direction,
-		physx::PxReal maxDistance
+	PhysicsQueryHit RaycastStaticSurface(
+		const Vector3& origin,
+		const Vector3& direction,
+		float maxDistance,
+		const EntityRef& ignore
 	) const {
-		RayHit result{};
-		physx::PxScene* scene = physics ? physics->GetScene() : nullptr;
-		if(!scene || maxDistance <= 0.0f) return result;
-
-		physx::PxVec3 normalized = direction;
-		if(normalized.normalize() < 1e-6f) return result;
-
-		physx::PxQueryFilterData filterData;
-		filterData.data.word0 = 0;
-		filterData.flags |= physx::PxQueryFlag::ePREFILTER |
-			physx::PxQueryFlag::eDISABLE_HARDCODED_FILTER;
-
-		StaticSurfaceFilter filter;
-		physx::PxRaycastBuffer hitBuffer;
-		const bool status = scene->raycast(
-			origin,
-			normalized,
-			maxDistance,
-			hitBuffer,
-			physx::PxHitFlags(
-				physx::PxHitFlag::eDEFAULT |
-				physx::PxHitFlag::eMESH_BOTH_SIDES),
-			filterData,
-			&filter);
-
-		if(status && hitBuffer.hasBlock) {
-			const physx::PxRaycastHit& block = hitBuffer.block;
-			result.hit = true;
-			result.position = block.position;
-			result.normal = block.normal;
-			result.distance = block.distance;
-			result.hitShape = block.shape;
-			result.hitActor = block.actor;
-		}
-		return result;
+		if(!physics || maxDistance <= 0.0f) return {};
+		PhysicsQueryFilter filter;
+		filter.StaticOnly().Triggers(PhysicsTriggerQuery::Ignore).Ignore(ignore);
+		return physics->Raycast(origin, direction, maxDistance, filter);
 	}
 
 	PhysicSystem* physics = nullptr;

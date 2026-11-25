@@ -8,6 +8,9 @@
 #include "Scene/Registry/componentRegistry.h"
 #include "Scene/Registry/entityRegistry.h"
 
+#include <functional>
+#include <unordered_map>
+
 namespace PhysicSystemTaskDetail {
 
 template<typename T>
@@ -78,7 +81,8 @@ inline void PhysicSystem::RegisterTasks(SystemScheduleBuilder& builder){
 	uploadAccess
 		.ReadComponent<TransformComponent>()
 		.WriteComponent<ColliderComponent>()
-		.WriteResource<PhysicsSceneResource>();
+		.WriteResource<PhysicsSceneResource>()
+		.WriteResource<PhysicsSceneQueryResource>();
 
 	builder.AddTask(
 		"PhysicSystem.Scene.Upload",
@@ -107,8 +111,11 @@ inline void PhysicSystem::RegisterTasks(SystemScheduleBuilder& builder){
 	);
 
 	SystemAccess fetchAccess;
+	// fetchResults swaps the scene-query structures and fires the contact
+	// callbacks that stage PhysicsContactEvents.
 	fetchAccess
 		.WriteResource<PhysicsSceneResource>()
+		.WriteResource<PhysicsSceneQueryResource>()
 		.WriteResource<PhysicsEventResource>();
 	builder.AddTask(
 		"PhysicSystem.Simulation.Fetch",
@@ -142,7 +149,8 @@ inline void PhysicSystem::RegisterTasks(SystemScheduleBuilder& builder){
 	SystemAccess dispatchAccess = SystemAccess::LegacyExclusive();
 	dispatchAccess
 		.ReadResource<PhysicsSceneResource>()
-		.ReadResource<PhysicsEventResource>();
+		.ReadResource<PhysicsEventResource>()
+		.WriteResource<PhysicsContactEventResource>();
 	builder.AddTask(
 		"PhysicSystem.Collision.Dispatch",
 		SystemTaskDomain::Fixed,
@@ -152,6 +160,24 @@ inline void PhysicSystem::RegisterTasks(SystemScheduleBuilder& builder){
 		ThreadAffinity::MainThread,
 		[this](const SystemTaskContext&){
 			CollisionEventDispatch();
+		}
+	);
+
+	// Frame boundary for the published contact buffer. The next Dispatch after
+	// this mark starts a fresh frame worth of events, so GetContactEvents()
+	// covers every fixed step of a frame and stays stable through the Frame
+	// domain (Dispatch only runs in the Fixed domain).
+	SystemAccess frameMarkAccess;
+	frameMarkAccess.WriteResource<PhysicsContactEventResource>();
+	builder.AddTask(
+		"PhysicSystem.Contact.FrameMark",
+		SystemTaskDomain::Frame,
+		SystemPhase::Earliest,
+		0,
+		std::move(frameMarkAccess),
+		ThreadAffinity::MainThread,
+		[this](const SystemTaskContext&){
+			MarkContactFrame();
 		}
 	);
 }
@@ -283,45 +309,176 @@ inline void PhysicSystem::PhysicsDownload(){
 	}
 }
 
-inline bool PhysicSystem::QueueScriptCollisionEvent(
-	CustomScriptComponent* script,
-	ScriptCollisionEventType eventType,
-	const HitInfo& hit
-){
-	if(!script) return false;
-
+//======================================================================
+// Contact events
+//
+//   PhysX callback (inside fetchResults, any thread)
+//     -> StageContactEvent()          : m_stagedContactEvents (mutex)
+//   Collision.Dispatch (Fixed, main thread)
+//     -> PublishStagedContactEvents() : m_contactEvents (frame-stable)
+//     -> DispatchScriptCollisionEvents(last step slice)
+//======================================================================
+inline void PhysicSystem::StageContactEvent(const PhysicsContactEvent& event){
 	std::scoped_lock lock(m_collisionEventMutex);
-	m_pendingCollisionEvents.push_back({script, eventType, hit});
-	return true;
+	m_stagedContactEvents.push_back(event);
+}
+
+inline void PhysicSystem::ClearContactEvents(){
+	{
+		std::scoped_lock lock(m_collisionEventMutex);
+		m_stagedContactEvents.clear();
+	}
+	m_contactEvents.clear();
+	m_lastStepContactBegin = 0;
+	m_contactFrameMarked.store(true, std::memory_order_release);
+}
+
+inline void PhysicSystem::MarkContactFrame(){
+	m_contactFrameMarked.store(true, std::memory_order_release);
+}
+
+inline void PhysicSystem::PublishStagedContactEvents(){
+	std::vector<PhysicsContactEvent> staged;
+	{
+		std::scoped_lock lock(m_collisionEventMutex);
+		staged.swap(m_stagedContactEvents);
+	}
+
+	if(m_contactFrameMarked.exchange(false, std::memory_order_acq_rel)){
+		m_contactEvents.clear();
+	}
+
+	++m_simulationStep;
+	m_lastStepContactBegin = m_contactEvents.size();
+	m_contactEvents.reserve(m_contactEvents.size() + staged.size());
+	for(PhysicsContactEvent& event : staged){
+		event.step = m_simulationStep;
+		m_contactEvents.push_back(event);
+	}
+
+	if(LogContactEvents) LogLastStepContactEvents();
+}
+
+namespace PhysicSystemTaskDetail {
+
+inline HitInfo MakeHitInfo(const PhysicsContactEvent& event, bool forA){
+	HitInfo hit;
+	hit.self = forA ? event.entityA : event.entityB;
+	hit.other = forA ? event.entityB : event.entityA;
+	hit.selfCollider = forA ? event.colliderA : event.colliderB;
+	hit.otherCollider = forA ? event.colliderB : event.colliderA;
+	// Legacy field: the other collider's layer bits (Default bit for word 0).
+	hit.layer = hit.otherCollider.layerBits;
+	hit.isTrigger = event.isTrigger;
+	hit.phase = event.phase;
+	hit.contactCount = event.contactCount;
+	hit.pointCount = event.pointCount;
+
+	// Event normals / impulses are B -> A. HitInfo is other -> self.
+	const float sign = forA ? 1.0f : -1.0f;
+	hit.normal = event.normal * sign;
+	hit.impulse = event.totalImpulse * sign;
+	for(uint32_t i = 0; i < event.pointCount; ++i){
+		hit.contacts[i] = event.points[i];
+		hit.contacts[i].normal = event.points[i].normal * sign;
+		hit.contacts[i].impulse = event.points[i].impulse * sign;
+	}
+	if(event.pointCount > 0) hit.point = event.points[0].point;
+	return hit;
+}
+
+inline bool ResolveScriptEventType(
+	const PhysicsContactEvent& event,
+	ScriptCollisionEventType& outType
+){
+	if(event.isTrigger){
+		switch(event.phase){
+			case PhysicsContactPhase::Begin: outType = ScriptCollisionEventType::TriggerEnter; return true;
+			case PhysicsContactPhase::End:   outType = ScriptCollisionEventType::TriggerExit;  return true;
+			case PhysicsContactPhase::Stay:  return false;
+		}
+		return false;
+	}
+	switch(event.phase){
+		case PhysicsContactPhase::Begin: outType = ScriptCollisionEventType::CollisionEnter; return true;
+		case PhysicsContactPhase::Stay:  outType = ScriptCollisionEventType::CollisionStay;  return true;
+		case PhysicsContactPhase::End:   outType = ScriptCollisionEventType::CollisionExit;  return true;
+	}
+	return false;
+}
+
+} // namespace PhysicSystemTaskDetail
+
+inline void PhysicSystem::DispatchScriptCollisionEvents(
+	std::span<const PhysicsContactEvent> events
+){
+	if(events.empty()) return;
+
+	// Resolve scripts once per (scene, entity) for this step. The lookup runs
+	// on the main thread inside a LegacyExclusive task, never in PhysX callbacks.
+	struct ScriptKey {
+		SceneContext* context;
+		uint64_t entity;
+		bool operator==(const ScriptKey&) const = default;
+	};
+	struct ScriptKeyHash {
+		size_t operator()(const ScriptKey& key) const noexcept {
+			return std::hash<uint64_t>{}(key.entity) ^
+				(std::hash<const void*>{}(key.context) << 1);
+		}
+	};
+	std::unordered_map<ScriptKey, std::vector<CustomScriptComponent*>, ScriptKeyHash> cache;
+
+	auto scriptsOf = [&](const EntityRef& ref) -> const std::vector<CustomScriptComponent*>* {
+		SceneContext* context = ref.GetScene();
+		if(!context || !context->component || !ref.IsValid()) return nullptr;
+		const Entity entity = ref.GetEntityID();
+		const ScriptKey key{ context, entity.GetPackedValue() };
+		auto found = cache.find(key);
+		if(found != cache.end()) return &found->second;
+
+		std::vector<CustomScriptComponent*> scripts;
+		for(auto& [owner, script] :
+			context->component->GetAllBaseComponents<CustomScriptComponent>()){
+			if(owner == entity && script && script->IsInitialized()){
+				scripts.push_back(script);
+			}
+		}
+		return &cache.emplace(key, std::move(scripts)).first->second;
+	};
+
+	auto deliver = [](CustomScriptComponent* script, ScriptCollisionEventType type, const HitInfo& hit){
+		if(!script || !script->IsInitialized()) return;
+		switch(type){
+			case ScriptCollisionEventType::CollisionEnter: script->CollisionEnter(hit); break;
+			case ScriptCollisionEventType::CollisionStay:  script->CollisionStay(hit);  break;
+			case ScriptCollisionEventType::CollisionExit:  script->CollisionExit(hit);  break;
+			case ScriptCollisionEventType::TriggerEnter:   script->TriggerEnter(hit);   break;
+			case ScriptCollisionEventType::TriggerExit:    script->TriggerExit(hit);    break;
+		}
+	};
+
+	for(const PhysicsContactEvent& event : events){
+		ScriptCollisionEventType type{};
+		if(!PhysicSystemTaskDetail::ResolveScriptEventType(event, type)) continue;
+
+		if(const auto* scriptsA = scriptsOf(event.entityA)){
+			const HitInfo hitForA = PhysicSystemTaskDetail::MakeHitInfo(event, true);
+			for(CustomScriptComponent* script : *scriptsA) deliver(script, type, hitForA);
+		}
+		if(const auto* scriptsB = scriptsOf(event.entityB)){
+			const HitInfo hitForB = PhysicSystemTaskDetail::MakeHitInfo(event, false);
+			for(CustomScriptComponent* script : *scriptsB) deliver(script, type, hitForB);
+		}
+	}
 }
 
 inline void PhysicSystem::CollisionEventDispatch(){
-	std::vector<PendingScriptCollisionEvent> events;
-	{
-		std::scoped_lock lock(m_collisionEventMutex);
-		events.swap(m_pendingCollisionEvents);
-	}
-
-	for(const PendingScriptCollisionEvent& event : events){
-		CustomScriptComponent* script = event.script;
-		if(!script || !script->IsInitialized()) continue;
-
-		switch(event.eventType){
-			case ScriptCollisionEventType::CollisionEnter:
-				script->CollisionEnter(event.hit);
-				break;
-			case ScriptCollisionEventType::CollisionStay:
-				script->CollisionStay(event.hit);
-				break;
-			case ScriptCollisionEventType::CollisionExit:
-				script->CollisionExit(event.hit);
-				break;
-			case ScriptCollisionEventType::TriggerEnter:
-				script->TriggerEnter(event.hit);
-				break;
-			case ScriptCollisionEventType::TriggerExit:
-				script->TriggerExit(event.hit);
-				break;
-		}
-	}
+	PublishStagedContactEvents();
+	// Copy the step slice: a script callback may legally query physics, but
+	// must not be able to invalidate the span we are iterating.
+	const std::vector<PhysicsContactEvent> stepEvents(
+		GetLastStepContactEvents().begin(),
+		GetLastStepContactEvents().end());
+	DispatchScriptCollisionEvents(stepEvents);
 }
