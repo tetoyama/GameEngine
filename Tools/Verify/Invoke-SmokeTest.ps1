@@ -67,6 +67,15 @@ if ($Suite -eq 'ci') {
     $block = [regex]::Match($workflow, '\$tests\s*=\s*@\(([^)]*)\)').Groups[1].Value
     foreach ($m in [regex]::Matches($block, '"([^"]+)"')) { $Test += $m.Groups[1].Value }
 }
+# Debug ビルド専用 (ユーザー要件)。ダイアログ抑止は NoCrtDialogs.h の強制インクルードで行い、
+# Release CRT や NDEBUG で assert を消して「通ったように見せる」ことはしない。
+# cl は最後の /M* を採用するので、構成を変える追加引数は拒否する。
+$forbidden = @($ExtraCompileArgs | Where-Object { $_ -match '^[/-](MT|MD|MDd|LD|LDd|O[12xstg]|GL)$' -or $_ -match '^[/-]D\s*"?NDEBUG' -or $_ -match '^[/-]U\s*"?_DEBUG' })
+if ($forbidden.Count -gt 0) {
+    [Console]::Error.WriteLine("[smoke] Debug-only runner: these compile args are not allowed: $($forbidden -join ' ') (tests always build /MTd with asserts on)")
+    exit 2
+}
+
 # powershell -File では配列が "a,b,c" の1文字列で届くので分割する。
 $Test = @($Test | ForEach-Object { $_ -split ',' } | ForEach-Object { $_.Trim() } | Where-Object { $_ })
 foreach ($entry in $Test) {
