@@ -378,11 +378,12 @@ private:
 			grounded = false;
 			return;
 		}
-		const RayHit hit = physics->RaycastWithMask(
-			physx::PxVec3(pose.position.x, pose.position.y + settings.groundProbeStart, pose.position.z),
-			physx::PxVec3(0.0f, -1.0f, 0.0f),
+		const PhysicsQueryHit hit = physics->Raycast(
+			Vector3(pose.position.x, pose.position.y + settings.groundProbeStart, pose.position.z),
+			Vector3(0.0f, -1.0f, 0.0f),
 			settings.groundProbeStart + settings.groundProbeDistance,
-			selfLayerBit);
+			selfLayerBit,
+			m_ref);
 		const float minNormalY = std::cos(settings.maxSlopeDegrees * DirectX::XM_PI / 180.0f);
 		const bool validGround = hit.hit && hit.normal.y >= minNormalY;
 		groundNormal = validGround
@@ -429,11 +430,12 @@ private:
 		for(const Vector3& candidate : candidates) {
 			if(candidate.length() <= 0.0001f) continue;
 			const Vector3 direction = candidate.normalize();
-			const RayHit hit = physics->RaycastWithMask(
-				physx::PxVec3(pose.position.x, pose.position.y + settings.wallProbeHeight, pose.position.z),
-				physx::PxVec3(direction.x, 0.0f, direction.z),
+			const PhysicsQueryHit hit = physics->Raycast(
+				Vector3(pose.position.x, pose.position.y + settings.wallProbeHeight, pose.position.z),
+				Vector3(direction.x, 0.0f, direction.z),
 				settings.wallProbeDistance,
-				selfLayerBit);
+				selfLayerBit,
+				m_ref);
 			if(!hit.hit || std::abs(hit.normal.y) > 0.35f || hit.distance >= bestDistance) continue;
 			bestDistance = hit.distance;
 			bestNormal = Vector3(hit.normal.x, 0.0f, hit.normal.z).normalize();

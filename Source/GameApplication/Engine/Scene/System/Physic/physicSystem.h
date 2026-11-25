@@ -9,12 +9,15 @@
 #include "Backends/PhysX/PxPhysicsAPI.h"
 #include "Scene/Entity/Entity.h"
 #include "System/Physic/HitInfo.h"
+#include "System/Physic/PhysicsQuery.h"
 #include "System/Physic/ScriptCollisionEvent.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <span>
 #include <vector>
 #include <string>
 #include <unordered_map>
@@ -37,19 +40,6 @@ class PhysicsSimulationCallback;
 struct ActorEntityInfo {
 	Entity        entity;
 	SceneContext* context;
-};
-
-//======================================================================
-// レイキャスト結果情報
-//======================================================================
-struct RayHit
-{
-	bool                    hit;
-	physx::PxVec3           position;
-	physx::PxVec3           normal;
-	physx::PxReal           distance;
-	physx::PxShape* hitShape;
-	physx::PxRigidActor* hitActor;
 };
 
 //======================================================================
@@ -112,10 +102,83 @@ public:
 
 	bool GetCollisionEnabled(uint32_t layerA, uint32_t layerB) const;
 
-	RayHit RaycastWithMask(const physx::PxVec3& origin,
-						   const physx::PxVec3& direction,
-						   physx::PxReal maxDistance,
-						   physx::PxU32 layerMask);
+	//------------------------------------------------------------------
+	// Scene queries (implemented in PhysicsSceneQuery.cpp)
+	//
+	// Thread-safety: every query takes the PhysX scene read lock and may be
+	// called from any thread. Tasks that query should declare
+	// ReadResource<PhysicsSceneQueryResource>() so the scheduler orders them
+	// against Scene.Upload / Simulation.Fetch. A query issued while a step is
+	// in flight (between Simulate and Fetch) sees the pre-step scene.
+	// Directions need not be normalized; a zero direction returns no hit.
+	//------------------------------------------------------------------
+	PhysicsQueryHit Raycast(const Vector3& origin, const Vector3& direction,
+		float maxDistance, const PhysicsQueryFilter& filter = {}) const;
+
+	// All hits along the ray, sorted by distance. Returns the number appended.
+	size_t RaycastAll(const Vector3& origin, const Vector3& direction,
+		float maxDistance, std::vector<PhysicsQueryHit>& outHits,
+		const PhysicsQueryFilter& filter = {}) const;
+
+	// Closest hit of a swept sphere / box / capsule (shape cast).
+	PhysicsQueryHit ShapeCast(const PhysicsQueryShape& shape, const Vector3& origin,
+		const Vector3& direction, float maxDistance,
+		const PhysicsQueryFilter& filter = {}) const;
+
+	size_t ShapeCastAll(const PhysicsQueryShape& shape, const Vector3& origin,
+		const Vector3& direction, float maxDistance,
+		std::vector<PhysicsQueryHit>& outHits,
+		const PhysicsQueryFilter& filter = {}) const;
+
+	PhysicsQueryHit SphereCast(const Vector3& origin, float radius, const Vector3& direction,
+		float maxDistance, const PhysicsQueryFilter& filter = {}) const {
+		return ShapeCast(PhysicsQueryShape::Sphere(radius), origin, direction, maxDistance, filter);
+	}
+	PhysicsQueryHit BoxCast(const Vector3& center, const Vector3& halfExtents,
+		const DirectX::XMFLOAT4& rotation, const Vector3& direction,
+		float maxDistance, const PhysicsQueryFilter& filter = {}) const {
+		return ShapeCast(PhysicsQueryShape::Box(halfExtents, rotation), center, direction, maxDistance, filter);
+	}
+	PhysicsQueryHit CapsuleCast(const Vector3& center, float radius, float halfHeight,
+		const Vector3& direction, float maxDistance,
+		const PhysicsQueryFilter& filter = {}) const {
+		return ShapeCast(PhysicsQueryShape::Capsule(radius, halfHeight), center, direction, maxDistance, filter);
+	}
+
+	// Every collider overlapping the shape at center. Hits carry entity and
+	// collider info only (point / normal / distance are zero).
+	size_t Overlap(const PhysicsQueryShape& shape, const Vector3& center,
+		std::vector<PhysicsQueryHit>& outHits,
+		const PhysicsQueryFilter& filter = {}) const;
+
+	bool OverlapAny(const PhysicsQueryShape& shape, const Vector3& center,
+		const PhysicsQueryFilter& filter = {}) const;
+
+	//------------------------------------------------------------------
+	// Collision contact events (frame-stable buffer)
+	//
+	// PhysX callbacks only stage raw events during Simulation.Fetch.
+	// Collision.Dispatch (Fixed domain, main thread) publishes them here and
+	// then calls script OnCollision*/OnTrigger* from the same data.
+	//
+	// GetContactEvents():         every event published since the current
+	//                             frame began (all fixed steps of this frame).
+	//                             Stable for the whole Frame domain.
+	// GetLastStepContactEvents(): only the most recent fixed step. Use from
+	//                             Fixed-domain tasks ordered after Dispatch.
+	// Declare ReadResource<PhysicsContactEventResource>() when reading.
+	//------------------------------------------------------------------
+	std::span<const PhysicsContactEvent> GetContactEvents() const {
+		return { m_contactEvents.data(), m_contactEvents.size() };
+	}
+	std::span<const PhysicsContactEvent> GetLastStepContactEvents() const {
+		return std::span<const PhysicsContactEvent>(m_contactEvents).subspan(
+			(std::min)(m_lastStepContactBegin, m_contactEvents.size()));
+	}
+	uint64_t GetSimulationStep() const { return m_simulationStep; }
+
+	// Debug aid: log every Begin/End contact event to the debug output.
+	bool LogContactEvents = false;
 
 	const std::vector<PhysicsLayer>& GetLayers() const{
 		return m_layers;
@@ -163,12 +226,6 @@ private:
 	struct PhysicsSceneResource {};
 	struct PhysicsEventResource {};
 
-	struct PendingScriptCollisionEvent {
-		CustomScriptComponent* script = nullptr;
-		ScriptCollisionEventType eventType =
-			ScriptCollisionEventType::CollisionEnter;
-		HitInfo hit;
-	};
 
 	void PhysicsUpload();
 	void PhysicsBegin(float fixedDeltaTime);
@@ -177,11 +234,12 @@ private:
 	void CollisionEventDispatch();
 	bool DrainSimulation(const char* reason);
 
-	bool QueueScriptCollisionEvent(
-		CustomScriptComponent* script,
-		ScriptCollisionEventType eventType,
-		const HitInfo& hit
-	);
+	void StageContactEvent(const PhysicsContactEvent& event);
+	void PublishStagedContactEvents();
+	void DispatchScriptCollisionEvents(std::span<const PhysicsContactEvent> events);
+	void ClearContactEvents();
+	void LogLastStepContactEvents() const;
+	void MarkContactFrame();
 
 	SceneManagerContext* m_context = nullptr;
 	PhysicSystem* m_filterOwner = nullptr;
@@ -218,8 +276,18 @@ private:
 	);
 	void DetachActorEntityInfo(physx::PxActor* actor);
 
+	// Staging written from PhysX callbacks inside fetchResults (any thread).
 	std::mutex m_collisionEventMutex;
-	std::vector<PendingScriptCollisionEvent> m_pendingCollisionEvents;
+	std::vector<PhysicsContactEvent> m_stagedContactEvents;
+
+	// Published, frame-stable buffer (main thread only).
+	std::vector<PhysicsContactEvent> m_contactEvents;
+	size_t   m_lastStepContactBegin = 0;
+	uint64_t m_simulationStep = 0;
+	std::atomic<bool> m_contactFrameMarked{true};
+
+	// Shape -> ColliderComponent::colliders index via PxShape::userData.
+	static void ConfigureShapeRuntime(physx::PxShape& shape, const ColliderShape& col, size_t index);
 
 	physx::PxRigidDynamic* CreateDynamic(
 		const physx::PxTransform& t,

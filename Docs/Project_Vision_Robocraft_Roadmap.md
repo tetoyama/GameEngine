@@ -587,8 +587,8 @@ Structural GraphとMechanical / Electrical / Fluid / Logic / Control / Thermal G
 
 - [~] ECS / Scheduler / Job System移行
 - [ ] 外部状態の所有権規則
-- [ ] Physics Query Filter / Shape Cast
-- [ ] Collision Contact情報
+- [x] Physics Query Filter / Shape Cast（`PhysicSystem::Raycast` / `ShapeCast` / `Overlap` + `PhysicsQueryFilter`）
+- [x] Collision Contact情報（`PhysicsContactEvent` フレーム安定バッファ、`HitInfo` 接触点・法線・インパルス）
 - [ ] Character Motor
 - [ ] Gameplay Debug Draw / Scene Validation
 - [ ] UI Text / Layout

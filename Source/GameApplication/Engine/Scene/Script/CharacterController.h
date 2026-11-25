@@ -206,11 +206,17 @@ public:
 			);
 			physx::PxVec3 rayDir(0.0f, -1.0f, 0.0f);
 
-			// 全レイヤーを対象に、自身のレイヤーだけ除外してレイキャスト
-			RayHit hit = m_ref.GetScene()->manager
+			// 自身のレイヤーと自身のエンティティを除外し、トリガーは無視してレイキャスト
+			PhysicsQueryFilter groundFilter;
+			groundFilter.ExcludeLayers(selfLayerBit).Ignore(m_ref);
+			const PhysicsQueryHit hit = m_ref.GetScene()->manager
 				->systemRegistry
 				->GetSystem<PhysicSystem>()
-				->RaycastWithMask(rayPos, rayDir, groundRayLength + 0.1f, selfLayerBit);
+				->Raycast(
+					Vector3(rayPos.x, rayPos.y, rayPos.z),
+					Vector3(rayDir.x, rayDir.y, rayDir.z),
+					groundRayLength + 0.1f,
+					groundFilter);
 
 			isGrounded = hit.hit && (hit.distance < (groundRayLength + 0.05f)) && !isInJump;
 
@@ -218,7 +224,7 @@ public:
 			bool isWalkable = true;
 			physx::PxVec3 surfaceNormal(0.0f, 1.0f, 0.0f);
 			if (isGrounded) {
-				surfaceNormal = hit.normal;
+				surfaceNormal = physx::PxVec3(hit.normal.x, hit.normal.y, hit.normal.z);
 				float cosAngle    = surfaceNormal.dot(physx::PxVec3(0.0f, 1.0f, 0.0f));
 				float slopeAngle = acosf((std::max)(-1.0f, (std::min)(1.0f, cosAngle)))
 				                    * (180.0f / 3.14159265f);
