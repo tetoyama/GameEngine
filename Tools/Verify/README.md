@@ -139,6 +139,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTes
 - `-Test` accepts names (`Tests/<Name>.cpp`), wildcards, paths relative to `Tests/`, or absolute `.cpp` paths.
   Separate several with commas; with `powershell -File`, an array arrives as one comma-joined string anyway.
   `-Suite ci` runs the list in `.github/workflows/core-smoke-tests.yml`.
+- **Debug only.** There is no Release option. Dialog suppression comes from the `NoCrtDialogs.h` forced include, not from
+  the build configuration, so asserts stay on. `-ExtraCompileArgs` that would change that (`/MT`, `/MD`, `/O1`, `/O2`, `/Ox`,
+  `/GL`, `/DNDEBUG`, `/U_DEBUG`, ...) are refused with exit 2. `/Od` is allowed.
 - **Build:** the same `cl` flags as CI (`/nologo /utf-8 /std:c++20 /EHsc /W4 /MTd`, the same `/I` list,
   `d3d11.lib dxgi.lib user32.lib`), plus `/FI Tools/Verify/NoCrtDialogs.h`. `-ExtraCompileArgs` adds sources, `/D`, or
   libraries for tests that need them. MSVC is found with vswhere, and the `vcvars64` environment is cached in
