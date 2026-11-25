@@ -16,7 +16,7 @@ Use a **copy** of this folder for engine checks (the engine writes `imgui.ini` /
 ```powershell
 Copy-Item -Recurse Templates/RenderTest $env:TEMP/RenderTest
 python Templates/RenderTest/generate_dense_scene.py --out $env:TEMP/RenderTest/Asset/Scene/Main.scene
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-EngineCheck.ps1 -Configuration Release `
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-EngineCheck.ps1 `
   -Project $env:TEMP/RenderTest -Capture $env:TEMP/rt.png -CaptureView player -PerfReport $env:TEMP/rt.json
 ```
 
