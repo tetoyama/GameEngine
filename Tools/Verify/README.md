@@ -173,6 +173,71 @@ When `-Capture` or `-PerfReport` is given and `-Seconds` is not, the engine's ow
 
 Use Debug for these checks, as everywhere in `Tools/Verify`.
 
+## Render regression suite (`Invoke-RenderRegression.ps1`)
+
+A Graphics Test Framework–style runner over the template contract in `Templates/README.md`. Every
+`Templates/<Name>/Template.yaml` with a `Verification:` list is a set of test cases.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-RenderRegression.ps1                      # all templates
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-RenderRegression.ps1 -Template ClusteredLightsStress -Case heatmap
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-RenderRegression.ps1 -Template RenderTest -Accept   # take as baseline
+```
+
+**Per case:**
+1. The template is copied into the run's work folder, so the repo's template is never touched.
+2. `Invoke-EngineCheck.ps1` runs it: Debug only, hidden, through the shared queue, low memory. `Scene`, `CaptureView`,
+   `CaptureFrame`, `Arguments`, and `PerfFrames` come from the case. A missing generated scene is produced by the
+   template's `generate_*.py`.
+3. The results are compared with `%LOCALAPPDATA%\GameEngineVerify\baselines\<Template>\<Case>\`:
+   - `capture.png`: `Compare-Capture.ps1` with the case's `PixelTolerance`. A regression if more than
+     `-MaxDifferentPercent` (0.1) of the pixels differ, or if the size changed.
+   - `perf.json` (only when `PerfFrames > 0`): `Compare-PerfReport.ps1 -Judge PassP50`. A regression if any GPU pass's
+     p50 is worse by more than `-PerfThresholdPercent` (10) and by at least 0.02 ms. Frame totals and memory are shown, not judged.
+     **A perf regression must reproduce:** the case's perf is re-measured `-PerfRetries` (1) more time(s), and only a
+     regression that shows up again counts. The GPU is shared (the user's Unity editor, other sessions). In testing,
+     unchanged code once gave `Player Lighting p50 2.56 → 10.3 ms`, which did not reproduce on retry. A real change
+     (`--clustered-lighting BruteForce` against a GPU baseline) gave +133%, then +311% on the re-measure, and was reported.
+
+**Statuses:**
+
+| Status | Meaning |
+|---|---|
+| `pass` | Everything matched the baseline |
+| `new` | No baseline yet. Not a failure; run with `-Accept` once the image looks right |
+| `regression` | The image or a pass's p50 is worse than the baseline |
+| `error` | The engine check failed: no capture, an incomplete perf report, a crash, or a timeout. See `check.log` |
+| `accepted` | `-Accept` stored this run as the baseline (only when the engine check succeeded) |
+
+Exit 0 when every case is `pass`, `new`, or `accepted`; 1 when any case is `regression` or `error`; 2 on a usage error
+(unknown template or case, a template without `Verification`, an unparsable `Template.yaml`, or a bad `CaptureView`).
+
+**Verified:**
+- First run → all `new` (exit 0); `-Accept` → `accepted`.
+- Unchanged re-run → `pass`, pixel-identical.
+- Adding `--clustered-heatmap` → image `regression` (100% of pixels differ, PSNR 12 dB, exit 1).
+- BruteForce → perf `regression` with an identical image.
+- An unknown template or case, or a template without `Verification` → exit 2.
+- RenderTest (dense, Debug) takes about 65–110 s for a capture at frame 30. Capture plus 120 perf frames exceeded the
+  300 s default timeout, so keep its `PerfFrames` small.
+
+**Output:** `%LOCALAPPDATA%\GameEngineVerify\regression\<yyyyMMdd-HHmmss>\`, never in the repo. It holds:
+- `report.html`: a summary table, plus per case the baseline, current, and diff images side by side, the per-pass p50
+  table, and notes;
+- `summary.json`;
+- `<Template>\<Case>\current.png`, `baseline.png`, `diff.png`, `perf.json`, and `check.log`.
+
+The console prints a table and the report path; the last line is `[regression] result: {json}`. Baselines carry
+`baseline.json` (time, commit, arguments). Baselines are per machine (GPU and driver), so accept on the machine that compares.
+
+**`Template.yaml` parsing** is a tolerant YAML subset:
+- maps, block lists, lists of maps, flow lists (`[a, b]`), quoted or unquoted strings, and `#` comments;
+- unknown keys are ignored;
+- `Arguments` can be a flow list or a block list.
+
+Case defaults: `Scene` = the project's StartScene, `CaptureView` = `player`, `CaptureFrame` = 120, `PerfFrames` = 0
+(no perf), `PixelTolerance` = 2. `-TemplatesRoot` and `-BaselineRoot` point the runner elsewhere (used for its self-test).
+
 ## Smoke tests (`Invoke-SmokeTest.ps1`)
 
 Use this instead of building and running `Tests/*.exe` by hand. A Debug CRT `abort()` / `assert` dialog from a test is a
