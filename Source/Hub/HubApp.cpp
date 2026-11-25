@@ -97,6 +97,15 @@ HubApp::HubApp(HWND window, std::filesystem::path settingsFile)
 	RefreshProjectRows();
 }
 
+HubApp::~HubApp() {
+	// 順番待ち中の Quick check は中断する (実行中なら Engine の自動終了を待つ)。
+	if(quickCheck_.phase){
+		int expected = static_cast<int>(QuickCheckPhase::Queued);
+		quickCheck_.phase->compare_exchange_strong(expected, static_cast<int>(QuickCheckPhase::Cancelled));
+	}
+	if(quickCheck_.pending.valid()) quickCheck_.pending.wait();
+}
+
 std::filesystem::path HubApp::PreferredEngineRoot() const {
 	if(const EngineInstall* engine = settings_.DefaultEngine()) return EffectiveEngineRoot(*engine);
 	return {};
@@ -159,7 +168,7 @@ void HubApp::OpenProject(const std::filesystem::path& root) {
 		return;
 	}
 	std::string error;
-	if(!LaunchEngine(*engine, root, &error)){
+	if(!LaunchEngine(*engine, root, &error, settings_.launchInBackground)){
 		SetStatus(error, true);
 		return;
 	}
@@ -171,7 +180,8 @@ void HubApp::OpenProject(const std::filesystem::path& root) {
 		[](const RecentProject& a, const RecentProject& b) { return a.lastOpened > b.lastOpened; });
 	Save();
 	RefreshProjectRows();
-	SetStatus("Launched " + EngineDisplayName(*engine) + " with --project \"" + PathToUtf8(root) + "\"");
+	SetStatus("Launched " + EngineDisplayName(*engine) + " with --project \"" + PathToUtf8(root) + "\"" +
+		(settings_.launchInBackground ? " --background" : ""));
 }
 
 void HubApp::AddExistingProject() {
@@ -302,6 +312,7 @@ void HubApp::OpenModulesFor(const std::filesystem::path& projectRoot) {
 
 void HubApp::Draw() {
 	catalogs_.Poll();
+	PollQuickCheck();
 
 	const ImGuiViewport* viewport = ImGui::GetMainViewport();
 	ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -464,7 +475,7 @@ void HubApp::DrawProjectsScreen() {
 		return;
 	}
 
-	const float actionsHeight = ImGui::GetFrameHeightWithSpacing() + ImGui::GetStyle().ItemSpacing.y * 2.0f;
+	const float actionsHeight = ImGui::GetFrameHeightWithSpacing() * 2.0f + ImGui::GetStyle().ItemSpacing.y * 3.0f + 2.0f;
 	const ImGuiTableFlags tableFlags = ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH | ImGuiTableFlags_ScrollY |
 		ImGuiTableFlags_Resizable | ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_PadOuterX;
 	if(ImGui::BeginTable("##projects", 4, tableFlags, ImVec2(0, -actionsHeight))){
@@ -543,11 +554,83 @@ void HubApp::DrawProjectsScreen() {
 	}
 	ImGui::EndDisabled();
 	ImGui::SameLine();
+	const bool checkRunning = quickCheck_.pending.valid();
+	ImGui::BeginDisabled(!selected || !selected->summary.exists || checkRunning);
+	if(ImGui::Button("Quick check")) StartQuickCheck(selected->root);
+	ImGui::EndDisabled();
+	if(ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)){
+		ImGui::SetTooltip("Runs the engine hidden for 10 s (--hidden --quit-after-seconds 10)\n"
+			"after waiting its turn in the machine-wide verify queue. Exit code 0 = OK.");
+	}
+	ImGui::SameLine();
 	ImGui::BeginDisabled(!selected);
 	if(ImGui::Button("Reveal in Explorer")) RevealInExplorer(selected->root);
 	ImGui::SameLine();
 	if(ImGui::Button("Remove from List")) RemoveProject(selected->root);
 	ImGui::EndDisabled();
+	DrawLaunchOptions();
+}
+
+void HubApp::DrawLaunchOptions() {
+	ImGui::Dummy(ImVec2(0, 2));
+	DimText("Launch options");
+	ImGui::SameLine(0, 16);
+	if(ImGui::Checkbox("Background (don't steal focus)", &settings_.launchInBackground)) Save();
+	if(ImGui::IsItemHovered()) ImGui::SetTooltip("Open passes --background to the engine.");
+
+	if(!quickCheck_.pending.valid() && !quickCheck_.result) return;
+	ImGui::SameLine(0, 24);
+	const std::string target = quickCheck_.projectName.empty() ? PathToUtf8(quickCheck_.root.filename()) : quickCheck_.projectName;
+	if(quickCheck_.pending.valid()){
+		const auto phase = static_cast<QuickCheckPhase>(quickCheck_.phase->load());
+		const int elapsed = static_cast<int>(ImGui::GetTime() - quickCheck_.startedAt);
+		ImGui::TextColored(kAccent, "%s %s… %d s", phase == QuickCheckPhase::Queued ? "Waiting in verify queue:" : "Quick check running:",
+			target.c_str(), elapsed);
+		return;
+	}
+	const QuickCheckResult& result = *quickCheck_.result;
+	char text[256] = {};
+	if(!result.started && !result.queueTimedOut){
+		std::snprintf(text, sizeof(text), "Quick check %s: could not start (%s)", target.c_str(), result.error.c_str());
+	} else if(result.queueTimedOut){
+		std::snprintf(text, sizeof(text), "Quick check %s: verify queue wait timed out after %.0f s", target.c_str(), result.queueSeconds);
+	} else if(result.timedOut){
+		std::snprintf(text, sizeof(text), "Quick check %s: TIMEOUT (killed after %.1f s, exit %u)", target.c_str(), result.runSeconds, result.exitCode);
+	} else {
+		std::snprintf(text, sizeof(text), "Quick check %s: %s  exit=%u (0x%08X)  run %.1f s  queue %.1f s", target.c_str(),
+			result.Ok() ? "OK" : "FAILED", result.exitCode, result.exitCode, result.runSeconds, result.queueSeconds);
+	}
+	ImGui::TextColored(result.Ok() ? kTextOk : kTextError, "%s", text);
+}
+
+void HubApp::StartQuickCheck(const std::filesystem::path& root) {
+	if(quickCheck_.pending.valid()) return;
+	const EngineInstall* engine = ActiveEngine();
+	if(!engine){
+		SetStatus("No engine registered. Add GameEngine.exe on the Engines screen first.", true);
+		return;
+	}
+	quickCheck_.root = root;
+	const ProjectRow* row = FindRow(root);
+	quickCheck_.projectName = row ? row->summary.name : std::string{};
+	quickCheck_.result.reset();
+	quickCheck_.phase = std::make_shared<std::atomic<int>>(static_cast<int>(QuickCheckPhase::Queued));
+	quickCheck_.startedAt = ImGui::GetTime();
+	const EngineInstall engineCopy = *engine;
+	auto phase = quickCheck_.phase;
+	quickCheck_.pending = std::async(std::launch::async, [engineCopy, root, phase]() {
+		return RunQuickCheck(engineCopy, root, 10.0, 180000, 1800000, phase.get());
+	});
+	SetStatus("Quick check queued for " + PathToUtf8(root));
+}
+
+void HubApp::PollQuickCheck() {
+	if(!quickCheck_.pending.valid()) return;
+	if(quickCheck_.pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
+	quickCheck_.result = quickCheck_.pending.get();
+	const QuickCheckResult& result = *quickCheck_.result;
+	if(result.Ok()) SetStatus("Quick check OK (" + std::to_string(static_cast<int>(result.runSeconds + 0.5)) + " s)");
+	else SetStatus("Quick check failed: exit " + std::to_string(result.exitCode) + (result.error.empty() ? "" : " — " + result.error), true);
 }
 
 void HubApp::DrawNewProjectDialog() {

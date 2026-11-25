@@ -179,6 +179,30 @@ ProcessResult RunAndWait(const ProcessOptions& options, std::uint32_t timeoutMs)
 	return result;
 }
 
+// ---------------------------------------------------------------- mutex
+
+NamedMutexGuard::~NamedMutexGuard() {
+	if(handle_){
+		if(owned_) ReleaseMutex(handle_);
+		CloseHandle(handle_);
+	}
+}
+
+bool NamedMutexGuard::Acquire(const wchar_t* name, std::uint32_t timeoutMs, std::string* error) {
+	if(owned_) return true;
+	if(!handle_){
+		handle_ = CreateMutexW(nullptr, FALSE, name);
+		if(!handle_){
+			if(error) *error = LastErrorMessage("CreateMutex failed");
+			return false;
+		}
+	}
+	const DWORD wait = WaitForSingleObject(handle_, timeoutMs);
+	owned_ = wait == WAIT_OBJECT_0 || wait == WAIT_ABANDONED;
+	if(!owned_ && error) *error = wait == WAIT_TIMEOUT ? "Timed out waiting for the verify queue" : LastErrorMessage("WaitForSingleObject failed");
+	return owned_;
+}
+
 // ---------------------------------------------------------------- shell
 
 void RevealInExplorer(const std::filesystem::path& path) {
