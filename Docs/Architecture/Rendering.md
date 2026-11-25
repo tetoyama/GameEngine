@@ -1,15 +1,18 @@
 # Rendering
 
-Status: **Canonical current architecture — 2026-09-27**
+Status: **Canonical current architecture — 2026-11-26**
 
 ## Frame path
 
 現在の主要描画フローは概ね次の順。
 
 ```
-Shadow
-  -> GBuffer
+[Player] TAA Jitter (Projection)
+GBuffer
+  -> Shadow
   -> Deferred Lighting
+  -> Forward
+  -> [Player] Velocity -> TAA Resolve -> Sharpen (Scene Colorを置換)
   -> Post Effect
   -> Runtime / Editor UI composition
 ```
@@ -93,6 +96,33 @@ Atlas samplingではtile境界越えを避けるため、half-texel safe range�
 Point face mapping、local-light projection、shadow participationなどの純粋契約は自動Smoke Testで維持する。
 
 過去のCSM acne / sample cost / bias調査はArchiveに残す。
+
+## Motion vectors / TAA
+
+Player View専用 (`RenderPass/TemporalAA/TemporalAAPass`)。Editor View、Gizmo、UIはジッターしない。
+
+- **Jitter**: Halton(2,3) 8 phaseのサブピクセルジッターを投影行列へ加える (`TemporalJitter.h`)。
+  ジッターなし行列は保持し、Resolve後に `viewContext.projectionMatrix` とCbPerCameraをジッターなしへ戻す
+  (PostEffect / Overlay UIは非ジッター)。
+- **Velocity**: `GBufferPass::pVelocityTarget` (R16G16_FLOAT)。値は `uvCurrent - uvPrevious` (UV, +y下, ジッターなし)。
+  - カメラ速度: GBuffer深度から全画面で再投影。背景 (depth=1) は無限遠扱いで回転のみ。StaticBatchを含む静止物はこれで正しい。
+  - Object速度: `RenderWorld` が (SceneContextID, Entity) ごとに前Frame World行列を保持し、
+    `RenderPacketTransformSnapshot::previousWorldMatrix` で渡す。World行列が変化したModel / Terrain / Waveだけを
+    GBuffer深度に対し LESS_EQUAL (深度書き込みなし) で上書きする。Forward (半透明) 物体も同じ規則で上書きする。
+  - 制限: Skinning (GPU Skinning出力) の前Frame頂点は保持していないため、骨アニメーションの変形はObject Motionに含まれない
+    (World行列の移動分のみ)。Billboard / Sprite / Particle / Effectは速度を書かない。
+- **Resolve** (`TemporalAAResolvePS`): 3x3近傍をジッター位置に対するGaussian (Blackman-Harris近似) で再構成、
+  3x3で最も手前の画素の速度で履歴を再投影、Catmull-Rom 5 tapで履歴を読み、YCoCg分散AABB (gamma 1.25、min/maxと交差) へClip。
+  HDRは `c/(1+luma)` で圧縮した空間で合成し、今Frameと履歴の輝度差が大きいほどFeedbackを下げる (ちらつき/ゴースト抑制)。
+- **Sharpen** (`TemporalAASharpenPS`): アンシャープを掛けてLighting RTへ書き戻す。履歴には累積しない。
+- **History reset**: 初回、TAA無効→有効、解像度変更、カメラEntity変更、カメラカット (25 unit超の移動 / 30度超の回転)、Active Scene集合の変化。
+- **設定**: `EngineConfig.yaml` `Graphics.TemporalAA {Enabled, Feedback(0.5..0.98), Sharpness(0..1)}`、
+  System Setting の「Anti-Aliasing」(None / TAA)。FXAAは存在しないため無効時はAAなし。
+- **起動引数** (自動検証用): `--taa on|off`、`--taa-verify-motion` (Frame番号で決まるカメラ運動、Edit modeでもPlay Viewを毎Frame 1280x720で描く)。
+- **GPU Timing**: `Player Velocity`、`Player Temporal AA`。
+- **Frame Graph移行**: [Rendering Roadmap](../Design/Rendering_Roadmap.md) §4 のFeature契約へ移す予定
+  (`PrepareView`→`OnBeginView`、`ResolveView`→`AfterForward`、Velocityは `FrameResource::Velocity`、履歴は `Persistent`)。
+  現在の挿入点は `PlayerPass.cpp` の `[TemporalAA]` 印付き2箇所。
 
 ## Post effect
 

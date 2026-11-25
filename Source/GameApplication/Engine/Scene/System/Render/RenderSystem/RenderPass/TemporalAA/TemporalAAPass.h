@@ -57,6 +57,8 @@ public:
 	);
 
 	bool IsActiveThisFrame() const noexcept { return m_activeThisFrame; }
+	// 起動引数 --taa-verify-motion。自動検証中はEdit modeでもPlayer Viewを毎Frame描く。
+	static bool IsVerifyMotionRequested();
 	std::uint64_t HistoryResetCount() const noexcept { return m_historyResetCount; }
 	const temporal::JitterOffset& CurrentJitter() const noexcept { return m_currentJitter; }
 

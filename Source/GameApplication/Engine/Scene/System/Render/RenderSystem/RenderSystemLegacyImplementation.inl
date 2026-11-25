@@ -88,6 +88,7 @@
 #include "RenderPass/PlayerView/PlayerPass.h"
 #include "RenderPass/PlayerView/PlayerViewRefreshPolicy.h"
 #include "RenderPass/EditorView/EditorPass.h"
+#include "RenderPass/TemporalAA/TemporalAAPass.h"
 #include "Renderable/Wave/RenderableWave.h"
 #include <Editor/UI/ViewWindow.h>
 #include "Renderable/Effect/RenderableEffect.h"
@@ -944,6 +945,11 @@ void RenderSystem::PlayerView(){
 		);
 	};
 
+	// [TemporalAA] 自動検証 (--taa-verify-motion) ではPlay Viewタブが裏にあっても描くよう前面に出す
+	// (ImGui内のタブ選択のみ。OSのウィンドウフォーカスは変えない)。
+	if(TemporalAAPass::IsVerifyMotionRequested()){
+		ImGui::SetNextWindowFocus();
+	}
 	if(!ImGui::Begin("Play View", showPlayer, 0)){
 		ImGui::End();
 		restoreMainRenderTarget();
@@ -968,7 +974,11 @@ void RenderSystem::PlayerView(){
 		return;
 	}
 
-	const Vector2 playerSize(avail.x, avail.y);
+	Vector2 playerSize(avail.x, avail.y);
+	if(TemporalAAPass::IsVerifyMotionRequested()){
+		// [TemporalAA] 非表示起動のレイアウトに依存しない決定的な解像度で検証する。
+		playerSize = Vector2(1280.0f, 720.0f);
+	}
 	m_context->PlayerScreenSize = playerSize;
 
 	RenderPassContext renderPassContext(
@@ -979,9 +989,11 @@ void RenderSystem::PlayerView(){
 	);
 
 	const SceneManagerState state = m_context->sceneManager->State;
+	// [TemporalAA] 自動検証 (--taa-verify-motion) では履歴の蓄積を見るため毎Frame描く。
 	const bool throttledState =
-		state == SceneManagerState::Stopped ||
-		state == SceneManagerState::Paused;
+		(state == SceneManagerState::Stopped ||
+		state == SceneManagerState::Paused) &&
+		!TemporalAAPass::IsVerifyMotionRequested();
 	const bool shouldRender = PlayerViewRefreshPolicy::ShouldRender(
 		throttledState,
 		lazyTimer,

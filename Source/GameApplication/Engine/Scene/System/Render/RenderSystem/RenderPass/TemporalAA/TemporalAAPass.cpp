@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <functional>
 #include <string>
@@ -93,6 +94,16 @@ void StoreTransposed(float4x4& destination, FXMMATRIX matrix) noexcept {
 }
 
 } // namespace
+
+bool TemporalAAPass::IsVerifyMotionRequested(){
+	static const bool requested = [](){
+		int launchOverride = -1;
+		bool verifyMotion = false;
+		ParseLaunchOverride(launchOverride, verifyMotion);
+		return verifyMotion;
+	}();
+	return requested;
+}
 
 TemporalAAPass::TemporalAAPass() = default;
 TemporalAAPass::~TemporalAAPass() = default;
@@ -196,6 +207,16 @@ void TemporalAAPass::ApplyVerifyMotion(RenderPassContext& viewContext){
 	// 自動検証用の決定的なカメラ運動 (時間ではなくFrame番号で決まる)。
 	// 左右への平行移動 (視差と遮蔽の露出) と一定速度のパン (画面全体の再投影) を重ねる。
 	const float t = static_cast<float>(m_verifyMotionFrame++);
+	if(m_verifyMotionFrame % 30 == 1){
+		// 自動検証ログ (Invoke-EngineCheck が stderr を記録する)。
+		std::fprintf(
+			stderr,
+			"[taa] verify-motion view=%llu enabled=%d historyResets=%llu\n",
+			static_cast<unsigned long long>(m_verifyMotionFrame),
+			m_frameSettings.enabled ? 1 : 0,
+			static_cast<unsigned long long>(m_historyResetCount)
+		);
+	}
 	const float strafe = 1.5f * std::sin(t * 0.05f);
 	const float yaw = 0.004f * t;
 	const XMMATRIX motion =
