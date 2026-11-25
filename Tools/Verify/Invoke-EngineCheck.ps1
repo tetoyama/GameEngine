@@ -275,6 +275,43 @@ $arguments += @('--quit-after-seconds', [string]$Seconds)
 $arguments += $ExtraArguments
 $argumentLine = ($arguments | ForEach-Object { Quote-Argument $_ }) -join ' '
 
+# ---- tracked-file guard: the check must not modify Asset/ or the project (Asset/Temp, Logs excluded) ----
+# git 管理下は `git status` の前後差 (内容ベースで速い)。チェック前から変更済みのファイルは内容ハッシュも比べる。
+# git 管理外の Project (例: %TEMP% のコピー) はファイルの (サイズ, 更新時刻) の前後差。
+function Get-TreeSnapshot([string]$root, [string[]]$pathspec) {
+    # git の stderr (例: "not a git repository") を PowerShell 5.1 が終了エラーにしないよう、この関数内だけ Continue。
+    $ErrorActionPreference = 'Continue'
+    $snapshot = @{}
+    $inGit = $false
+    $top = & git -C $root rev-parse --show-toplevel 2>$null
+    if ($LASTEXITCODE -eq 0 -and $top) {
+        $inGit = $true
+        $raw = & git -C $root -c core.quotepath=off status --porcelain=v1 -z --untracked-files=all -- @($pathspec + @(':(exclude)Asset/Temp', ':(exclude)**/Asset/Temp/**', ':(exclude)Logs', ':(exclude)**/Logs/**')) 2>$null
+        foreach ($entry in (($raw -join "`0") -split "`0")) {
+            if ($entry.Length -lt 4) { continue }
+            $relative = $entry.Substring(3)
+            $full = Join-Path $root $relative
+            $hash = if (Test-Path -LiteralPath $full -PathType Leaf) { (Get-FileHash -Algorithm SHA256 -LiteralPath $full).Hash } else { 'missing' }
+            $snapshot[$relative.Replace('\', '/')] = $entry.Substring(0, 2) + ':' + $hash
+        }
+    }
+    if (-not $inGit) {
+        foreach ($item in Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyContinue) {
+            $relative = $item.FullName.Substring($root.TrimEnd('\').Length + 1).Replace('\', '/')
+            if ($relative -match '^(Asset/Temp|Logs)/') { continue }
+            $snapshot[$relative] = "$($item.Length):$($item.LastWriteTimeUtc.Ticks)"
+        }
+    }
+    return $snapshot
+}
+function Compare-TreeSnapshot($before, $after, [string]$prefix) {
+    $changed = New-Object System.Collections.Generic.List[string]
+    foreach ($key in @($before.Keys) + @($after.Keys) | Select-Object -Unique) {
+        if ($before[$key] -ne $after[$key]) { $changed.Add("$prefix$key") }
+    }
+    return $changed
+}
+
 function Get-StrayEngines {
     # 検証用の起動 (--hidden / --quit-after-*) だけを残留とみなす。キューを持っている間に生きているなら前回の取り残し。
     # 人が開いている Editor (通常起動や Hub の「背面で開く」= --background のみ) には触らない。
@@ -317,6 +354,13 @@ function Invoke-QueuedCheck {
     $iniPaths = @($iniPaths | Select-Object -Unique)
     $iniBefore = @{}
     foreach ($ini in $iniPaths) { $iniBefore[$ini] = if (Test-Path -LiteralPath $ini) { (Get-FileHash -Algorithm SHA256 -LiteralPath $ini).Hash } else { '' } }
+    $treeRoots = @(@{ Root = $RepositoryRoot; Pathspec = @('Asset'); Prefix = '' })
+    if ($Project) {
+        $projectFull = [IO.Path]::GetFullPath($Project).TrimEnd('\')
+        if ($projectFull -ne $RepositoryRoot.TrimEnd('\')) { $treeRoots += @{ Root = $projectFull; Pathspec = @('.'); Prefix = "$projectFull\" } }
+    }
+    $treeBefore = @{}
+    foreach ($tree in $treeRoots) { $treeBefore[$tree.Root] = Get-TreeSnapshot $tree.Root $tree.Pathspec }
     # 前回の成果物が残っていると成功と誤判定するので消しておく。
     foreach ($artifact in @($Capture, $PerfReport)) { if ($artifact -and (Test-Path $artifact)) { Remove-Item -Force $artifact } }
 
@@ -339,6 +383,11 @@ function Invoke-QueuedCheck {
     $engineExitHex = '0x{0:X8}' -f [int64]$run.EngineExitCode
     $shaderCacheAfter = if (Test-Path $shaderCachePath) { (Get-FileHash -Algorithm SHA256 $shaderCachePath).Hash } else { '' }
     $shaderCacheMiss = $shaderCacheBefore -ne $shaderCacheAfter
+    $trackedFilesChanged = New-Object System.Collections.Generic.List[string]
+    foreach ($tree in $treeRoots) {
+        $after = Get-TreeSnapshot $tree.Root $tree.Pathspec
+        foreach ($file in (Compare-TreeSnapshot $treeBefore[$tree.Root] $after $tree.Prefix)) { $trackedFilesChanged.Add($file) }
+    }
     $imguiIniChanged = @($iniPaths | Where-Object {
         $after = if (Test-Path -LiteralPath $_) { (Get-FileHash -Algorithm SHA256 -LiteralPath $_).Hash } else { '' }
         $after -ne $iniBefore[$_] })
@@ -432,6 +481,7 @@ function Invoke-QueuedCheck {
         shaderCacheMiss   = $shaderCacheMiss
         imguiLayout       = $(if ($ImGuiLayout -eq 'none') { 'none' } else { $layoutPath })
         imguiIniChanged   = @($imguiIniChanged)
+        trackedFilesChanged = @($trackedFilesChanged)
         cpuSeconds        = $run.CpuSeconds
         timedOut          = $run.TimedOut
         memoryLimitMB     = $MemoryLimitMB
@@ -476,6 +526,10 @@ function Invoke-QueuedCheck {
         foreach ($warning in $comparison.warnings) { Write-Host "[verify]   baseline WARNING: $warning" }
         $comparison.rows | Where-Object { $_.metric -like '*p50' -or $_.regression } |
             ForEach-Object { Write-Host ("[verify]   {0,-32} {1,10} -> {2,10} {3} {4}{5}" -f $_.metric, $_.baseline, $_.current, $_.unit, $(if ($null -ne $_.deltaPercent) { "($($_.deltaPercent)%)" } else { '' }), $(if ($_.regression) { '  REGRESSION' } else { '' })) }
+    }
+    if ($trackedFilesChanged.Count -gt 0) {
+        Write-Host "[verify] WARNING: this check modified files under Asset/ or the project (Asset/Temp and Logs excluded). Restore them before committing; they can change the next check:"
+        $trackedFilesChanged | ForEach-Object { Write-Host "    $_" }
     }
     foreach ($ini in $imguiIniChanged) {
         Write-Host "[verify] WARNING: $ini was modified by this check. The next check's editor layout (and view sizes) would change; restore it (git checkout -- Asset/imgui.ini). An engine built before --imgui-ini support still saves it."

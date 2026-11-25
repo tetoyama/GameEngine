@@ -44,6 +44,7 @@
 #include "Resources/resourceService.h"
 #include "Audio/audioContext.h"
 #include "Config/ConfigSystem.h"
+#include "Project/ProjectPaths.h"
 #include "Editor/editorService.h"
 #include "LlamaService/LLAMAService.h"
 #include "AgentOS/Service/AgentOSService.h"
@@ -115,8 +116,11 @@ void RegisterBuiltinModules(ModuleRegistry& registry){
 			{}, { "log", "config", "window", "time", "input" }),
 		[](EngineContext& context){
 			auto* debugLog = context.Register<DebugLogService>(std::make_unique<DebugLogService>());
+			auto config = std::make_unique<ConfigService>();
+			// 非対話起動 (--hidden / --background) では設定ファイルを書き戻さない (読み込みはする)。
+			config->persistOnShutdown = project::IsInteractiveLaunch();
 			return Registered(debugLog)
-				&& Registered(context.Register<ConfigService>(std::make_unique<ConfigService>()))
+				&& Registered(context.Register<ConfigService>(std::move(config)))
 				&& Registered(context.Register<WindowService>(std::make_unique<WindowService>(debugLog)))
 				&& Registered(context.Register<TimeService>(std::make_unique<TimeService>()))
 				// InputService::Shutdown は空なので、従来 (Graphics の後) より前に登録しても終了順の影響は無い。
