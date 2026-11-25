@@ -87,6 +87,16 @@ void RenderFrameGraphRuntime::Initialize(RenderSystem* renderSystem, SceneManage
 		const std::string& argument = arguments[index];
 		const bool hasValue = index + 1 < arguments.size();
 		if(argument == "--legacy-frame") m_useFrameGraph = false;
+		else if(argument == "--player-view-realtime"){
+			m_playerViewRealtime = true;
+			unsigned width = 0, height = 0;
+			if(hasValue && std::sscanf(arguments[index + 1].c_str(), "%ux%u", &width, &height) == 2 &&
+				width > 0 && height > 0){
+				m_playerViewWidth = width;
+				m_playerViewHeight = height;
+				++index;
+			}
+		}
 		else if(argument == "--render-graph-report" && hasValue) m_reportPath = arguments[++index];
 		else if(argument == "--render-graph-capture" && hasValue) m_captureDirectory = arguments[++index];
 		else if(argument == "--render-graph-capture-frame" && hasValue){
