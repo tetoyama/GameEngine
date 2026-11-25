@@ -938,6 +938,9 @@ void RenderSystem::PlayerView(){
 		);
 	};
 
+	// 検証用 --player-view-realtime: Dock裏Tabでも描画させる（ImGui Tab選択のみ）。
+	const bool realtimePlayerView = m_frameGraphRuntime.PlayerViewRealtime();
+	if(realtimePlayerView) ImGui::SetNextWindowFocus();
 	if(!ImGui::Begin("Play View", showPlayer, 0)){
 		ImGui::End();
 		restoreMainRenderTarget();
@@ -962,7 +965,11 @@ void RenderSystem::PlayerView(){
 		return;
 	}
 
-	const Vector2 playerSize(avail.x, avail.y);
+	const Vector2 playerSize = realtimePlayerView
+		? Vector2(
+			static_cast<float>(m_frameGraphRuntime.PlayerViewRealtimeWidth()),
+			static_cast<float>(m_frameGraphRuntime.PlayerViewRealtimeHeight()))
+		: Vector2(avail.x, avail.y);
 	m_context->PlayerScreenSize = playerSize;
 
 	RenderPassContext renderPassContext(
@@ -973,9 +980,9 @@ void RenderSystem::PlayerView(){
 	);
 
 	const SceneManagerState state = m_context->sceneManager->State;
-	const bool throttledState =
+	const bool throttledState = !realtimePlayerView && (
 		state == SceneManagerState::Stopped ||
-		state == SceneManagerState::Paused;
+		state == SceneManagerState::Paused);
 	const bool shouldRender = PlayerViewRefreshPolicy::ShouldRender(
 		throttledState,
 		lazyTimer,

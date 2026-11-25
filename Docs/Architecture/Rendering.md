@@ -36,6 +36,9 @@ View毎・Frame毎に `RenderFrameGraph`（`RenderSystem/FrameGraph/`）を構�
   契約は [Rendering Roadmap §4](../Design/Rendering_Roadmap.md)。
 - Debug: RenderSystem設定 → `Render Graph`（Pass順・Access・Hazard・GPU ms・資源寿命・Pool割当・Feature ON/OFF）。
   起動引数 `--render-graph-report <json>`（Pass別GPU時間集計）、`--render-graph-capture <dir>`。
+- 検証用 `--player-view-realtime [WxH]`（既定1280x720）: Play Viewを毎Frame・固定サイズで描画する。
+  非表示起動ではPlay ViewがDock裏Tabになり描画されないため、ImGuiのTab選択（OSフォーカスではない）と
+  Edit/Pause時の間引き解除を行う。TAA History等の時間方向の検証に使う。
 - Fallback: `--legacy-frame`、または `Render Graph` パネルのチェックで旧固定経路
   （`PlayerPass` / `EditorPass::ExecuteLegacy`）。Legacy経路ではFeatureは実行されない。
 

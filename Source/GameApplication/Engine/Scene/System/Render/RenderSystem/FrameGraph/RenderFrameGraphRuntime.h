@@ -70,6 +70,12 @@ public:
 	const std::vector<std::string>& DisabledFeatures() const noexcept { return m_disabledFeatures; }
 	uint64_t FrameIndex() const noexcept { return m_frameIndex; }
 
+	// --player-view-realtime [WxH]: 検証用。Play Viewを毎Frame固定サイズで描画する
+	// （非表示起動でDock裏のTabでも描く。ImGuiのTab選択のみでOSフォーカスは奪わない）。
+	bool PlayerViewRealtime() const noexcept { return m_playerViewRealtime; }
+	uint32_t PlayerViewRealtimeWidth() const noexcept { return m_playerViewWidth; }
+	uint32_t PlayerViewRealtimeHeight() const noexcept { return m_playerViewHeight; }
+
 private:
 	void WriteReport(const GpuPassTimingProfiler* profiler) const;
 
@@ -84,6 +90,9 @@ private:
 	std::map<std::string, ID3D11ShaderResourceView*> m_debugTextures;
 	uint64_t m_frameIndex = 0;
 	bool m_useFrameGraph = true;
+	bool m_playerViewRealtime = false;
+	uint32_t m_playerViewWidth = 1280;
+	uint32_t m_playerViewHeight = 720;
 
 	std::string m_reportPath;
 	std::string m_captureDirectory;
