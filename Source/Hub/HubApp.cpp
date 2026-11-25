@@ -6,6 +6,7 @@
 #include "HubApp.h"
 
 #include "HubText.h"
+#include "HubWidgets.h"
 
 #include "imgui.h"
 #include "imgui_stdlib.h"
@@ -14,73 +15,6 @@
 #include <set>
 
 namespace hub {
-
-namespace {
-
-constexpr ImVec4 kAccent      = ImVec4(0.33f, 0.58f, 0.98f, 1.00f);
-constexpr ImVec4 kTextDim     = ImVec4(0.58f, 0.61f, 0.67f, 1.00f);
-constexpr ImVec4 kTextWarn    = ImVec4(0.98f, 0.76f, 0.35f, 1.00f);
-constexpr ImVec4 kTextError   = ImVec4(0.98f, 0.45f, 0.45f, 1.00f);
-constexpr ImVec4 kTextOk      = ImVec4(0.45f, 0.85f, 0.55f, 1.00f);
-constexpr ImVec4 kBadgeCore   = ImVec4(0.45f, 0.35f, 0.75f, 1.00f);
-constexpr ImVec4 kBadgeReq    = ImVec4(0.62f, 0.30f, 0.30f, 1.00f);
-constexpr ImVec4 kBadgeCap    = ImVec4(0.20f, 0.36f, 0.48f, 1.00f);
-
-void Badge(const char* text, ImVec4 color) {
-	ImDrawList* draw = ImGui::GetWindowDrawList();
-	const ImVec2 padding(6.0f, 1.0f);
-	const ImVec2 textSize = ImGui::CalcTextSize(text);
-	const ImVec2 pos = ImGui::GetCursorScreenPos();
-	const ImVec2 size(textSize.x + padding.x * 2.0f, textSize.y + padding.y * 2.0f);
-	draw->AddRectFilled(pos, ImVec2(pos.x + size.x, pos.y + size.y), ImGui::GetColorU32(color), size.y * 0.5f);
-	draw->AddText(ImVec2(pos.x + padding.x, pos.y + padding.y), IM_COL32(240, 240, 245, 255), text);
-	ImGui::Dummy(size);
-}
-
-void DimText(const std::string& text) {
-	ImGui::PushStyleColor(ImGuiCol_Text, kTextDim);
-	ImGui::TextUnformatted(text.c_str());
-	ImGui::PopStyleColor();
-}
-
-void ColoredWrapped(ImVec4 color, const std::string& text) {
-	ImGui::PushStyleColor(ImGuiCol_Text, color);
-	ImGui::TextWrapped("%s", text.c_str());
-	ImGui::PopStyleColor();
-}
-
-bool PrimaryButton(const char* label, ImVec2 size = ImVec2(0, 0)) {
-	ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.22f, 0.45f, 0.85f, 1.0f));
-	ImGui::PushStyleColor(ImGuiCol_ButtonHovered, ImVec4(0.30f, 0.54f, 0.95f, 1.0f));
-	ImGui::PushStyleColor(ImGuiCol_ButtonActive, ImVec4(0.18f, 0.38f, 0.75f, 1.0f));
-	const bool pressed = ImGui::Button(label, size);
-	ImGui::PopStyleColor(3);
-	return pressed;
-}
-
-std::string Join(const std::vector<std::string>& items, const char* separator = ", ") {
-	std::string result;
-	for(size_t i = 0; i < items.size(); ++i){
-		if(i) result += separator;
-		result += items[i];
-	}
-	return result;
-}
-
-int CategoryOrder(const std::string& category) {
-	if(category == "Core") return 0;
-	if(category == "Feature") return 1;
-	if(category == "Editor") return 2;
-	if(category == "Game") return 3;
-	return 4;
-}
-
-std::string EngineDisplayName(const EngineInstall& engine) {
-	if(!engine.label.empty()) return engine.label;
-	return PathToUtf8(engine.exePath.parent_path().filename()) + " / " + PathToUtf8(engine.exePath.filename());
-}
-
-} // namespace
 
 // ======================================================================= setup
 
@@ -104,6 +38,11 @@ HubApp::~HubApp() {
 		quickCheck_.phase->compare_exchange_strong(expected, static_cast<int>(QuickCheckPhase::Cancelled));
 	}
 	if(quickCheck_.pending.valid()) quickCheck_.pending.wait();
+	// 生成スクリプト / 回帰スクリプトは中断してプロセスを終了させる。
+	if(createJob_.cancel) createJob_.cancel->store(true);
+	if(regressionJob_.cancel) regressionJob_.cancel->store(true);
+	if(createJob_.pending.valid()) createJob_.pending.wait();
+	if(regressionJob_.pending.valid()) regressionJob_.pending.wait();
 }
 
 std::filesystem::path HubApp::PreferredEngineRoot() const {
@@ -313,6 +252,8 @@ void HubApp::OpenModulesFor(const std::filesystem::path& projectRoot) {
 void HubApp::Draw() {
 	catalogs_.Poll();
 	PollQuickCheck();
+	PollCreateProject();
+	PollRegression();
 
 	const ImGuiViewport* viewport = ImGui::GetMainViewport();
 	ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -443,12 +384,7 @@ void HubApp::DrawProjectsScreen() {
 	ImGui::InputTextWithHint("##search", "Search projects…", &search_);
 	ImGui::SameLine();
 	if(PrimaryButton("+ New Project")){
-		openNewProject_ = true;
-		newName_ = "NewProject";
-		newLocation_ = PathToUtf8(settings_.lastProjectLocation);
-		newEngine_ = settings_.DefaultEngine() ? settings_.DefaultEngine()->exePath : std::filesystem::path{};
-		newTemplateIndex_ = 0;
-		newError_.clear();
+		BeginNewProject();
 	}
 	ImGui::SameLine();
 	if(ImGui::Button("Add Existing…")) AddExistingProject();
@@ -631,114 +567,6 @@ void HubApp::PollQuickCheck() {
 	const QuickCheckResult& result = *quickCheck_.result;
 	if(result.Ok()) SetStatus("Quick check OK (" + std::to_string(static_cast<int>(result.runSeconds + 0.5)) + " s)");
 	else SetStatus("Quick check failed: exit " + std::to_string(result.exitCode) + (result.error.empty() ? "" : " — " + result.error), true);
-}
-
-void HubApp::DrawNewProjectDialog() {
-	if(openNewProject_){
-		ImGui::OpenPopup("New Project");
-		openNewProject_ = false;
-	}
-	const ImVec2 center = ImGui::GetMainViewport()->GetCenter();
-	ImGui::SetNextWindowPos(center, ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-	ImGui::SetNextWindowSize(ImVec2(ImGui::GetFontSize() * 36.0f, 0), ImGuiCond_Appearing);
-	if(!ImGui::BeginPopupModal("New Project", nullptr, 0)) return;
-
-	const float fieldWidth = -ImGui::GetFontSize() * 6.0f;
-
-	ImGui::TextUnformatted("Name");
-	ImGui::SetNextItemWidth(fieldWidth);
-	if(ImGui::IsWindowAppearing()) ImGui::SetKeyboardFocusHere();
-	ImGui::InputText("##name", &newName_);
-
-	ImGui::TextUnformatted("Location");
-	ImGui::SetNextItemWidth(fieldWidth);
-	ImGui::InputTextWithHint("##location", "Parent folder", &newLocation_);
-	ImGui::SameLine();
-	if(ImGui::Button("Browse…")){
-		if(auto folder = PickFolder(window_, L"Project location", PathFromUtf8(newLocation_))){
-			newLocation_ = PathToUtf8(*folder);
-		}
-	}
-
-	ImGui::TextUnformatted("Engine");
-	DrawEngineCombo("##engine", newEngine_, fieldWidth);
-	const EngineInstall* engine = settings_.FindEngine(newEngine_);
-	if(!engine) engine = settings_.DefaultEngine();
-
-	// Template
-	ImGui::TextUnformatted("Template");
-	std::vector<ProjectTemplate> templates;
-	if(engine) templates = ListTemplates(EffectiveEngineRoot(*engine));
-	if(templates.empty()){
-		ColoredWrapped(kTextDim, engine
-			? "No templates in " + PathToUtf8(EffectiveEngineRoot(*engine) / L"Templates") + " — a minimal project (Asset/Scene/) will be created."
-			: std::string("No engine selected — a minimal project (Asset/Scene/) will be created."));
-	} else {
-		newTemplateIndex_ = std::clamp(newTemplateIndex_, 0, static_cast<int>(templates.size()) - 1);
-		ImGui::BeginChild("##templates", ImVec2(fieldWidth, ImGui::GetFrameHeight() * std::min<float>(4.5f, templates.size() + 0.5f)),
-			ImGuiChildFlags_Borders);
-		for(int i = 0; i < static_cast<int>(templates.size()); ++i){
-			if(ImGui::Selectable(templates[i].name.c_str(), newTemplateIndex_ == i)) newTemplateIndex_ = i;
-		}
-		ImGui::EndChild();
-	}
-
-	// Modules (catalog)
-	const CatalogEntry* catalogEntry = engine ? &catalogs_.Request(*engine) : nullptr;
-	ImGui::Dummy(ImVec2(0, 4));
-	if(!catalogEntry){
-		DimText("Modules: no engine — module list will be empty");
-	} else if(catalogEntry->state == CatalogState::Ready){
-		int enabled = 0;
-		for(const auto& module : catalogEntry->catalog.modules) enabled += (module.required || module.enabledByDefault) ? 1 : 0;
-		ImGui::TextColored(kTextOk, "Modules: %d of %d enabled by default (engine %s)", enabled,
-			static_cast<int>(catalogEntry->catalog.modules.size()), catalogEntry->catalog.engineVersion.c_str());
-	} else if(catalogEntry->state == CatalogState::Loading){
-		DimText("Modules: reading module catalog from the engine…");
-	} else {
-		ColoredWrapped(kTextWarn, "Module catalog unavailable — the project will be created without a module list (engine defaults apply).");
-	}
-
-	if(!newError_.empty()){
-		ImGui::Dummy(ImVec2(0, 4));
-		ColoredWrapped(kTextError, newError_);
-	}
-
-	const std::filesystem::path previewRoot = PathFromUtf8(newLocation_) / PathFromUtf8(newName_);
-	ImGui::Dummy(ImVec2(0, 4));
-	DimText("Will create: " + PathToUtf8(previewRoot));
-	ImGui::Separator();
-
-	const bool busy = catalogEntry && catalogEntry->state == CatalogState::Loading;
-	ImGui::BeginDisabled(busy);
-	if(PrimaryButton("Create", ImVec2(ImGui::GetFontSize() * 7.0f, 0))){
-		CreateProjectRequest request;
-		request.name = newName_;
-		request.location = PathFromUtf8(newLocation_);
-		if(!templates.empty()) request.templateDirectory = templates[newTemplateIndex_].directory;
-		if(catalogEntry && catalogEntry->state == CatalogState::Ready){
-			request.catalog = &catalogEntry->catalog;
-			request.engineVersion = catalogEntry->catalog.engineVersion;
-		}
-		const CreateProjectResult result = CreateProject(request);
-		if(result.ok){
-			settings_.UpsertProject(result.root, newName_);
-			settings_.lastProjectLocation = request.location;
-			Save();
-			RefreshProjectRows();
-			selectedProject_ = result.root;
-			SetStatus("Created " + PathToUtf8(result.root) + (result.notes.empty() ? "" : " — " + Join(result.notes, "; ")));
-			ImGui::CloseCurrentPopup();
-		} else {
-			newError_ = result.error;
-		}
-	}
-	ImGui::EndDisabled();
-	ImGui::SameLine();
-	if(ImGui::Button("Cancel", ImVec2(ImGui::GetFontSize() * 7.0f, 0)) || ImGui::IsKeyPressed(ImGuiKey_Escape)){
-		ImGui::CloseCurrentPopup();
-	}
-	ImGui::EndPopup();
 }
 
 // ======================================================================= modules
