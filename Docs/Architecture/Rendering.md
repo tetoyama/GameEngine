@@ -198,9 +198,9 @@ Point / Spot LightはView毎のFroxel Gridでカリングし、Deferred Lighting
   - Light収集は `ShadowMapPass` のまま。FeatureはGraph構築時（Shadow実行前）に `RenderSystem::GetClusteredLightViewFrame(view).requested`
     を立て、ShadowMapPassはそれを消費したFrameだけLightをClusterへ振り分ける。`--legacy-frame` / Feature無効 / Mode Off では
     FeatureがGraphに入らないので、全Lightが従来どおりCbPerFrameへ入る（Capture一致を確認済み）。
-- **Stress Scene**: `Asset/Scene/clustered_lights_stress.scene`（pointlightscene + 影なしPoint Light 512個。Cluster対象は512灯、
-  元の影付きPoint 1灯はCbPerFrame）。
-  `Tools/RenderTest/New-ClusteredLightStressScene.ps1` で再生成できる。
+- **Stress Scene**: Project Template `Templates/ClusteredLightsStress/`（pointlightsceneの部屋 + 影なし・Ambient 0の
+  Point Light 512個。Sceneは生成物でgit管理外、`generate_clustered_lights_scene.py`（標準ライブラリのみ）で生成。
+  `Invoke-EngineCheck.ps1 -Project <コピー>` はSceneが無ければ自動生成する）。使い方はTemplateのREADME。
 - **自動Test**: `Tests/ClusteredLightGridSmokeTest.cpp`（分類規則、Near/Far復元、Froxel参照とAABBの一致、Spot境界球、
   Shading減衰に対するCullingの保守性、Overflow計上）。
 
@@ -209,8 +209,11 @@ Player Lighting GPU p50、各2回）。「Off」は `--clustered-lighting Off`�
 
 | Scene | Off（従来） | BruteForce | Clustered (GPU) |
 |---|---|---|---|
-| clustered_lights_stress | 7.77 / 8.93 ms（CbPerFrame上限で約54灯しか描かれない） | 8.86 / 10.00 ms（512灯） | **1.02 / 1.50 ms（512灯すべて）** |
+| 旧Stress Scene（現Template相当 + キャラクター） | 7.77 / 8.93 ms（CbPerFrame上限で約54灯しか描かれない） | 8.86 / 10.00 ms（512灯） | **1.02 / 1.50 ms（512灯すべて）** |
 | pointlightscene（CSM + 影付きPoint 1灯、Cluster対象0灯） | 10.03 / 10.42 ms | – | 10.05 / 10.02 ms（自動でOff経路） |
+
+Template経由（`-Project` に `Templates/ClusteredLightsStress` のコピー、Scene自動生成）: Player Lighting p50 Off 6.97 ms → GPU 1.05 ms、
+GPU / BruteForce Capture一致、GPU Grid検証の不一致0（最大108 Light / Cluster）。上表のStress行は旧Stress Scene（キャラクター入り）での値。
 
 Player View Capture（1260x626、Frame 300）: pointlightscene / scene.scene は変更前とPixel単位で一致（最大差0）。
 `--legacy-frame` のpointlightscene / Stress Sceneも変更前と一致。Stress SceneのGPUとBruteForceも一致し、GPU Gridは
