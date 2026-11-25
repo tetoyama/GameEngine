@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #include "ViewWindow.h"
+#include "Project/ProjectAssetPaths.h"
 #include "Backends/ImGui/imgui.h"
 #include "Backends/ImGui/ImGuizmo.h"
 #include "DebugTools/ImGuiSystem.h"
@@ -32,10 +33,10 @@ void ViewWindow::Initialize(EditorService* editor) {
 
 	m_editor = editor;
 	// ボタンテクスチャ読み込み
-	PlayButtonTexture = resourceService->Load<TextureData> ("Asset/Texture/UI/Control/Play.png");
-	PauseButtonTexture = resourceService->Load<TextureData>("Asset/Texture/UI/Control/Pause.png");
-	StopButtonTexture = resourceService->Load<TextureData> ("Asset/Texture/UI/Control/Stop.png");
-	StepButtonTexture = resourceService->Load<TextureData> ("Asset/Texture/UI/Control/Step.png");
+	PlayButtonTexture = resourceService->Load<TextureData>(project::EngineAssetPath("Asset/Texture/UI/Control/Play.png"));
+	PauseButtonTexture = resourceService->Load<TextureData>(project::EngineAssetPath("Asset/Texture/UI/Control/Pause.png"));
+	StopButtonTexture = resourceService->Load<TextureData>(project::EngineAssetPath("Asset/Texture/UI/Control/Stop.png"));
+	StepButtonTexture = resourceService->Load<TextureData>(project::EngineAssetPath("Asset/Texture/UI/Control/Step.png"));
 
 	ImGui::SetWindowFocus("Editor View");
 }

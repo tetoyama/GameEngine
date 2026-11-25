@@ -36,9 +36,10 @@
     <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
   </ImportGroup>
   <PropertyGroup>
-    <SolutionDir Condition="'$(SolutionDir)'=='' or '$(SolutionDir)'=='*Undefined*'">$(MSBuildThisFileDirectory)..\</SolutionDir>
-    <OutDir>$(SolutionDir)GameEngineHub\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(SolutionDir)GameEngineHub\$(Platform)\$(Configuration)\obj\</IntDir>
+    <!-- Repository root for include/output paths. SolutionDir is the Hub folder when this project is built on its own. -->
+    <HubRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))\</HubRepoRoot>
+    <OutDir>$(HubRepoRoot)GameEngineHub\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(HubRepoRoot)GameEngineHub\$(Platform)\$(Configuration)\obj\</IntDir>
     <TargetName>GameEngineHub</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -48,7 +49,7 @@
       <PreprocessorDefinitions>_DEBUG;_WINDOWS;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;YAML_CPP_STATIC_DEFINE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(SolutionDir)Source\Hub;$(SolutionDir)Source\GameApplication;$(SolutionDir)Source\GameApplication\Backends;$(SolutionDir)Source\GameApplication\Backends\ImGui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(HubRepoRoot)Source\Hub;$(HubRepoRoot)Source\GameApplication;$(HubRepoRoot)Source\GameApplication\Backends;$(HubRepoRoot)Source\GameApplication\Backends\ImGui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
@@ -69,7 +70,7 @@
       <PreprocessorDefinitions>NDEBUG;_WINDOWS;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;YAML_CPP_STATIC_DEFINE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(SolutionDir)Source\Hub;$(SolutionDir)Source\GameApplication;$(SolutionDir)Source\GameApplication\Backends;$(SolutionDir)Source\GameApplication\Backends\ImGui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(HubRepoRoot)Source\Hub;$(HubRepoRoot)Source\GameApplication;$(HubRepoRoot)Source\GameApplication\Backends;$(HubRepoRoot)Source\GameApplication\Backends\ImGui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>

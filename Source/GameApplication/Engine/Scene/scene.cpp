@@ -668,6 +668,13 @@ bool Scene::SaveSceneFileDialog(std::wstring& outPath){
 	ofn.nMaxFile = MAX_PATH;
 	ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
 	ofn.Flags |= OFN_NOCHANGEDIR;
+	// 既定の保存先は現在のProject (カレントディレクトリ) のAsset/Scene。
+	std::error_code directoryError;
+	const std::wstring initialDirectory =
+		(std::filesystem::current_path(directoryError) / L"Asset" / L"Scene").wstring();
+	if(!directoryError && std::filesystem::is_directory(initialDirectory, directoryError)){
+		ofn.lpstrInitialDir = initialDirectory.c_str();
+	}
 
 	if(GetSaveFileName(&ofn)){
 		outPath = szFile;

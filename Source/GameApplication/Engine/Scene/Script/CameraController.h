@@ -185,18 +185,14 @@ public:
 			DirectX::XMStoreFloat3(&eyeF, eyePos);
 			DirectX::XMStoreFloat3(&dirF, camDir);
 
-			RayHit occHit =
-				phys->RaycastWithMask(
-					physx::PxVec3(
-						eyeF.x,
-						eyeF.y,
-						eyeF.z),
-					physx::PxVec3(
-						dirF.x,
-						dirF.y,
-						dirF.z),
+			PhysicsQueryFilter occlusionFilter;
+			occlusionFilter.ExcludeLayers(selfLayerBit);
+			const PhysicsQueryHit occHit =
+				phys->Raycast(
+					Vector3(eyeF.x, eyeF.y, eyeF.z),
+					Vector3(dirF.x, dirF.y, dirF.z),
 					freeCamLen,
-					selfLayerBit);
+					occlusionFilter);
 
 			if(occHit.hit){
 				targetDistance =

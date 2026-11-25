@@ -12,6 +12,11 @@
 #include "Engine/Project/ProjectManifest.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <ctime>
+#include <fstream>
+#include <sstream>
 
 namespace hub {
 
@@ -194,18 +199,10 @@ ProjectSummary LoadProjectSummary(const std::filesystem::path& root) {
 	return summary;
 }
 
-bool LaunchEngine(const EngineInstall& engine, const std::filesystem::path& projectRoot, std::string* error) {
-	std::error_code ec;
-	if(!std::filesystem::is_regular_file(engine.exePath, ec)){
-		if(error) *error = "Engine executable not found: " + PathToUtf8(engine.exePath);
-		return false;
-	}
-	if(!project::IsProjectDirectory(projectRoot)){
-		if(error) *error = "Project.geproject not found in " + PathToUtf8(projectRoot);
-		return false;
-	}
-	const std::filesystem::path engineRoot = EffectiveEngineRoot(engine);
+namespace {
 
+ProcessOptions EngineProcessOptions(const EngineInstall& engine, const std::filesystem::path& projectRoot) {
+	const std::filesystem::path engineRoot = EffectiveEngineRoot(engine);
 	ProcessOptions options;
 	options.executable = engine.exePath;
 	options.arguments = { L"--project", projectRoot.wstring() };
@@ -215,7 +212,138 @@ bool LaunchEngine(const EngineInstall& engine, const std::filesystem::path& proj
 		options.arguments.push_back(engineRoot.wstring());
 	}
 	options.workingDirectory = engineRoot;
+	return options;
+}
+
+std::string JsonEscape(const std::string& text) {
+	std::string out;
+	for(char c : text){
+		if(c == '"' || c == '\\'){ out.push_back('\\'); out.push_back(c); }
+		else if(static_cast<unsigned char>(c) < 0x20){ char buffer[8]; std::snprintf(buffer, sizeof(buffer), "\\u%04x", c); out += buffer; }
+		else out.push_back(c);
+	}
+	return out;
+}
+
+// Invoke-EngineCheck.ps1 と同じ %LOCALAPPDATA%\\GameEngineVerify\\history.jsonl へ1行追記する。
+void AppendVerifyHistory(const EngineInstall& engine, const std::filesystem::path& projectRoot, double seconds, const QuickCheckResult& result) {
+	const char* localAppData = std::getenv("LOCALAPPDATA");
+	if(!localAppData) return;
+	const std::filesystem::path directory = std::filesystem::path(Widen(localAppData)) / L"GameEngineVerify";
+	std::error_code ec;
+	std::filesystem::create_directories(directory, ec);
+	const std::time_t now = std::time(nullptr);
+	std::tm local{};
+	localtime_s(&local, &now);
+	char time[40] = {};
+	std::strftime(time, sizeof(time), "%Y-%m-%dT%H:%M:%S", &local);
+	const std::string configuration = PathToUtf8(engine.exePath.parent_path().filename());
+	std::ostringstream line;
+	line.setf(std::ios::fixed);
+	line.precision(1);
+	line << "{\"time\":\"" << time << "\",\"label\":\"hub quick check\",\"repository\":\"" << JsonEscape(PathToUtf8(EffectiveEngineRoot(engine)))
+		<< "\",\"configuration\":\"" << JsonEscape(configuration) << "\",\"project\":\"" << JsonEscape(PathToUtf8(projectRoot))
+		<< "\",\"mode\":\"Hidden\",\"seconds\":" << seconds << ",\"queueWait\":" << result.queueSeconds
+		<< ",\"runSeconds\":" << result.runSeconds << ",\"exitCode\":" << result.exitCode
+		<< ",\"timedOut\":" << (result.timedOut ? "true" : "false") << "}";
+	std::ofstream stream(directory / L"history.jsonl", std::ios::binary | std::ios::app);
+	stream << line.str() << "\n";
+}
+
+} // namespace
+
+bool LaunchEngine(const EngineInstall& engine, const std::filesystem::path& projectRoot, std::string* error, bool background) {
+	std::error_code ec;
+	if(!std::filesystem::is_regular_file(engine.exePath, ec)){
+		if(error) *error = "Engine executable not found: " + PathToUtf8(engine.exePath);
+		return false;
+	}
+	if(!project::IsProjectDirectory(projectRoot)){
+		if(error) *error = "Project.geproject not found in " + PathToUtf8(projectRoot);
+		return false;
+	}
+	ProcessOptions options = EngineProcessOptions(engine, projectRoot);
+	if(background) options.arguments.push_back(L"--background");
 	return LaunchDetached(options, error);
+}
+
+QuickCheckResult RunQuickCheck(const EngineInstall& engine, const std::filesystem::path& projectRoot,
+	double quitAfterSeconds, std::uint32_t runTimeoutMs, std::uint32_t queueTimeoutMs, std::atomic<int>* phase) {
+	using Clock = std::chrono::steady_clock;
+	auto setPhase = [&](QuickCheckPhase value) { if(phase) phase->store(static_cast<int>(value)); };
+	QuickCheckResult result;
+
+	std::error_code ec;
+	if(!std::filesystem::is_regular_file(engine.exePath, ec)){
+		result.error = "Engine executable not found: " + PathToUtf8(engine.exePath);
+		setPhase(QuickCheckPhase::Finished);
+		return result;
+	}
+
+	setPhase(QuickCheckPhase::Queued);
+	const auto queueStart = Clock::now();
+	NamedMutexGuard queue;
+	bool acquired = false;
+	bool cancelled = false;
+	// 中断できるよう短い間隔で取得を試みる。
+	while(!acquired){
+		std::string attemptError;
+		acquired = queue.Acquire(kVerifyQueueMutexName, 250, &attemptError);
+		if(acquired) break;
+		if(attemptError != "Timed out waiting for the verify queue"){
+			result.error = attemptError;
+			break;
+		}
+		if(phase && phase->load() == static_cast<int>(QuickCheckPhase::Cancelled)){
+			cancelled = true;
+			result.error = "Cancelled while waiting in the verify queue";
+			break;
+		}
+		if(Clock::now() - queueStart > std::chrono::milliseconds(queueTimeoutMs)){
+			result.error = "Timed out waiting for the verify queue";
+			break;
+		}
+	}
+	result.queueSeconds = std::chrono::duration<double>(Clock::now() - queueStart).count();
+	if(cancelled){
+		setPhase(QuickCheckPhase::Finished);
+		return result;
+	}
+	if(!acquired){
+		result.queueTimedOut = true;
+		result.exitCode = 125;
+		setPhase(QuickCheckPhase::Finished);
+		return result;
+	}
+
+	if(phase){
+		int expected = static_cast<int>(QuickCheckPhase::Queued);
+		if(!phase->compare_exchange_strong(expected, static_cast<int>(QuickCheckPhase::Running))){
+			result.error = "Cancelled while waiting in the verify queue";
+			setPhase(QuickCheckPhase::Finished);
+			return result;
+		}
+	}
+	ProcessOptions options = EngineProcessOptions(engine, projectRoot);
+	char seconds[32] = {};
+	std::snprintf(seconds, sizeof(seconds), "%g", quitAfterSeconds);
+	options.arguments.push_back(L"--hidden");
+	options.arguments.push_back(L"--quit-after-seconds");
+	options.arguments.push_back(Widen(seconds));
+
+	const auto runStart = Clock::now();
+	const ProcessResult process = RunAndWait(options, runTimeoutMs);
+	result.runSeconds = std::chrono::duration<double>(Clock::now() - runStart).count();
+	result.started = process.started;
+	if(!process.started){
+		result.error = process.error;
+	} else {
+		result.timedOut = process.timedOut;
+		result.exitCode = process.timedOut ? 124u : process.exitCode;
+		AppendVerifyHistory(engine, projectRoot, quitAfterSeconds, result);
+	}
+	setPhase(QuickCheckPhase::Finished);
+	return result;
 }
 
 } // namespace hub

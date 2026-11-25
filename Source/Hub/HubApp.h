@@ -15,7 +15,10 @@
 
 #include "Engine/Project/ProjectManifest.h"
 
+#include <atomic>
 #include <filesystem>
+#include <future>
+#include <memory>
 #include <map>
 #include <optional>
 #include <string>
@@ -26,6 +29,8 @@ namespace hub {
 class HubApp {
 public:
 	HubApp(HWND window, std::filesystem::path settingsFile);
+
+	~HubApp();
 
 	void Draw();
 	// `--modules <projectRoot>`: 起動直後にそのProjectのModules画面を開く (未登録なら一覧にも追加)。
@@ -53,6 +58,9 @@ private:
 	void OpenProject(const std::filesystem::path& root);
 	void AddExistingProject();
 	void RemoveProject(const std::filesystem::path& root);
+	void StartQuickCheck(const std::filesystem::path& root);
+	void PollQuickCheck();
+	void DrawLaunchOptions();
 	void AddEngineFromFile();
 	void SelectProjectForModules(const std::filesystem::path& root);
 	void ApplyModuleToggle(const std::string& id, bool enable);
@@ -84,6 +92,17 @@ private:
 	std::vector<ProjectRow> rows_;
 	std::filesystem::path selectedProject_;
 	std::string search_;
+
+	// Quick check (Global\GameEngineVerifyQueue で直列化、1件ずつ)
+	struct QuickCheck {
+		std::filesystem::path root;
+		std::string projectName;
+		std::shared_ptr<std::atomic<int>> phase;
+		std::future<QuickCheckResult> pending;
+		std::optional<QuickCheckResult> result;
+		double startedAt = 0.0;
+	};
+	QuickCheck quickCheck_;
 
 	// New Project dialog
 	bool openNewProject_ = false;

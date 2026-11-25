@@ -28,6 +28,7 @@
 #include "AgentOS/Service/AgentOSService.h"
 #include "AgentOS/UI/AgentOSPanel.h"
 #include "Backends/ImGuiFunc.h"
+#include "Project/ProjectPaths.h"
 #include "Audio/audioContext.h"
 #include "Module/ModuleRegistry.h"
 
@@ -267,6 +268,12 @@ void Engine::Run(EngineContext* context){
 
 	// Editorや通常の開始Scene経路で既にSceneが開かれている場合はそれを使用する。
 	// 何も供給されていない場合だけ、従来の既定Sceneを生成または読み込む。
+	// Projectを開いている場合は、Build構成に関わらずmanifestのStartSceneを開く。
+	const std::string projectStartScene =
+		project::HasProject() ? project::ActiveManifest().startScene : std::string{};
+	if(scenes->GetActiveScenes().empty() && !projectStartScene.empty()){
+		scenes->LoadFromFilePath(projectStartScene);
+	}
 	if(scenes->GetActiveScenes().empty()){
 		auto initialScene = std::make_shared<Scene>();
 #ifdef _DEBUG_BUILD

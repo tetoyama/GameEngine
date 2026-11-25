@@ -15,6 +15,7 @@
 #include <string>
 
 #include "Backends/ImGui/imgui.h"
+#include "Project/ProjectAssetPaths.h"
 
 #include "Editor/editorService.h"
 #include "Editor/UI/MenuBar.h"
@@ -793,7 +794,7 @@ void AgentOSPanel::Initialize(EditorService* editor) {
 	// resourceServiceが未接続でも起動を止めないよう、必ずガードする。
 	if(m_editor && m_editor->resourceService) {
 		m_logoTexture = m_editor->resourceService
-			->Load<TextureData>("Asset/BRAIN/logo/Icon.png");
+			->Load<TextureData>(project::EngineAssetPath("Asset/BRAIN/logo/Icon.png"));
 	}
 }
 

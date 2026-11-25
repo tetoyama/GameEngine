@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <string>
 #include "ImGuiSystem.h"
+#include "Project/ProjectAssetPaths.h"
 #include "Project/ProjectPaths.h"
 
 #include "Backends/ImGui/imgui.h"
@@ -56,7 +57,8 @@ bool ImGuiService::Initialize(IWindow* window, GraphicsContext* graphics){
 	//io.Fonts->AddFontFromFileTTF("Asset\\Fonts\\PixelMplus12-Bold.ttf", 15.0f, nullptr, io.Fonts->GetGlyphRangesJapanese());
 
 	// メイン日本語フォントを読み込み
-	io.Fonts->AddFontFromFileTTF("Asset\\Font\\NotoSansJP-Regular.ttf", 18.0f, nullptr, io.Fonts->GetGlyphRangesJapanese());
+	const std::string mainFontPath = project::EngineAssetPath("Asset/Font/NotoSansJP-Regular.ttf");
+	io.Fonts->AddFontFromFileTTF(mainFontPath.c_str(), 18.0f, nullptr, io.Fonts->GetGlyphRangesJapanese());
 
 	//// 絵文字用フォント設定（マージ用）
 	//ImFontConfig emojiConfig;

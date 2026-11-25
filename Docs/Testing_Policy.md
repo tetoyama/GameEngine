@@ -44,6 +44,7 @@ Small, deterministic contracts for failure modes that are difficult to notice or
 - shadow participation
 - RHI null/backend contracts
 - player-view refresh policy
+- physics query filter semantics
 
 A new test belongs here only when it protects a stable engine invariant.
 

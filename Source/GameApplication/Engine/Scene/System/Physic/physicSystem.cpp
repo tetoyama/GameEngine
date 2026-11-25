@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #include "physicSystem.h"
+#include "PhysicsBackendConversion.h"
 #include <mutex>
 #include <Scene/scene.h>
 #include <Scene/sceneManager.h>
@@ -13,6 +14,9 @@
 #include <Scene/Component/terrainComponent.h>
 #include <Scene/Component/CustomScriptComponent.h>
 #include <d3dcompiler.h>
+#include <cmath>
+#include <cstdio>
+#include "Service/DebugTools/DebugSystem.h"
 
 #include "Backends/ImGuiFunc.h"
 #include "Editor/Command/CommandManager.h"
@@ -52,23 +56,18 @@ physx::PxFilterFlags PhysicsFilterShader(
 		physx::PxPairFlag::eDETECT_DISCRETE_CONTACT |
 		physx::PxPairFlag::eNOTIFY_TOUCH_FOUND |
 		physx::PxPairFlag::eNOTIFY_TOUCH_PERSISTS |
-		physx::PxPairFlag::eNOTIFY_TOUCH_LOST;
+		physx::PxPairFlag::eNOTIFY_TOUCH_LOST |
+		physx::PxPairFlag::eNOTIFY_CONTACT_POINTS;
 	return physx::PxFilterFlag::eDEFAULT;
 }
 
 // PhysX シミュレーションイベントコールバック
+//
+// fetchResults の内部 (Simulation.Fetch タスクのスレッド) で呼ばれる。
+// ここでは ECS / Script へ一切触れず、PhysX のデータを PhysicsContactEvent へ
+// 変換して PhysicSystem のステージングへ積むだけにする。Script への配送は
+// Collision.Dispatch (メインスレッド) がフレーム安定バッファから行う。
 class PhysicsSimulationCallback : public physx::PxSimulationEventCallback {
-
-	static std::vector<CustomScriptComponent*> GetScripts(SceneContext* ctx, Entity entity) {
-		std::vector<CustomScriptComponent*> result;
-		if (!ctx) return result;
-		for (auto& [e, script] : ctx->component->GetAllBaseComponents<CustomScriptComponent>()) {
-			if (e == entity && script && script->IsInitialized())
-				result.push_back(script);
-		}
-		return result;
-	}
-
 public:
 	explicit PhysicsSimulationCallback(PhysicSystem& owner)
 		: m_owner(owner){}
@@ -80,78 +79,96 @@ public:
 				   const physx::PxContactPair* pairs,
 				   physx::PxU32 nbPairs) override
 	{
+		using namespace PhysicsBackend;
 		if (!m_active) return;
 		// 削除されたアクターへのアクセスを防ぐ
 		if (pairHeader.flags & (physx::PxContactPairHeaderFlag::eREMOVED_ACTOR_0 |
 								physx::PxContactPairHeaderFlag::eREMOVED_ACTOR_1))
 			return;
-		auto* infoA = static_cast<ActorEntityInfo*>(pairHeader.actors[0]->userData);
-		auto* infoB = static_cast<ActorEntityInfo*>(pairHeader.actors[1]->userData);
-		if (!infoA || !infoB) return;
+		const physx::PxActor* actorA = pairHeader.actors[0];
+		const physx::PxActor* actorB = pairHeader.actors[1];
+		if (!GetActorEntityInfo(actorA) || !GetActorEntityInfo(actorB)) return;
 
-		EntityRef refA(infoA->entity, infoA->context);
-		EntityRef refB(infoB->entity, infoB->context);
+		const EntityRef refA = MakeEntityRef(actorA);
+		const EntityRef refB = MakeEntityRef(actorB);
 
+		physx::PxContactPairPoint points[kPhysicsMaxContactPoints * 4];
 		for (physx::PxU32 i = 0; i < nbPairs; ++i) {
 			const physx::PxContactPair& pair = pairs[i];
 			// 削除されたシェイプへのアクセスを防ぐ
 			if (pair.flags & (physx::PxContactPairFlag::eREMOVED_SHAPE_0 |
 							  physx::PxContactPairFlag::eREMOVED_SHAPE_1))
 				continue;
-			uint32_t layerA = pair.shapes[0]->getSimulationFilterData().word0;
-			uint32_t layerB = pair.shapes[1]->getSimulationFilterData().word0;
 
-			HitInfo hitForA{ refB, layerB };
-			HitInfo hitForB{ refA, layerA };
+			PhysicsContactEvent event;
+			event.isTrigger = false;
+			event.entityA = refA;
+			event.entityB = refB;
+			event.colliderA = MakeColliderInfo(pair.shapes[0], actorA);
+			event.colliderB = MakeColliderInfo(pair.shapes[1], actorB);
 
-			auto scriptsA = GetScripts(infoA->context, infoA->entity);
-			auto scriptsB = GetScripts(infoB->context, infoB->entity);
+			// 接触点 (TOUCH_LOST では通常 0 件)。normal / impulse は B -> A 向き。
+			const physx::PxU32 extracted = pair.contactCount > 0
+				? pair.extractContacts(points, static_cast<physx::PxU32>(std::size(points)))
+				: 0u;
+			event.contactCount = pair.contactCount;
+			physx::PxVec3 normalSum(0.0f);
+			physx::PxVec3 impulseSum(0.0f);
+			for (physx::PxU32 c = 0; c < extracted; ++c) {
+				normalSum += points[c].normal;
+				impulseSum += points[c].impulse;
+				if (event.pointCount < kPhysicsMaxContactPoints) {
+					PhysicsContactPoint& out = event.points[event.pointCount++];
+					out.point = FromPx(points[c].position);
+					out.normal = FromPx(points[c].normal);
+					out.impulse = FromPx(points[c].impulse);
+					out.separation = points[c].separation;
+				}
+			}
+			if (normalSum.magnitudeSquared() > 1.0e-12f) normalSum.normalize();
+			event.normal = FromPx(normalSum);
+			event.totalImpulse = FromPx(impulseSum);
 
 			if (pair.events & physx::PxPairFlag::eNOTIFY_TOUCH_FOUND) {
-				for(auto* s : scriptsA) m_owner.QueueScriptCollisionEvent(s, ScriptCollisionEventType::CollisionEnter, hitForA);
-				for(auto* s : scriptsB) m_owner.QueueScriptCollisionEvent(s, ScriptCollisionEventType::CollisionEnter, hitForB);
+				event.phase = PhysicsContactPhase::Begin;
+				m_owner.StageContactEvent(event);
 			}
 			if (pair.events & physx::PxPairFlag::eNOTIFY_TOUCH_PERSISTS) {
-				for(auto* s : scriptsA) m_owner.QueueScriptCollisionEvent(s, ScriptCollisionEventType::CollisionStay, hitForA);
-				for(auto* s : scriptsB) m_owner.QueueScriptCollisionEvent(s, ScriptCollisionEventType::CollisionStay, hitForB);
+				event.phase = PhysicsContactPhase::Stay;
+				m_owner.StageContactEvent(event);
 			}
 			if (pair.events & physx::PxPairFlag::eNOTIFY_TOUCH_LOST) {
-				for(auto* s : scriptsA) m_owner.QueueScriptCollisionEvent(s, ScriptCollisionEventType::CollisionExit, hitForA);
-				for(auto* s : scriptsB) m_owner.QueueScriptCollisionEvent(s, ScriptCollisionEventType::CollisionExit, hitForB);
+				event.phase = PhysicsContactPhase::End;
+				m_owner.StageContactEvent(event);
 			}
 		}
 	}
 
 	void onTrigger(physx::PxTriggerPair* pairs, physx::PxU32 count) override {
+		using namespace PhysicsBackend;
 		if (!m_active) return;
 		for (physx::PxU32 i = 0; i < count; ++i) {
 			const physx::PxTriggerPair& pair = pairs[i];
 			if (pair.flags & (physx::PxTriggerPairFlag::eREMOVED_SHAPE_TRIGGER |
 							  physx::PxTriggerPairFlag::eREMOVED_SHAPE_OTHER))
 				continue;
+			if (!GetActorEntityInfo(pair.triggerActor) || !GetActorEntityInfo(pair.otherActor))
+				continue;
 
-			auto* triggerInfo = static_cast<ActorEntityInfo*>(pair.triggerActor->userData);
-			auto* otherInfo   = static_cast<ActorEntityInfo*>(pair.otherActor->userData);
-			if (!triggerInfo || !otherInfo) continue;
-
-			uint32_t triggerLayer = pair.triggerShape->getSimulationFilterData().word0;
-			uint32_t otherLayer   = pair.otherShape->getSimulationFilterData().word0;
-
-			EntityRef refTrigger(triggerInfo->entity, triggerInfo->context);
-			EntityRef refOther  (otherInfo->entity,   otherInfo->context);
-
-			HitInfo hitForTrigger{ refOther,   otherLayer   };
-			HitInfo hitForOther  { refTrigger, triggerLayer };
-
-			auto scriptsTrigger = GetScripts(triggerInfo->context, triggerInfo->entity);
-			auto scriptsOther   = GetScripts(otherInfo->context,   otherInfo->entity);
+			// entityA = trigger 側, entityB = 侵入した側
+			PhysicsContactEvent event;
+			event.isTrigger = true;
+			event.entityA = MakeEntityRef(pair.triggerActor);
+			event.entityB = MakeEntityRef(pair.otherActor);
+			event.colliderA = MakeColliderInfo(pair.triggerShape, pair.triggerActor);
+			event.colliderB = MakeColliderInfo(pair.otherShape, pair.otherActor);
 
 			if (pair.status & physx::PxPairFlag::eNOTIFY_TOUCH_FOUND) {
-				for(auto* s : scriptsTrigger) m_owner.QueueScriptCollisionEvent(s, ScriptCollisionEventType::TriggerEnter, hitForTrigger);
-				for(auto* s : scriptsOther) m_owner.QueueScriptCollisionEvent(s, ScriptCollisionEventType::TriggerEnter, hitForOther);
+				event.phase = PhysicsContactPhase::Begin;
+				m_owner.StageContactEvent(event);
 			} else if (pair.status & physx::PxPairFlag::eNOTIFY_TOUCH_LOST) {
-				for(auto* s : scriptsTrigger) m_owner.QueueScriptCollisionEvent(s, ScriptCollisionEventType::TriggerExit, hitForTrigger);
-				for(auto* s : scriptsOther) m_owner.QueueScriptCollisionEvent(s, ScriptCollisionEventType::TriggerExit, hitForOther);
+				event.phase = PhysicsContactPhase::End;
+				m_owner.StageContactEvent(event);
 			}
 		}
 	}
@@ -498,22 +515,9 @@ void PhysicSystem::UpdateColliderParam(TransformComponent* transform, ColliderCo
 	physx::PxShape* newShape = CreatePxShape(actor, col, scale, *material);
 	col.pxShape = newShape;
 
-	// 6) レイヤー設定
+	// 6) レイヤー / トリガー / シェイプ番号設定
 	if (newShape) {
-		physx::PxFilterData fd;
-		fd.word0 = col.collisionLayer;
-
-		newShape->setSimulationFilterData(fd);
-		newShape->setQueryFilterData(fd);
-
-		if (col.isTrigger) {
-			newShape->setFlag(physx::PxShapeFlag::eSIMULATION_SHAPE, false);
-			newShape->setFlag(physx::PxShapeFlag::eTRIGGER_SHAPE, true);
-		} else {
-			newShape->setFlag(physx::PxShapeFlag::eSIMULATION_SHAPE, true);
-			newShape->setFlag(physx::PxShapeFlag::eTRIGGER_SHAPE, false);
-		}
-
+		ConfigureShapeRuntime(*newShape, col, index);
 	}
 
 
@@ -604,10 +608,7 @@ void PhysicSystem::Finalize(){
 	OutputDebugStringA("PhysicSystem::Finalize\n");
 	if(m_simCallback) m_simCallback->m_active = false;
 	DrainSimulation("Finalize");
-	{
-		std::scoped_lock lock(m_collisionEventMutex);
-		m_pendingCollisionEvents.clear();
-	}
+	ClearContactEvents();
 
 	if(m_context && m_context->sceneManager){
 		for(auto& [name, scene] : m_context->sceneManager->GetActiveScenes()){
@@ -691,10 +692,7 @@ void PhysicSystem::Stop(){
 	// Stop中に完了したSimulationからScriptイベントを追加しない。
 	if(m_simCallback) m_simCallback->m_active = false;
 	DrainSimulation("Stop");
-	{
-		std::scoped_lock lock(m_collisionEventMutex);
-		m_pendingCollisionEvents.clear();
-	}
+	ClearContactEvents();
 
 	if(m_context && m_context->sceneManager){
 		for(auto& [name, scene] : m_context->sceneManager->GetActiveScenes()){
@@ -749,6 +747,15 @@ bool PhysicSystem::decode(const YAML::Node& node) {
 }
 
 void PhysicSystem::SystemSetting(){
+
+	if(ImGui::TreeNode("Contact Events")){
+		ImGui::Checkbox("Log contact events (Begin/End)", &LogContactEvents);
+		ImGui::Text("Step %llu: %zu events this step / %zu this frame",
+			static_cast<unsigned long long>(m_simulationStep),
+			GetLastStepContactEvents().size(),
+			GetContactEvents().size());
+		ImGui::TreePop();
+	}
 
 	DrawLayerEditor();
 
@@ -847,68 +854,48 @@ bool PhysicSystem::GetCollisionEnabled(uint32_t a, uint32_t b) const {
 }
 
 
-// レイキャスト用除外フィルタ: layerMask に含まれるレイヤーを持つ Shape を除外する
-// layerMask = 0 の場合はすべての Shape がヒット対象になる
-class ExcludeMaskFilter : public physx::PxQueryFilterCallback {
-	physx::PxU32 m_excludeMask;
-public:
-	explicit ExcludeMaskFilter(physx::PxU32 excludeMask) : m_excludeMask(excludeMask) {}
+void PhysicSystem::ConfigureShapeRuntime(physx::PxShape& shape, const ColliderShape& col, size_t index) {
+	physx::PxFilterData fd;
+	fd.word0 = col.collisionLayer;
+	shape.setSimulationFilterData(fd);
+	shape.setQueryFilterData(fd);
+	// シーンクエリ / 接触イベントが ColliderComponent::colliders の番号を返せるようにする
+	shape.userData = PhysicsBackend::EncodeShapeIndex(index);
 
-	physx::PxQueryHitType::Enum preFilter(
-		const physx::PxFilterData&, const physx::PxShape* shape,
-		const physx::PxRigidActor*, physx::PxHitFlags&) override
-	{
-		if (m_excludeMask != 0 && (shape->getQueryFilterData().word0 & m_excludeMask) != 0)
-			return physx::PxQueryHitType::eNONE;
-		return physx::PxQueryHitType::eBLOCK;
+	// SIMULATION と TRIGGER を同時に立てると PhysX がエラーにするため、
+	// 先に外すフラグから設定する。
+	if (col.isTrigger) {
+		shape.setFlag(physx::PxShapeFlag::eSIMULATION_SHAPE, false);
+		shape.setFlag(physx::PxShapeFlag::eTRIGGER_SHAPE, true);
+	} else {
+		shape.setFlag(physx::PxShapeFlag::eTRIGGER_SHAPE, false);
+		shape.setFlag(physx::PxShapeFlag::eSIMULATION_SHAPE, true);
 	}
+}
 
-	physx::PxQueryHitType::Enum postFilter(
-		const physx::PxFilterData&, const physx::PxQueryHit&,
-		const physx::PxShape*, const physx::PxRigidActor*) override
-	{
-		return physx::PxQueryHitType::eBLOCK;
+// Contact event debug log (PhysicSystem settings > "Log contact events").
+// Begin / End only; Stay would flood the console every fixed step.
+void PhysicSystem::LogLastStepContactEvents() const {
+	for (const PhysicsContactEvent& event : GetLastStepContactEvents()) {
+		if (event.phase == PhysicsContactPhase::Stay) continue;
+		const Vector3& j = event.totalImpulse;
+		char line[256];
+		std::snprintf(line, sizeof(line),
+			"[Physics] step %llu %s %s A=%u B=%u points=%u n=(%.2f,%.2f,%.2f) |J|=%.3f",
+			static_cast<unsigned long long>(event.step),
+			event.isTrigger ? "Trigger" : "Contact",
+			event.phase == PhysicsContactPhase::Begin ? "Begin" : "End",
+			event.entityA.GetEntityID().GetIndex(),
+			event.entityB.GetEntityID().GetIndex(),
+			event.contactCount,
+			event.normal.x, event.normal.y, event.normal.z,
+			std::sqrt(j.x * j.x + j.y * j.y + j.z * j.z));
+		OutputDebugStringA(line);
+		OutputDebugStringA("\n");
+		if (m_context && m_context->debug) {
+			m_context->debug->LOG_INFO(line);
+		}
 	}
-};
-
-RayHit PhysicSystem::RaycastWithMask(const physx::PxVec3& origin, const physx::PxVec3& direction, physx::PxReal maxDistance, physx::PxU32 layerMask) {
-	RayHit result{};
-	result.hit = false;
-
-	physx::PxVec3 dirNorm = direction;
-	if (dirNorm.normalize() < 1e-6f) return result;
-
-	// layerMask は「除外」マスク: 対応するビットを持つレイヤーの Shape を除外する
-	// eDISABLE_HARDCODED_FILTER を使い word0=0 の Shape（地形など）が
-	// ハードコードフィルタでスキップされないようにする
-	physx::PxQueryFilterData filterData;
-	filterData.data.word0 = 0;
-	filterData.flags |= physx::PxQueryFlag::ePREFILTER
-					 |  physx::PxQueryFlag::eDISABLE_HARDCODED_FILTER;
-
-	ExcludeMaskFilter filter(layerMask);
-	physx::PxRaycastBuffer hitBuffer;
-
-	bool status = g_pScene->raycast(
-		origin,
-		dirNorm,
-		maxDistance,
-		hitBuffer,
-		physx::PxHitFlags(physx::PxHitFlag::eDEFAULT | physx::PxHitFlag::eMESH_BOTH_SIDES),
-		filterData,
-		&filter
-	);
-
-	if (status && hitBuffer.hasBlock) {
-		const physx::PxRaycastHit& b = hitBuffer.block;
-		result.hit = true;
-		result.position = b.position;
-		result.normal = b.normal;
-		result.distance = b.distance;
-		result.hitShape = b.shape;
-		result.hitActor = b.actor;
-	}
-	return result;
 }
 
 uint32_t PhysicSystem::GetLayerBit(const std::string& name) const {
@@ -1072,6 +1059,7 @@ void PhysicSystem::UpdateCollider() {
 				AttachActorEntityInfo(*Collider->pRigidbodyDynamic, entity, context);
 				g_pScene->addActor(*Collider->pRigidbodyDynamic);
 
+				size_t shapeIndex = 0;
 				for (auto& col : Collider->colliders) {
 					// 既存の scale を使う
 					Vector3 scale = Transform->scale;
@@ -1096,12 +1084,9 @@ void PhysicSystem::UpdateCollider() {
 					col.pxShape = shape;
 
 					if (shape) {
-						// レイヤー等のフィルタがあれば設定
-						physx::PxFilterData fd;
-						fd.word0 = col.collisionLayer;
-						shape->setSimulationFilterData(fd);
-						shape->setQueryFilterData(fd);
+						ConfigureShapeRuntime(*shape, col, shapeIndex);
 					}
+					++shapeIndex;
 				}
 			} else {
 
@@ -1119,6 +1104,7 @@ void PhysicSystem::UpdateCollider() {
 				AttachActorEntityInfo(*Collider->pRigidbodyStatic, entity, context);
 				g_pScene->addActor(*Collider->pRigidbodyStatic);
 
+				size_t shapeIndex = 0;
 				for (auto& col : Collider->colliders) {
 					// 既存の scale を使う
 					Vector3 scale = Transform->scale;
@@ -1143,12 +1129,9 @@ void PhysicSystem::UpdateCollider() {
 					col.pxShape = shape;
 
 					if (shape) {
-						// レイヤー等のフィルタがあれば設定
-						physx::PxFilterData fd;
-						fd.word0 = col.collisionLayer;
-						shape->setSimulationFilterData(fd);
-						shape->setQueryFilterData(fd);
+						ConfigureShapeRuntime(*shape, col, shapeIndex);
 					}
+					++shapeIndex;
 				}
 			}
 		}

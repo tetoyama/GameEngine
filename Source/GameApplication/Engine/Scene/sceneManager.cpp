@@ -446,6 +446,11 @@ void SceneManager::TempSave() {
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_TRACE("シーンの一時保存を開始します");
 	}
+	// 新規ProjectにはAsset/Tempが無い場合があるため作成しておく。
+	{
+		std::error_code directoryError;
+		std::filesystem::create_directories(TEMP_SAVE_PATH, directoryError);
+	}
 	YAML::Emitter out;
 	out << YAML::BeginMap;
 	out << YAML::Key << "Scenes" << YAML::Value << YAML::BeginSeq;

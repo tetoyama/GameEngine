@@ -26,7 +26,8 @@ inline std::shared_ptr<AudioData> LoadAudioFromWav(const std::string& filePath, 
 	MMCKINFO dataChunk = {};
 	WAVEFORMATEX wfx = {};
 
-	hmmio = mmioOpenA((LPSTR)filePath.c_str(), nullptr, MMIO_READ);
+	std::wstring wideFilePath = project::PathFromEngineString(filePath).wstring();
+	hmmio = mmioOpenW(wideFilePath.data(), nullptr, MMIO_READ);
 	if(!hmmio) return nullptr;
 
 	riffChunk.fccType = mmioFOURCC('W', 'A', 'V', 'E');
