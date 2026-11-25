@@ -163,6 +163,10 @@ function Invoke-QueuedCheck {
     $logPath = Join-Path $logDirectory "$stamp-$PID.log"
     Get-ChildItem $logDirectory -Filter *.log | Sort-Object LastWriteTime -Descending | Select-Object -Skip 200 | Remove-Item -ErrorAction SilentlyContinue
 
+    # 実行時シェーダーキャッシュ。チェック後に変わっていればキャッシュミス (再コンパイルで起動が遅い)。
+    $shaderCachePath = Join-Path $RepositoryRoot 'Source\Shader\AutoGen\ShaderCompileCache.yaml'
+    $shaderCacheBefore = if (Test-Path $shaderCachePath) { (Get-FileHash -Algorithm SHA256 $shaderCachePath).Hash } else { '' }
+
     Write-Host "[verify] Launching ($Mode, profile $Profile, limit $MemoryLimitMB MB, $Seconds s): $exe $argumentLine"
     $options = New-Object GameEngineVerify.RunOptions
     $options.Exe = $exe
@@ -180,6 +184,8 @@ function Invoke-QueuedCheck {
     $engineExit = [int64]$run.EngineExitCode
     if ($engineExit -gt [int]::MaxValue) { $engineExit -= 4294967296 } # NTSTATUS等をexitへ渡せる符号付きへ
     $engineExitHex = '0x{0:X8}' -f [int64]$run.EngineExitCode
+    $shaderCacheAfter = if (Test-Path $shaderCachePath) { (Get-FileHash -Algorithm SHA256 $shaderCachePath).Hash } else { '' }
+    $shaderCacheMiss = $shaderCacheBefore -ne $shaderCacheAfter
     $logTail = @()
     $activeModules = ''
     if (Test-Path $logPath) {
@@ -222,6 +228,7 @@ function Invoke-QueuedCheck {
         queueWait         = $waitSeconds
         runSeconds        = $run.RunSeconds
         firstWindowSeconds = $run.FirstWindowSeconds
+        shaderCacheMiss   = $shaderCacheMiss
         cpuSeconds        = $run.CpuSeconds
         timedOut          = $run.TimedOut
         memoryLimitMB     = $MemoryLimitMB
@@ -248,6 +255,9 @@ function Invoke-QueuedCheck {
     Write-Host ("[verify] {0} exit={1} run={2}s queue={3}s peakWS={4}MB peakPrivate={5}MB cpu={6}s modules=[{7}]" -f `
         $statusText, $scriptExit, $run.RunSeconds, $waitSeconds, $result.peakWorkingSetMB, $peakPrivateMB, $run.CpuSeconds, $activeModules)
     foreach ($violation in $run.Violations) { Write-Host "[verify]   $violation" }
+    if ($shaderCacheMiss) {
+        Write-Host "[verify] WARNING: shader cache miss: $shaderCachePath was modified by this check (runtime shader recompile; startup is slow). Do not commit it unless the shader sources changed on purpose."
+    }
     if ($scriptExit -ne 0 -and $logTail.Count -gt 0) {
         Write-Host "[verify] last log lines ($logPath):"
         $logTail | ForEach-Object { Write-Host "    $_" }

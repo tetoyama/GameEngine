@@ -71,6 +71,7 @@ The last line of output is `[verify] result: {json}`, the same object that is ap
 | `queueWait` | Seconds spent waiting for other checks |
 | `runSeconds` | Process start to exit. Startup cost = `runSeconds - seconds` |
 | `firstWindowSeconds` | When the engine's (hidden) window was created |
+| `shaderCacheMiss` | `Source/Shader/AutoGen/ShaderCompileCache.yaml` changed during the check, meaning runtime shader permutations were recompiled (slow startup). A warning is printed, but the check does not fail |
 | `cpuSeconds`, `processes`, `priorityClass` | Job CPU time, number of processes in the job, observed priority (expect `BelowNormal`) |
 | `peakWorkingSetMB`, `peakPrivateMB` | Peaks sampled every 100 ms over the job (private also includes the Job's own peak commit) |
 | `memoryLimitMB`, `memoryLimitHit`, `memoryLimitSource`, `memoryLimitAt` | Job limit, whether it fired, how it was detected, and when |
@@ -100,12 +101,12 @@ Precedence when several apply: 122 > 124 > 120 > 121 > engine exit code.
 
 ## Notes
 
-- **First run in a fresh worktree or project takes about 100 s.** The runtime shader permutation cache
-  (`Source/Shader/AutoGen/ShaderCompileCache.yaml`) is keyed on file mtimes and the project's material count, so a new
-  checkout or a switch between projects recompiles 12 uber-shader permutations serially with
-  `D3DCOMPILE_SKIP_OPTIMIZATION`. Later runs take about 11 s. Expect a long `runSeconds` on the first check after
-  checkout, or after alternating between projects.
+- Startup is about 1 s on top of `-Seconds` (Debug, merged `feature/hub-platform`). The runtime shader permutation cache
+  (`Source/Shader/AutoGen/ShaderCompileCache.yaml`) is keyed on content hashes and engine-relative paths, and the
+  regenerated `.cso` files are committed. A cache miss (for example after editing shader sources) recompiles 12 uber-shader
+  permutations serially, which takes about 100 s. The script reports it as `shaderCacheMiss` and prints a warning.
 - The LLM model is loaded lazily (AgentOS `EnsureLlmReady` on the first agent request), so a startup check never loads
-  a `.gguf`, even with `-Profile Full`. The Minimal profile saves llama/ggml backend init (about half the CPU time) and a
-  little memory.
+  a `.gguf`, even with `-Profile Full`. AgentOS does start a background code-index rebuild over `Source/`
+  (`buildCodeIndexOnStart`), and it writes `Logs/AgentOS/*.db` (inside the project when `--project` is used).
+  Minimal skips both, which roughly halves CPU in legacy mode. The memory difference at startup is within noise.
 - Running the engine writes `Asset/imgui.ini` and `Source/Shader/AutoGen/*` in the worktree. Do not commit them.
