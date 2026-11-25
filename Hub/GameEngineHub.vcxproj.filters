@@ -1,0 +1,194 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<Project ToolsVersion="4.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup>
+    <Filter Include="Hub">
+      <UniqueIdentifier>{837f430c-be35-54a8-ab58-4531424c3861}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Shared">
+      <UniqueIdentifier>{ef3c082d-8980-55fd-b938-bf759bd93f3b}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ThirdParty">
+      <UniqueIdentifier>{3d1db007-94b8-50f6-a32d-ce5c9540d37a}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ThirdParty\ImGui">
+      <UniqueIdentifier>{190d31e5-7709-53ed-bdde-73be8d5205e3}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="ThirdParty\yaml-cpp">
+      <UniqueIdentifier>{34cdaf89-9cf0-58a9-8a60-7e0d7e07a5ba}</UniqueIdentifier>
+    </Filter>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="..\Source\Hub\HubMain.cpp">
+      <Filter>Hub</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\Hub\HubApp.cpp">
+      <Filter>Hub</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\Hub\HubSettings.cpp">
+      <Filter>Hub</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\Hub\HubPlatform.cpp">
+      <Filter>Hub</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\Hub\ModuleCatalog.cpp">
+      <Filter>Hub</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\Hub\ProjectOps.cpp">
+      <Filter>Hub</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\Hub\HubSelfTest.cpp">
+      <Filter>Hub</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Engine\Project\ProjectManifest.cpp">
+      <Filter>Shared</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui.cpp">
+      <Filter>ThirdParty\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui_draw.cpp">
+      <Filter>ThirdParty\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui_tables.cpp">
+      <Filter>ThirdParty\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui_widgets.cpp">
+      <Filter>ThirdParty\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui_stdlib.cpp">
+      <Filter>ThirdParty\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui_impl_win32.cpp">
+      <Filter>ThirdParty\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui_impl_dx11.cpp">
+      <Filter>ThirdParty\ImGui</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\binary.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\contrib\graphbuilder.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\contrib\graphbuilderadapter.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\convert.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\depthguard.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\directives.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\emit.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\emitfromevents.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\emitter.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\emitterstate.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\emitterutils.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\exceptions.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\exp.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\fptostring.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\memory.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\node.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\nodebuilder.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\nodeevents.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\node_data.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\null.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\ostream_wrapper.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\parse.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\parser.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\regex_yaml.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\scanner.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\scanscalar.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\scantag.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\scantoken.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\simplekey.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\singledocparser.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\stream.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+    <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\tag.cpp">
+      <Filter>ThirdParty\yaml-cpp</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="..\Source\Hub\HubApp.h">
+      <Filter>Hub</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Source\Hub\HubSettings.h">
+      <Filter>Hub</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Source\Hub\HubPlatform.h">
+      <Filter>Hub</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Source\Hub\ModuleCatalog.h">
+      <Filter>Hub</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Source\Hub\ProjectOps.h">
+      <Filter>Hub</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Source\Hub\HubSelfTest.h">
+      <Filter>Hub</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Source\Hub\HubText.h">
+      <Filter>Hub</Filter>
+    </ClInclude>
+    <ClInclude Include="..\Source\GameApplication\Engine\Project\ProjectManifest.h">
+      <Filter>Shared</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="..\Source\Hub\SampleModuleCatalog.yaml">
+      <Filter>Hub</Filter>
+    </None>
+  </ItemGroup>
+</Project>
