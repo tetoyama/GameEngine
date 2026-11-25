@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "ProjectManifest.h"
 
@@ -47,6 +48,9 @@ struct ProjectLaunchOptions {
 	// 自動検証やHub / MCP経由の起動確認用。
 	unsigned long long quitAfterFrames = 0;
 	double quitAfterSeconds = 0.0;
+	// `--disable-module <id>` (複数可)。manifestの上から無効化する。必須Moduleを指定すると起動を中止する。
+	// 自動検証でLLM / AgentOS / Audioなど重いModuleを外してメモリを抑える用途。
+	std::vector<std::string> disabledModules;
 };
 
 // コマンドライン (WinMainのlpCmdLine / argv) から `--project <path>` を取り出す。

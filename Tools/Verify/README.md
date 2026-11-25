@@ -1,0 +1,111 @@
+# Tools/Verify — engine checks
+
+`Invoke-EngineCheck.ps1` is the only supported way to launch `GameEngine.exe` for automated verification.
+It runs the engine **hidden, without focus, at BelowNormal priority, inside a memory-limited Job Object**,
+one engine at a time across the whole machine.
+
+Never start `GameEngine.exe` directly from a session, and never pass `-AllowVisible` unless the user asked
+for a visual check.
+
+## Requesting a check
+
+### Option A: ask the verifier session (preferred for integrated checks)
+
+Send the verifier session a message with:
+
+- the worktree path or branch (`claude/...`), and whether it needs a build
+- the project (`-Project <dir>`), or none for the legacy repo-root mode
+- what to look for (expected exit code, a log line, run length if not 10 s)
+
+The verifier builds Debug x64, runs the check through the queue, and replies with pass/fail plus evidence:
+exit code, peak memory, run time, active modules, and relevant log lines.
+
+### Option B: run it yourself (quick self-checks in your own worktree)
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-EngineCheck.ps1 -Label "<session>: <what>" [-Project <dir>] [-Seconds 10]
+```
+
+Build Debug x64 first. The call blocks while another check holds the queue; that is expected (see `queueWait`).
+The last line of output is `[verify] result: {json}`, the same object that is appended to the history file.
+
+## Parameters
+
+| Parameter | Default | Meaning |
+|---|---|---|
+| `-RepositoryRoot` | repo containing the script | Worktree whose `GameEngine\x64\<Config>\GameEngine.exe` is run (cwd = this root) |
+| `-Configuration` | `Debug` | `Debug` / `Release` |
+| `-Project` | (none) | Passed as `--project` |
+| `-Seconds` | `10` | Engine quits normally after this many seconds of main loop (`--quit-after-seconds`) |
+| `-TimeoutSeconds` | `180` | Hard kill of the whole process tree after this |
+| `-Profile` | `Minimal` | `Minimal`: disables `engine.llm.llama`, `engine.agentos`, `engine.audio.xaudio2`. `Default`: the project's own module set (audio still off). `Full`: no overrides |
+| `-WithAudio` | off | Keep `engine.audio.xaudio2` in Minimal / Default |
+| `-DisableModule <id>` | | Extra modules to disable (repeatable). Required modules are refused by the engine (exit -1) |
+| `-MemoryLimitMB` | 2048 / 4096 / 8192 by profile | Job Object commit limit for the whole process tree. Hitting it kills the tree (exit 122) |
+| `-MemoryBudgetMB` | `0` (off) | Fail (exit 121) if peak private bytes exceed this |
+| `-KillStray` | off | Kill leftover check engines (`--hidden` / `--quit-after-*`) instead of refusing. Never touches a normally opened editor |
+| `-Mode` | `Hidden` | `Background` shows a window, so it is refused unless `-AllowVisible` |
+| `-ExtraArguments` | | Passed to the engine verbatim |
+| `-Label` | | Shown in history; put your session name and what you are testing |
+
+## What "hidden and unfocused" means here
+
+- The engine gets `--hidden`, and is created with `SW_HIDE`, `CREATE_NO_WINDOW`, and `STARTF_FORCEOFFFEEDBACK` (no busy cursor).
+- In non-interactive mode the engine suppresses SetForegroundWindow, fullscreen, ImGui multi-viewport windows,
+  modal dialogs (MessageBox, file dialogs, exit confirmation), CRT assert dialogs, and WER crash dialogs (`Source/main.cpp`).
+- While it runs, the script watches with a WinEvent hook (`EVENT_OBJECT_SHOW`, `EVENT_SYSTEM_FOREGROUND`, so even a
+  one-frame flash is caught) plus EnumWindows / GetForegroundWindow polling every 100 ms, over every process in the job.
+  Any visible window is `visibleWindow`, any foreground change is `focusViolation`. Both fail the check (exit 120).
+- `Test-WindowDetector.ps1` self-tests the detector without the engine: a child creates an off-screen, non-activating
+  1x1 window, which must be reported as `visibleWindow` with no `focusViolation`.
+
+## Result fields (`%LOCALAPPDATA%\GameEngineVerify\history.jsonl`, one JSON object per line)
+
+| Field | Meaning |
+|---|---|
+| `status`, `exitCode` | `pass` / `fail`, and the script's exit code (table below) |
+| `engineExitCode` | Raw engine exit code (hex). `0xE0EC0001` = killed for the memory limit, `0x0000007C` = killed for the timeout |
+| `failures` | Human-readable reasons, for example `memoryLimit: ...` or `visibleWindow: ...` |
+| `label`, `repository`, `configuration`, `project`, `mode`, `seconds` | What ran |
+| `profile`, `disabledModules`, `activeModules` | Requested overrides, and the module order the engine actually resolved (from its stderr) |
+| `queueWait` | Seconds spent waiting for other checks |
+| `runSeconds` | Process start to exit. Startup cost = `runSeconds - seconds` |
+| `firstWindowSeconds` | When the engine's (hidden) window was created |
+| `cpuSeconds`, `processes`, `priorityClass` | Job CPU time, number of processes in the job, observed priority (expect `BelowNormal`) |
+| `peakWorkingSetMB`, `peakPrivateMB` | Peaks sampled every 100 ms over the job (private also includes the Job's own peak commit) |
+| `memoryLimitMB`, `memoryLimitHit`, `memoryLimitSource`, `memoryLimitAt` | Job limit, whether it fired, how it was detected, and when |
+| `memoryBudgetMB`, `budgetExceeded` | Optional budget check |
+| `timedOut` | Hard timeout fired |
+| `focusViolation`, `visibleWindow`, `violations` | Window and focus monitor results, with window class and title and time |
+| `pid`, `logPath` | Engine pid and its captured stdout/stderr (`%LOCALAPPDATA%\GameEngineVerify\logs\`, last 200 kept) |
+
+Older lines written by the previous script version only have the basic fields.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | Pass |
+| 2 | `GameEngine.exe` not found (build first) |
+| 3 | Refused: `-Mode Background` without `-AllowVisible` |
+| 4 | Refused: a leftover check engine is still running (rerun with `-KillStray`) |
+| 120 | A window became visible or took the foreground |
+| 121 | Peak private bytes over `-MemoryBudgetMB` |
+| 122 | Job memory limit reached; the process tree was killed |
+| 124 | Timeout; the process tree was killed |
+| 125 | Gave up waiting for the queue (`-QueueTimeoutSeconds`) |
+| other | The engine's own exit code (for example `-1` for a fatal init error, such as a refused `--disable-module`) |
+
+Precedence when several apply: 122 > 124 > 120 > 121 > engine exit code.
+
+## Notes
+
+- **First run in a fresh worktree or project takes about 100 s.** The runtime shader permutation cache
+  (`Source/Shader/AutoGen/ShaderCompileCache.yaml`) is keyed on file mtimes and the project's material count, so a new
+  checkout or a switch between projects recompiles 12 uber-shader permutations serially with
+  `D3DCOMPILE_SKIP_OPTIMIZATION`. Later runs take about 11 s. Expect a long `runSeconds` on the first check after
+  checkout, or after alternating between projects.
+- The LLM model is loaded lazily (AgentOS `EnsureLlmReady` on the first agent request), so a startup check never loads
+  a `.gguf`, even with `-Profile Full`. The Minimal profile saves llama/ggml backend init (about half the CPU time) and a
+  little memory.
+- Running the engine writes `Asset/imgui.ini` and `Source/Shader/AutoGen/*` in the worktree. Do not commit them.

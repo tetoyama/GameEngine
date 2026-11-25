@@ -34,6 +34,7 @@
 #include "Resources/Data/pixelShaderData.h"
 
 #include "sceneManager.h"
+#include "Project/ProjectPaths.h"
 
 #include "Registry/entityRegistry.h"
 #include "Registry/componentRegistry.h"
@@ -635,6 +636,7 @@ void Scene::RebuildTransformChildren() {
 }
 
 std::string Scene::LoadSceneFileDialog() {
+	if(!project::IsInteractiveLaunch()) return {}; // 非対話起動ではモーダルダイアログを出さない
 	char filename[MAX_PATH] = "";
 
 	OPENFILENAMEA ofn = {}; // ANSI版（UNICODEなら OPENFILENAMEW）
@@ -657,6 +659,7 @@ std::string Scene::LoadSceneFileDialog() {
 }
 
 bool Scene::SaveSceneFileDialog(std::wstring& outPath){
+	if(!project::IsInteractiveLaunch()) return false; // 非対話起動ではモーダルダイアログを出さない
 	WCHAR szFile[MAX_PATH] = L"scene.scene";  // デフォルトファイル名
 	OPENFILENAME ofn = {sizeof(ofn)};
 	ofn.hwndOwner = nullptr;                 // 親ウィンドウハンドルを渡す場合は指定
