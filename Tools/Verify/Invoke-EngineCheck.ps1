@@ -1,18 +1,34 @@
 ﻿<#
 .SYNOPSIS
-  GameEngineを非対話モードで1回起動して結果を返す、検証用の共通入口。
+  GameEngineを非対話・非表示・低メモリで1回起動して結果を返す、検証用の共通入口。
 
 .DESCRIPTION
-  マシン全体で共有する名前付きMutexで直列化するため、複数のworktree / 複数のAgentセッションから
-  同時に呼んでもEngineインスタンスは常に1つしか起動しない。後から来た呼び出しは順番待ちになる。
+  マシン全体で共有する名前付きMutex (Global\GameEngineVerifyQueue) で直列化するため、
+  複数のworktree / Agentセッションから同時に呼んでもEngineは常に1つしか起動しない。
 
-  - 既定で --hidden 起動 (画面に出ない / フォーカスを奪わない)
-  - --quit-after-seconds で自動終了させ、TimeoutSeconds を超えたら強制終了する
-  - 結果を %LOCALAPPDATA%\GameEngineVerify\history.jsonl へ1行JSONで追記する
-  - 終了コード: Engineの終了コード。タイムアウトは 124、キュー待ちタイムアウトは 125
+  - 非表示・非フォーカスを構造的に保証する
+      * --hidden 起動 + CreateProcess(SW_HIDE, CREATE_NO_WINDOW, STARTF_FORCEOFFFEEDBACK)
+      * 実行中は WinEvent フックと EnumWindows / GetForegroundWindow で監視し、
+        表示されたウィンドウ (visibleWindow) や前面化 (focusViolation) は失敗として記録する
+      * -Mode Background (ウィンドウを出す) は -AllowVisible が無い限り拒否する
+  - 低メモリ
+      * -Profile Minimal (既定) で engine.llm.llama / engine.agentos / engine.audio.xaudio2 を
+        --disable-module で外す (-WithAudio で Audio は残す)
+      * Job Object でメモリ上限 (-MemoryLimitMB) を掛け、超えたら Job ごと強制終了する
+      * 優先度は BelowNormal に固定 (Job の制限なので Engine 側の SetPriorityClass でも上がらない)
+      * Working Set / Private Bytes をサンプリングし、ピークを history.jsonl に記録。
+        -MemoryBudgetMB を超えたら失敗
+  - 前回の検証で取り残された GameEngine.exe (--hidden / --quit-after-* 付き) が居たら起動を拒否する (-KillStray で終了させる)
+  - Engine の stdout / stderr は %LOCALAPPDATA%\GameEngineVerify\logs\ に保存する
+  - 結果を %LOCALAPPDATA%\GameEngineVerify\history.jsonl へ1行JSONで追記し、最後に "[verify] result: {json}" を出力する
+
+  終了コード (詳細は Tools/Verify/README.md):
+    0 合格 / 2 exe無し / 3 引数拒否 / 4 残留Engineあり / 120 表示・フォーカス違反 / 121 メモリ予算超過
+    122 Jobメモリ上限で強制終了 / 124 タイムアウト / 125 キュー待ちタイムアウト / 126 性能悪化 (-Baseline)
+    127 キャプチャ / perf report が書かれなかった / その他 = Engineの終了コード
 
 .EXAMPLE
-  powershell -ExecutionPolicy Bypass -File Tools/Verify/Invoke-EngineCheck.ps1 -Label "project-paths blank project" -Project C:\tmp\Blank
+  powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-EngineCheck.ps1 -Label "project-paths blank project" -Project C:\tmp\Blank
 #>
 [CmdletBinding()]
 param(
@@ -24,45 +40,322 @@ param(
     [string]$Project = '',
     [ValidateSet('Hidden', 'Background')]
     [string]$Mode = 'Hidden',
+    # ウィンドウ表示を伴う検証 (-Mode Background) を許可する。ユーザーが目視確認を求めた時だけ使う。
+    [switch]$AllowVisible,
+    # Minimal: LLM / AgentOS / Audio を外す (既定)。Default: Projectの設定通り (Audioは -WithAudio が無ければ外す)。
+    # Full: 一切外さない。
+    [ValidateSet('Minimal', 'Default', 'Full')]
+    [string]$Profile = 'Minimal',
+    [switch]$WithAudio,
+    # 追加で無効化するModule id。
+    [string[]]$DisableModule = @(),
+    # Jobのメモリ上限 (commit, MB)。0なら Profile 既定 (Minimal 2048 / Default 4096 / Full 8192)。
+    [int]$MemoryLimitMB = 0,
+    # ピーク Private Bytes がこれを超えたら失敗 (MB)。0なら判定しない。
+    [int]$MemoryBudgetMB = 0,
     # Engine内で何秒走らせてから正常終了させるか。
     [double]$Seconds = 10,
     # 起動からこの秒数を超えたら強制終了して失敗扱いにする。
     [int]$TimeoutSeconds = 180,
     # キューの順番待ちの上限 (秒)。
     [int]$QueueTimeoutSeconds = 1800,
+    # 監視のサンプリング間隔 (ms)。
+    [int]$SampleIntervalMs = 100,
+    # 前回の検証で残った GameEngine.exe を終了させてから実行する。
+    [switch]$KillStray,
     # 誰が何のために起動したか (ログ用)。
     [string]$Label = '',
+    # 開始Sceneの上書き (--scene)。Project相対 (legacyモードならリポジトリ相対) のパス。
+    [string]$Scene = '',
+    # --capture-frame / --capture-path: n Frame目の描画結果をPNGへ保存する。
+    [string]$Capture = '',
+    [int]$CaptureFrame = 120,
+    [ValidateSet('final', 'editor', 'player')]
+    [string]$CaptureView = 'final',
+    # --perf-report: warm-up後 PerfFrames Frame の GPU/CPU/メモリをJSONへ。
+    [string]$PerfReport = '',
+    [int]$PerfFrames = 300,
+    [int]$PerfWarmup = 120,
+    # 比較対象の過去の perf report。悪化があれば exit 126。
+    [string]$Baseline = '',
+    [double]$RegressionThresholdPercent = 10,
     # Engineへそのまま渡す追加引数。
     [string[]]$ExtraArguments = @()
 )
 
 $ErrorActionPreference = 'Stop'
+$scriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 if (-not $RepositoryRoot) {
     # Windows PowerShell 5.1では非ASCIIパス配下でparam既定値の$PSScriptRootが空になるため本文で解決する。
-    $scriptDirectory = Split-Path -Parent $MyInvocation.MyCommand.Path
     $RepositoryRoot = (Resolve-Path (Join-Path $scriptDirectory '..\..')).Path
+}
+
+if ($Mode -eq 'Background' -and -not $AllowVisible) {
+    [Console]::Error.WriteLine("[verify] -Mode Background shows a window; pass -AllowVisible only when a visual check was requested.")
+    exit 3
 }
 
 $exe = Join-Path $RepositoryRoot "GameEngine\x64\$Configuration\GameEngine.exe"
 if (-not (Test-Path $exe)) {
-    Write-Error "GameEngine.exe not found: $exe (build $Configuration x64 first)"
+    [Console]::Error.WriteLine("GameEngine.exe not found: $exe (build $Configuration x64 first)")
     exit 2
 }
 
-$historyDirectory = Join-Path $env:LOCALAPPDATA 'GameEngineVerify'
-New-Item -ItemType Directory -Force -Path $historyDirectory | Out-Null
-$historyPath = Join-Path $historyDirectory 'history.jsonl'
+$verifyHome = Join-Path $env:LOCALAPPDATA 'GameEngineVerify'
+$logDirectory = Join-Path $verifyHome 'logs'
+$binDirectory = Join-Path $verifyHome 'bin'
+New-Item -ItemType Directory -Force -Path $logDirectory, $binDirectory | Out-Null
+$historyPath = Join-Path $verifyHome 'history.jsonl'
+
+# ---- native helper (compiled once per source hash) ----
+$nativeSource = Join-Path $scriptDirectory 'EngineCheckNative.cs'
+$hash = (Get-FileHash -Algorithm SHA256 -Path $nativeSource).Hash.Substring(0, 16)
+$nativeDll = Join-Path $binDirectory "EngineCheckNative-$hash.dll"
+if (-not ('GameEngineVerify.Runner' -as [type])) {
+    if (-not (Test-Path $nativeDll)) {
+        $tempDll = "$nativeDll.$PID.tmp"
+        Add-Type -Path $nativeSource -OutputAssembly $tempDll -OutputType Library
+        Move-Item -Force $tempDll $nativeDll
+    }
+    Add-Type -Path $nativeDll
+}
+
+# ---- module profile ----
+$disabled = New-Object System.Collections.Generic.List[string]
+switch ($Profile) {
+    'Minimal' { $disabled.AddRange([string[]]@('engine.llm.llama', 'engine.agentos')) }
+}
+if ($Profile -ne 'Full' -and -not $WithAudio) { $disabled.Add('engine.audio.xaudio2') }
+foreach ($id in $DisableModule) { if ($id -and -not $disabled.Contains($id)) { $disabled.Add($id) } }
+if ($MemoryLimitMB -le 0) {
+    $MemoryLimitMB = switch ($Profile) { 'Minimal' { 2048 } 'Default' { 4096 } 'Full' { 8192 } }
+}
+
+function Quote-Argument([string]$value) {
+    if ($value -notmatch '[\s"]') { return $value }
+    return '"' + ($value -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"'
+}
 
 $arguments = @()
-if ($Project) { $arguments += @('--project', "`"$Project`"") }
+if ($Project) { $arguments += @('--project', $Project) }
 $arguments += @(if ($Mode -eq 'Hidden') { '--hidden' } else { '--background' })
+foreach ($id in $disabled) { $arguments += @('--disable-module', $id) }
+if ($Scene) { $arguments += @('--scene', $Scene) }
+if ($Capture) {
+    $Capture = [IO.Path]::GetFullPath($Capture)
+    $arguments += @('--capture-frame', [string]$CaptureFrame, '--capture-path', $Capture, '--capture-view', $CaptureView)
+}
+if ($PerfReport) {
+    $PerfReport = [IO.Path]::GetFullPath($PerfReport)
+    $arguments += @('--perf-report', $PerfReport, '--perf-frames', [string]$PerfFrames, '--perf-warmup', [string]$PerfWarmup)
+}
+if ($Baseline) {
+    if (-not $PerfReport) { [Console]::Error.WriteLine('[verify] -Baseline needs -PerfReport'); exit 3 }
+    if (-not (Test-Path $Baseline)) { [Console]::Error.WriteLine("[verify] baseline not found: $Baseline"); exit 3 }
+    $Baseline = (Resolve-Path $Baseline).Path
+}
+if (($Capture -or $PerfReport) -and -not $PSBoundParameters.ContainsKey('Seconds')) {
+    # 診断が終わればEngineは自分で終了する。-Seconds はそこまでの上限 (hiddenは約60fps)。
+    $frames = [math]::Max($(if ($Capture) { $CaptureFrame } else { 0 }), $(if ($PerfReport) { $PerfWarmup + $PerfFrames } else { 0 }))
+    $Seconds = [math]::Max($Seconds, [math]::Ceiling($frames / 50) + 10)
+}
 $arguments += @('--quit-after-seconds', [string]$Seconds)
 $arguments += $ExtraArguments
+$argumentLine = ($arguments | ForEach-Object { Quote-Argument $_ }) -join ' '
+
+function Get-StrayEngines {
+    # 検証用の起動 (--hidden / --quit-after-*) だけを残留とみなす。キューを持っている間に生きているなら前回の取り残し。
+    # 人が開いている Editor (通常起動や Hub の「背面で開く」= --background のみ) には触らない。
+    Get-CimInstance Win32_Process -Filter "Name='GameEngine.exe'" -ErrorAction SilentlyContinue |
+        Where-Object { $_.CommandLine -match '--hidden|--quit-after-' -and $_.CommandLine -notmatch '--dump-module-catalog' }
+}
 
 $mutex = New-Object System.Threading.Mutex($false, 'Global\GameEngineVerifyQueue')
 $queued = [Diagnostics.Stopwatch]::StartNew()
 $acquired = $false
+$script:scriptExit = 1
+
+function Invoke-QueuedCheck {
+    # 戻り値ではなく $script:scriptExit に終了コードを入れる (パイプライン出力の混入を避ける)。
+    $waitSeconds = [math]::Round($queued.Elapsed.TotalSeconds, 1)
+
+    $strays = @(Get-StrayEngines)
+    if ($strays.Count -gt 0) {
+        $list = ($strays | ForEach-Object { "pid=$($_.ProcessId)" }) -join ', '
+        if (-not $KillStray) {
+            Write-Host "[verify] REFUSED: a GameEngine.exe from a previous check is still running ($list). Re-run with -KillStray."
+            $script:scriptExit = 4
+            return
+        }
+        Write-Host "[verify] Killing stray engine(s): $list"
+        foreach ($stray in $strays) { Stop-Process -Id $stray.ProcessId -Force -ErrorAction SilentlyContinue }
+        Start-Sleep -Milliseconds 500
+    }
+
+    $stamp = Get-Date -Format 'yyyyMMdd-HHmmss-fff'
+    $logPath = Join-Path $logDirectory "$stamp-$PID.log"
+    Get-ChildItem $logDirectory -Filter *.log | Sort-Object LastWriteTime -Descending | Select-Object -Skip 200 | Remove-Item -ErrorAction SilentlyContinue
+
+    # 実行時シェーダーキャッシュ。チェック後に変わっていればキャッシュミス (再コンパイルで起動が遅い)。
+    $shaderCachePath = Join-Path $RepositoryRoot 'Source\Shader\AutoGen\ShaderCompileCache.yaml'
+    $shaderCacheBefore = if (Test-Path $shaderCachePath) { (Get-FileHash -Algorithm SHA256 $shaderCachePath).Hash } else { '' }
+    # 前回の成果物が残っていると成功と誤判定するので消しておく。
+    foreach ($artifact in @($Capture, $PerfReport)) { if ($artifact -and (Test-Path $artifact)) { Remove-Item -Force $artifact } }
+
+    Write-Host "[verify] Launching ($Mode, profile $Profile, limit $MemoryLimitMB MB, $Seconds s): $exe $argumentLine"
+    $options = New-Object GameEngineVerify.RunOptions
+    $options.Exe = $exe
+    $options.Arguments = $argumentLine
+    $options.WorkingDirectory = $RepositoryRoot
+    $options.LogPath = $logPath
+    $options.MemoryLimitBytes = [int64]$MemoryLimitMB * 1MB
+    $options.TimeoutMs = $TimeoutSeconds * 1000
+    $options.SampleIntervalMs = $SampleIntervalMs
+    $options.AllowVisible = [bool]$AllowVisible
+    $run = [GameEngineVerify.Runner]::Run($options)
+
+    $toMB = { param($bytes) [math]::Round($bytes / 1MB, 1) }
+    $peakPrivateMB = & $toMB $run.JobPeakCommit
+    $engineExit = [int64]$run.EngineExitCode
+    if ($engineExit -gt [int]::MaxValue) { $engineExit -= 4294967296 } # NTSTATUS等をexitへ渡せる符号付きへ
+    $engineExitHex = '0x{0:X8}' -f [int64]$run.EngineExitCode
+    $shaderCacheAfter = if (Test-Path $shaderCachePath) { (Get-FileHash -Algorithm SHA256 $shaderCachePath).Hash } else { '' }
+    $shaderCacheMiss = $shaderCacheBefore -ne $shaderCacheAfter
+    $logTail = @()
+    $logLines = @()
+    $activeModules = ''
+    if (Test-Path $logPath) {
+        $logLines = @(Get-Content -Encoding UTF8 -Path $logPath -ErrorAction SilentlyContinue)
+        $logTail = @($logLines | Select-Object -Last 15)
+        $activeLine = $logLines | Where-Object { $_ -like 'EngineModule active:*' } | Select-Object -Last 1
+        if ($activeLine) { $activeModules = $activeLine.Substring('EngineModule active:'.Length).Trim() }
+    }
+
+    $diagnosticLines = @($logLines | Where-Object { $_ -like '`[diagnostics`]*' } | ForEach-Object { [string]$_ })
+    $failures = New-Object System.Collections.Generic.List[string]
+
+    # ---- capture / perf artifacts ----
+    $captureOk = $null
+    if ($Capture) {
+        $captureOk = (Test-Path $Capture) -and ((Get-Item $Capture).Length -gt 0)
+        if (-not $captureOk) { $failures.Add('capture: PNG was not written (see [diagnostics] lines)') }
+    }
+    $perf = $null
+    $perfSummary = $null
+    $comparison = $null
+    if ($PerfReport) {
+        if (Test-Path $PerfReport) {
+            $perf = Get-Content -Raw -Encoding UTF8 -Path $PerfReport | ConvertFrom-Json
+            $perfSummary = [ordered]@{
+                complete       = $perf.complete
+                measuredFrames = $perf.measuredFrames
+                gpuFrameP50Ms  = $perf.gpuMs.frame.p50
+                gpuFrameP95Ms  = $perf.gpuMs.frame.p95
+                cpuFrameP50Ms  = $perf.cpuMs.frame.p50
+                cpuFrameP95Ms  = $perf.cpuMs.frame.p95
+                peakVramMB     = $perf.memoryMB.peakVramLocal
+            }
+            if (-not $perf.complete) { $failures.Add("perf: report incomplete ($($perf.measuredFrames)/$($perf.requestedFrames) frames)") }
+            if ($Baseline) {
+                $comparison = & (Join-Path $scriptDirectory 'Compare-PerfReport.ps1') -Baseline $Baseline -Current $PerfReport -ThresholdPercent $RegressionThresholdPercent -PassThru
+                foreach ($regression in $comparison.regressions) { $failures.Add("perfRegression: $regression") }
+            }
+        } else {
+            $failures.Add('perf: report was not written (see [diagnostics] lines)')
+        }
+    }
+    $diagnosticsFailed = ($Capture -and -not $captureOk) -or ($PerfReport -and (-not $perf -or -not $perf.complete))
+    $perfRegressed = $comparison -and $comparison.regressions.Count -gt 0
+    $budgetExceeded = $MemoryBudgetMB -gt 0 -and $peakPrivateMB -gt $MemoryBudgetMB
+    if ($run.MemoryLimitHit) { $failures.Add("memoryLimit: job limit $MemoryLimitMB MB reached, process tree killed") }
+    if ($run.TimedOut) { $failures.Add("timeout: exceeded $TimeoutSeconds s") }
+    if ($run.FocusViolation) { $failures.Add('focusViolation: an engine window became the foreground window') }
+    if ($run.VisibleWindow -and -not $AllowVisible) { $failures.Add('visibleWindow: an engine window became visible') }
+    if ($budgetExceeded) { $failures.Add("memoryBudget: peak private $peakPrivateMB MB > budget $MemoryBudgetMB MB") }
+    if (-not $run.TimedOut -and -not $run.MemoryLimitHit -and $run.EngineExitCode -ne 0) { $failures.Add("engineExit: $engineExitHex") }
+
+    if ($run.MemoryLimitHit) { $scriptExit = 122 }
+    elseif ($run.TimedOut) { $scriptExit = 124 }
+    elseif ($run.FocusViolation -or ($run.VisibleWindow -and -not $AllowVisible)) { $scriptExit = 120 }
+    elseif ($budgetExceeded) { $scriptExit = 121 }
+    elseif ($engineExit -ne 0) { $scriptExit = [int]$engineExit }
+    elseif ($diagnosticsFailed) { $scriptExit = 127 }
+    elseif ($perfRegressed) { $scriptExit = 126 }
+    else { $scriptExit = 0 }
+
+    $result = [ordered]@{
+        time              = (Get-Date).ToString('o')
+        label             = $Label
+        status            = $(if ($scriptExit -eq 0) { 'pass' } else { 'fail' })
+        exitCode          = $scriptExit
+        engineExitCode    = $engineExitHex
+        failures          = @($failures)
+        repository        = $RepositoryRoot
+        configuration     = $Configuration
+        project           = $Project
+        mode              = $Mode
+        profile           = $Profile
+        disabledModules   = @($disabled)
+        activeModules     = $activeModules
+        seconds           = $Seconds
+        queueWait         = $waitSeconds
+        runSeconds        = $run.RunSeconds
+        firstWindowSeconds = $run.FirstWindowSeconds
+        shaderCacheMiss   = $shaderCacheMiss
+        cpuSeconds        = $run.CpuSeconds
+        timedOut          = $run.TimedOut
+        memoryLimitMB     = $MemoryLimitMB
+        memoryLimitHit    = $run.MemoryLimitHit
+        memoryLimitSource = $run.MemoryLimitSource
+        memoryLimitAt     = $run.MemoryLimitSeconds
+        memoryBudgetMB    = $MemoryBudgetMB
+        budgetExceeded    = $budgetExceeded
+        peakWorkingSetMB  = & $toMB $run.PeakWorkingSet
+        peakPrivateMB     = $peakPrivateMB
+        samples           = $run.Samples
+        priorityClass     = $run.PriorityClass
+        processes         = $run.TotalProcesses
+        focusViolation    = $run.FocusViolation
+        visibleWindow     = $run.VisibleWindow
+        violations        = @($run.Violations)
+        pid               = $run.ProcessId
+        logPath           = $logPath
+        scene             = $Scene
+        capturePath       = $Capture
+        captureView       = $(if ($Capture) { $CaptureView } else { '' })
+        captureFrame      = $(if ($Capture) { $CaptureFrame } else { 0 })
+        captureOk         = $captureOk
+        perfReportPath    = $PerfReport
+        perf              = $perfSummary
+        baseline          = $Baseline
+        perfRegressions   = $(if ($comparison) { @($comparison.regressions) } else { @() })
+        diagnostics       = @($diagnosticLines)
+    }
+    $json = $result | ConvertTo-Json -Compress -Depth 4
+    $json | Add-Content -Path $historyPath -Encoding UTF8
+
+    $statusText = if ($scriptExit -eq 0) { 'OK' } else { "FAILED ($($failures -join '; '))" }
+    Write-Host ("[verify] {0} exit={1} run={2}s queue={3}s peakWS={4}MB peakPrivate={5}MB cpu={6}s modules=[{7}]" -f `
+        $statusText, $scriptExit, $run.RunSeconds, $waitSeconds, $result.peakWorkingSetMB, $peakPrivateMB, $run.CpuSeconds, $activeModules)
+    foreach ($violation in $run.Violations) { Write-Host "[verify]   $violation" }
+    foreach ($line in $diagnosticLines) { Write-Host "[verify]   $line" }
+    if ($comparison) {
+        foreach ($warning in $comparison.warnings) { Write-Host "[verify]   baseline WARNING: $warning" }
+        $comparison.rows | Where-Object { $_.metric -like '*p50' -or $_.regression } |
+            ForEach-Object { Write-Host ("[verify]   {0,-32} {1,10} -> {2,10} {3} {4}{5}" -f $_.metric, $_.baseline, $_.current, $_.unit, $(if ($null -ne $_.deltaPercent) { "($($_.deltaPercent)%)" } else { '' }), $(if ($_.regression) { '  REGRESSION' } else { '' })) }
+    }
+    if ($shaderCacheMiss) {
+        Write-Host "[verify] WARNING: shader cache miss: $shaderCachePath was modified by this check (runtime shader recompile; startup is slow). Do not commit it unless the shader sources changed on purpose."
+    }
+    if ($scriptExit -ne 0 -and $logTail.Count -gt 0) {
+        Write-Host "[verify] last log lines ($logPath):"
+        $logTail | ForEach-Object { Write-Host "    $_" }
+    }
+    Write-Host "[verify] result: $json"
+    $script:scriptExit = $scriptExit
+}
+
 try {
     try {
         if (-not $mutex.WaitOne(0)) {
@@ -76,42 +369,13 @@ try {
         $acquired = $true
     }
     if (-not $acquired) {
-        Write-Error "[verify] Queue wait timed out after $QueueTimeoutSeconds s"
-        exit 125
-    }
-
-    $waitSeconds = [math]::Round($queued.Elapsed.TotalSeconds, 1)
-    Write-Host "[verify] Launching ($Mode, $Seconds s): $exe $($arguments -join ' ')"
-    $run = [Diagnostics.Stopwatch]::StartNew()
-    $process = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $RepositoryRoot -PassThru
-    $timedOut = -not $process.WaitForExit($TimeoutSeconds * 1000)
-    if ($timedOut) {
-        try { $process.Kill() } catch {}
-        $process.WaitForExit()
-        $exitCode = 124
+        Write-Host "[verify] Queue wait timed out after $QueueTimeoutSeconds s"
+        $script:scriptExit = 125
     } else {
-        $exitCode = $process.ExitCode
+        Invoke-QueuedCheck
     }
-
-    $result = [ordered]@{
-        time          = (Get-Date).ToString('o')
-        label         = $Label
-        repository    = $RepositoryRoot
-        configuration = $Configuration
-        project       = $Project
-        mode          = $Mode
-        seconds       = $Seconds
-        queueWait     = $waitSeconds
-        runSeconds    = [math]::Round($run.Elapsed.TotalSeconds, 1)
-        exitCode      = $exitCode
-        timedOut      = $timedOut
-    }
-    ($result | ConvertTo-Json -Compress) | Add-Content -Path $historyPath -Encoding UTF8
-
-    $status = if ($exitCode -eq 0) { 'OK' } elseif ($timedOut) { 'TIMEOUT' } else { ('FAILED 0x{0:X8}' -f $exitCode) }
-    Write-Host "[verify] $status exit=$exitCode run=$($result.runSeconds)s queue=$waitSeconds s"
-    exit $exitCode
 } finally {
     if ($acquired) { $mutex.ReleaseMutex() }
     $mutex.Dispose()
 }
+exit $scriptExit

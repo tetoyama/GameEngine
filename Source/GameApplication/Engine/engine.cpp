@@ -31,6 +31,7 @@
 #include "Project/ProjectPaths.h"
 #include "Audio/audioContext.h"
 #include "Module/ModuleRegistry.h"
+#include "Diagnostics/LaunchDiagnostics.h"
 
 namespace {
 	bool FailInitialize(DebugLogService* debug, const char* reason){
@@ -269,8 +270,9 @@ void Engine::Run(EngineContext* context){
 	// Editorや通常の開始Scene経路で既にSceneが開かれている場合はそれを使用する。
 	// 何も供給されていない場合だけ、従来の既定Sceneを生成または読み込む。
 	// Projectを開いている場合は、Build構成に関わらずmanifestのStartSceneを開く。
-	const std::string projectStartScene =
-		project::HasProject() ? project::ActiveManifest().startScene : std::string{};
+	const std::string projectStartScene = !project::LaunchOptions().startScene.empty()
+		? project::LaunchOptions().startScene // --scene
+		: project::HasProject() ? project::ActiveManifest().startScene : std::string{};
 	if(scenes->GetActiveScenes().empty() && !projectStartScene.empty()){
 		scenes->LoadFromFilePath(projectStartScene);
 	}
@@ -289,13 +291,16 @@ void Engine::Run(EngineContext* context){
 	auto lastHiddenFrameTime = launchStartTime;
 	unsigned long long launchFrameCount = 0;
 	bool launchQuitRequested = false;
+	// --capture-frame / --perf-report (自動検証用)。要求が無ければ何もしない。
+	diagnostics::LaunchDiagnostics launchDiagnostics(launch);
 
 	while(!mainWindow->ShouldClose()){
 		// 自動終了は通常の「ウィンドウを閉じる」と同じ経路 (WM_CLOSE → WM_DESTROY → WM_QUIT) を通す。
 		// ループを直接breakするとServiceのShutdown後にウィンドウ破棄が走り、
 		// WndProc内で解放済みImGui等へ触れてクラッシュするため。
 		if(!launchQuitRequested){
-			const bool frameLimit = launch.quitAfterFrames != 0 && launchFrameCount >= launch.quitAfterFrames;
+			const bool frameLimit = (launch.quitAfterFrames != 0 && launchFrameCount >= launch.quitAfterFrames) ||
+				launchDiagnostics.Completed(); // 要求された診断を書き終えたら待たずに終了する
 			const bool timeLimit = launch.quitAfterSeconds > 0.0 &&
 				std::chrono::duration<double>(std::chrono::steady_clock::now() - launchStartTime).count() >= launch.quitAfterSeconds;
 			if(frameLimit || timeLimit){
@@ -307,7 +312,7 @@ void Engine::Run(EngineContext* context){
 		++launchFrameCount;
 
 		// 非表示ウィンドウではPresentがVSyncで待たないため、CPU/GPUを空回りさせないよう約60fpsへ制限する。
-		if(launch.windowMode == project::WindowLaunchMode::Hidden){
+		if(launch.windowMode == project::WindowLaunchMode::Hidden && !launchDiagnostics.WantsUncappedFrames()){
 			const auto nextFrameTime = lastHiddenFrameTime + std::chrono::microseconds(16667);
 			std::this_thread::sleep_until(nextFrameTime);
 			lastHiddenFrameTime = std::chrono::steady_clock::now();
@@ -402,6 +407,9 @@ void Engine::Run(EngineContext* context){
 
 		gpuPassTiming.EndFrame(graphics->GetDeviceContext());
 
+		launchDiagnostics.BeforePresent(launchFrameCount, *graphics.get(), scenes.get(),
+			resolvedGpuFrameTimings, time->GetDrawTimingBreakdown());
+
 		time->BeginDrawSection(DrawTimingSection::Present);
 		renderer->EndFrame(config->appConfig.Vsync);
 		time->EndDrawSection(DrawTimingSection::Present);
@@ -421,4 +429,5 @@ void Engine::Run(EngineContext* context){
 			break;
 		}
 	}
+	launchDiagnostics.Finish(graphics.get());
 }

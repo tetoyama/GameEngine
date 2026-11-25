@@ -117,7 +117,8 @@ std::optional<std::string> ModuleRegistry::FindCycle() const {
 	return cycle;
 }
 
-ModuleResolution ModuleRegistry::Resolve(const project::ProjectManifest& manifest, bool hasProject) const {
+ModuleResolution ModuleRegistry::Resolve(const project::ProjectManifest& manifest, bool hasProject,
+	const std::vector<std::string>& launchDisabled) const {
 	ModuleResolution result;
 
 	if(auto cycle = FindCycle()){
@@ -171,6 +172,22 @@ ModuleResolution ModuleRegistry::Resolve(const project::ProjectManifest& manifes
 			enabled[i] = descriptor.enabledByDefault;
 		}
 	}
+
+	// 起動オプション `--disable-module`。manifestの上書きなので明示的な無効化として扱う。
+	for(const std::string& id : launchDisabled){
+		auto found = indexOf.find(id);
+		if(found == indexOf.end()){
+			result.warnings.push_back("--disable-module: unknown module '" + id + "' (ignored)");
+			continue;
+		}
+		if(m_entries[found->second].module->Descriptor().required){
+			result.errors.push_back("--disable-module: module '" + id + "' is required and cannot be disabled");
+			continue;
+		}
+		enabled[found->second] = false;
+		explicitState[found->second] = true;
+	}
+	if(!result.errors.empty()) return result;
 
 	// 依存の充足 (不動点まで繰り返す)。
 	bool changed = true;
