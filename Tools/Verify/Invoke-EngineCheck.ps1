@@ -141,32 +141,83 @@ $arguments = @()
 if ($Project) { $arguments += @('--project', $Project) }
 $arguments += @(if ($Mode -eq 'Hidden') { '--hidden' } else { '--background' })
 foreach ($id in $disabled) { $arguments += @('--disable-module', $id) }
-if ($Scene) {
+# ---- scene: resolve -Scene / the project's StartScene, generating it when a generator is available ----
+$sceneGenerated = $false
+$sceneGenerator = ''
+$sceneGenerateSeconds = 0
+if ($Scene -or $Project) {
     # -Scene は Project Root (legacyモードはリポジトリ) 相対で渡す。
     # 短い名前 ("pointlightscene") や拡張子なしは <AssetDirectory>/Scene/ と .scene / .yaml で補完する。
     # 見つからない / 曖昧なら起動前に exit 2 (Engine は黙って既定Sceneで続行してしまうため)。
+    # -Project の Scene (-Scene か manifest の StartScene) が無く、Project Root に generate*.py が1つあれば
+    # それで生成してから起動する (例: Templates/RenderTest の Main.scene は git 管理外で生成物)。
     $sceneRoot = if ($Project) { [IO.Path]::GetFullPath($Project) } else { $RepositoryRoot }
     $assetDirectory = 'Asset'
+    $startScene = ''
     $manifestPath = Join-Path $sceneRoot 'Project.geproject'
     if ($Project -and (Test-Path $manifestPath)) {
-        $line = Get-Content -Encoding UTF8 $manifestPath | Where-Object { $_ -match '^\s*AssetDirectory\s*:\s*(.+?)\s*$' } | Select-Object -First 1
-        if ($line -and $Matches[1]) { $assetDirectory = $Matches[1].Trim('"', "'") }
+        foreach ($line in Get-Content -Encoding UTF8 $manifestPath) {
+            if ($line -match '^\s*AssetDirectory\s*:\s*(.+?)\s*$') { $assetDirectory = $Matches[1].Trim('"', "'") }
+            elseif ($line -match '^\s*StartScene\s*:\s*(.+?)\s*$') { $startScene = $Matches[1].Trim('"', "'") }
+        }
     }
     $sceneDirectory = Join-Path $sceneRoot (Join-Path $assetDirectory 'Scene')
-    $bases = New-Object System.Collections.Generic.List[string]
-    if ([IO.Path]::IsPathRooted($Scene)) { $bases.Add($Scene) }
-    else {
-        $bases.Add((Join-Path $sceneRoot $Scene))
-        if ($Scene -notmatch '[\\/]') { $bases.Add((Join-Path $sceneDirectory $Scene)) }
-    }
+
     $candidates = New-Object System.Collections.Generic.List[string]
-    foreach ($base in $bases) {
-        $candidates.Add($base)
-        if (-not [IO.Path]::GetExtension($base)) { $candidates.Add("$base.scene"); $candidates.Add("$base.yaml") }
+    $generateTarget = ''
+    if ($Scene) {
+        $bases = New-Object System.Collections.Generic.List[string]
+        if ([IO.Path]::IsPathRooted($Scene)) { $bases.Add($Scene) }
+        else {
+            if ($Scene -notmatch '[\\/]') { $bases.Add((Join-Path $sceneDirectory $Scene)) }
+            $bases.Add((Join-Path $sceneRoot $Scene))
+        }
+        foreach ($base in $bases) {
+            $candidates.Add($base)
+            if (-not [IO.Path]::GetExtension($base)) { $candidates.Add("$base.scene"); $candidates.Add("$base.yaml") }
+        }
+        $generateTarget = $bases[0] + $(if ([IO.Path]::GetExtension($bases[0])) { '' } else { '.scene' })
+    } elseif ($startScene) {
+        $generateTarget = Join-Path $sceneRoot $startScene
+        $candidates.Add($generateTarget)
     }
+
     $found = @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique)
-    if ($found.Count -eq 0) {
-        [Console]::Error.WriteLine("[verify] scene not found: '$Scene'. Tried:")
+    if ($found.Count -eq 0 -and $Project -and $generateTarget) {
+        $generators = @(Get-ChildItem -Path $sceneRoot -Filter 'generate*.py' -File -ErrorAction SilentlyContinue)
+        if ($generators.Count -gt 1) {
+            [Console]::Error.WriteLine("[verify] scene missing and several generators in ${sceneRoot}: $(($generators | ForEach-Object Name) -join ', ')")
+            exit 2
+        }
+        if ($generators.Count -eq 1) {
+            $generator = $generators[0].FullName
+            $python = (Get-Command python -ErrorAction SilentlyContinue).Source
+            if (-not $python) { [Console]::Error.WriteLine('[verify] scene generator needs python on PATH'); exit 2 }
+            $target = [IO.Path]::GetFullPath($generateTarget)
+            # Store 版 Python は AppData 配下の書き込みを仮想化することがあるので、%TEMP% に書かせてから PowerShell 側で移動する。
+            $temporary = Join-Path $env:TEMP "ge-scene-$PID-$([guid]::NewGuid().ToString('N').Substring(0, 8))$([IO.Path]::GetExtension($target))"
+            Write-Host "[verify] scene missing; generating with $($generators[0].Name) -> $target"
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $generatorOutput = & $python -I $generator --out $temporary 2>&1 | ForEach-Object { "$_" }
+            $generatorExit = $LASTEXITCODE
+            $sceneGenerateSeconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
+            $generatorOutput | Select-Object -Last 3 | ForEach-Object { Write-Host "[verify]   $_" }
+            if ($generatorExit -ne 0 -or -not (Test-Path -LiteralPath $temporary -PathType Leaf)) {
+                [Console]::Error.WriteLine("[verify] scene generator failed (exit $generatorExit): $generator")
+                Remove-Item -LiteralPath $temporary -ErrorAction SilentlyContinue
+                exit 2
+            }
+            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+            Move-Item -Force -LiteralPath $temporary -Destination $target
+            $sceneGenerated = $true
+            $sceneGenerator = $generator
+            $found = @($target)
+        }
+    }
+
+    if ($found.Count -eq 0 -and ($Scene -or $startScene)) {
+        $what = if ($Scene) { "scene not found: '$Scene'" } else { "the project's StartScene '$startScene' does not exist" }
+        [Console]::Error.WriteLine("[verify] $what (and no generate*.py in the project root). Tried:")
         $candidates | ForEach-Object { [Console]::Error.WriteLine("    $_") }
         if (Test-Path $sceneDirectory) {
             $available = (Get-ChildItem $sceneDirectory -File | Where-Object { $_.Extension -in '.scene', '.yaml' } | ForEach-Object { $_.BaseName + $_.Extension }) -join ', '
@@ -178,14 +229,16 @@ if ($Scene) {
         [Console]::Error.WriteLine("[verify] scene '$Scene' is ambiguous; pass the extension: $($found -join ', ')")
         exit 2
     }
-    $sceneFull = $found[0]
-    $rootWithSlash = $sceneRoot.TrimEnd('\') + '\'
-    if (-not $sceneFull.StartsWith($rootWithSlash, [StringComparison]::OrdinalIgnoreCase)) {
-        [Console]::Error.WriteLine("[verify] scene must be inside $sceneRoot (scene assets resolve from there): $sceneFull")
-        exit 2
+    if ($Scene) {
+        $sceneFull = $found[0]
+        $rootWithSlash = $sceneRoot.TrimEnd('\') + '\'
+        if (-not $sceneFull.StartsWith($rootWithSlash, [StringComparison]::OrdinalIgnoreCase)) {
+            [Console]::Error.WriteLine("[verify] scene must be inside $sceneRoot (scene assets resolve from there): $sceneFull")
+            exit 2
+        }
+        $Scene = $sceneFull.Substring($rootWithSlash.Length).Replace('\', '/')
+        $arguments += @('--scene', $Scene)
     }
-    $Scene = $sceneFull.Substring($rootWithSlash.Length).Replace('\', '/')
-    $arguments += @('--scene', $Scene)
 }
 if ($Capture) {
     $Capture = [IO.Path]::GetFullPath($Capture)
@@ -201,9 +254,9 @@ if ($Baseline) {
     $Baseline = (Resolve-Path $Baseline).Path
 }
 if (($Capture -or $PerfReport) -and -not $PSBoundParameters.ContainsKey('Seconds')) {
-    # 診断が終わればEngineは自分で終了する。-Seconds はそこまでの上限 (hiddenは約60fps)。
-    $frames = [math]::Max($(if ($Capture) { $CaptureFrame } else { 0 }), $(if ($PerfReport) { $PerfWarmup + $PerfFrames } else { 0 }))
-    $Seconds = [math]::Max($Seconds, [math]::Ceiling($frames / 50) + 10)
+    # 診断が終わればEngineは自分で終了するので、-Seconds は「それでも終わらない時」の上限でよい。
+    # 重いScene (Templates/RenderTest の密シーンは Debug で約5fps) でも要求Frameに届くよう、タイムアウト直前まで待つ。
+    $Seconds = [math]::Max($Seconds, $TimeoutSeconds - 5)
 }
 $arguments += @('--quit-after-seconds', [string]$Seconds)
 $arguments += $ExtraArguments
@@ -370,6 +423,9 @@ function Invoke-QueuedCheck {
         pid               = $run.ProcessId
         logPath           = $logPath
         scene             = $Scene
+        sceneGenerated    = $sceneGenerated
+        sceneGenerator    = $sceneGenerator
+        sceneGenerateSeconds = $sceneGenerateSeconds
         capturePath       = $Capture
         captureView       = $(if ($Capture) { $CaptureView } else { '' })
         captureFrame      = $(if ($Capture) { $CaptureFrame } else { 0 })
