@@ -38,8 +38,8 @@
   <PropertyGroup>
     <!-- Repository root for include/output paths. SolutionDir is the Hub folder when this project is built on its own. -->
     <HubRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))\</HubRepoRoot>
-    <OutDir>$(HubRepoRoot)GameEngineHub\$(Platform)\$(Configuration)\</OutDir>
-    <IntDir>$(HubRepoRoot)GameEngineHub\$(Platform)\$(Configuration)\obj\</IntDir>
+    <OutDir>$(MSBuildThisFileDirectory)Bin\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)Obj\$(Configuration)\</IntDir>
     <TargetName>GameEngineHub</TargetName>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
@@ -49,7 +49,7 @@
       <PreprocessorDefinitions>_DEBUG;_WINDOWS;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;YAML_CPP_STATIC_DEFINE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(HubRepoRoot)Source\Hub;$(HubRepoRoot)Source\GameApplication;$(HubRepoRoot)Source\GameApplication\Backends;$(HubRepoRoot)Source\GameApplication\Backends\ImGui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)Source;$(HubRepoRoot)Source\GameApplication;$(HubRepoRoot)Source\GameApplication\Backends;$(HubRepoRoot)Source\GameApplication\Backends\ImGui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
@@ -70,7 +70,7 @@
       <PreprocessorDefinitions>NDEBUG;_WINDOWS;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;YAML_CPP_STATIC_DEFINE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>$(HubRepoRoot)Source\Hub;$(HubRepoRoot)Source\GameApplication;$(HubRepoRoot)Source\GameApplication\Backends;$(HubRepoRoot)Source\GameApplication\Backends\ImGui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)Source;$(HubRepoRoot)Source\GameApplication;$(HubRepoRoot)Source\GameApplication\Backends;$(HubRepoRoot)Source\GameApplication\Backends\ImGui;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
       <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
@@ -85,16 +85,16 @@
     </Link>
   </ItemDefinitionGroup>
   <ItemGroup>
-    <ClCompile Include="..\Source\Hub\HubMain.cpp" />
-    <ClCompile Include="..\Source\Hub\HubApp.cpp" />
-    <ClCompile Include="..\Source\Hub\HubSettings.cpp" />
-    <ClCompile Include="..\Source\Hub\HubPlatform.cpp" />
-    <ClCompile Include="..\Source\Hub\ModuleCatalog.cpp" />
-    <ClCompile Include="..\Source\Hub\ProjectOps.cpp" />
-    <ClCompile Include="..\Source\Hub\HubSelfTest.cpp" />
-    <ClCompile Include="..\Source\Hub\HubNewProject.cpp" />
-    <ClCompile Include="..\Source\Hub\HubTextures.cpp" />
-    <ClCompile Include="..\Source\Hub\TemplateCatalog.cpp" />
+    <ClCompile Include="Source\HubMain.cpp" />
+    <ClCompile Include="Source\HubApp.cpp" />
+    <ClCompile Include="Source\HubSettings.cpp" />
+    <ClCompile Include="Source\HubPlatform.cpp" />
+    <ClCompile Include="Source\ModuleCatalog.cpp" />
+    <ClCompile Include="Source\ProjectOps.cpp" />
+    <ClCompile Include="Source\HubSelfTest.cpp" />
+    <ClCompile Include="Source\HubNewProject.cpp" />
+    <ClCompile Include="Source\HubTextures.cpp" />
+    <ClCompile Include="Source\TemplateCatalog.cpp" />
     <ClCompile Include="..\Source\GameApplication\Engine\Project\ProjectManifest.cpp" />
     <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui.cpp" />
     <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui_draw.cpp" />
@@ -137,20 +137,20 @@
     <ClCompile Include="..\Source\GameApplication\Backends\yaml-cpp\tag.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\Source\Hub\HubApp.h" />
-    <ClInclude Include="..\Source\Hub\HubSettings.h" />
-    <ClInclude Include="..\Source\Hub\HubPlatform.h" />
-    <ClInclude Include="..\Source\Hub\ModuleCatalog.h" />
-    <ClInclude Include="..\Source\Hub\ProjectOps.h" />
-    <ClInclude Include="..\Source\Hub\HubSelfTest.h" />
-    <ClInclude Include="..\Source\Hub\HubText.h" />
-    <ClInclude Include="..\Source\Hub\HubTextures.h" />
-    <ClInclude Include="..\Source\Hub\HubWidgets.h" />
-    <ClInclude Include="..\Source\Hub\TemplateCatalog.h" />
+    <ClInclude Include="Source\HubApp.h" />
+    <ClInclude Include="Source\HubSettings.h" />
+    <ClInclude Include="Source\HubPlatform.h" />
+    <ClInclude Include="Source\ModuleCatalog.h" />
+    <ClInclude Include="Source\ProjectOps.h" />
+    <ClInclude Include="Source\HubSelfTest.h" />
+    <ClInclude Include="Source\HubText.h" />
+    <ClInclude Include="Source\HubTextures.h" />
+    <ClInclude Include="Source\HubWidgets.h" />
+    <ClInclude Include="Source\TemplateCatalog.h" />
     <ClInclude Include="..\Source\GameApplication\Engine\Project\ProjectManifest.h" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\Source\Hub\SampleModuleCatalog.yaml" />
+    <None Include="Source\SampleModuleCatalog.yaml" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
 </Project>

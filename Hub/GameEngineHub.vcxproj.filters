@@ -18,34 +18,34 @@
     </Filter>
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="..\Source\Hub\HubMain.cpp">
+    <ClCompile Include="Source\HubMain.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
-    <ClCompile Include="..\Source\Hub\HubApp.cpp">
+    <ClCompile Include="Source\HubApp.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
-    <ClCompile Include="..\Source\Hub\HubSettings.cpp">
+    <ClCompile Include="Source\HubSettings.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
-    <ClCompile Include="..\Source\Hub\HubPlatform.cpp">
+    <ClCompile Include="Source\HubPlatform.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
-    <ClCompile Include="..\Source\Hub\ModuleCatalog.cpp">
+    <ClCompile Include="Source\ModuleCatalog.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
-    <ClCompile Include="..\Source\Hub\ProjectOps.cpp">
+    <ClCompile Include="Source\ProjectOps.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
-    <ClCompile Include="..\Source\Hub\HubSelfTest.cpp">
+    <ClCompile Include="Source\HubSelfTest.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
-    <ClCompile Include="..\Source\Hub\HubNewProject.cpp">
+    <ClCompile Include="Source\HubNewProject.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
-    <ClCompile Include="..\Source\Hub\HubTextures.cpp">
+    <ClCompile Include="Source\HubTextures.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
-    <ClCompile Include="..\Source\Hub\TemplateCatalog.cpp">
+    <ClCompile Include="Source\TemplateCatalog.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
     <ClCompile Include="..\Source\GameApplication\Engine\Project\ProjectManifest.cpp">
@@ -170,34 +170,34 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="..\Source\Hub\HubApp.h">
+    <ClInclude Include="Source\HubApp.h">
       <Filter>Hub</Filter>
     </ClInclude>
-    <ClInclude Include="..\Source\Hub\HubSettings.h">
+    <ClInclude Include="Source\HubSettings.h">
       <Filter>Hub</Filter>
     </ClInclude>
-    <ClInclude Include="..\Source\Hub\HubPlatform.h">
+    <ClInclude Include="Source\HubPlatform.h">
       <Filter>Hub</Filter>
     </ClInclude>
-    <ClInclude Include="..\Source\Hub\ModuleCatalog.h">
+    <ClInclude Include="Source\ModuleCatalog.h">
       <Filter>Hub</Filter>
     </ClInclude>
-    <ClInclude Include="..\Source\Hub\ProjectOps.h">
+    <ClInclude Include="Source\ProjectOps.h">
       <Filter>Hub</Filter>
     </ClInclude>
-    <ClInclude Include="..\Source\Hub\HubSelfTest.h">
+    <ClInclude Include="Source\HubSelfTest.h">
       <Filter>Hub</Filter>
     </ClInclude>
-    <ClInclude Include="..\Source\Hub\HubText.h">
+    <ClInclude Include="Source\HubText.h">
       <Filter>Hub</Filter>
     </ClInclude>
-    <ClInclude Include="..\Source\Hub\HubTextures.h">
+    <ClInclude Include="Source\HubTextures.h">
       <Filter>Hub</Filter>
     </ClInclude>
-    <ClInclude Include="..\Source\Hub\HubWidgets.h">
+    <ClInclude Include="Source\HubWidgets.h">
       <Filter>Hub</Filter>
     </ClInclude>
-    <ClInclude Include="..\Source\Hub\TemplateCatalog.h">
+    <ClInclude Include="Source\TemplateCatalog.h">
       <Filter>Hub</Filter>
     </ClInclude>
     <ClInclude Include="..\Source\GameApplication\Engine\Project\ProjectManifest.h">
@@ -205,7 +205,7 @@
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <None Include="..\Source\Hub\SampleModuleCatalog.yaml">
+    <None Include="Source\SampleModuleCatalog.yaml">
       <Filter>Hub</Filter>
     </None>
   </ItemGroup>
