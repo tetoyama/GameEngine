@@ -34,6 +34,7 @@
 #include "Resources/Data/pixelShaderData.h"
 
 #include "sceneManager.h"
+#include "Project/ProjectPaths.h"
 
 #include "Registry/entityRegistry.h"
 #include "Registry/componentRegistry.h"
@@ -635,6 +636,7 @@ void Scene::RebuildTransformChildren() {
 }
 
 std::string Scene::LoadSceneFileDialog() {
+	if(!project::IsInteractiveLaunch()) return {}; // 非対話起動ではモーダルダイアログを出さない
 	char filename[MAX_PATH] = "";
 
 	OPENFILENAMEA ofn = {}; // ANSI版（UNICODEなら OPENFILENAMEW）
@@ -657,6 +659,7 @@ std::string Scene::LoadSceneFileDialog() {
 }
 
 bool Scene::SaveSceneFileDialog(std::wstring& outPath){
+	if(!project::IsInteractiveLaunch()) return false; // 非対話起動ではモーダルダイアログを出さない
 	WCHAR szFile[MAX_PATH] = L"scene.scene";  // デフォルトファイル名
 	OPENFILENAME ofn = {sizeof(ofn)};
 	ofn.hwndOwner = nullptr;                 // 親ウィンドウハンドルを渡す場合は指定
@@ -665,6 +668,13 @@ bool Scene::SaveSceneFileDialog(std::wstring& outPath){
 	ofn.nMaxFile = MAX_PATH;
 	ofn.Flags = OFN_OVERWRITEPROMPT | OFN_PATHMUSTEXIST;
 	ofn.Flags |= OFN_NOCHANGEDIR;
+	// 既定の保存先は現在のProject (カレントディレクトリ) のAsset/Scene。
+	std::error_code directoryError;
+	const std::wstring initialDirectory =
+		(std::filesystem::current_path(directoryError) / L"Asset" / L"Scene").wstring();
+	if(!directoryError && std::filesystem::is_directory(initialDirectory, directoryError)){
+		ofn.lpstrInitialDir = initialDirectory.c_str();
+	}
 
 	if(GetSaveFileName(&ofn)){
 		outPath = szFile;

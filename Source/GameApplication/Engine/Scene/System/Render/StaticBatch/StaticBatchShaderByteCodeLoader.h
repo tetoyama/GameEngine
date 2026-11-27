@@ -7,6 +7,8 @@
 #include <string>
 #include <vector>
 
+#include "Project/ProjectAssetPaths.h"
+
 class StaticBatchShaderByteCodeLoader {
 public:
 	bool Load(
@@ -50,7 +52,7 @@ private:
 		const std::string& path,
 		std::vector<std::byte>& output
 	){
-		std::ifstream file(path, std::ios::binary | std::ios::ate);
+		std::ifstream file(project::ResolveAssetFsPath(path), std::ios::binary | std::ios::ate);
 		if(!file) return false;
 
 		const std::streampos endPosition = file.tellg();

@@ -31,6 +31,7 @@
 #include "System/Render/StaticBatch/StaticBatchDrawSubmission.h"
 #include "System/Render/StaticBatch/StaticBatchModelMaterialResolver.h"
 #include "System/Render/StaticBatch/StaticBatchPacketReplacementSet.h"
+#include "GBufferExtension.h"
 #include "System/Render/StaticBatch/StaticBatchUploadSystem.h"
 
 namespace {
@@ -40,6 +41,14 @@ constexpr UINT MaterialStencilReadWriteMask = 0xffu;
 UINT ResolveMaterialStencilRef(std::uint64_t materialKey) noexcept {
 	return static_cast<UINT>(materialKey & MaterialStencilReadWriteMask);
 }
+
+} // namespace
+
+uint32_t GBufferMaterialStencilRef(uint64_t materialKey) noexcept {
+	return ResolveMaterialStencilRef(materialKey);
+}
+
+namespace {
 
 bool IsPacketRangeValid(
 	const StaticBatchPacketCacheEntry& group,
@@ -245,11 +254,18 @@ void GBufferPass::Execute(const RenderPassContext& context){
 		0
 	);
 
-	ID3D11RenderTargetView* targets[GBufferSlot_Max];
+	ID3D11RenderTargetView* targets[GBufferSlot_Max + 1] = {};
 	for(int index = 0; index < GBufferSlot_Max; ++index){
 		targets[index] = pRenderTargets[index]->rtv.Get();
 	}
-	deviceContext->OMSetRenderTargets(GBufferSlot_Max, targets, pDepthTarget->dsv.Get());
+	UINT targetCount = GBufferSlot_Max;
+	if(velocityRtv){
+		const float zeroVelocity[4] = {0.0f, 0.0f, 0.0f, 0.0f};
+		deviceContext->ClearRenderTargetView(velocityRtv, zeroVelocity);
+		targets[kGBufferVelocitySlot] = velocityRtv;
+		targetCount = GBufferSlot_Max + 1;
+	}
+	deviceContext->OMSetRenderTargets(targetCount, targets, pDepthTarget->dsv.Get());
 	deviceContext->OMSetDepthStencilState(m_materialStencilWriteState.Get(), 0);
 
 	RenderPassContext passContext = context;
@@ -579,9 +595,24 @@ void GBufferPass::Execute(const RenderPassContext& context){
 		}
 	};
 
-	submitStaticGroups();
+	// Render Feature Hook（GBufferExtension.h）: Feature提供のSubmitterがStaticBatchを描いた場合は
+	// CPU StaticBatch Submissionを行わない。未設定 / falseならCPU経路（従来通り）。
+	bool submittedByExtension = false;
+	if(staticBatchSubmitter){
+		GBufferStaticBatchSubmitContext submit;
+		submit.pass = &passContext;
+		submit.packets = &packetBuffer;
+		submit.replacements = &replacements;
+		submit.context = deviceContext;
+		submit.targets = targets;
+		submit.targetCount = targetCount;
+		submit.depth = pDepthTarget->dsv.Get();
+		submit.materialStencilWriteState = m_materialStencilWriteState.Get();
+		submittedByExtension = staticBatchSubmitter->SubmitStaticBatches(submit);
+	}
+	if(!submittedByExtension) submitStaticGroups();
 	bindRegularPipeline();
-	deviceContext->OMSetRenderTargets(GBufferSlot_Max, targets, pDepthTarget->dsv.Get());
+	deviceContext->OMSetRenderTargets(targetCount, targets, pDepthTarget->dsv.Get());
 	deviceContext->OMSetDepthStencilState(m_materialStencilWriteState.Get(), 0);
 
 	for(std::size_t packetIndex = 0;

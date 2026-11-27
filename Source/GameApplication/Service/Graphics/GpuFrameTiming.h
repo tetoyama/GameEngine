@@ -3,7 +3,9 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <utility>
+#include <vector>
 
 
 enum class GpuFrameTimingStatus : std::uint8_t {
@@ -21,6 +23,8 @@ enum class GpuPassTimingScope : std::uint8_t {
 	PlayerShadow,
 	PlayerLighting,
 	PlayerForward,
+	PlayerVelocity,
+	PlayerTemporalAA,
 	PlayerPostEffect,
 	PlayerOverlay,
 	EditorGBuffer,
@@ -52,6 +56,8 @@ inline constexpr const char* GpuPassTimingScopeName(
 		case GpuPassTimingScope::PlayerShadow: return "Player Shadow";
 		case GpuPassTimingScope::PlayerLighting: return "Player Lighting";
 		case GpuPassTimingScope::PlayerForward: return "Player Forward";
+		case GpuPassTimingScope::PlayerVelocity: return "Player Velocity";
+		case GpuPassTimingScope::PlayerTemporalAA: return "Player Temporal AA";
 		case GpuPassTimingScope::PlayerPostEffect: return "Player Post Effect";
 		case GpuPassTimingScope::PlayerOverlay: return "Player Overlay";
 		case GpuPassTimingScope::EditorGBuffer: return "Editor GBuffer";
@@ -67,6 +73,15 @@ inline constexpr const char* GpuPassTimingScopeName(
 	return "Unknown GPU Pass";
 }
 
+// Frame Graph Pass単位の動的Timing（Pass名で識別）。
+struct GpuNamedPassTiming {
+	std::string name;
+	double seconds = 0.0;
+	bool valid = false;
+};
+
+inline constexpr std::size_t GpuNamedPassTimingCapacity = 96;
+
 struct GpuFrameTimingResult {
 	std::uint64_t frameSerial = 0;
 	double seconds = 0.0;
@@ -74,6 +89,8 @@ struct GpuFrameTimingResult {
 	std::array<double, GpuPassTimingScopeCount> passSeconds{};
 	std::uint64_t resolvedPassMask = 0;
 	std::uint64_t invalidPassMask = 0;
+	// Frame Graphが計測したPass（実行順）。
+	std::vector<GpuNamedPassTiming> namedPasses;
 
 	bool IsPassResolved(GpuPassTimingScope scope) const noexcept {
 		return (resolvedPassMask & GpuPassTimingBit(scope)) != 0;

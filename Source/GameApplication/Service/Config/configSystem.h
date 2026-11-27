@@ -6,6 +6,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cstdio>
 #include <fstream>
 #include <optional>
 #include <string>
@@ -16,9 +17,42 @@
 #include "appConfig.h"
 #include "Service/Graphics/RHI/RHIBackend.h"
 
+// Player Viewのアンチエイリアス設定 (EngineConfig.yaml: Graphics.TemporalAA)。
+// FXAAは現状存在しないため、無効時はAAなしになる。
+struct EngineTemporalAAConfig {
+	bool enabled = true;
+	// 履歴の最大重み (0.5..0.98)。大きいほど滑らかだが動きに遅れやすい。
+	float feedback = 0.92f;
+	// 解像後のアンシャープ量 (0..1)。履歴には累積しない。
+	float sharpness = 0.25f;
+};
+
+inline constexpr float TemporalAAFeedbackMin = 0.5f;
+inline constexpr float TemporalAAFeedbackMax = 0.98f;
+inline constexpr float TemporalAASharpnessMax = 1.0f;
+
+inline EngineTemporalAAConfig ClampTemporalAAConfig(
+	EngineTemporalAAConfig config
+) noexcept {
+	config.feedback = (std::max)(
+		TemporalAAFeedbackMin,
+		(std::min)(TemporalAAFeedbackMax, config.feedback)
+	);
+	config.sharpness = (std::max)(
+		0.0f,
+		(std::min)(TemporalAASharpnessMax, config.sharpness)
+	);
+	return config;
+}
+
 struct EngineGraphicsConfig {
 	RHI::BackendType backend = RHI::BackendType::Direct3D11;
 	uint32_t maximumFrameLatency = 2;
+	// GPU-driven StaticBatch culling (compute + indirect draw). false = CPU path.
+	bool staticBatchGpuCulling = true;
+	// Two-phase HZB occlusion culling for the main view (GPU path only).
+	bool staticBatchOcclusionCulling = true;
+	EngineTemporalAAConfig temporalAA;
 };
 
 struct EngineConfig {
@@ -83,9 +117,15 @@ public:
 	}
 
 	void Shutdown() override {
+		// 自動検証 (非対話起動) では追跡ファイル EngineConfig.yaml / ApplicationConfig.yaml を書き戻さない。
+		// 新しい既定キーが追記されて作業ツリーが汚れ、次の検証の条件も変わるため。読み込みは従来どおり。
+		if(!persistOnShutdown) return;
 		SaveEditorConfig(EDITOR_CONFIG_PATH);
 		SaveApplicationConfig(APPLICATION_CONFIG_PATH);
 	}
+
+	// false なら Shutdown で設定ファイルを保存しない (Engine が非対話起動時に設定する)。
+	bool persistOnShutdown = true;
 
 	APPCONFIG appConfig;
 	EngineConfig engineConfig;
@@ -226,6 +266,22 @@ private:
 					);
 				}
 			}
+			if(graphics["StaticBatchGpuCulling"]){
+				engineConfig.graphics.staticBatchGpuCulling =
+					graphics["StaticBatchGpuCulling"].as<bool>();
+			}
+			if(graphics["StaticBatchOcclusionCulling"]){
+				engineConfig.graphics.staticBatchOcclusionCulling =
+					graphics["StaticBatchOcclusionCulling"].as<bool>();
+			}
+			const YAML::Node temporalAA = graphics["TemporalAA"];
+			if(temporalAA && temporalAA.IsMap()){
+				EngineTemporalAAConfig& taa = engineConfig.graphics.temporalAA;
+				if(temporalAA["Enabled"]) taa.enabled = temporalAA["Enabled"].as<bool>();
+				if(temporalAA["Feedback"]) taa.feedback = temporalAA["Feedback"].as<float>();
+				if(temporalAA["Sharpness"]) taa.sharpness = temporalAA["Sharpness"].as<float>();
+				taa = ClampTemporalAAConfig(taa);
+			}
 		} catch(const YAML::Exception& exception){
 			OutputDebugStringA((
 				std::string("Invalid Graphics section in EngineConfig.yaml: ") +
@@ -243,6 +299,23 @@ private:
 		graphics["MaximumFrameLatency"] = static_cast<int>(
 			(std::max)(1u, (std::min)(3u, engineConfig.graphics.maximumFrameLatency))
 		);
+		graphics["StaticBatchGpuCulling"] =
+			engineConfig.graphics.staticBatchGpuCulling;
+		graphics["StaticBatchOcclusionCulling"] =
+			engineConfig.graphics.staticBatchOcclusionCulling;
+		const EngineTemporalAAConfig taa =
+			ClampTemporalAAConfig(engineConfig.graphics.temporalAA);
+		YAML::Node temporalAA = graphics["TemporalAA"];
+		temporalAA["Enabled"] = taa.enabled;
+		// float直書きは 0.920000017 のような桁が出るため、3桁の文字列で保存する。
+		auto formatValue = [](float value){
+			char buffer[32]{};
+			std::snprintf(buffer, sizeof(buffer), "%.3f", value);
+			return std::string(buffer);
+		};
+		temporalAA["Feedback"] = formatValue(taa.feedback);
+		temporalAA["Sharpness"] = formatValue(taa.sharpness);
+		graphics["TemporalAA"] = temporalAA;
 		editorConfig["Graphics"] = graphics;
 	}
 };

@@ -7,6 +7,7 @@
 #include "Scene/Component/scriptComponent.h"
 #include "Component/componentList.h"
 #include "Scene/Reference/EntityRef.h"
+#include "Project/ProjectAssetPaths.h"
 
 #include <algorithm>
 #include <exception>
@@ -134,7 +135,7 @@ bool ScriptSystem::ReloadScriptDLL(const char* originalPath){
 
 	std::error_code error;
 	const std::filesystem::path sourcePath =
-		std::filesystem::absolute(originalPath, error);
+		std::filesystem::absolute(project::PathFromEngineString(originalPath), error);
 	if(error || !std::filesystem::exists(sourcePath)){
 		LogScriptSystemError("Script DLL does not exist: " + std::string(originalPath));
 		return false;
@@ -333,7 +334,12 @@ void ScriptSystem::Initialize(){
 	COMPONENT_LIST(REGISTER)
 #undef REGISTER
 
-	ReloadScriptDLL("Script/Script.dll");
+	ReloadScriptDLL(DefaultScriptDllPath().c_str());
+}
+
+// Script DLLはEngineと一緒にビルドされるためEngine Rootに置かれる。
+std::string ScriptSystem::DefaultScriptDllPath(){
+	return project::EngineAssetPath("Script/Script.dll");
 }
 
 void ScriptSystem::Finalize(){

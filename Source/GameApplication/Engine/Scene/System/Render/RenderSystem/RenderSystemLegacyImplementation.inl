@@ -5,10 +5,12 @@
 // =======================================================================
 #include "renderSystem.h"
 #include "buildSetting.h"
+#include "Project/ProjectAssetPaths.h"
 
 #include <algorithm>
 #include <array>
 #include <filesystem>
+#include <shellapi.h>
 #include <queue>
 #include <thread>
 
@@ -116,6 +118,8 @@ void RenderSystem::Initialize(){
 		renderable->Initialize(m_context);
 	}
 
+	m_frameGraphRuntime.Initialize(this, m_context);
+
 	m_PlayerPass = new PlayerPass();
 	m_PlayerPass->Initialize(this, m_context);
 
@@ -163,6 +167,8 @@ void RenderSystem::Finalize(){
 	m_PlayerPass->Finalize();
 	delete m_PlayerPass;
 	m_PlayerPass = nullptr;
+
+	m_frameGraphRuntime.Finalize();
 
 	for(auto renderable : m_renderables){
 		renderable->Finalize();
@@ -288,6 +294,7 @@ void RenderSystem::Draw(){
 	}
 	m_context->graphics->ResetViewport();
 	m_context->graphics->GetDeviceContext()->OMSetRenderTargets(1, m_context->graphics->GetpRenderTargetView(), m_context->graphics->GetDepthStencilView());
+	m_frameGraphRuntime.EndFrame(&m_context->renderer->GetGpuPassTimingProfiler());
 }
 
 
@@ -589,6 +596,47 @@ bool RenderSystem::decode(const YAML::Node& node){
 		}
 	}
 
+	if(const YAML::Node clustered = node["ClusteredLighting"]; clustered && clustered.IsMap()){
+		ClusteredLightingSettings settings{};
+		try{
+			if(clustered["Mode"]){
+				settings.mode = ClusteredLightingModeName::Parse(
+					clustered["Mode"].as<std::string>()
+				);
+			}
+			if(clustered["ShowHeatmap"]) settings.showHeatmap = clustered["ShowHeatmap"].as<bool>();
+			if(clustered["HeatmapMaxLights"]){
+				settings.heatmapMaxLights = clustered["HeatmapMaxLights"].as<std::uint32_t>();
+			}
+			if(clustered["Validate"]) settings.validate = clustered["Validate"].as<bool>();
+			if(clustered["LogStats"]) settings.logStats = clustered["LogStats"].as<bool>();
+		} catch(const YAML::Exception&){
+			settings = ClusteredLightingSettings{};
+		}
+		settings.Normalize();
+		m_clusteredLightingSettings = settings;
+	}
+
+	// 検証用の起動引数 (--clustered-lighting 等) は実行時だけ上書きし、EngineConfigへは書き戻さない。
+	m_clusteredLightingPersisted = m_clusteredLightingSettings;
+	{
+		std::vector<std::string> args;
+		int argc = 0;
+		if(LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc)){
+			for(int i = 0; i < argc; ++i){
+				// 対象の引数はASCIIのみ。非ASCIIの引数はASCII部分だけ残す。
+				std::string arg;
+				for(const wchar_t* c = argv[i]; *c; ++c){
+					if(*c < 0x80) arg.push_back(static_cast<char>(*c));
+				}
+				args.push_back(std::move(arg));
+			}
+			LocalFree(argv);
+		}
+		m_clusteredLightingOverridden =
+			ApplyClusteredLightingLaunchOverrides(m_clusteredLightingSettings, args);
+	}
+
 	// 登録済みマテリアルごとに専用PSを生成・ロードする
 	// (DeferredPSList / ForwardPSList / ForwardPSDebug を構築)
 	ReCompilePixelShaders();
@@ -608,7 +656,33 @@ YAML::Node RenderSystem::encode(){
 
 	node["ShaderMaterial"] = materialsNode;
 
+	const ClusteredLightingSettings& saved = m_clusteredLightingOverridden
+		? m_clusteredLightingPersisted
+		: m_clusteredLightingSettings;
+	YAML::Node clustered;
+	clustered["Mode"] = std::string(ClusteredLightingModeName::ToString(saved.mode));
+	clustered["ShowHeatmap"] = saved.showHeatmap;
+	clustered["HeatmapMaxLights"] = saved.heatmapMaxLights;
+	clustered["Validate"] = saved.validate;
+	clustered["LogStats"] = saved.logStats;
+	node["ClusteredLighting"] = clustered;
+
 	return node;
+}
+
+void RenderSystem::DrawShadowAtlasDebugImage(ShadowMapPass* shadowPass, const char* viewName, float width){
+	// Frame Graph経路ではAtlasはTransient（View間でPool共有）。最後にこのViewが使った物理資源を表示する。
+	ID3D11ShaderResourceView* srv = shadowPass && shadowPass->shadowRenderTarget
+		? shadowPass->shadowRenderTarget->srv.Get()
+		: m_frameGraphRuntime.DebugTexture(std::string(viewName) + "/ShadowAtlas");
+	if(!srv){
+		ImGui::TextDisabled("Shadow atlas not rendered yet.");
+		return;
+	}
+	ImGui::Image(srv, ImVec2(width, width));
+	if(!shadowPass || !shadowPass->shadowRenderTarget){
+		ImGui::TextDisabled("Frame Graph transient: the atlas memory is shared by views (shows the last writer).");
+	}
 }
 
 void RenderSystem::SystemSetting() {
@@ -634,6 +708,24 @@ void RenderSystem::SystemSetting() {
 	}
 	ImGui::Separator();
 
+	// Player View のアンチエイリアス (EngineConfig.yaml: Graphics.TemporalAA, Features/TemporalAA)。
+	if(m_context && m_context->config && ImGui::TreeNode("Anti-Aliasing")){
+		EngineTemporalAAConfig& taa = m_context->config->engineConfig.graphics.temporalAA;
+		int mode = taa.enabled ? 1 : 0;
+		const char* modes[] = {"None", "TAA"};
+		if(ImGui::Combo("Mode", &mode, modes, 2)){
+			taa.enabled = mode == 1;
+		}
+		ImGui::BeginDisabled(!taa.enabled);
+		ImGui::SliderFloat("Feedback", &taa.feedback, TemporalAAFeedbackMin, TemporalAAFeedbackMax, "%.3f");
+		ImGui::SliderFloat("Sharpness", &taa.sharpness, 0.0f, TemporalAASharpnessMax, "%.2f");
+		ImGui::EndDisabled();
+		taa = ClampTemporalAAConfig(taa);
+		ImGui::TextDisabled("Player View only (frame graph path). Saved to EngineConfig.yaml on exit.");
+		ImGui::TreePop();
+	}
+	ImGui::Separator();
+
 	if (ImGui::TreeNode("RenderDebug")) {
 		if (ImGui::TreeNode("Editor View")) {
 			width = ImGui::GetContentRegionAvail().x;
@@ -643,10 +735,7 @@ void RenderSystem::SystemSetting() {
 			);
 
 			ImGui::Text("ShadowMap Render Target");
-			ImGui::Image(
-				m_EditorPass->shadowMapPass->shadowRenderTarget->srv.Get(),
-				ImVec2(width, m_EditorPass->shadowMapPass->shadowRenderTarget->size.y / m_EditorPass->shadowMapPass->shadowRenderTarget->size.x * width)
-			);
+			DrawShadowAtlasDebugImage(m_EditorPass->shadowMapPass, "Editor", width);
 			ImGui::TreePop();
 		}
 		ImGui::Separator();
@@ -659,10 +748,7 @@ void RenderSystem::SystemSetting() {
 			);
 
 			ImGui::Text("ShadowMap Render Target");
-			ImGui::Image(
-				m_PlayerPass->shadowMapPass->shadowRenderTarget->srv.Get(),
-				ImVec2(width, m_PlayerPass->shadowMapPass->shadowRenderTarget->size.y / m_PlayerPass->shadowMapPass->shadowRenderTarget->size.x * width)
-			);
+			DrawShadowAtlasDebugImage(m_PlayerPass->shadowMapPass.get(), "Player", width);
 			ImGui::TreePop();
 		}
 		ImGui::Separator();
@@ -679,6 +765,10 @@ void RenderSystem::SystemSetting() {
 			}
 			ImGui::TreePop();
 		}
+		ImGui::TreePop();
+	}
+	if(ImGui::TreeNode("Render Graph")){
+		m_frameGraphRuntime.DrawDebugUI(&m_context->renderer->GetGpuPassTimingProfiler());
 		ImGui::TreePop();
 	}
 	if(ImGui::TreeNode("ShaderMaterials")){
@@ -919,6 +1009,9 @@ void RenderSystem::PlayerView(){
 		);
 	};
 
+	// 検証用 --player-view-realtime: Dock裏Tabでも描画させる（ImGui Tab選択のみ）。
+	const bool realtimePlayerView = m_frameGraphRuntime.PlayerViewRealtime();
+	if(realtimePlayerView) ImGui::SetNextWindowFocus();
 	if(!ImGui::Begin("Play View", showPlayer, 0)){
 		ImGui::End();
 		restoreMainRenderTarget();
@@ -943,7 +1036,11 @@ void RenderSystem::PlayerView(){
 		return;
 	}
 
-	const Vector2 playerSize(avail.x, avail.y);
+	const Vector2 playerSize = realtimePlayerView
+		? Vector2(
+			static_cast<float>(m_frameGraphRuntime.PlayerViewRealtimeWidth()),
+			static_cast<float>(m_frameGraphRuntime.PlayerViewRealtimeHeight()))
+		: Vector2(avail.x, avail.y);
 	m_context->PlayerScreenSize = playerSize;
 
 	RenderPassContext renderPassContext(
@@ -954,9 +1051,9 @@ void RenderSystem::PlayerView(){
 	);
 
 	const SceneManagerState state = m_context->sceneManager->State;
-	const bool throttledState =
+	const bool throttledState = !realtimePlayerView && (
 		state == SceneManagerState::Stopped ||
-		state == SceneManagerState::Paused;
+		state == SceneManagerState::Paused);
 	const bool shouldRender = PlayerViewRefreshPolicy::ShouldRender(
 		throttledState,
 		lazyTimer,
@@ -981,7 +1078,9 @@ void RenderSystem::ReCompilePixelShaders(){
 	namespace fs = std::filesystem;
 	using ShaderPtr = decltype(DeferredPSList)::value_type;
 
-	const fs::path shaderDir = ShaderPath;
+	// Material Shaderの生成元 (Source/Shader) と生成先 (AutoGen) はEngine同梱。
+	const fs::path shaderDir =
+		project::PathFromEngineString(project::EngineAssetPath(ShaderPath));
 	fs::create_directories(shaderDir);
 
 	const fs::path shaderRoot = shaderDir.parent_path().empty() ? shaderDir : shaderDir.parent_path();
@@ -999,21 +1098,39 @@ void RenderSystem::ReCompilePixelShaders(){
 	DeferredPSList.resize(ShaderMaterials.size());
 	ForwardPSList.resize(ShaderMaterials.size());
 
-	auto toStamp = [](const fs::file_time_type& t) -> long long{
-		return static_cast<long long>(
-			std::chrono::duration_cast<std::chrono::nanoseconds>(t.time_since_epoch()).count());
+	// 依存ファイルの stamp はファイル内容のハッシュ (FNV-1a 64bit) とする。
+	// 更新時刻はgit checkout / worktree作成で変わるため、時刻を使うと
+	// コミット済みキャッシュが常に外れて起動のたびに全Shaderを再コンパイルしていた。
+	auto getStamp = [&](const fs::path& p) -> long long{
+		std::ifstream file(p, std::ios::binary);
+		if(!file){
+			return -1;
+		}
+		unsigned long long hash = 1469598103934665603ull;
+		char buffer[64 * 1024];
+		while(file.read(buffer, sizeof(buffer)) || file.gcount() > 0){
+			const std::streamsize count = file.gcount();
+			for(std::streamsize i = 0; i < count; ++i){
+				hash ^= static_cast<unsigned char>(buffer[i]);
+				hash *= 1099511628211ull;
+			}
+		}
+		return static_cast<long long>(hash);
 		};
 
-	auto getStamp = [&](const fs::path& p) -> long long{
-		std::error_code ec;
-		if(!fs::exists(p, ec)){
-			return -1;
+	// キャッシュに記録するパスは Engine Root からの相対パスにする。
+	// 絶対パスだとworktree / インストール先ごとにキャッシュが一致しなくなる。
+	const fs::path engineRoot =
+		project::PathFromEngineString(project::EngineAssetPath(".")).lexically_normal();
+	auto cacheKey = [engineRoot](const fs::path& p) -> std::string{
+		const fs::path& root = engineRoot;
+		if(!root.empty() && p.is_absolute()){
+			const fs::path relative = p.lexically_relative(root);
+			if(!relative.empty() && relative.native().rfind(L"..", 0) != 0){
+				return relative.generic_string();
+			}
 		}
-		auto ft = fs::last_write_time(p, ec);
-		if(ec){
-			return -1;
-		}
-		return toStamp(ft);
+		return p.generic_string();
 		};
 
 	auto readCache = [&]() -> YAML::Node{
@@ -1039,11 +1156,12 @@ void RenderSystem::ReCompilePixelShaders(){
 		std::vector<std::pair<std::string, long long>> deps;
 
 		auto addFile = [&](const fs::path& p){
-			deps.emplace_back(p.generic_string(), getStamp(p));
+			deps.emplace_back(cacheKey(p), getStamp(p));
 			};
 
 		addFile(shaderRoot / "commonDefine.h");
 		addFile(shaderRoot / "common.hlsl");
+		addFile(shaderRoot / "clusteredLightingDefine.h");
 		addFile(shaderRoot / "Material/MaterialDefine.hlsli");
 		addFile(shaderRoot / "Material/MaterialFunc.hlsli");
 		addFile(shaderRoot / "Material" / (forward ? "FowardFunc.hlsli" : "DeferredFunc.hlsli"));
@@ -1095,10 +1213,10 @@ void RenderSystem::ReCompilePixelShaders(){
 								if(!fs::exists(csoPath)){
 									return false;
 								}
-								if(!entry["hlsl"] || entry["hlsl"].as<std::string>() != hlslPath.generic_string()){
+								if(!entry["hlsl"] || entry["hlsl"].as<std::string>() != cacheKey(hlslPath)){
 									return false;
 								}
-								if(!entry["cso"] || entry["cso"].as<std::string>() != csoPath.generic_string()){
+								if(!entry["cso"] || entry["cso"].as<std::string>() != cacheKey(csoPath)){
 									return false;
 								}
 								if(!entry["entryPoint"] || entry["entryPoint"].as<std::string>() != entryPoint){
@@ -1123,8 +1241,8 @@ void RenderSystem::ReCompilePixelShaders(){
 						 const std::string& shaderModel,
 						 const std::vector<std::pair<std::string, long long>>& deps) -> YAML::Node{
 							 YAML::Node entry;
-							 entry["hlsl"] = hlslPath.generic_string();
-							 entry["cso"] = csoPath.generic_string();
+							 entry["hlsl"] = cacheKey(hlslPath);
+							 entry["cso"] = cacheKey(csoPath);
 							 entry["entryPoint"] = entryPoint;
 							 entry["material"] = materialPath;
 							 entry["shaderModel"] = shaderModel;

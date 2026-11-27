@@ -95,6 +95,14 @@
 
 #define LightingSlot_Max        (8)
 
+// Lighting追加入力Slot (Rendering_Roadmap §4.5-4: Deferred LightingとForwardの両方が読む)。
+// Clustered Lighting: b4 = CbClusteredLighting, t20-t22 = Light / Grid / Index Buffer。
+// 詳細な契約は clusteredLightingDefine.h。
+#define LightingInputSlot_ClusterLights     (20)
+#define LightingInputSlot_ClusterGrid       (21)
+#define LightingInputSlot_ClusterIndices    (22)
+#define LightingInputCBSlot_Cluster         (4)
+
 // Lighting diagnostic flags. These are uniform per draw and must not be
 // used to dispatch material implementations.
 #define LIGHTING_DEBUG_FLAG_DISABLE_SHADOWS          (1u << 0)

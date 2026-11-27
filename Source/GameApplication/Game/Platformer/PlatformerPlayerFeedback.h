@@ -187,7 +187,7 @@ private:
 	};
 
 	struct StepTopCandidate {
-		RayHit hit{};
+		PhysicsQueryHit hit{};
 		float rise = 0.0f;
 		int lane = 0;
 		bool valid = false;
@@ -228,18 +228,14 @@ private:
 			: ComponentRef<TransformComponent>{};
 	}
 
-	static bool IsStaticSolidHit(const RayHit& hit) {
-		if(!hit.hit) return false;
-		if(hit.hitShape && hit.hitShape->getFlags().isSet(physx::PxShapeFlag::eTRIGGER_SHAPE)) return false;
-		return !hit.hitActor || hit.hitActor->getType() != physx::PxActorType::eRIGID_DYNAMIC;
+	static bool IsStaticSolidHit(const PhysicsQueryHit& hit) {
+		return PlatformerPhysicsProbe::IsStaticSolid(hit);
 	}
 
-	static physx::PxU32 ResolveActorLayerMask(physx::PxRigidDynamic* rigid) {
-		if(!rigid || rigid->getNbShapes() == 0) return 1u;
-		physx::PxShape* shape = nullptr;
-		if(rigid->getShapes(&shape, 1) == 0 || !shape) return 1u;
-		const physx::PxU32 mask = shape->getQueryFilterData().word0;
-		return mask != 0u ? mask : 1u;
+	// Layer bits of the player's first collider (Default bit when unassigned).
+	static uint32_t ResolveColliderLayerMask(const ColliderComponent& colliderComponent) {
+		if(colliderComponent.colliders.empty()) return kPhysicsDefaultLayerBit;
+		return ResolvePhysicsQueryLayerBits(colliderComponent.colliders.front().collisionLayer);
 	}
 
 	static StepCapsuleMetrics ResolveCapsuleMetrics(
@@ -267,7 +263,7 @@ private:
 		return metrics;
 	}
 
-	static bool IsStepFace(const RayHit& hit, const Vector3& direction) {
+	static bool IsStepFace(const PhysicsQueryHit& hit, const Vector3& direction) {
 		if(!IsStaticSolidHit(hit) || std::abs(hit.normal.y) > 0.48f) return false;
 		Vector3 horizontalNormal(hit.normal.x, 0.0f, hit.normal.z);
 		if(horizontalNormal.length() <= 0.0001f) return false;
@@ -277,7 +273,7 @@ private:
 
 	bool HasStepHeadClearance(
 		PlatformerPhysicsProbe& physics,
-		physx::PxU32 selfMask,
+		uint32_t selfMask,
 		const StepCapsuleMetrics& metrics,
 		const Vector3& currentPosition,
 		const Vector3& targetPosition,
@@ -291,11 +287,12 @@ private:
 		for(const Vector3& base : bases) {
 			for(float lane : lanes) {
 				const Vector3 sample = base + side * lane;
-				const RayHit hit = physics.RaycastWithMask(
-					physx::PxVec3(sample.x, metrics.headY + 0.015f, sample.z),
-					physx::PxVec3(0.0f, 1.0f, 0.0f),
+				const PhysicsQueryHit hit = physics.Raycast(
+					Vector3(sample.x, metrics.headY + 0.015f, sample.z),
+					Vector3(0.0f, 1.0f, 0.0f),
 					distance,
-					selfMask);
+					selfMask,
+					player.GetEntityRef());
 				if(IsStaticSolidHit(hit)) return false;
 			}
 		}
@@ -304,7 +301,7 @@ private:
 
 	bool ResolveStepTop(
 		PlatformerPhysicsProbe& physics,
-		physx::PxU32 selfMask,
+		uint32_t selfMask,
 		const StepCapsuleMetrics& metrics,
 		const Vector3& sampleCenter,
 		const Vector3& side,
@@ -320,12 +317,13 @@ private:
 
 		for(int i = 0; i < 3; ++i) {
 			const Vector3 sample = sampleCenter + side * lanes[i];
-			const RayHit hit = physics.RaycastWithMask(
-				physx::PxVec3(sample.x, rayStartY, sample.z),
-				physx::PxVec3(0.0f, -1.0f, 0.0f),
+			const PhysicsQueryHit hit = physics.Raycast(
+				Vector3(sample.x, rayStartY, sample.z),
+				Vector3(0.0f, -1.0f, 0.0f),
 				rayDistance,
-				selfMask);
-			const float rise = hit.position.y - metrics.footY;
+				selfMask,
+				player.GetEntityRef());
+			const float rise = hit.point.y - metrics.footY;
 			const bool valid = IsStaticSolidHit(hit) &&
 				hit.normal.y >= minNormalY &&
 				rise > 0.018f &&
@@ -411,17 +409,18 @@ private:
 			metrics.footY + lowerProbeHeight,
 			playerPose.position.z + direction.z * startOffset);
 		const float lanes[3] = { 0.0f, -sideOffset, sideOffset };
-		const physx::PxU32 selfMask = ResolveActorLayerMask(rigid);
+		const uint32_t selfMask = ResolveColliderLayerMask(*colliderComponent);
 
-		RayHit nearestFace{};
+		PhysicsQueryHit nearestFace{};
 		float nearestDistance = faceDistance + 1.0f;
 		for(float lane : lanes) {
 			const Vector3 origin = faceBase + side * lane;
-			const RayHit hit = physics->RaycastWithMask(
-				physx::PxVec3(origin.x, origin.y, origin.z),
-				physx::PxVec3(direction.x, 0.0f, direction.z),
+			const PhysicsQueryHit hit = physics->Raycast(
+				origin,
+				Vector3(direction.x, 0.0f, direction.z),
 				faceDistance,
-				selfMask);
+				selfMask,
+				player.GetEntityRef());
 			if(!IsStepFace(hit, direction) || hit.distance >= nearestDistance) continue;
 			nearestFace = hit;
 			nearestDistance = hit.distance;
@@ -434,11 +433,12 @@ private:
 		const float upperDistance = (std::min)(faceDistance, nearestDistance + metrics.radius * 0.95f);
 		for(float lane : lanes) {
 			const Vector3 origin = Vector3(faceBase.x, upperY, faceBase.z) + side * lane;
-			const RayHit hit = physics->RaycastWithMask(
-				physx::PxVec3(origin.x, origin.y, origin.z),
-				physx::PxVec3(direction.x, 0.0f, direction.z),
+			const PhysicsQueryHit hit = physics->Raycast(
+				origin,
+				Vector3(direction.x, 0.0f, direction.z),
 				upperDistance,
-				selfMask);
+				selfMask,
+				player.GetEntityRef());
 			if(IsStaticSolidHit(hit)) return;
 		}
 

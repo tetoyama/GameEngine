@@ -14,6 +14,7 @@
 #include "UI/ViewWindow.h"
 #include "UI/SystemSetting.h"
 #include "UI/SceneStorageSettingsPanel.h"
+#include "UI/ModuleManagerPanel.h"
 #include "UI/BRAIN/BRAIN.h"
 #include "UI/CB41.h"
 #include "UI/ModernImGui/EditorIconWidgets.h"
@@ -48,6 +49,7 @@ void EditorService::Initialize(EditorServiceContext context) {
 	UIs.push_back({"ViewWindow", new ViewWindow()});
 	UIs.push_back({"SystemSetting", new SystemSetting()});
 	UIs.push_back({"SceneStorageSettings", new SceneStorageSettingsPanel()});
+	UIs.push_back({"ModuleManager", new ModuleManagerPanel()});
 	// AgentOSPanel: BRAIN後継のLLMエージェント基盤UI。
 	// 表示トグルは MenuBar::showBRAIN を共有する。
 	UIs.push_back({"BRAIN", new agentos::AgentOSPanel()});

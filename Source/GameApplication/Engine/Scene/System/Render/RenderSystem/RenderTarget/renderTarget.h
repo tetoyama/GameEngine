@@ -38,6 +38,8 @@ struct PickResult {
 struct RenderTarget {
 
 	RenderTarget(const Vector2& _size, GraphicsContext* _graphicsContext,const RenderTargetType& type);
+	// Frame GraphがPool資源をRenderTarget互換で見せるための空構築（資源は生成しない）。
+	RenderTarget() = default;
 
 	Microsoft::WRL::ComPtr<ID3D11Texture2D>				tex = nullptr;
 	Microsoft::WRL::ComPtr<ID3D11RenderTargetView>		rtv = nullptr;

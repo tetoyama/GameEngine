@@ -6,6 +6,7 @@
 #include "buildSetting.h"
 #include "renderEffectSystem.h"
 #include "graphicsContext.h"
+#include "Project/ProjectPaths.h"
 
 #ifdef _DEBUG
 #pragma comment(lib,"Effekseerd.lib")
@@ -28,7 +29,8 @@ bool RenderEffectSystem::Initialize(ID3D11Device* device, ID3D11DeviceContext* c
     renderer = EffekseerRendererDX11::Renderer::Create(graphicsDevice, 9999);
 
     if (manager == nullptr) {
-        MessageBox(NULL, L"マネージャーがNULLです", L"エラー", MB_OK);
+        if(project::IsInteractiveLaunch()) MessageBox(NULL, L"マネージャーがNULLです", L"エラー", MB_OK);
+        else OutputDebugStringW(L"Effekseer: マネージャーがNULLです\n");
         return false;
     }
 

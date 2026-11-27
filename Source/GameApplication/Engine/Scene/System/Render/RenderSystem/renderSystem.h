@@ -21,12 +21,14 @@
 #include "Backends/myVector3.h"
 #include "Scene/Entity/Entity.h"
 #include "Shader/common.hlsl"
+#include "System/Render/Lighting/ClusteredLightingSettings.h"
 #include "System/Render/RenderSystem/renderLayer.h"
 #include "System/Render/RenderSystem/ShaderMaterialProvider.h"
 #include "System/Render/RenderSystem/RenderWorld/RenderWorld.h"
 #include "System/Render/RenderSystem/RenderPass/RenderPassContext.h"
 #include "System/Render/Animation/ModelRendererGpuRuntimeStorage.h"
 #include "System/Render/Model/ModelGeometryRuntimeStorage.h"
+#include "System/Render/RenderSystem/FrameGraph/RenderFrameGraphRuntime.h"
 
 struct SceneManagerContext;
 struct PixelShaderData;
@@ -219,6 +221,22 @@ public:
 		return m_lightingDebugSettings;
 	}
 
+	const ClusteredLightingSettings& GetClusteredLightingSettings() const noexcept {
+		return m_clusteredLightingSettings;
+	}
+
+	ClusteredLightingSettings& GetClusteredLightingSettings() noexcept {
+		return m_clusteredLightingSettings;
+	}
+
+	// Clustered lighting handoff per view (see ClusteredLightViewFrame).
+	ClusteredLightViewFrame& GetClusteredLightViewFrame(CullingViewKind kind) noexcept {
+		return m_clusteredLightViewFrames[ClusteredLightViewFrameIndex(kind)];
+	}
+	const ClusteredLightViewFrame& GetClusteredLightViewFrame(CullingViewKind kind) const noexcept {
+		return m_clusteredLightViewFrames[ClusteredLightViewFrameIndex(kind)];
+	}
+
 	std::shared_ptr<TextureData> GetEnvironmentMap() const;
 	ID3D11SamplerState* GetEnvMapSampler() const;
 	IRenderable* GetRenderableForPacketKind(RenderPacketKind kind);
@@ -245,6 +263,11 @@ public:
 
 	const ModelGeometryRuntimeStorage& GetModelGeometryRuntime() const noexcept {
 		return m_modelGeometryRuntime;
+	}
+
+	// Frame Graph実行基盤（Transient Pool / Render Feature / Debug View）。
+	RenderFrameGraphRuntime* GetFrameGraphRuntime() noexcept {
+		return &m_frameGraphRuntime;
 	}
 
 	RenderPacketFrameBuffer& GetRenderPacketBuffer() noexcept {
@@ -306,6 +329,7 @@ private:
 	void UpdateSkyBoxEnvironmentMap();
 	void ControlButton();
 	void DrawRenderLayerToggleUI();
+	void DrawShadowAtlasDebugImage(class ShadowMapPass* shadowPass, const char* viewName, float width);
 	void EditorView();
 	void PlayerView();
 
@@ -330,6 +354,16 @@ private:
 	std::vector<std::shared_ptr<PixelShaderData>> ForwardPSList;
 	std::shared_ptr<PixelShaderData> ForwardPSDebug;
 	CbLightingDebug m_lightingDebugSettings{};
+	ClusteredLightingSettings m_clusteredLightingSettings{};
+	// EngineConfigから読んだ値。起動引数で上書きした実行ではこちらを保存する。
+	ClusteredLightingSettings m_clusteredLightingPersisted{};
+	bool m_clusteredLightingOverridden = false;
+	static std::size_t ClusteredLightViewFrameIndex(CullingViewKind kind) noexcept {
+		return kind == CullingViewKind::Editor ? 0u : kind == CullingViewKind::Player ? 1u : 2u;
+	}
+	ClusteredLightViewFrame m_clusteredLightViewFrames[3]{};
+
+	RenderFrameGraphRuntime m_frameGraphRuntime;
 
 	// Step 18-A: Frame-local描画データの所有権をRenderWorldへ集約する。
 	RenderWorld m_renderWorld;

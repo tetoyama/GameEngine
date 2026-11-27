@@ -297,9 +297,9 @@ private:
 		const float probeLength = desiredDistance - startDistance;
 		if(probeLength <= 0.001f) return false;
 
-		const RayHit hit = physics->RaycastWithMask(
-			physx::PxVec3(origin.x, origin.y, origin.z),
-			physx::PxVec3(rayDirection.x, rayDirection.y, rayDirection.z),
+		const PhysicsQueryHit hit = physics->Raycast(
+			origin,
+			rayDirection,
 			probeLength,
 			selfLayerBit);
 		if(!hit.hit || hit.distance <= 0.02f) return false;

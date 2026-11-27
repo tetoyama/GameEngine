@@ -24,6 +24,15 @@
     <ClInclude Include="Source\GameApplication\Engine\engineContext.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Module\ModuleRegistry.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\engine.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2244,6 +2253,15 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\physicSystem.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsQuery.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsQueryFilter.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsBackendConversion.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\effectData.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2347,6 +2365,33 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\ShadowMap\ShadowMapPass.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\RenderFrameGraph.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\RenderFeature.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\RenderFrameGraphRuntime.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\RenderFrameView.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\StandardViewGraph.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Service\Graphics\RHI\RHIFrameGraphTypes.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Service\Graphics\RHI\RHITransientResourceAllocator.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Service\Graphics\RHI\D3D11\D3D11FrameGraphResources.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\GBuffer\GBufferExtension.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\RenderPassContext.h">
@@ -2463,6 +2508,15 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\PrefabCommand.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\TemporalAA\TemporalAAFeature.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\TemporalAA\TemporalJitter.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Shader\TemporalAA\TemporalCommon.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\PostEffect\PostEffectPass.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2508,6 +2562,18 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\engineContext.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Module\ModuleRegistry.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Module\BuiltinModules.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\engine.cpp">
@@ -2903,6 +2969,9 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\physicSystem.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsSceneQuery.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Service\Graphics\renderEffectSystem.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -2936,7 +3005,28 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\GBuffer\GBufferPass.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchGpuCulling.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchGpuDrivenView.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\GpuCulling\GpuCullingFeature.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\ShadowMap\ShadowMapPass.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\RenderFrameGraph.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\RenderFeature.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\RenderFrameGraphRuntime.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\StandardViewGraph.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\RenderPassContext.cpp">
@@ -2969,10 +3059,19 @@
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\debugLogWindow.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ClusteredLighting\ClusteredLightCulling.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ClusteredLighting\ClusteredLightingFeature.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\LightingPass\LightingPass.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\Forward\ForwardPass.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\TemporalAA\TemporalAAFeature.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\PostEffect\PostEffectPass.cpp">
@@ -3409,6 +3508,11 @@
     <FxCompile Include="Source\Shader\shadowPS.hlsl" />
     <FxCompile Include="Source\Shader\GBufferPS.hlsl" />
     <FxCompile Include="Source\Shader\Compute\SkinningCS.hlsl" />
+    <FxCompile Include="Source\Shader\Compute\ClusteredLightCullingCS.hlsl" />
+    <FxCompile Include="Source\Shader\ClusteredLightHeatmapPS.hlsl" />
+    <FxCompile Include="Source\Shader\Compute\StaticBatchCullCS.hlsl" />
+    <FxCompile Include="Source\Shader\Compute\HZBBuildCS.hlsl" />
+    <FxCompile Include="Source\Shader\Compute\HZBVisualizeCS.hlsl" />
     <FxCompile Include="Source\Shader\LightingVS.hlsl" />
     <FxCompile Include="Source\Shader\PhysX\DebugLineVS.hlsl" />
     <FxCompile Include="Source\Shader\PostEffect\DepthBlur.hlsl" />
@@ -3417,6 +3521,11 @@
     <FxCompile Include="Source\Shader\PostEffect\OutlineByNormal.hlsl" />
     <FxCompile Include="Source\Shader\PostEffect\SSAO.hlsl" />
     <FxCompile Include="Source\Shader\PostEffect\SSAOComposite.hlsl" />
+    <FxCompile Include="Source\Shader\TemporalAA\VelocityCameraPS.hlsl" />
+    <FxCompile Include="Source\Shader\TemporalAA\VelocityObjectVS.hlsl" />
+    <FxCompile Include="Source\Shader\TemporalAA\VelocityObjectPS.hlsl" />
+    <FxCompile Include="Source\Shader\TemporalAA\TemporalAAResolvePS.hlsl" />
+    <FxCompile Include="Source\Shader\TemporalAA\TemporalAASharpenPS.hlsl" />
     <FxCompile Include="Source\Shader\PostEffect\SSR.hlsl" />
     <FxCompile Include="Source\Shader\PostEffect\GodLay.hlsl" />
     <FxCompile Include="Source\Shader\PostEffect\LensFlare.hlsl" />

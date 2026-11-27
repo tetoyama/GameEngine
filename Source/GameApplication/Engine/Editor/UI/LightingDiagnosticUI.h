@@ -40,6 +40,77 @@ inline void SetFlag(CbLightingDebug& settings, unsigned int flag, bool enabled){
 	}
 }
 
+inline void DrawClusterStats(const char* label, const ClusteredLightingStats& stats){
+	if(stats.frame == 0){
+		ImGui::TextDisabled("%s: not rendered with clustered lighting yet", label);
+		return;
+	}
+	ImGui::Text(
+		"%s: mode %s / lights %u (dropped %u)",
+		label,
+		ClusteredLightingModeName::ToString(stats.activeMode),
+		stats.lightCount,
+		stats.droppedLights
+	);
+	if(stats.activeMode == CLUSTER_MODE_OFF){
+		return;
+	}
+	if(!stats.countersValid){
+		ImGui::TextDisabled("  counters pending (GPU readback)");
+		return;
+	}
+	ImGui::Text(
+		"  max lights / cluster %u (cap %d) / overflow clusters %u",
+		stats.maxLightsPerCluster,
+		CLUSTER_MAX_LIGHTS_PER_CLUSTER,
+		stats.overflowClusters
+	);
+	ImGui::Text(
+		"  indices %u / %d (dropped %u)",
+		stats.indexCount,
+		CLUSTER_INDEX_CAPACITY,
+		stats.droppedIndices
+	);
+	if(stats.validated){
+		ImGui::Text(
+			"  GPU vs CPU: %u mismatched clusters (frame %llu)",
+			stats.validationMismatchClusters,
+			static_cast<unsigned long long>(stats.validatedFrame)
+		);
+	}
+}
+
+inline void DrawClusteredLighting(RenderSystem* renderSystem){
+	ImGui::SeparatorText("Clustered Lighting");
+	ClusteredLightingSettings& settings = renderSystem->GetClusteredLightingSettings();
+	const char* modes[] = {"Off (legacy CbPerFrame)", "GPU (compute)", "CPU (reference)", "Brute force"};
+	int mode = static_cast<int>(settings.mode);
+	if(ImGui::Combo("Mode##ClusteredLighting", &mode, modes, IM_ARRAYSIZE(modes))){
+		settings.mode = static_cast<std::uint32_t>(mode);
+	}
+	ImGui::Checkbox("Heatmap (lights per cluster)", &settings.showHeatmap);
+	int heatmapMax = static_cast<int>(settings.heatmapMaxLights);
+	if(ImGui::SliderInt("Heatmap red at", &heatmapMax, 1, CLUSTER_MAX_LIGHTS_PER_CLUSTER)){
+		settings.heatmapMaxLights = static_cast<std::uint32_t>(heatmapMax);
+	}
+	ImGui::Checkbox("Validate GPU grid against CPU (every 60 frames, stalls)", &settings.validate);
+	ImGui::Checkbox("Log counters to stderr", &settings.logStats);
+	settings.Normalize();
+	ImGui::TextDisabled(
+		"Grid %dx%dx%d, <= %d lights / view, <= %d lights / cluster. Saved to EngineConfig.yaml.",
+		CLUSTER_GRID_X,
+		CLUSTER_GRID_Y,
+		CLUSTER_GRID_Z,
+		CLUSTER_LIGHT_MAX_COUNT,
+		CLUSTER_MAX_LIGHTS_PER_CLUSTER
+	);
+	ImGui::TextDisabled(
+		"Runs as the ClusteredLighting render feature (frame graph only; --legacy-frame uses the legacy loop)."
+	);
+	DrawClusterStats("Player", renderSystem->GetClusteredLightViewFrame(CullingViewKind::Player).stats);
+	DrawClusterStats("Editor", renderSystem->GetClusteredLightViewFrame(CullingViewKind::Editor).stats);
+}
+
 inline void Draw(
 	SceneManager* sceneManager,
 	const std::vector<GpuFrameTimingResult>* resolvedGpuTimings = nullptr
@@ -551,6 +622,8 @@ inline void Draw(
 		}
 		ImGui::TextDisabled("Resolved samples: %zu", summary.sampleCount);
 	}
+
+	DrawClusteredLighting(renderSystem);
 
 	ImGui::SeparatorText("Measurement Order");
 	ImGui::BulletText("Baseline / No Shadow");

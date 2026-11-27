@@ -7,6 +7,8 @@
 #include <stdio.h>
 #include <string>
 #include "ImGuiSystem.h"
+#include "Project/ProjectAssetPaths.h"
+#include "Project/ProjectPaths.h"
 
 #include "Backends/ImGui/imgui.h"
 #include "Backends/ImGui/imgui_impl_win32.h"
@@ -42,7 +44,11 @@ bool ImGuiService::Initialize(IWindow* window, GraphicsContext* graphics){
 
 	// Enable docking(available in imgui `docking` branch at the moment)
 	io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
-	io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+	// 非対話起動 (--hidden / --background) では、ドッキング外のパネルが
+	// 独立したOSウィンドウとして前面に出ないようマルチビューポートを無効にする。
+	if(project::IsInteractiveLaunch()){
+		io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+	}
 
 	io.BackendFlags |= ImGuiBackendFlags_HasMouseCursors;
 	io.ConfigWindowsResizeFromEdges = true;
@@ -51,7 +57,8 @@ bool ImGuiService::Initialize(IWindow* window, GraphicsContext* graphics){
 	//io.Fonts->AddFontFromFileTTF("Asset\\Fonts\\PixelMplus12-Bold.ttf", 15.0f, nullptr, io.Fonts->GetGlyphRangesJapanese());
 
 	// メイン日本語フォントを読み込み
-	io.Fonts->AddFontFromFileTTF("Asset\\Font\\NotoSansJP-Regular.ttf", 18.0f, nullptr, io.Fonts->GetGlyphRangesJapanese());
+	const std::string mainFontPath = project::EngineAssetPath("Asset/Font/NotoSansJP-Regular.ttf");
+	io.Fonts->AddFontFromFileTTF(mainFontPath.c_str(), 18.0f, nullptr, io.Fonts->GetGlyphRangesJapanese());
 
 	//// 絵文字用フォント設定（マージ用）
 	//ImFontConfig emojiConfig;
@@ -75,6 +82,17 @@ bool ImGuiService::Initialize(IWindow* window, GraphicsContext* graphics){
 
 
 	io.IniFilename = "Asset\\imgui.ini"; // デフォルトでimgui.iniに保存されます
+	if(!project::IsInteractiveLaunch()){
+		// 自動検証 (--hidden / --background) では追跡ファイル Asset/imgui.ini を読みも書きもしない。
+		// 前回の実行が保存したタブ選択などで次の検証の View サイズが変わり、結果が揺れるため。
+		// --imgui-ini があればその固定レイアウトを読み込むだけ (保存はしない)。
+		io.IniFilename = nullptr;
+		const std::filesystem::path& layout = project::LaunchOptions().imguiIniPath;
+		if(!layout.empty()){
+			const std::u8string utf8 = layout.u8string();
+			ImGui::LoadIniSettingsFromDisk(reinterpret_cast<const char*>(utf8.c_str()));
+		}
+	}
 
 	//io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;     // Enable Keyboard Controls
 	//io.ConfigFlags |= ImGuiConfigFlags_NavEnableGamepad;      // Enable Gamepad Controls

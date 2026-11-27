@@ -22,6 +22,7 @@
 #include "Graphics/RHI/RHIService.h"
 #include "Registry/systemRegistry.h"
 #include "System/Render/Culling/ShadowRenderPacketCullingView.h"
+#include "System/Render/Lighting/ClusteredLightGrid.h"
 #include "System/Render/Lighting/LightGpuSubmissionPolicy.h"
 #include "System/Render/Lighting/LocalLightShadowProjection.h"
 #include "System/Render/Lighting/PointShadowFaceLayout.h"
@@ -46,11 +47,9 @@ void ShadowMapPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* 
 
 	context->graphics->GetDevice()->CreateSamplerState(&desc, &shadowSampler);
 
-	shadowRenderTarget = new RenderTarget(
-		Vector2(SHADOWMAP_SIZE, SHADOWMAP_SIZE),
-		m_context->graphics,
-		RenderTargetType::RENDERTARGET_TYPE_DEPTH
-	);
+	// Shadow AtlasはFrame Graph経路ではTransient Pool（Player / Editor共有）から毎Frame割り当てる。
+	// Legacy経路（--legacy-frame）だけが自前Atlasを遅延生成する（EnsureOwnedShadowTarget）。
+	shadowRenderTarget = nullptr;
 
 	renderables.clear();
 	renderables.push_back(renderSystem->GetRenderable<RenderableModel>());
@@ -103,8 +102,19 @@ void ShadowMapPass::Finalize() {
 		perspectiveShadowRS = nullptr;
 	}
 
-	delete shadowRenderTarget;
+	m_ownedShadowTarget.reset();
 	shadowRenderTarget = nullptr;
+}
+
+RenderTarget* ShadowMapPass::EnsureOwnedShadowTarget(){
+	if(!m_ownedShadowTarget && m_context && m_context->graphics){
+		m_ownedShadowTarget = std::make_unique<RenderTarget>(
+			Vector2(SHADOWMAP_SIZE, SHADOWMAP_SIZE),
+			m_context->graphics,
+			RenderTargetType::RENDERTARGET_TYPE_DEPTH
+		);
+	}
+	return m_ownedShadowTarget.get();
 }
 
 void ShadowMapPass::Execute(const RenderPassContext& ctx){
@@ -112,6 +122,11 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 
 	ID3D11DeviceContext* deviceContext = m_context->graphics->GetDeviceContext();
 	GraphicsContext* graphicsContext = m_context->renderer->GetGraphicsContext();
+
+	if(!shadowRenderTarget){
+		shadowRenderTarget = EnsureOwnedShadowTarget();
+		if(!shadowRenderTarget) return;
+	}
 
 	ID3D11ShaderResourceView* nullSRV[1] = {nullptr};
 	deviceContext->PSSetShaderResources(TextureSlot_ShadowMap, 1, nullSRV);
@@ -162,11 +177,44 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 	bool hasCsmLight = false;
 	bool foundLight = false;
 
+	// [ClusteredLighting] ClusteredLighting Render FeatureがこのView・このFrameで動く場合だけ
+	// (Frame Graph構築時に requested を立てる)、影なし・Ambient 0のPoint / Spotを
+	// CbPerFrame(LIGHT_MAX_COUNT)ではなくClustered Light Buffer(CLUSTER_LIGHT_MAX_COUNT)へ送る。
+	// 影付き・Ambient付き局所Light、Directional / CSMは従来どおりCbPerFrameで評価する。
+	// --legacy-frame / Feature無効 / Mode Off では従来と同じPackingになる。
+	ClusteredLightViewFrame* clusterFrame = m_renderSystem
+		? &m_renderSystem->GetClusteredLightViewFrame(ctx.cullingViewKind)
+		: nullptr;
+	const bool clusteredLighting = clusterFrame && clusterFrame->requested &&
+		ClusteredLightGrid::IsClusteringMode(
+			m_renderSystem->GetClusteredLightingSettings().mode
+		);
+	if(clusterFrame){
+		clusterFrame->requested = false;
+		clusterFrame->active = clusteredLighting;
+		clusterFrame->lights.clear();
+		clusterFrame->droppedLights = 0;
+	}
+	if(!clusteredLighting){
+		// 前FrameのClustered Lighting用b4が残っているとMaterialがCluster経路を選ぶため外す。
+		ID3D11Buffer* nullClusterCB = nullptr;
+		deviceContext->PSSetConstantBuffers(ClusterSlot_ConstantBuffer, 1, &nullClusterCB);
+	}
+	auto pushClusterLight = [&](const LIGHT& source, int shadowEntry, int shadowSpan){
+		if(clusterFrame->lights.size() >= static_cast<std::size_t>(CLUSTER_LIGHT_MAX_COUNT)){
+			++clusterFrame->droppedLights;
+			return;
+		}
+		clusterFrame->lights.push_back(
+			ClusteredLightGrid::MakeClusterLight(source, shadowEntry, shadowSpan)
+		);
+	};
+
 	const auto& activeScenes = m_context->sceneManager->GetActiveScenes();
 	const int maxLayer = (int)RenderLayer::MaxRenderLayer;
 
 	for(const auto& [name, scene] : activeScenes){
-		if(lightCount >= LIGHT_MAX_COUNT){
+		if(!clusteredLighting && lightCount >= LIGHT_MAX_COUNT){
 			break;
 		}
 
@@ -178,7 +226,7 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 		}
 
 		for(Entity ent : lightEntities){
-			if(lightCount >= LIGHT_MAX_COUNT){
+			if(!clusteredLighting && lightCount >= LIGHT_MAX_COUNT){
 				break;
 			}
 
@@ -216,13 +264,32 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 					LocalLightShadowProjection::ResolveFarPlane(lightData.Param.x);
 			}
 
+			const bool clusterLight = clusteredLighting &&
+				ClusteredLightGrid::IsClusterEligible(lightData);
+
 			// Lightの照明参加とShadow生成を分離する。
 			// CastShadowがOFFでも、単一Logical LightとしてLightingへ送る。
 			if(!LightGpuSubmissionPolicy::ShouldExpandShadowEntries(lightData)){
+				if(clusterLight){
+					pushClusterLight(
+						LightGpuSubmissionPolicy::MakeUnshadowedLogicalEntry(lightData),
+						-1,
+						0
+					);
+					foundLight = true;
+					continue;
+				}
+				if(lightCount >= LIGHT_MAX_COUNT){
+					continue;
+				}
 				light.Lights[lightCount] =
 					LightGpuSubmissionPolicy::MakeUnshadowedLogicalEntry(lightData);
 				lightCount++;
 				foundLight = true;
+				continue;
+			}
+
+			if(lightCount >= LIGHT_MAX_COUNT){
 				continue;
 			}
 

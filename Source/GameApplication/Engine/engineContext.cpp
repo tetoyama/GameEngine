@@ -5,79 +5,58 @@
 // =======================================================================
 
 #include <memory>
+#include <cstdio>
+#include <string>
 #include "engineContext.h"
 
-#include "Platform/WindowSystem/windowSystem.h"
-#include "Runtime/TimeService/timeService.h"
-#include "Graphics/GraphicsContext.h"
-#include "Graphics/RHI/RHIService.h"
-#include "Graphics/RHI/D3D11/D3D11RHIBackend.h"
-#include "DebugTools/ImGuiSystem.h"
-#include "DebugTools/DebugSystem.h"
-#include "Platform/InputSystem/InputSystem.h"
-#include "Scene/sceneManager.h"
-#include "Graphics/mainRenderer.h"
-#include "Resources/resourceService.h"
-#include "Audio/audioContext.h"
-#include "Config/ConfigSystem.h"
-#include "Editor/editorService.h"
-#include "LlamaService/LLAMAService.h"
-#include "AgentOS/Service/AgentOSService.h"
+#include "Module/ModuleRegistry.h"
+#include "Project/ProjectPaths.h"
+
+// Service の生成と登録は Engine Module (Module/BuiltinModules.cpp) が行う。
+// 登録順は ModuleRegistry が依存関係から決め、同順位は宣言順を保つ。
+// EngineContext::Shutdown() は登録の逆順に終了するので、依存先は依存元より後に終了する。
+// (RHI は Graphics の後、AgentOS は LLAMA の後に登録される)
 
 std::unique_ptr<EngineContext> EngineContextBuilder::Build(){
+	return Build(project::ActiveManifest(), project::HasProject());
+}
+
+std::unique_ptr<EngineContext> EngineContextBuilder::Build(const project::ProjectManifest& manifest, bool hasProject){
+	module::ModuleRegistry& registry = module::ModuleRegistry::Builtin();
+	module::ModuleResolution resolution = registry.Resolve(manifest, hasProject, project::LaunchOptions().disabledModules);
+
+	for(const std::string& warning : resolution.warnings){
+		OutputDebugStringA(("EngineModule warning: " + warning + "\n").c_str());
+	}
+	for(const std::string& error : resolution.errors){
+		OutputDebugStringA(("EngineModule error: " + error + "\n").c_str());
+	}
+
+	if(!project::IsInteractiveLaunch()){
+		// 非対話起動 (自動検証) ではstderrへも出す。Invoke-EngineCheck.ps1 がログに残す。
+		for(const std::string& warning : resolution.warnings) std::fprintf(stderr, "EngineModule warning: %s\n", warning.c_str());
+		std::string active;
+		for(const std::string& id : resolution.order) active += " " + id;
+		std::fprintf(stderr, "EngineModule active:%s\n", active.c_str());
+	}
+
+	module::SetBootResolution(resolution);
+	if(!resolution.ok){
+		std::string message = "Engine module configuration is invalid:\n";
+		for(const std::string& error : resolution.errors) message += "- " + error + "\n";
+		if(project::IsInteractiveLaunch()) MessageBoxA(nullptr, message.c_str(), "GameEngine", MB_OK | MB_ICONERROR);
+		else{ OutputDebugStringA(message.c_str()); std::fputs(message.c_str(), stderr); } // Invoke-EngineCheck.ps1 captures stderr
+		return nullptr;
+	}
+
 	std::unique_ptr<EngineContext> context = std::make_unique<EngineContext>();
-
-	auto debugLogOwner = std::make_unique<DebugLogService>();
-	DebugLogService* debugLogSystem = debugLogOwner.get();
-	context->Register<DebugLogService>(std::move(debugLogOwner));
-
-	context->Register<ConfigService>(std::make_unique<ConfigService>());
-
-	auto rhiOwner = std::make_unique<RHI::RenderHardwareInterfaceService>();
-	RHI::RegisterD3D11RHIBackend(rhiOwner->GetRegistry());
-	RHI::RenderHardwareInterfaceService* rhiService = rhiOwner.get();
-
-	context->Register<WindowService>(
-		std::make_unique<WindowService>(debugLogSystem)
-	);
-	context->Register<TimeService>(std::make_unique<TimeService>());
-	context->Register<AudioContext>(
-		std::make_unique<AudioContext>(debugLogSystem)
-	);
-	context->Register<GraphicsContext>(
-		std::make_unique<GraphicsContext>(debugLogSystem, rhiService)
-	);
-
-	// RHI owns resources layered on top of GraphicsContext's native device.
-	// Register it after GraphicsContext so reverse-order shutdown releases RHI
-	// resources before GraphicsContext resets the native D3D11 objects.
-	context->Register<RHI::RenderHardwareInterfaceService>(std::move(rhiOwner));
-
-	context->Register<MainRenderer>(std::make_unique<MainRenderer>());
-	context->Register<InputService>(std::make_unique<InputService>());
-	context->Register<ResourceService>(std::make_unique<ResourceService>());
-	context->Register<SceneManager>(std::make_unique<SceneManager>());
-	context->Register<ImGuiService>(std::make_unique<ImGuiService>());
-
-#ifdef _EDITOR
-	context->Register<EditorService>(std::make_unique<EditorService>());
-#endif
-
-	context->Register<LLAMAService>(
-		std::make_unique<LLAMAService>(debugLogSystem)
-	);
-
-#ifdef _EDITOR
-	// AgentOSServiceはLLAMAServiceより後に登録する。
-	// EngineContext::Shutdown()は登録の逆順にShutdown()を呼ぶため、
-	// AgentOSServiceが保持するLLAMAAgent/CommandPipelineを
-	// LLAMAService::Shutdown()より先に解放できる。
-	// 現状AgentOSPanel(Editor UI)経由でのみ操作するため_EDITOR限定。
-	context->Register<agentos::AgentOSService>(
-		std::make_unique<agentos::AgentOSService>()
-	);
-#endif
-
+	std::string error;
+	if(!registry.RegisterServices(*context, resolution, &error)){
+		OutputDebugStringA(("EngineContextBuilder::Build failed: " + error + "\n").c_str());
+		if(project::IsInteractiveLaunch()) MessageBoxA(nullptr, error.c_str(), "GameEngine", MB_OK | MB_ICONERROR);
+		context->Shutdown();
+		return nullptr;
+	}
 	return context;
 }
 
