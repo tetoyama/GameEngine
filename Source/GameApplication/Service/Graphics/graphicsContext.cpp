@@ -16,6 +16,7 @@
 #include <windows.h> // GetDpiForWindowを使用するために必要
 #include <dxgi1_5.h> // [FIX] IDXGIFactory5 / DXGI_FEATURE_PRESENT_ALLOW_TEARING のために必要
 
+#include <Effekseer.h>
 #include "renderEffectSystem.h"
 #include "DebugTools/DebugSystem.h"
 

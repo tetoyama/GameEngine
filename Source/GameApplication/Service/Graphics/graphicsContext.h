@@ -25,7 +25,13 @@
 #include "Service/Graphics/RHI/RHIService.h"
 #include "Shader/Common.hlsl"
 
-#include <Effekseer.h>
+// Effekseer の型は前方宣言だけにする（graphicsContext.h を含むだけの翻訳単位に vendored Effekseer の
+// include path を要求しない。CI Smoke Test など）。GetEffectManager() を呼ぶ側が <Effekseer.h> を include する。
+namespace Effekseer {
+class Manager;
+template <typename T> class RefPtr;
+using ManagerRef = RefPtr<Manager>;
+}
 
 class RenderEffectSystem;
 class DebugLogService;
