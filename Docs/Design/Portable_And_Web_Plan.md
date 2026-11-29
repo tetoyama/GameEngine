@@ -229,7 +229,12 @@ jobs:
 3. ECS / Scene System の Windows 依存 (D3D11 Component, Script DLL, PhysX) を切り分け、Snapshot ではなく本物の `SceneManager` を Portable で動かす。
    最初は Transform / Camera / Renderable / Light の System だけ。
 4. Editor の `Engine::Run` を `IPlatform` (Win32 Adapter) 経由に寄せ、Player と同じ Main Loop へ統合。
-5. macOS (Metal) / Linux (Vulkan) の CI Build (codex 版で Metal は動作確認済みだったが、この Branch の Player は Windows でしか動かしていない)。
+5. **Effekseer** (`claude/effekseer-source-f58950`, 統合後): `add_subdirectory(Source/GameApplication/Backends/Effekseer)` +
+   `target_link_libraries(GameEnginePlayer PRIVATE Effekseer::Runtime)`、`GAMEENGINE_EFFEKSEER_DX11=OFF`。
+   Renderer は Engine RHI 版 `Service/Graphics/Effekseer/EffekseerRHI*.cpp` を Player に入れる (D3D11 依存なし)。
+   残り: `renderEffectSystem.cpp` / `EffekseerFeature.cpp` は D3D11 前提 (上記 1. の RHI 版 Pass Context 待ち)、
+   Effekseer の 18 Shader の HLSL→SPIR-V/MSL/WGSL 化 (今は DXBC の .cso のみ)。Web の単一スレッドでは Update は Main Thread で走る。
+6. macOS (Metal) / Linux (Vulkan) の CI Build (codex 版で Metal は動作確認済みだったが、この Branch の Player は Windows でしか動かしていない)。
 
 ## 6. 実行ログ
 
