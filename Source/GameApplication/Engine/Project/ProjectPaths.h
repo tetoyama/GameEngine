@@ -54,6 +54,8 @@ struct ProjectLaunchOptions {
 
 	// `--scene <path>`: 開始Sceneを上書きする (Project manifest / ApplicationConfig より優先)。
 	std::string startScene;
+	// `--play`: 開始Sceneを再生状態で始める (自動検証用)。非対話起動では 1 Frame = 固定 1 Step で進め、Frame番号で決定的にする。
+	bool playOnStart = false;
 
 	// 自動検証用の診断 (Engine/Diagnostics/LaunchDiagnostics.h)。
 	// `--capture-frame <n> --capture-path <png> [--capture-view final|editor|player]`

@@ -41,6 +41,7 @@
 #include "System/Script/ScriptSystem.h"
 
 #include "Editor/editorService.h"
+#include "Project/ProjectPaths.h"
 #include <Editor/UI/Inspector.h>
 #include <Editor/UI/Hierarchy.h>
 
@@ -63,6 +64,12 @@ void SceneManager::Initialize(SceneManagerContext sceneContext){
 	#endif // DEBUG
 
 
+
+	// `--play`: 最初の Update で通常の再生開始経路 (TempSave → StartAll) を通る。
+	if(project::LaunchOptions().playOnStart){
+		State = SceneManagerState::Playing;
+		OldState = SceneManagerState::Stopped;
+	}
 
 	m_SceneContext = sceneContext;
 	if(m_SceneContext.debug){
