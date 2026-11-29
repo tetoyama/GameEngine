@@ -224,10 +224,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-RenderRe
 | `pass` | Everything matched the baseline |
 | `new` | No baseline yet. Not a failure; run with `-Accept` once the image looks right |
 | `regression` | The image or a pass's p50 is worse than the baseline |
+| `fail` | A log assertion failed (`ExpectLog` pattern missing, or a `RejectLog` pattern matched). Never accepted as a baseline |
 | `error` | The engine check failed: no capture, an incomplete perf report, a crash, or a timeout. See `check.log` |
 | `accepted` | `-Accept` stored this run as the baseline (only when the engine check succeeded) |
 
-Exit 0 when every case is `pass`, `new`, or `accepted`; 1 when any case is `regression` or `error`; 2 on a usage error
+Exit 0 when every case is `pass`, `new`, or `accepted`; 1 when any case is `regression`, `fail`, or `error`; 2 on a usage error
 (unknown template or case, a template without `Verification`, an unparsable `Template.yaml`, or a bad `CaptureView`).
 
 **Verified:**
@@ -247,6 +248,27 @@ Exit 0 when every case is `pass`, `new`, or `accepted`; 1 when any case is `regr
 
 The console prints a table and the report path; the last line is `[regression] result: {json}`. Baselines carry
 `baseline.json` (time, commit, arguments). Baselines are per machine (GPU and driver), so accept on the machine that compares.
+
+**Extra case keys:**
+- `ExpectLog: ['<regex>', ...]`: each regex must match at least one `[log] ...` line in the engine's stderr log, which
+  is copied to `<Case>\engine.log`. A failure lists the missing patterns and how many `[log]` lines were searched.
+- `RejectLog: ['<regex>', ...]`: none may match. A failure shows the first matching line. Example:
+  `RejectLog: ['.autopilot. t=[0-9.]+ airborne']` for "never airborne".
+- Regexes are .NET syntax and validated up front (exit 2 on a bad one). Keep them free of commas and brackets, or quote
+  them, so they stay a plain flow list.
+- `GeneratorArguments: [...]`: passed to the template's `generate_*.py`, before `--out`. `Scene` is required with it,
+  and the generated file is written to that path, so each case gets its own variant. For example,
+  `Scene: Asset/Scene/SSAO.scene` + `GeneratorArguments: [--variant, SSAO]`. The case's scene is deleted from the fresh
+  copy first, so the variant is always regenerated. `Invoke-EngineCheck.ps1 -GeneratorArguments` does the same for a single check.
+- Verified: CharacterPhysics `autopilot` (4 ExpectLog patterns) → accepted. A case with a missing pattern plus
+  `RejectLog` on `airborne` → `fail`, listing both and not accepted. PostEffects `nopost` / `ssao` variants each
+  generated their own scene, and their captures differ by 57.7% of pixels.
+
+**`--play` in checks:** non-interactive launches skip the Play-start temp save (`Asset/Temp/TempSave.yaml`,
+`Temp_*.yaml`) and the matching restore on Stop, so a legacy-mode `--play` check no longer rewrites those tracked files.
+The engine logs `非対話起動のため Play 開始時の一時保存 (Asset/Temp) を省略します`. Verified: `git status Asset/Temp` is
+unchanged after a `--play` check. Long `--play` cases (for example 450 frames of CharacterPhysics in Debug, about 300 s
+including load) may need a larger runner `-TimeoutSeconds`.
 
 **`Template.yaml` parsing** is a tolerant YAML subset:
 - maps, block lists, lists of maps, flow lists (`[a, b]`), quoted or unquoted strings, and `#` comments;
@@ -283,6 +305,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTes
     The chosen CRT and the added libraries are printed on each test line (`PASS Foo ... /MDd yaml-cppd.lib`) and recorded
     as `crt` / `autoLibraries` in history. An explicit `/MTd` or `/MDd` in `-ExtraCompileArgs` overrides the choice.
     The scan ignores `#ifdef`, so it errs toward linking more, which is harmless.
+  - **Per-test sources and libraries:** declare them in the test file itself, so the runner (not the test) compiles them:
+    ```cpp
+    // smoke: sources Source/GameApplication/Backends/ImGui/imgui.cpp Source/GameApplication/Backends/ImGui/imgui_draw.cpp
+    // smoke: sources Source/GameApplication/Backends/ImGui/imgui_tables.cpp Source/GameApplication/Backends/ImGui/imgui_widgets.cpp
+    // smoke: libs ole32.lib
+    ```
+    - Paths are relative to the repo root; wildcards are allowed (`Source/.../imgui*.cpp`). Several lines are fine.
+    - The sources are compiled as extra translation units, with the same flags and the forced `NoCrtDialogs.h`, and
+      their includes count toward the yaml / d3dcompiler detection.
+    - A path that matches nothing fails the test with `smoke: sources not found`. The test line shows `+N TU`, and
+      history records `extraSources`.
+    - Verified: a copy of `CullingBoundsSourcePrioritySmokeTest` with its four `#include "Backends/ImGui/imgui*.cpp"`
+      lines replaced by this directive builds and passes.
   - `-ExtraCompileArgs` adds sources, `/D`, or libraries. Tests that need engine TUs (`ComponentType::s_nextID`,
     `project::ResolveAssetFsPath`, ImGui, ...) still fail to link standalone; that is tracked separately.
   - MSVC is found with vswhere, and the `vcvars64` environment is cached in `%LOCALAPPDATA%\GameEngineVerify\bin`. Output goes to

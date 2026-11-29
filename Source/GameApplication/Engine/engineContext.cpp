@@ -11,6 +11,7 @@
 
 #include "Module/ModuleRegistry.h"
 #include "Project/ProjectPaths.h"
+#include "Automation/AutomationService.h"
 
 // Service の生成と登録は Engine Module (Module/BuiltinModules.cpp) が行う。
 // 登録順は ModuleRegistry が依存関係から決め、同順位は宣言順を保つ。
@@ -23,7 +24,10 @@ std::unique_ptr<EngineContext> EngineContextBuilder::Build(){
 
 std::unique_ptr<EngineContext> EngineContextBuilder::Build(const project::ProjectManifest& manifest, bool hasProject){
 	module::ModuleRegistry& registry = module::ModuleRegistry::Builtin();
-	module::ModuleResolution resolution = registry.Resolve(manifest, hasProject, project::LaunchOptions().disabledModules);
+	// `--automation-port <port>` は engine.automation を起動オプションで有効化する。
+	std::vector<std::string> launchEnabled;
+	if(automation::ParsePortFromCommandLine()) launchEnabled.push_back("engine.automation");
+	module::ModuleResolution resolution = registry.Resolve(manifest, hasProject, project::LaunchOptions().disabledModules, launchEnabled);
 
 	for(const std::string& warning : resolution.warnings){
 		OutputDebugStringA(("EngineModule warning: " + warning + "\n").c_str());

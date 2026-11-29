@@ -450,6 +450,14 @@ std::shared_ptr<Scene> SceneManager::LoadFromFilePath(const std::string& filePat
 }
 
 void SceneManager::TempSave() {
+	// 自動検証 (非対話起動) の --play では追跡ファイル Asset/Temp/TempSave.yaml / Temp_*.yaml を書き換えない。
+	// 検証は Stop せずに終了するので復元用の一時保存は不要 (TempLoad も対で無効化している)。
+	if(!project::IsInteractiveLaunch()){
+		if(m_SceneContext.debug){
+			m_SceneContext.debug->LOG_INFO("非対話起動のため Play 開始時の一時保存 (Asset/Temp) を省略します");
+		}
+		return;
+	}
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_TRACE("シーンの一時保存を開始します");
 	}
@@ -483,6 +491,13 @@ void SceneManager::TempSave() {
 }
 
 void SceneManager::TempLoad() {
+	if(!project::IsInteractiveLaunch()){
+		// TempSave を省略しているので、古い一時保存から復元しない (再生中の状態のまま停止する)。
+		if(m_SceneContext.debug){
+			m_SceneContext.debug->LOG_INFO("非対話起動のため Stop 時の一時復元を省略します");
+		}
+		return;
+	}
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_TRACE("シーンの一時復元を開始します");
 	}

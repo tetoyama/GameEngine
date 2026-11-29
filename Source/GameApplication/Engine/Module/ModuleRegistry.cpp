@@ -118,7 +118,8 @@ std::optional<std::string> ModuleRegistry::FindCycle() const {
 }
 
 ModuleResolution ModuleRegistry::Resolve(const project::ProjectManifest& manifest, bool hasProject,
-	const std::vector<std::string>& launchDisabled) const {
+	const std::vector<std::string>& launchDisabled,
+	const std::vector<std::string>& launchEnabled) const {
 	ModuleResolution result;
 
 	if(auto cycle = FindCycle()){
@@ -171,6 +172,17 @@ ModuleResolution ModuleRegistry::Resolve(const project::ProjectManifest& manifes
 		} else{
 			enabled[i] = descriptor.enabledByDefault;
 		}
+	}
+
+	// 起動オプションによる強制有効化。依存は下の不動点処理で自動有効化される。
+	for(const std::string& id : launchEnabled){
+		auto found = indexOf.find(id);
+		if(found == indexOf.end()){
+			result.warnings.push_back("launch option enables unknown module '" + id + "' (ignored)");
+			continue;
+		}
+		enabled[found->second] = true;
+		explicitState[found->second] = true;
 	}
 
 	// 起動オプション `--disable-module`。manifestの上書きなので明示的な無効化として扱う。

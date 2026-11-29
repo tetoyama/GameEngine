@@ -69,6 +69,12 @@ struct PlatformerMovementSettings {
 	// This is a velocity, not an acceleration. Keep only a small downward bias
 	// after genuine contact so PhysX friction does not cancel horizontal motion.
 	float groundSnapSpeed = 0.10f;
+	// Ground snap (step offset down). While the character is already grounded and
+	// was not launched (jump / stomp / damage clear grounded or set a detach timer),
+	// the ground probe reaches this far below the foot and pulls the capsule down
+	// onto the surface. This keeps support across slope crests and 0.3 m stair
+	// edges at walking speed; drops deeper than this become a real fall.
+	float groundSnapDistance = 0.35f;
 	float maxSlopeDegrees = 50.0f;
 
 	float tripleJumpMinimumSpeed = 4.2f;

@@ -426,25 +426,9 @@ void LaunchDiagnostics::BeforePresent(
 	// ---- capture ----
 	if(s.captureRequested && !s.captureDone && frameIndex >= s.captureFrame){
 		s.captureDone = true;
-		ComPtr<ID3D11Resource> resource;
-		std::string error;
-		if(s.captureView == "final"){
-			if(IDXGISwapChain* swapChain = graphics.GetSwapChain()){
-				ComPtr<ID3D11Texture2D> backBuffer;
-				if(SUCCEEDED(swapChain->GetBuffer(0, IID_PPV_ARGS(&backBuffer)))) resource = backBuffer;
-			}
-			if(!resource) error = "swap chain back buffer unavailable";
-		} else{
-			SystemRegistry* registry = scenes ? scenes->GetSystemRegistry() : nullptr;
-			RenderSystem* render = registry ? registry->GetSystem<RenderSystem>() : nullptr;
-			ID3D11ShaderResourceView* srv = nullptr;
-			if(render && s.captureView == "player" && render->m_PlayerPass) srv = render->m_PlayerPass->result;
-			if(render && s.captureView == "editor" && render->m_EditorPass) srv = render->m_EditorPass->result;
-			if(srv) srv->GetResource(&resource);
-			else error = s.captureView + " view has no output this frame (no RenderSystem, or no camera for the player view)";
-		}
 		std::string summary;
-		if(resource && CaptureResource(device, context, resource.Get(), s.capturePath, &summary, &error)){
+		std::string error;
+		if(CaptureView(graphics, scenes, s.captureView, s.capturePath, &summary, &error)){
 			Log("capture: frame=" + std::to_string(frameIndex) + " view=" + s.captureView + " " + summary + " -> " + Narrow(s.capturePath));
 		} else{
 			Log("capture FAILED: frame=" + std::to_string(frameIndex) + " view=" + s.captureView + ": " + error);
@@ -495,6 +479,44 @@ void LaunchDiagnostics::BeforePresent(
 		s.measureSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - s.measureStart).count();
 		s.WritePerf(&graphics);
 	}
+}
+
+bool LaunchDiagnostics::CaptureView(GraphicsContext& graphics, SceneManager* scenes, const std::string& view,
+	const std::filesystem::path& path, std::string* summary, std::string* error) {
+	ID3D11Device* device = graphics.GetDevice();
+	ID3D11DeviceContext* context = graphics.GetDeviceContext();
+	if(!device || !context || graphics.IsDeviceLost()){
+		if(error) *error = "graphics device unavailable";
+		return false;
+	}
+	ComPtr<ID3D11Resource> resource;
+	if(view == "final"){
+		if(IDXGISwapChain* swapChain = graphics.GetSwapChain()){
+			ComPtr<ID3D11Texture2D> backBuffer;
+			if(SUCCEEDED(swapChain->GetBuffer(0, IID_PPV_ARGS(&backBuffer)))) resource = backBuffer;
+		}
+		if(!resource){
+			if(error) *error = "swap chain back buffer unavailable";
+			return false;
+		}
+	} else if(view == "player" || view == "editor"){
+		SystemRegistry* registry = scenes ? scenes->GetSystemRegistry() : nullptr;
+		RenderSystem* render = registry ? registry->GetSystem<RenderSystem>() : nullptr;
+		ID3D11ShaderResourceView* srv = nullptr;
+		if(render && view == "player" && render->m_PlayerPass) srv = render->m_PlayerPass->result;
+		if(render && view == "editor" && render->m_EditorPass) srv = render->m_EditorPass->result;
+		if(srv) srv->GetResource(&resource);
+		if(!resource){
+			if(error) *error = view + " view has no output this frame (no RenderSystem, or no camera for the player view)";
+			return false;
+		}
+	} else{
+		if(error) *error = "unknown view '" + view + "' (expected final, player or editor)";
+		return false;
+	}
+	std::string localSummary;
+	const bool ok = CaptureResource(device, context, resource.Get(), path, summary ? summary : &localSummary, error);
+	return ok;
 }
 
 bool LaunchDiagnostics::CheckStartScene(const std::string& scenePath) {
