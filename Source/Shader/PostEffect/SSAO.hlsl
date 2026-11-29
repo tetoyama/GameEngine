@@ -1,5 +1,6 @@
 #include "../common.hlsl"
 #include "PostEffectFunc.hlsli"
+#include "SSAOCommon.hlsli"
 
 // ============================================================
 // SSAO (Screen Space Ambient Occlusion) Pixel Shader
@@ -12,6 +13,7 @@
 // Parameter.x : サンプリング半径    (推奨値: 0.5)
 // Parameter.y : 深度バイアス        (推奨値: 0.025)
 // Parameter.z : 遮蔽強度 (pow乗数) (推奨値: 2.0)
+// Parameter.w : AO適用距離 (View Z, 0 = 既定 SSAO_DEFAULT_MAX_DISTANCE)。これより遠方とSkyはAO=1
 // ============================================================
 
 // ライティング済みシーンテクスチャ (t0)
@@ -58,6 +60,16 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
     float3 viewPos    = mul(float4(worldPos,    1.0f), View).xyz;
     float3 viewNormal = normalize(mul(float4(worldNormal, 0.0f), View).xyz);
 
+    // 適用距離外 (Sky Sphere等の遠方Geometry) は遮蔽なし。半精度座標の量子化で
+    // 平面が自己遮蔽し、ブロック状のAOになるのを防ぐ。
+    float maxDistance    = SSAOResolveMaxDistance(Parameter.w);
+    float distanceWeight = SSAODistanceWeight(viewPos.z, maxDistance);
+    if (distanceWeight <= 0.0f)
+    {
+        outDiffuse = float4(1.0f, 1.0f, 1.0f, 1.0f);
+        return;
+    }
+
     // UV ベースのランダム回転ベクトル (ピクセルごとにカーネルを回転)
     float noiseX   = frac(sin(dot(uv, float2(127.1f, 311.7f))) * 43758.5453f);
     float noiseY   = frac(sin(dot(uv, float2(269.5f, 183.3f))) * 43758.5453f);
@@ -99,6 +111,10 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
         float3 sampleWorldPos = GetWorldPosition(sampleUV);
         float  sampleViewZ    = mul(float4(sampleWorldPos, 1.0f), View).z;
 
+        // 遠平面 / 適用距離外の面 (Sky) は遮蔽物として数えない
+        if (SSAOIsBeyondRange(GetDepth(sampleUV), sampleViewZ, maxDistance))
+            continue;
+
         // 範囲チェック: 深度差がradius以上離れていれば遮蔽に含めない
         float rangeCheck = smoothstep(0.0f, 1.0f,
             radius / max(abs(viewPos.z - sampleViewZ), 1e-5f));
@@ -111,6 +127,7 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
     // 正規化・強度適用
     occlusion = 1.0f - (occlusion / float(SSAO_KERNEL_SIZE));
     occlusion = pow(saturate(occlusion), strength);
+    occlusion = lerp(1.0f, occlusion, distanceWeight);
 
     // AO マスクとして出力 (シーンカラーとの合成は SSAOComposite パスで行う)
     outDiffuse = float4(occlusion, occlusion, occlusion, 1.0f);
