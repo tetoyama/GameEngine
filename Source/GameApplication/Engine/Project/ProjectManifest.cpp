@@ -6,6 +6,7 @@
 #include "ProjectManifest.h"
 
 #include <fstream>
+#include <iterator>
 #include <yaml-cpp/yaml.h>
 
 namespace project {
@@ -59,10 +60,19 @@ std::optional<ProjectManifest> LoadManifest(const std::filesystem::path& manifes
 		const std::u8string path = manifestPath.u8string();
 		return fail("Project manifest not found: " + std::string(path.begin(), path.end()));
 	}
+	const std::string text((std::istreambuf_iterator<char>(stream)), std::istreambuf_iterator<char>());
+	return ParseManifest(text, error);
+}
+
+std::optional<ProjectManifest> ParseManifest(std::string_view text, std::string* error) {
+	auto fail = [&](std::string message) -> std::optional<ProjectManifest> {
+		if(error) *error = std::move(message);
+		return std::nullopt;
+	};
 
 	YAML::Node root;
 	try {
-		root = YAML::Load(stream);
+		root = YAML::Load(std::string(text));
 	} catch(const YAML::Exception& exception){
 		return fail(std::string("Project manifest parse error: ") + exception.what());
 	}

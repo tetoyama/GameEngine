@@ -2673,6 +2673,13 @@
     <ClInclude Include="Source\GameApplication\Engine\engineContext.h" />
     <ClInclude Include="Source\GameApplication\Engine\Project\ProjectManifest.h" />
     <ClInclude Include="Source\GameApplication\Engine\Project\ProjectPaths.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\AssetPack.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\AssetFileSystem.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\AssetDependencies.h" />
+    <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\PlatformInterfaces.h" />
+    <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\WaveFile.h" />
+    <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\DebugOutput.h" />
+    <ClInclude Include="Source\GameApplication\Service\Platform\Windows\Win32Platform.h" />
     <ClInclude Include="Source\GameApplication\Engine\Project\ProjectAssetPaths.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\EngineModule.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\ModuleRegistry.h" />
@@ -3633,6 +3640,11 @@
     <ClCompile Include="Source\GameApplication\Engine\engineContext.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Project\ProjectManifest.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Project\ProjectPaths.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetPack.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetFileSystem.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetDependencies.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Platform\Abstraction\StdFileSystem.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Platform\Windows\Win32Platform.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\ModuleRegistry.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\BuiltinModules.cpp" />
