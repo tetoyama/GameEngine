@@ -32,6 +32,7 @@
 #include "Audio/audioContext.h"
 #include "Module/ModuleRegistry.h"
 #include "Diagnostics/LaunchDiagnostics.h"
+#include "Automation/AutomationService.h"
 
 namespace {
 	bool FailInitialize(DebugLogService* debug, const char* reason){
@@ -224,6 +225,17 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	}
 #endif
 
+	// engine.automation (任意)。他Serviceの初期化がすべて終わってから外部要求を受け付ける。
+	if(auto automationService = context->Get<automation::AutomationService>()){
+		automation::AutomationContext automationContext{};
+		automationContext.debug = debug.get();
+		automationContext.scenes = scenes.get();
+		automationContext.graphics = graphics.get();
+		automationContext.time = time.get();
+		automationContext.window = window.get();
+		automationService->Initialize(automationContext);
+	}
+
 	return true;
 }
 
@@ -297,6 +309,7 @@ void Engine::Run(EngineContext* context){
 	bool launchQuitRequested = false;
 	// --capture-frame / --perf-report (自動検証用)。要求が無ければ何もしない。
 	diagnostics::LaunchDiagnostics launchDiagnostics(launch);
+	auto automationServer = context->Get<automation::AutomationService>();
 
 	while(!mainWindow->ShouldClose()){
 		// 自動終了は通常の「ウィンドウを閉じる」と同じ経路 (WM_CLOSE → WM_DESTROY → WM_QUIT) を通す。
@@ -314,6 +327,8 @@ void Engine::Run(EngineContext* context){
 			}
 		}
 		++launchFrameCount;
+		// 外部 Automation 要求は Frame 先頭 (Update 前) の安全な境界でだけ実行する。
+		if(automationServer) automationServer->PumpFrameStart(launchFrameCount);
 
 		// 非表示ウィンドウではPresentがVSyncで待たないため、CPU/GPUを空回りさせないよう約60fpsへ制限する。
 		if(launch.windowMode == project::WindowLaunchMode::Hidden && !launchDiagnostics.WantsUncappedFrames()){
@@ -418,6 +433,7 @@ void Engine::Run(EngineContext* context){
 
 		gpuPassTiming.EndFrame(graphics->GetDeviceContext());
 
+		if(automationServer) automationServer->BeforePresent(*graphics.get(), scenes.get());
 		launchDiagnostics.BeforePresent(launchFrameCount, *graphics.get(), scenes.get(),
 			resolvedGpuFrameTimings, time->GetDrawTimingBreakdown());
 
