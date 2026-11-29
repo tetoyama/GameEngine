@@ -264,11 +264,17 @@ The console prints a table and the report path; the last line is `[regression] r
   `RejectLog` on `airborne` → `fail`, listing both and not accepted. PostEffects `nopost` / `ssao` variants each
   generated their own scene, and their captures differ by 57.7% of pixels.
 
-**`--play` in checks:** non-interactive launches skip the Play-start temp save (`Asset/Temp/TempSave.yaml`,
-`Temp_*.yaml`) and the matching restore on Stop, so a legacy-mode `--play` check no longer rewrites those tracked files.
-The engine logs `非対話起動のため Play 開始時の一時保存 (Asset/Temp) を省略します`. Verified: `git status Asset/Temp` is
-unchanged after a `--play` check. Long `--play` cases (for example 450 frames of CharacterPhysics in Debug, about 300 s
-including load) may need a larger runner `-TimeoutSeconds`.
+**`--play` in checks:**
+- Non-interactive launches redirect the Play-start temp save, and the matching restore on Stop, from the tracked
+  `Asset/Temp/` to a per-process `%TEMP%\GameEngine\play-<pid>\`, which is deleted when the process exits
+  (`SceneManager::TempSaveDirectory()`).
+- Save and restore behave exactly as in the editor: Stop restores the pre-Play scene, which the automation bridge's
+  `play_stop` relies on. The tracked `Asset/Temp/TempSave.yaml` and `Temp_*.yaml` stay untouched.
+- The engine logs `非対話起動のため一時保存先を Asset/Temp ではなく ... にします`.
+- An earlier version (86fec379) skipped the save and restore entirely, which broke Stop; fixed.
+- Verified: `automation_selftest.py` passes, `git status Asset/Temp` is clean after a `--play` check, and the temp folder
+  is gone after exit. Long `--play` cases (for example 450 frames of CharacterPhysics in Debug, about 300 s
+including load) set a longer timeout in the case itself: `TimeoutSeconds: 600` (CharacterPhysics/autopilot does).
 
 **`Template.yaml` parsing** is a tolerant YAML subset:
 - maps, block lists, lists of maps, flow lists (`[a, b]`), quoted or unquoted strings, and `#` comments;
@@ -276,7 +282,8 @@ including load) may need a larger runner `-TimeoutSeconds`.
 - `Arguments` can be a flow list or a block list.
 
 Case defaults: `Scene` = the project's StartScene, `CaptureView` = `player`, `CaptureFrame` = 120, `PerfFrames` = 0
-(no perf), `PixelTolerance` = 2. `-TemplatesRoot` and `-BaselineRoot` point the runner elsewhere (used for its self-test).
+(no perf), `PixelTolerance` = 2, `TimeoutSeconds` = the runner's `-TimeoutSeconds` (300). That is the engine-run
+timeout per case, and queue waiting doesn't count toward it. `-TemplatesRoot` and `-BaselineRoot` point the runner elsewhere (used for its self-test).
 
 ## Smoke tests (`Invoke-SmokeTest.ps1`)
 

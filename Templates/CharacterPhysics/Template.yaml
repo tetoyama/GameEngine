@@ -15,4 +15,5 @@ Verification:
     Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
     PerfFrames: 0
     PixelTolerance: 2
+    TimeoutSeconds: 600
     ExpectLog: ['.autopilot. t=[0-9.]+ grounded grounded=1', '.autopilot. t=[0-9.]+ airborne', 'Trigger Begin', '.autopilot. t=7.0[0-9] done grounded=1']

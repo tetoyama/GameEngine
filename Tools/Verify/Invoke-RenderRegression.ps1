@@ -46,6 +46,7 @@ param(
     [double]$PerfThresholdPercent = 10,
     # 性能回帰が出たら、この回数まで perf だけ再計測し、再現した時だけ回帰とする (共有GPUのノイズ対策)。
     [int]$PerfRetries = 1,
+    # ケースに TimeoutSeconds が無い時の、ケースごとのエンジン実行タイムアウト (秒)。
     [int]$TimeoutSeconds = 300,
     [string]$Label = ''
 )
@@ -198,6 +199,8 @@ foreach ($dir in $templateDirs) {
         }
         $cases.Add([pscustomobject]@{
             GeneratorArguments = $generatorArguments
+            # ケースごとのタイムアウト (秒)。省略時は -TimeoutSeconds (既定 300)。長い --play ケース用。
+            TimeoutSeconds = [int](Get-Value $entry 'TimeoutSeconds' $TimeoutSeconds)
             ExpectLog      = $expectLog
             RejectLog      = $rejectLog
             Template       = $dir.Name
@@ -246,7 +249,7 @@ foreach ($c in $cases) {
     $perfJson = Join-Path $caseOut 'perf.json'
     function New-CheckCommand([string]$capturePath, [string]$perfPath, [string]$suffix) {
         $parts = @('&', (Format-PsArg $engineCheck), '-Project', (Format-PsArg $work), '-Label', (Format-PsArg "regression $id$suffix$(if ($Label) { " ($Label)" })"),
-            '-TimeoutSeconds', $TimeoutSeconds)
+            '-TimeoutSeconds', $c.TimeoutSeconds)
         if ($capturePath) { $parts += @('-Capture', (Format-PsArg $capturePath), '-CaptureView', $c.CaptureView, '-CaptureFrame', $c.CaptureFrame) }
         if ($c.Scene) { $parts += @('-Scene', (Format-PsArg $c.Scene)) }
         if ($perfPath) { $parts += @('-PerfReport', (Format-PsArg $perfPath), '-PerfFrames', $c.PerfFrames) }
@@ -274,6 +277,9 @@ foreach ($c in $cases) {
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $run = Invoke-Check $command
     $output = $run.Output; $checkExit = $run.Exit; $check = $run.Result
+    # キュー待ち (他の検証の後ろで待った時間) を実行時間と分けて見せる。再計測分も合算する。
+    $queueSeconds = if ($check) { [double]$check.queueWait } else { 0.0 }
+    $engineSeconds = if ($check) { [double]$check.runSeconds } else { 0.0 }
     $output | Set-Content -Encoding UTF8 -Path (Join-Path $caseOut 'check.log')
 
     $notes = New-Object System.Collections.Generic.List[string]
@@ -341,6 +347,7 @@ foreach ($c in $cases) {
                     Write-Host "[regression]   perf regression on attempt $($attempt - 1); re-measuring ($first)"
                     $retry = Invoke-Check (New-CheckCommand '' $retryJson " perf-retry$attempt")
                     $retry.Output | Set-Content -Encoding UTF8 -Path (Join-Path $caseOut "check.retry$attempt.log")
+                    if ($retry.Result) { $queueSeconds += [double]$retry.Result.queueWait; $engineSeconds += [double]$retry.Result.runSeconds }
                     if (-not ($retry.Result -and $retry.Result.perf -and $retry.Result.perf.complete)) {
                         $notes.Add("perf retry $attempt failed to produce a complete report; keeping the first result")
                         break
@@ -393,8 +400,10 @@ foreach ($c in $cases) {
         capture = $(if (Test-Path -LiteralPath $capture) { $capture } else { '' }); baseline = $baselineCopy; diff = $diffPath
         arguments = $c.Arguments; captureView = $c.CaptureView; captureFrame = $c.CaptureFrame; perfFrames = $c.PerfFrames
         peakPrivateMB = $(if ($check) { $check.peakPrivateMB } else { $null }); runSeconds = $(if ($check) { $check.runSeconds } else { $null })
+        queueSeconds = [math]::Round($queueSeconds, 1); engineSeconds = [math]::Round($engineSeconds, 1)
     })
-    Write-Host ("[regression]   {0,-10} image={1,-10} perf={2,-10} log={3,-7} {4}s {5}" -f $status.ToUpper(), $imageStatus, $perfStatus, $logStatus, [math]::Round($clock.Elapsed.TotalSeconds, 1), $imageSummary)
+    Write-Host ("[regression]   {0,-10} image={1,-10} perf={2,-10} log={3,-7} total={4}s (queue {5}s, engine {6}s) {7}" -f $status.ToUpper(), $imageStatus, $perfStatus, $logStatus,
+        [math]::Round($clock.Elapsed.TotalSeconds, 1), [math]::Round($queueSeconds, 1), [math]::Round($engineSeconds, 1), $imageSummary)
     foreach ($n in $notes) { Write-Host "[regression]     $n" }
     foreach ($r in $perfRegressions) { Write-Host "[regression]     perf regression: $r" }
 }
@@ -424,10 +433,10 @@ figcaption{font-size:12px;color:var(--muted);margin-top:4px} .num{text-align:rig
 </style></head><body>
 <h1>Render regression</h1>
 <div class="muted">$(ConvertTo-HtmlText $stamp) · commit $(ConvertTo-HtmlText $commit) · $(ConvertTo-HtmlText ($counts -join ', '))$(if ($Accept) { ' · ACCEPT mode' })$(if ($Label) { ' · ' + (ConvertTo-HtmlText $Label) })</div>
-<div class="card"><table><tr><th>Case</th><th>Status</th><th>Image</th><th>Perf (pass p50)</th><th>Log</th><th class="num">Time</th></tr>
+<div class="card"><table><tr><th>Case</th><th>Status</th><th>Image</th><th>Perf (pass p50)</th><th>Log</th><th class="num">Queue</th><th class="num">Engine</th><th class="num">Total</th></tr>
 "@)
 foreach ($r in $results) {
-    [void]$html.Append("<tr><td><a href=""#$(ConvertTo-HtmlText $r.id)"">$(ConvertTo-HtmlText $r.id)</a></td><td><span class=""badge $($r.status)"">$(ConvertTo-HtmlText $r.status)</span></td><td>$(ConvertTo-HtmlText $r.image) <span class=""muted"">$(ConvertTo-HtmlText $r.imageSummary)</span></td><td>$(ConvertTo-HtmlText $r.perf)</td><td>$(ConvertTo-HtmlText $r.log)</td><td class=""num"">$($r.seconds)s</td></tr>")
+    [void]$html.Append("<tr><td><a href=""#$(ConvertTo-HtmlText $r.id)"">$(ConvertTo-HtmlText $r.id)</a></td><td><span class=""badge $($r.status)"">$(ConvertTo-HtmlText $r.status)</span></td><td>$(ConvertTo-HtmlText $r.image) <span class=""muted"">$(ConvertTo-HtmlText $r.imageSummary)</span></td><td>$(ConvertTo-HtmlText $r.perf)</td><td>$(ConvertTo-HtmlText $r.log)</td><td class=""num"">$($r.queueSeconds)s</td><td class=""num"">$($r.engineSeconds)s</td><td class=""num"">$($r.seconds)s</td></tr>")
 }
 [void]$html.Append('</table></div>')
 foreach ($r in $results) {
@@ -455,12 +464,12 @@ foreach ($r in $results) {
 [void]$html.Append('</body></html>')
 $reportPath = Join-Path $OutputDirectory 'report.html'
 [IO.File]::WriteAllText($reportPath, $html.ToString(), (New-Object Text.UTF8Encoding($false)))
-$results | Select-Object id, status, image, imageSummary, perf, perfRegressions, log, logMissing, logRejected, generatorArguments, notes, seconds, checkExit, capture, baseline, diff |
+$results | Select-Object id, status, image, imageSummary, perf, perfRegressions, log, logMissing, logRejected, generatorArguments, notes, seconds, queueSeconds, engineSeconds, checkExit, capture, baseline, diff |
     ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 -Path (Join-Path $OutputDirectory 'summary.json')
 Remove-Item -Recurse -Force -LiteralPath (Join-Path $OutputDirectory 'work') -ErrorAction SilentlyContinue
 
 Write-Host ''
-$results | Format-Table @{ n = 'Case'; e = { $_.id } }, @{ n = 'Status'; e = { $_.status } }, @{ n = 'Image'; e = { $_.image } }, @{ n = 'Perf'; e = { $_.perf } }, @{ n = 'Log'; e = { $_.log } }, @{ n = 'Time'; e = { "$($_.seconds)s" } } -AutoSize | Out-String -Width 200 | Write-Host
+$results | Format-Table @{ n = 'Case'; e = { $_.id } }, @{ n = 'Status'; e = { $_.status } }, @{ n = 'Image'; e = { $_.image } }, @{ n = 'Perf'; e = { $_.perf } }, @{ n = 'Log'; e = { $_.log } }, @{ n = 'Queue'; e = { "$($_.queueSeconds)s" } }, @{ n = 'Engine'; e = { "$($_.engineSeconds)s" } }, @{ n = 'Total'; e = { "$($_.seconds)s" } } -AutoSize | Out-String -Width 200 | Write-Host
 Write-Host "[regression] report: $reportPath"
 $failed = @($results | Where-Object { $_.status -in 'regression', 'error', 'fail' })
 Write-Host "[regression] result: $(@{ total = $results.Count; failed = $failed.Count; report = $reportPath } | ConvertTo-Json -Compress)"
