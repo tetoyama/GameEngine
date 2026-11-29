@@ -4012,22 +4012,32 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\TemporalAA\VelocityCameraPS.hlsl">
+      <!-- /Gis: IEEE厳密。ドライバの再最適化で丸めが変わりTAAがRun間で非決定になるのを防ぐ -->
+      <AdditionalOptions>/Gis %(AdditionalOptions)</AdditionalOptions>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\TemporalAA\VelocityObjectVS.hlsl">
+      <!-- /Gis: IEEE厳密。ドライバの再最適化で丸めが変わりTAAがRun間で非決定になるのを防ぐ -->
+      <AdditionalOptions>/Gis %(AdditionalOptions)</AdditionalOptions>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\TemporalAA\VelocityObjectPS.hlsl">
+      <!-- /Gis: IEEE厳密。ドライバの再最適化で丸めが変わりTAAがRun間で非決定になるのを防ぐ -->
+      <AdditionalOptions>/Gis %(AdditionalOptions)</AdditionalOptions>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\TemporalAA\TemporalAAResolvePS.hlsl">
+      <!-- /Gis: IEEE厳密。ドライバの再最適化で丸めが変わりTAAがRun間で非決定になるのを防ぐ -->
+      <AdditionalOptions>/Gis %(AdditionalOptions)</AdditionalOptions>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\TemporalAA\TemporalAASharpenPS.hlsl">
+      <!-- /Gis: IEEE厳密。ドライバの再最適化で丸めが変わりTAAがRun間で非決定になるのを防ぐ -->
+      <AdditionalOptions>/Gis %(AdditionalOptions)</AdditionalOptions>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>

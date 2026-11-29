@@ -11,6 +11,7 @@
 #include <cstring>
 #include <functional>
 #include <string_view>
+#include <utility>
 
 #include <windows.h>
 #include <shellapi.h>
@@ -84,6 +85,69 @@ std::unique_ptr<PostEffectShader> MakeFullscreenShader(
 
 void StoreTransposed(float4x4& destination, FXMMATRIX matrix) noexcept {
 	XMStoreFloat4x4(&destination, XMMatrixTranspose(matrix));
+}
+
+// 行ベクトル規約 (v * M) の4x4倍精度行列。
+struct Matrix4d { double m[4][4]; };
+
+Matrix4d ToMatrix4d(FXMMATRIX matrix) noexcept {
+	XMFLOAT4X4 f{};
+	XMStoreFloat4x4(&f, matrix);
+	Matrix4d result{};
+	for(int r = 0; r < 4; ++r) for(int c = 0; c < 4; ++c) result.m[r][c] = f.m[r][c];
+	return result;
+}
+
+XMMATRIX ToXMMatrix(const Matrix4d& matrix) noexcept {
+	XMFLOAT4X4 f{};
+	for(int r = 0; r < 4; ++r) for(int c = 0; c < 4; ++c) f.m[r][c] = static_cast<float>(matrix.m[r][c]);
+	return XMLoadFloat4x4(&f);
+}
+
+Matrix4d MultiplyMatrix(const Matrix4d& a, const Matrix4d& b) noexcept {
+	Matrix4d result{};
+	for(int r = 0; r < 4; ++r){
+		for(int c = 0; c < 4; ++c){
+			double sum = 0.0;
+			for(int k = 0; k < 4; ++k) sum += a.m[r][k] * b.m[k][c];
+			result.m[r][c] = sum;
+		}
+	}
+	return result;
+}
+
+// Gauss-Jordan（部分ピボット）。特異なら単位行列を返す。
+Matrix4d InverseMatrix(const Matrix4d& input) noexcept {
+	double a[4][8]{};
+	for(int r = 0; r < 4; ++r){
+		for(int c = 0; c < 4; ++c) a[r][c] = input.m[r][c];
+		a[r][4 + r] = 1.0;
+	}
+	for(int col = 0; col < 4; ++col){
+		int pivot = col;
+		for(int r = col + 1; r < 4; ++r){
+			if(std::fabs(a[r][col]) > std::fabs(a[pivot][col])) pivot = r;
+		}
+		if(std::fabs(a[pivot][col]) < 1e-300){
+			Matrix4d identity{};
+			for(int i = 0; i < 4; ++i) identity.m[i][i] = 1.0;
+			return identity;
+		}
+		if(pivot != col){
+			for(int c = 0; c < 8; ++c) std::swap(a[pivot][c], a[col][c]);
+		}
+		const double inv = 1.0 / a[col][col];
+		for(int c = 0; c < 8; ++c) a[col][c] *= inv;
+		for(int r = 0; r < 4; ++r){
+			if(r == col) continue;
+			const double factor = a[r][col];
+			if(factor == 0.0) continue;
+			for(int c = 0; c < 8; ++c) a[r][c] -= factor * a[col][c];
+		}
+	}
+	Matrix4d result{};
+	for(int r = 0; r < 4; ++r) for(int c = 0; c < 4; ++c) result.m[r][c] = a[r][4 + c];
+	return result;
 }
 
 XMFLOAT3 CameraForward(FXMMATRIX view) noexcept {
@@ -369,7 +433,18 @@ void TemporalAAFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& gr
 		reset = dx * dx + dy * dy + dz * dz > CameraCutDistance * CameraCutDistance ||
 			dot < CameraCutCosAngle;
 	}
-	if(reset) ++state.historyResetCount;
+	if(reset){
+		++state.historyResetCount;
+		if(m_verifyMotion){
+			// TAA-DEBUG: 履歴リセットの発生Frameと理由（決定性調査用）。
+			std::fprintf(stderr, "[taa] reset view=%llu prev=%d A=%d B=%d size=%d scene=%d cam=%d\n",
+				static_cast<unsigned long long>(state.verifyMotionFrame),
+				state.hasPrevious ? 1 : 0, createdA ? 1 : 0, createdB ? 1 : 0,
+				(state.historyWidth != width || state.historyHeight != height) ? 1 : 0,
+				sceneSignature != state.previousSceneSignature ? 1 : 0,
+				cameraEntity != state.previousCameraEntity ? 1 : 0);
+		}
+	}
 
 	const XMMATRIX previousViewProjection = reset
 		? currentViewProjection
@@ -379,7 +454,23 @@ void TemporalAAFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& gr
 	std::memset(constants.get(), 0, sizeof(CbTemporal));
 	StoreTransposed(constants->TemporalCurViewProj, currentViewProjection);
 	StoreTransposed(constants->TemporalPrevViewProj, previousViewProjection);
-	StoreTransposed(constants->TemporalInvJitteredViewProj, XMMatrixInverse(nullptr, viewMatrix * jittered));
+	{
+		// 再投影行列を倍精度で合成する（GPUでの逆変換→再投影の2段計算は遠景で桁落ちし、
+		// ドライバの命令最適化の差で丸めが揺れてRun間の非決定性になったため）。
+		const Matrix4d inverseJitteredViewProjection =
+			InverseMatrix(MultiplyMatrix(ToMatrix4d(viewMatrix), ToMatrix4d(jittered)));
+		const Matrix4d previous = ToMatrix4d(previousViewProjection);
+		StoreTransposed(constants->TemporalReprojectPoint,
+			ToXMMatrix(MultiplyMatrix(inverseJitteredViewProjection, previous)));
+		// (x, y, z, w) -> (x - cx w, y - cy w, z - cz w, 0): 同次座標のままカメラ位置を引き方向にする。
+		Matrix4d toDirection{};
+		toDirection.m[0][0] = 1.0; toDirection.m[1][1] = 1.0; toDirection.m[2][2] = 1.0;
+		toDirection.m[3][0] = -static_cast<double>(context->CameraPosition.x);
+		toDirection.m[3][1] = -static_cast<double>(context->CameraPosition.y);
+		toDirection.m[3][2] = -static_cast<double>(context->CameraPosition.z);
+		StoreTransposed(constants->TemporalReprojectDirection,
+			ToXMMatrix(MultiplyMatrix(MultiplyMatrix(inverseJitteredViewProjection, toDirection), previous)));
+	}
 	XMStoreFloat4x4(&constants->TemporalPrevWorld, XMMatrixIdentity());
 	constants->TemporalCameraPosition = context->CameraPosition;
 	constants->TemporalScreen = XMFLOAT4(
