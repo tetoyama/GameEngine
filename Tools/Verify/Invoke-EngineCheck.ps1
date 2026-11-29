@@ -82,6 +82,8 @@ param(
     # 検証で使う固定の ImGui レイアウト (--imgui-ini)。既定は Tools/Verify/CheckLayout.ini。
     # 'none' なら ImGui の既定レイアウト。非対話起動の Engine は Asset/imgui.ini を読みも書きもしない。
     [string]$ImGuiLayout = '',
+    # Scene を生成する時に generate_*.py へ渡す追加引数 (例: --variant SSAO)。出力先 (--out) は -Scene / StartScene。
+    [string[]]$GeneratorArguments = @(),
     # Engineへそのまま渡す追加引数。
     [string[]]$ExtraArguments = @()
 )
@@ -212,7 +214,7 @@ if ($Scene -or $Project) {
             $clock = [Diagnostics.Stopwatch]::StartNew()
             $previousPreference = $ErrorActionPreference
             $ErrorActionPreference = 'Continue' # python の stderr で PowerShell 5.1 が止まらないように
-            $generatorOutput = & $python -I $generatorCopy --out $temporary 2>&1 | ForEach-Object { "$_" }
+            $generatorOutput = & $python -I $generatorCopy @GeneratorArguments --out $temporary 2>&1 | ForEach-Object { "$_" }
             $generatorExit = $LASTEXITCODE
             $ErrorActionPreference = $previousPreference
             Remove-Item -LiteralPath $generatorCopy -ErrorAction SilentlyContinue
@@ -511,6 +513,7 @@ function Invoke-QueuedCheck {
         scene             = $Scene
         sceneGenerated    = $sceneGenerated
         sceneGenerator    = $sceneGenerator
+        generatorArguments = @($GeneratorArguments)
         sceneGenerateSeconds = $sceneGenerateSeconds
         capturePath       = $Capture
         captureView       = $(if ($Capture) { $CaptureView } else { '' })
