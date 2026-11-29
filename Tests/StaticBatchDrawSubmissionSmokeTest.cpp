@@ -73,7 +73,14 @@ int main(){
 	});
 	assert(commandList);
 	commandList->Begin();
-	assert(SubmitStaticBatchDraw(*commandList, desc));
+	// An invalid description is rejected before anything is bound.
+	StaticBatchDrawSubmissionDesc incomplete = desc;
+	incomplete.instanceCount = 0;
+	assert(!SubmitStaticBatchDraw(*commandList, incomplete));
+	// Instanced draw is an optional RHI capability: the Null backend reports
+	// it unsupported (RHISmokeTest), so a valid submission must surface that
+	// failure instead of claiming success.
+	assert(!SubmitStaticBatchDraw(*commandList, desc));
 	commandList->End();
 
 	assert(device->DestroyBuffer(instance));

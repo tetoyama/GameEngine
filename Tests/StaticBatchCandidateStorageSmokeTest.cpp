@@ -83,6 +83,10 @@ RenderPacketWorkerBuffer BuildWorker(
 
 } // namespace
 
+// Defined in componentRegistry.cpp in the engine; standalone smoke tests
+// provide it themselves (same as CullingVisibilityGrowthFallbackSmokeTest).
+std::atomic<ComponentTypeID> ComponentType::s_nextID{0};
+
 int main(){
 	EntityRegistry entities;
 	SceneContext context{};
