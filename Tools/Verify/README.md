@@ -305,6 +305,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTes
     The chosen CRT and the added libraries are printed on each test line (`PASS Foo ... /MDd yaml-cppd.lib`) and recorded
     as `crt` / `autoLibraries` in history. An explicit `/MTd` or `/MDd` in `-ExtraCompileArgs` overrides the choice.
     The scan ignores `#ifdef`, so it errs toward linking more, which is harmless.
+  - **Per-test sources and libraries:** declare them in the test file itself, so the runner (not the test) compiles them:
+    ```cpp
+    // smoke: sources Source/GameApplication/Backends/ImGui/imgui.cpp Source/GameApplication/Backends/ImGui/imgui_draw.cpp
+    // smoke: sources Source/GameApplication/Backends/ImGui/imgui_tables.cpp Source/GameApplication/Backends/ImGui/imgui_widgets.cpp
+    // smoke: libs ole32.lib
+    ```
+    - Paths are relative to the repo root; wildcards are allowed (`Source/.../imgui*.cpp`). Several lines are fine.
+    - The sources are compiled as extra translation units, with the same flags and the forced `NoCrtDialogs.h`, and
+      their includes count toward the yaml / d3dcompiler detection.
+    - A path that matches nothing fails the test with `smoke: sources not found`. The test line shows `+N TU`, and
+      history records `extraSources`.
+    - Verified: a copy of `CullingBoundsSourcePrioritySmokeTest` with its four `#include "Backends/ImGui/imgui*.cpp"`
+      lines replaced by this directive builds and passes.
   - `-ExtraCompileArgs` adds sources, `/D`, or libraries. Tests that need engine TUs (`ComponentType::s_nextID`,
     `project::ResolveAssetFsPath`, ImGui, ...) still fail to link standalone; that is tracked separately.
   - MSVC is found with vswhere, and the `vcvars64` environment is cached in `%LOCALAPPDATA%\GameEngineVerify\bin`. Output goes to
