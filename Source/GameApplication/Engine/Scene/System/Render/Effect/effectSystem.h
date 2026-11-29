@@ -13,6 +13,8 @@
 #include "Component/EffectComponent.h"
 #include "Audio/audioContext.h"
 #include "Scene/component/transformComponent.h"
+#include "Diagnostics/PerfCounters.h"
+#include <chrono>
 
 // Effekseerエフェクトの更新・管理を行うシステム
 class EffectSystem: public ISystem {
@@ -96,6 +98,7 @@ public:
 	void Update(float dt){
 
 		auto manager = m_context->graphics->GetEffectManager();
+		const auto start = std::chrono::steady_clock::now();
 
 		manager->BeginUpdate();
 
@@ -111,6 +114,10 @@ public:
 		}
 
 		manager->EndUpdate();
+
+		diagnostics::SetPerfCounter("effekseer.cpuUpdateMs",
+			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+		diagnostics::SetPerfCounter("effekseer.instances", manager->GetTotalInstanceCount());
 	}
 
 	void EditorUpdate(float dt){

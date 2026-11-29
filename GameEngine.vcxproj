@@ -3423,6 +3423,9 @@
     <ResourceCompile Include="Resource.rc" />
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="Source\GameApplication\Engine\Diagnostics\PerfCounters.h" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="Source\GameApplication\Backends\Effekseer\Effekseer.vcxproj">
       <Project>{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}</Project>
     </ProjectReference>
