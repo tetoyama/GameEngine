@@ -1,0 +1,15 @@
+FormatVersion: 1
+DisplayName: Shadow Cascades
+Description: 柱の並ぶ長い通路に低い太陽光を当て、CSM 4 カスケードすべてに影を落とすシーン。点光源と スポットライトの影も含み、アクネ・ピーターパン・カスケード境界を見る。
+Category: Test
+Tags: [rendering, shadows, csm, point-shadow, spot-shadow]
+Thumbnail: thumbnail.png
+Order: 120
+
+Verification:
+  - Name: default
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 300
+    PixelTolerance: 2

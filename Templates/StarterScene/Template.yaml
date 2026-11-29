@@ -1,0 +1,15 @@
+FormatVersion: 1
+DisplayName: 3D Starter
+Description: 地面・空 (環境マップ)・太陽光・カメラと少しの小物を置いた、新規プロジェクト向けの標準 3D シーン。
+Category: Starter
+Tags: [3d, starter]
+Thumbnail: thumbnail.png
+Order: 10
+
+Verification:
+  - Name: default
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2

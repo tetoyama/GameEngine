@@ -10,6 +10,7 @@
 #include "Backends/Assimp/postprocess.h"
 
 #include "Graphics/graphicsContext.h"
+#include "Project/ProjectAssetPaths.h"
 
 aiQuaternion InterpolateRotation(
 	float time,
@@ -211,6 +212,10 @@ void ModelData::LoadAnimation(const char* FileName, const char* Name){
 	if(m_Animation.contains(Name)){
 		return;
 	}
+
+	// Project起動時は相対パスを Project → Engine の順に解決する (Model本体の resourceLoader と同じ)。
+	const std::string resolvedPath = project::ResolveAssetPathWithFallback(FileName);
+	FileName = resolvedPath.c_str();
 
 	const aiScene* primaryScene =
 		aiImportFile(FileName, aiProcess_ConvertToLeftHanded);

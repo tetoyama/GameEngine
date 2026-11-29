@@ -66,6 +66,8 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	auto debug = context->Get<DebugLogService>();
 	if(!debug) return FailInitialize(nullptr, "DebugLogService is not registered");
 	debug->Initialize();
+	// 非対話起動: Info 以上を "[log] ..." で stderr へ (検証ケースのログ判定用)。
+	if(!project::IsInteractiveLaunch()) debug->AddSink(std::make_shared<StderrLogSink>());
 	for(const std::string& warning : module::BootResolution().warnings){
 		debug->LOG_WARNING("EngineModule: " + warning);
 	}
@@ -321,7 +323,14 @@ void Engine::Run(EngineContext* context){
 		}
 
 		time->Tick();
-		while(time->ShouldRunFixedUpdate()){
+		// `--play` の非対話起動: 壁時計に依らず 1 Frame = 固定 1 Step (検証の Frame番号決定性)。
+		const bool lockstep = launch.playOnStart && launch.windowMode != project::WindowLaunchMode::Normal;
+		if(lockstep){
+			while(time->ShouldRunFixedUpdate()){}
+			scenes->FixedUpdate(time->GetFixedDeltaTime());
+			time->EndFixedUpdate();
+		}
+		while(!lockstep && time->ShouldRunFixedUpdate()){
 			scenes->FixedUpdate(time->GetFixedDeltaTime());
 			time->EndFixedUpdate();
 		}
@@ -332,7 +341,7 @@ void Engine::Run(EngineContext* context){
 		// Script/System scheduleから予約されたAdditive Sceneを、
 		// 次フレームのschedule開始前に安全に初期化する。
 		scenes->ProcessQueuedAdditiveSceneLoads();
-		scenes->Update(time->GetDeltaTime());
+		scenes->Update(lockstep ? time->GetFixedDeltaTime() : time->GetDeltaTime());
 		time->EndDeltaUpdate();
 		if(mainWindow->ShouldClose()) break;
 

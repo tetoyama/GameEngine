@@ -6,10 +6,14 @@
 #include "Engine/Scene/Component/CameraComponent.h"
 #include "Game/Platformer/PlatformerMovementSettings.h"
 #include "Game/Platformer/PlatformerSceneAccess.h"
+#include "DebugTools/DebugSystem.h"
 
 #include <algorithm>
 #include <cmath>
+#include <array>
 #include <cstdint>
+#include <cstdio>
+#include <vector>
 
 class PlatformerCharacterController : public CustomScriptComponent {
 	BEGIN_REFLECT(PlatformerCharacterController)
@@ -44,6 +48,7 @@ public:
 		ENCODE_FIELDS(node);
 		node["SelfLayerBit"] = selfLayerBit;
 		node["Checkpoint"] = checkpointPosition;
+		for(const auto& key : autopilot) node["Autopilot"].push_back(std::vector<float>(key.begin(), key.end()));
 		return node;
 	}
 
@@ -51,6 +56,11 @@ public:
 		DECODE_FIELDS(node);
 		if(node["SelfLayerBit"]) selfLayerBit = node["SelfLayerBit"].as<uint32_t>();
 		if(node["Checkpoint"]) checkpointPosition = node["Checkpoint"].as<Vector3>();
+		// 検証用オートパイロット: [[time, x, z, jump], ...] (time は FixedUpdate 累積秒、x/z はカメラ相対入力)。
+		autopilot.clear();
+		if(node["Autopilot"] && node["Autopilot"].IsSequence()) {
+			for(const auto& key : node["Autopilot"]) autopilot.push_back(key.as<std::array<float, 4>>());
+		}
 		ApplyReflectedSettings();
 		return true;
 	}
@@ -94,6 +104,8 @@ public:
 		previousJumpHeld = false;
 		jumpReleaseQueued = false;
 		respawning = false;
+		autopilotTime = 0.0f;
+		autopilotDone = false;
 		ConfigureRigidbody();
 	}
 
@@ -185,6 +197,7 @@ public:
 		}
 
 		if(hasInput && controlEnabled && controlLockTimer <= 0.0f) RotateToward(*pose, inputDirection, dt);
+		if(!autopilot.empty()) TickAutopilot(*pose, dt);
 		wasGrounded = grounded;
 	}
 
@@ -302,9 +315,46 @@ private:
 		settings.wallKickVerticalVelocity = wallKickVerticalVelocity;
 	}
 
+	// 検証用: Autopilot の時刻 / 接地の変化 / 最終位置を "[autopilot] ..." でログへ出す (--play + 非対話起動で stderr に出る)。
+	void TickAutopilot(const TransformComponent& pose, float dt) {
+		if(grounded != wasGrounded) {
+			LogAutopilot(grounded ? "grounded" : "airborne", pose);
+		}
+		const float previous = autopilotTime;
+		autopilotTime += dt;
+		if(static_cast<int>(previous * 2.0f) != static_cast<int>(autopilotTime * 2.0f)) LogAutopilot("tick", pose);
+		if(!autopilotDone && autopilotTime >= autopilot.back()[0]) {
+			autopilotDone = true;
+			LogAutopilot("done", pose);
+		}
+	}
+
+	void LogAutopilot(const char* what, const TransformComponent& pose) const {
+		SceneContext* context = m_ref.GetScene();
+		if(!context || !context->manager || !context->manager->debug) return;
+		char line[192];
+		std::snprintf(line, sizeof(line), "[autopilot] t=%.2f %s grounded=%d pos=(%.2f,%.2f,%.2f) n=(%.2f,%.2f,%.2f)",
+			autopilotTime, what, grounded ? 1 : 0, pose.position.x, pose.position.y, pose.position.z,
+			groundNormal.x, groundNormal.y, groundNormal.z);
+		context->manager->debug->LOG_INFO(line);
+	}
+
 	void CaptureFrameInput() {
 		capturedInputX = 0.0f;
 		capturedInputZ = 0.0f;
+		if(!autopilot.empty()) {
+			const std::array<float, 4>* active = nullptr;
+			for(const auto& key : autopilot) if(key[0] <= autopilotTime) active = &key;
+			const bool jumpNow = active && (*active)[3] > 0.5f;
+			if(active && !autopilotDone) {
+				capturedInputX = (*active)[1];
+				capturedInputZ = (*active)[2];
+			}
+			if(jumpNow && !previousJumpHeld) jumpBufferTimer = settings.jumpBufferTime;
+			if(!jumpNow && previousJumpHeld) jumpReleaseQueued = true;
+			previousJumpHeld = jumpNow;
+			return;
+		}
 		if(IsKeyHeld('W') || IsKeyHeld(VK_UP)) capturedInputZ += 1.0f;
 		if(IsKeyHeld('S') || IsKeyHeld(VK_DOWN)) capturedInputZ -= 1.0f;
 		if(IsKeyHeld('D') || IsKeyHeld(VK_RIGHT)) capturedInputX += 1.0f;
@@ -628,6 +678,9 @@ private:
 	Vector3 fallbackVelocity;
 	float capturedInputX = 0.0f;
 	float capturedInputZ = 0.0f;
+	std::vector<std::array<float, 4>> autopilot;
+	float autopilotTime = 0.0f;
+	bool autopilotDone = false;
 	float verticalVelocity = 0.0f;
 	float horizontalSpeed = 0.0f;
 	float jumpBufferTimer = 0.0f;

@@ -173,6 +173,24 @@ When `-Capture` or `-PerfReport` is given and `-Seconds` is not, the engine's ow
 
 Use Debug for these checks, as everywhere in `Tools/Verify`.
 
+### Play mode and engine log lines (`--play`, `[log]`)
+
+- **`--play`** (engine option, pass it with `-ExtraArguments`): the start scene enters Playing on the first update, through
+  the normal Play path (TempSave, then `StartAll`). Scripts, physics, and animation run. Without the flag, a Debug editor
+  build stays in Edit mode, as before.
+- In a non-interactive launch (`--hidden` / `--background`), `--play` also **locksteps time**: each frame runs exactly one
+  fixed step, and `Update` gets the fixed delta instead of wall-clock time. A capture at frame N is the same simulated
+  time on every run, however slow the machine or the queue is.
+- **Engine log on stderr:** in non-interactive launches, `DebugLogService` messages at Info and above are also written to
+  stderr as `[log] <level> <function>: <message>`. `Invoke-EngineCheck.ps1` already keeps stderr in `logPath`, so a check
+  can grep for them.
+- **Physics contact logging:** `PhysicSystem: LogContactEvents: true` in a project's `EngineConfig.yaml` turns on the
+  Begin/End contact and trigger log (the same switch as the checkbox in the PhysicSystem settings UI). With `--play` it
+  appears as `[log] info PhysicSystem::LogLastStepContactEvents: [Physics] step N Contact|Trigger Begin|End ...`.
+- Example: `Templates/CharacterPhysics` runs a scripted character (`PlatformerCharacterController` `Autopilot`) with
+  `--play`, and its Verification case lists regexes under `ExpectLog` that must match lines in that log.
+  `Invoke-RenderRegression.ps1` does not check `ExpectLog` yet (unknown keys are ignored).
+
 ## Render regression suite (`Invoke-RenderRegression.ps1`)
 
 A Graphics Test Framework–style runner over the template contract in `Templates/README.md`. Every

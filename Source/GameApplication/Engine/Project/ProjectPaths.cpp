@@ -140,6 +140,8 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		if(auto value = next()) options.disabledModules.push_back(toNarrow(*value));
 	} else if(is("--imgui-ini")){
 		if(auto value = next()) options.imguiIniPath = toPath(*value);
+	} else if(is("--play")){
+		options.playOnStart = true;
 	} else if(is("--scene")){
 		if(auto value = next()) options.startScene = toNarrow(*value);
 	} else if(is("--capture-frame")){
