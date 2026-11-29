@@ -393,7 +393,8 @@ bool ShouldEvaluateShadow(LIGHT light)
     return true;
 }
 
-// 1 Lightの拡散 / 鏡面 / Ambient寄与。CbPerFrameループとClusterループで共有する。
+// 1 Lightの直接光(拡散 / 鏡面)寄与。CbPerFrameループとClusterループで共有する。
+// AmbientはN·Lに依存しないため呼出し側で加算する。
 void AccumulatePunctualLight(
     inout LightingResult result,
     float3 N,
@@ -404,8 +405,7 @@ void AccumulatePunctualLight(
     float NdotL,
     float3 lightColor,
     float attenuation,
-    float shadow,
-    float3 ambient)
+    float shadow)
 {
     float NdotV = saturate(dot(N, V));
     float toonShadow = lerp(0.1, 1.0, shadow);
@@ -438,7 +438,6 @@ void AccumulatePunctualLight(
 
     result.diffuse += saturate(diffuse);
     result.specular += specular;
-    result.ambient += ambient;
 }
 
 // Point(6面) / SpotのShadow。lightは先頭Packed Entry、entryIndexはそのCbPerFrame Index。
@@ -529,7 +528,7 @@ void AccumulateClusteredLight(
 
     AccumulatePunctualLight(
         result, N, V, F0, roughness, L, NdotL,
-        light.Color, attenuation, 1.0, float3(0.0, 0.0, 0.0));
+        light.Color, attenuation, 1.0);
 }
 
 LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFParams shadowParam)
@@ -574,6 +573,11 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
         if (light.LightType == LIGHT_TYPE_DIRECTIONAL_CSM && light.Dummy > 1)
             continue;
 
+        // Ambientは受光面の向き(N·L)と距離に関係なく加算する。
+        // 以前はN·L <= 0でcontinueした後に加算していたため、全Lightに背を向けた面が真っ黒になっていた。
+        // 直接光(拡散 / 鏡面 / Shadow)だけをN·L <= 0・減衰0で打ち切る。
+        result.ambient += light.Ambient.rgb;
+
         float3 L;
         float attenuation = 1.0;
 
@@ -604,14 +608,8 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
 
         float NdotL = saturate(dot(N, L));
 
-        if (NdotL <= 0)
+        if (NdotL <= 0 || attenuation <= 0.0f)
             continue;
-
-        if (attenuation <= 0.0f)
-        {
-            result.ambient += light.Ambient.rgb;
-            continue;
-        }
 
         float shadow = 1.0;
 
@@ -650,7 +648,7 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
 
         AccumulatePunctualLight(
             result, N, V, F0, roughness, L, NdotL,
-            light.Diffuse.rgb, attenuation, shadow, light.Ambient.rgb);
+            light.Diffuse.rgb, attenuation, shadow);
     }
 
     // ---- Clustered local lights (Point / Spot) ----
