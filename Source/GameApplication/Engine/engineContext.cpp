@@ -11,7 +11,10 @@
 
 #include "Module/ModuleRegistry.h"
 #include "Project/ProjectPaths.h"
+#ifndef GAMEENGINE_PORTABLE
 #include "Automation/AutomationService.h"
+#endif
+#include "Platform/Abstraction/DebugOutput.h"
 
 // Service の生成と登録は Engine Module (Module/BuiltinModules.cpp) が行う。
 // 登録順は ModuleRegistry が依存関係から決め、同順位は宣言順を保つ。
@@ -26,14 +29,16 @@ std::unique_ptr<EngineContext> EngineContextBuilder::Build(const project::Projec
 	module::ModuleRegistry& registry = module::ModuleRegistry::Builtin();
 	// `--automation-port <port>` は engine.automation を起動オプションで有効化する。
 	std::vector<std::string> launchEnabled;
+#ifndef GAMEENGINE_PORTABLE
 	if(automation::ParsePortFromCommandLine()) launchEnabled.push_back("engine.automation");
+#endif
 	module::ModuleResolution resolution = registry.Resolve(manifest, hasProject, project::LaunchOptions().disabledModules, launchEnabled);
 
 	for(const std::string& warning : resolution.warnings){
-		OutputDebugStringA(("EngineModule warning: " + warning + "\n").c_str());
+		platform::DebugOutput(("EngineModule warning: " + warning + "\n").c_str());
 	}
 	for(const std::string& error : resolution.errors){
-		OutputDebugStringA(("EngineModule error: " + error + "\n").c_str());
+		platform::DebugOutput(("EngineModule error: " + error + "\n").c_str());
 	}
 
 	if(!project::IsInteractiveLaunch()){
@@ -48,16 +53,22 @@ std::unique_ptr<EngineContext> EngineContextBuilder::Build(const project::Projec
 	if(!resolution.ok){
 		std::string message = "Engine module configuration is invalid:\n";
 		for(const std::string& error : resolution.errors) message += "- " + error + "\n";
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
 		if(project::IsInteractiveLaunch()) MessageBoxA(nullptr, message.c_str(), "GameEngine", MB_OK | MB_ICONERROR);
-		else{ OutputDebugStringA(message.c_str()); std::fputs(message.c_str(), stderr); } // Invoke-EngineCheck.ps1 captures stderr
+		else{ OutputDebugStringA(message.c_str()); std::fputs(message.c_str(), stderr); }
+#else
+		std::fputs(message.c_str(), stderr);
+#endif // Invoke-EngineCheck.ps1 captures stderr
 		return nullptr;
 	}
 
 	std::unique_ptr<EngineContext> context = std::make_unique<EngineContext>();
 	std::string error;
 	if(!registry.RegisterServices(*context, resolution, &error)){
-		OutputDebugStringA(("EngineContextBuilder::Build failed: " + error + "\n").c_str());
+		platform::DebugOutput(("EngineContextBuilder::Build failed: " + error + "\n").c_str());
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
 		if(project::IsInteractiveLaunch()) MessageBoxA(nullptr, error.c_str(), "GameEngine", MB_OK | MB_ICONERROR);
+#endif
 		context->Shutdown();
 		return nullptr;
 	}

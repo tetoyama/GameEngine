@@ -67,6 +67,7 @@ inline std::string_view ToEngineConfigBackendName(
 		case RHI::BackendType::Direct3D11: return "Direct3D11";
 		case RHI::BackendType::Direct3D12: return "Direct3D12";
 		case RHI::BackendType::Vulkan: return "Vulkan";
+		case RHI::BackendType::Metal: return "Metal";
 	}
 	return "Direct3D11";
 }
@@ -84,6 +85,7 @@ inline std::optional<RHI::BackendType> ParseEngineConfigBackend(
 		return RHI::BackendType::Direct3D12;
 	}
 	if(name == "Vulkan" || name == "vulkan") return RHI::BackendType::Vulkan;
+	if(name == "Metal" || name == "metal") return RHI::BackendType::Metal;
 	return std::nullopt;
 }
 

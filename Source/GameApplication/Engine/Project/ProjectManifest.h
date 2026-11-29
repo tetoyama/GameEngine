@@ -15,6 +15,7 @@
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace project {
@@ -63,6 +64,8 @@ struct ManifestResult {
 
 // `manifestPath` はファイルそのものへのパス。
 std::optional<ProjectManifest> LoadManifest(const std::filesystem::path& manifestPath, std::string* error = nullptr);
+// 文字列から読む (.gepak 内の Project.geproject 用)。LoadManifest もこれを使う。
+std::optional<ProjectManifest> ParseManifest(std::string_view text, std::string* error = nullptr);
 ManifestResult SaveManifest(const ProjectManifest& manifest, const std::filesystem::path& manifestPath);
 
 // `directory` 直下に Project.geproject があるか。
