@@ -3,8 +3,8 @@
 Usage:  python generate_post_effects.py [--out <path>] [--variant NAME]
 
 The scene content is identical in every variant; only the camera's post-effect graph differs.
-The Verification case uses the default variant Main. The others are for manual A/B (the verifier
-generates into a temporary file name, so a case cannot select a variant yet):
+Each Verification case selects its variant with `GeneratorArguments: [--variant, NAME]` and its own
+`Scene: Asset/Scene/<NAME>.scene` (case `all` uses the default Main):
   Main    SSAO -> SSR -> Bloom -> Fog -> DOF (the full chain)
   NoPost  no post effects (reference for the others)
   SSAO / SSR / Bloom / Fog / DOF   that effect alone

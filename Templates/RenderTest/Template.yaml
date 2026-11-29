@@ -19,3 +19,4 @@ Verification:
     Arguments: [--player-view-realtime, 1280x720, --taa, off, --static-batch-culling, cpu]
     PerfFrames: 0
     PixelTolerance: 2
+    TimeoutSeconds: 600

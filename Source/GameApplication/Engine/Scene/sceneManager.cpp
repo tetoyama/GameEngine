@@ -449,22 +449,39 @@ std::shared_ptr<Scene> SceneManager::LoadFromFilePath(const std::string& filePat
 	return scene;
 }
 
-void SceneManager::TempSave() {
-	// 自動検証 (非対話起動) の --play では追跡ファイル Asset/Temp/TempSave.yaml / Temp_*.yaml を書き換えない。
-	// 検証は Stop せずに終了するので復元用の一時保存は不要 (TempLoad も対で無効化している)。
-	if(!project::IsInteractiveLaunch()){
-		if(m_SceneContext.debug){
-			m_SceneContext.debug->LOG_INFO("非対話起動のため Play 開始時の一時保存 (Asset/Temp) を省略します");
+std::filesystem::path SceneManager::TempSaveDirectory() {
+	if(project::IsInteractiveLaunch()) return std::filesystem::path(TEMP_SAVE_PATH);
+
+	// 非対話起動: プロセス専用の一時フォルダ。静的オブジェクトの破棄 (プロセス終了) で丸ごと消す。
+	struct PlayTempDirectory {
+		std::filesystem::path path;
+		PlayTempDirectory() {
+			std::error_code ec;
+			std::filesystem::path base = std::filesystem::temp_directory_path(ec);
+			if(ec || base.empty()) base = std::filesystem::current_path(ec) / "Logs";
+			path = base / "GameEngine" / ("play-" + std::to_string(GetCurrentProcessId()));
 		}
-		return;
-	}
+		~PlayTempDirectory() {
+			std::error_code ec;
+			std::filesystem::remove_all(path, ec);
+		}
+	};
+	static PlayTempDirectory directory;
+	return directory.path;
+}
+
+void SceneManager::TempSave() {
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_TRACE("シーンの一時保存を開始します");
+		if(!project::IsInteractiveLaunch()){
+			m_SceneContext.debug->LOG_INFO(("非対話起動のため一時保存先を Asset/Temp ではなく " +
+				TempSaveDirectory().string() + " にします").c_str());
+		}
 	}
 	// 新規ProjectにはAsset/Tempが無い場合があるため作成しておく。
 	{
 		std::error_code directoryError;
-		std::filesystem::create_directories(TEMP_SAVE_PATH, directoryError);
+		std::filesystem::create_directories(TempSaveDirectory(), directoryError);
 	}
 	YAML::Emitter out;
 	out << YAML::BeginMap;
@@ -482,7 +499,7 @@ void SceneManager::TempSave() {
 	out << YAML::EndSeq;
 	out << YAML::EndMap;
 
-	std::ofstream fout((std::string(TEMP_SAVE_PATH) + "TempSave.yaml").c_str());
+	std::ofstream fout(TempSaveDirectory() / "TempSave.yaml");
 	fout << out.c_str();
 	fout.close();
 	if(m_SceneContext.debug){
@@ -491,13 +508,6 @@ void SceneManager::TempSave() {
 }
 
 void SceneManager::TempLoad() {
-	if(!project::IsInteractiveLaunch()){
-		// TempSave を省略しているので、古い一時保存から復元しない (再生中の状態のまま停止する)。
-		if(m_SceneContext.debug){
-			m_SceneContext.debug->LOG_INFO("非対話起動のため Stop 時の一時復元を省略します");
-		}
-		return;
-	}
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_TRACE("シーンの一時復元を開始します");
 	}
@@ -510,7 +520,7 @@ void SceneManager::TempLoad() {
 
 	// Manifestの読み込みに失敗しても、現在のSceneを破棄しない。
 	const std::string manifestPath =
-		std::string(TEMP_SAVE_PATH) + "TempSave.yaml";
+		(TempSaveDirectory() / "TempSave.yaml").string();
 	YAML::Node data;
 	try {
 		data = YAML::LoadFile(manifestPath);
@@ -578,7 +588,7 @@ void SceneManager::TempLoad() {
 			}
 
 			const std::string tempScenePath =
-				std::string(TEMP_SAVE_PATH) + "Temp_" + name + ".yaml";
+				(TempSaveDirectory() / ("Temp_" + name + ".yaml")).string();
 			if(!std::filesystem::exists(tempScenePath)){
 				logRestoreError(
 					"一時Sceneファイルが存在しません: " + tempScenePath
