@@ -1,0 +1,15 @@
+FormatVersion: 1
+DisplayName: Material Gallery
+Description: PBR の metallic × roughness 格子と Toon / RimToon / PBRToon / Unlit を、環境マップ (IBL) と平行光源 1 灯で並べた比較シーン。
+Category: Test
+Tags: [rendering, pbr, toon, ibl, shading]
+Thumbnail: thumbnail.png
+Order: 110
+
+Verification:
+  - Name: default
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
