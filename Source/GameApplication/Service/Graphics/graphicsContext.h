@@ -25,8 +25,8 @@
 #include "Service/Graphics/RHI/RHIService.h"
 #include "Shader/Common.hlsl"
 
-#include "Backends/Effekseer/Effekseer.h"
-#include "Backends/Effekseer/EffekseerRendererDX11.h"
+#include <Effekseer.h>
+#include <EffekseerRendererDX11.h>
 
 class RenderEffectSystem;
 class DebugLogService;

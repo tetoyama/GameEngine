@@ -14,8 +14,8 @@
 #include "scene.h"
 
 #include "Resources/Data/effectData.h"
-#include "Backends/Effekseer/Effekseer.h"
-#include "Backends/Effekseer/EffekseerRendererDX11.h"
+#include <Effekseer.h>
+#include <EffekseerRendererDX11.h>
 
 // Effekseer エフェクトの再生を管理するコンポーネント
 // EffectSystem によって毎フレーム Update が呼ばれ、

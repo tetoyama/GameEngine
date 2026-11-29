@@ -7,8 +7,8 @@
 #include <string>
 #include <debugapi.h>
 
-#include "Backends/Effekseer/Effekseer.h"
-#include "Backends/Effekseer/EffekseerRendererDX11.h"
+#include <Effekseer.h>
+#include <EffekseerRendererDX11.h>
 
 // エフェクトリソースデータを保持するクラス
 class EffectData {

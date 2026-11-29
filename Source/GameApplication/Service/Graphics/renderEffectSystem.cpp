@@ -8,15 +8,7 @@
 #include "graphicsContext.h"
 #include "Project/ProjectPaths.h"
 
-#ifdef _DEBUG
-#pragma comment(lib,"Effekseerd.lib")
-#pragma comment(lib,"EffekseerRendererDX11d.lib")
-#pragma comment(lib,"EffekseerSoundXAudio2d.lib")
-#else
-#pragma comment(lib,"Effekseer.lib")
-#pragma comment(lib,"EffekseerRendererDX11.lib")
-#pragma comment(lib,"EffekseerSoundXAudio2.lib")
-#endif
+// Effekseer は Source/GameApplication/Backends/Effekseer/Effekseer.vcxproj（ソースからビルド）をProjectReferenceでリンクする。
 
 bool RenderEffectSystem::Initialize(ID3D11Device* device, ID3D11DeviceContext* context) {
 

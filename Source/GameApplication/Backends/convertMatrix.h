@@ -2,7 +2,7 @@
 
 #include <d3d11.h>
 #include <DirectXMath.h>
-#include "Effekseer/EffekseerRendererDX11.h"
+#include <EffekseerRendererDX11.h>
 
 //---------------------------------------------------------------------
 // @brief  DirectX::XMMATRIX を Effekseer::Matrix44 に変換する
