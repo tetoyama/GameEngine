@@ -218,6 +218,16 @@ enum class BlendOperation : uint8_t {
 	Maximum
 };
 
+// Dynamic Bufferの部分更新の意味。
+//   Discard    : 以前の内容を捨てて新しい版を書く（既定。D3D11 MAP_WRITE_DISCARD）
+//   NoOverwrite: 現在の版へ追記する。呼び出し側は、提出済みDrawが読む範囲と重ならないことを保証する
+//                （Ring Buffer。D3D11 MAP_WRITE_NO_OVERWRITE、WebGPU writeBufferの別範囲書込）
+// Dynamic以外のBufferでは無視される。
+enum class BufferUpdateMode : uint8_t {
+	Discard,
+	NoOverwrite
+};
+
 enum class LoadOperation : uint8_t {
 	Load,
 	Clear,

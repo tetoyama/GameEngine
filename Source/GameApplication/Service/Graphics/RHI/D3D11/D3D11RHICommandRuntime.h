@@ -213,7 +213,7 @@ inline bool D3D11RHICommandList::SetSampler(
 }
 
 inline bool D3D11RHICommandList::UpdateBuffer(
-	BufferHandle buffer, std::span<const std::byte> data, uint32_t destinationOffset
+	BufferHandle buffer, std::span<const std::byte> data, uint32_t destinationOffset, BufferUpdateMode mode
 ){
 	if(!m_recording || !m_owner || !m_owner->m_context) return false;
 	D3D11BufferResource* resource = m_owner->Find(buffer);
@@ -222,7 +222,9 @@ inline bool D3D11RHICommandList::UpdateBuffer(
 	if(destinationOffset + data.size() > resource->desc.byteSize) return false;
 	if(resource->desc.usage == ResourceUsage::Dynamic){
 		D3D11_MAPPED_SUBRESOURCE mapped{};
-		if(FAILED(m_owner->m_context->Map(resource->object.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) return false;
+		const D3D11_MAP mapType = mode == BufferUpdateMode::NoOverwrite
+			? D3D11_MAP_WRITE_NO_OVERWRITE : D3D11_MAP_WRITE_DISCARD;
+		if(FAILED(m_owner->m_context->Map(resource->object.Get(), 0, mapType, 0, &mapped))) return false;
 		std::memcpy(static_cast<std::byte*>(mapped.pData) + destinationOffset, data.data(), data.size());
 		m_owner->m_context->Unmap(resource->object.Get(), 0);
 		return true;

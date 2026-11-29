@@ -102,6 +102,23 @@ inline TextureViewHandle D3D11RHIDevice::CreateTextureView(
 	return m_textureViews.Create(std::move(view));
 }
 
+inline TextureViewHandle D3D11RHIDevice::ImportNativeShaderResourceView(
+	ID3D11ShaderResourceView* view, const char* debugName
+){
+	if(!m_device || !view) return {};
+	Microsoft::WRL::ComPtr<ID3D11Device> sourceDevice;
+	view->GetDevice(sourceDevice.GetAddressOf());
+	if(sourceDevice.Get() != m_device.Get()) return {};
+	D3D11_SHADER_RESOURCE_VIEW_DESC nativeDesc{};
+	view->GetDesc(&nativeDesc);
+	D3D11TextureViewResource resource;
+	resource.desc.type = TextureViewType::ShaderResource;
+	resource.desc.format = D3D11Detail::FromDXGIFormat(nativeDesc.Format);
+	if(debugName) resource.desc.debugName = debugName;
+	resource.shaderView = view;   // texture Handleは無い（外部所有）
+	return m_textureViews.Create(std::move(resource));
+}
+
 inline bool D3D11RHIDevice::DestroyTextureView(TextureViewHandle handle){
 	D3D11TextureViewResource* view = Find(handle);
 	if(!view) return false;
