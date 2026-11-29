@@ -407,6 +407,10 @@ bool RenderFrameGraph::Execute(GraphicsContext* graphics, GpuPassTimingProfiler*
 		}
 		if(pass.execute) pass.execute(passContext);
 	}
+	// View単位でCommandをGPUへ送る。D3D11のTimestampは実際にFlushされるまでGPUで実行されないため、
+	// 送らないとこのViewのPass計測区間が、Present前に積まれるEditor UI構築等のCPU時間まで含んでしまう
+	// （CPU-boundなDebug Frameで「Shadowが0.7 s」と見えた原因）。GPUも早く仕事を始められる。
+	context->Flush();
 	return true;
 }
 

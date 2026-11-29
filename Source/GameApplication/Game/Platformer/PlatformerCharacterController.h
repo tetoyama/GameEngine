@@ -106,6 +106,7 @@ public:
 		respawning = false;
 		autopilotTime = 0.0f;
 		autopilotDone = false;
+		autopilotAirborneChanges = 0;
 		ConfigureRigidbody();
 	}
 
@@ -154,6 +155,7 @@ public:
 			} else if(coyoteTimer > 0.0f) {
 				PerformGroundJump(inputDirection, velocity);
 				jumpBufferTimer = 0.0f;
+				if(!autopilot.empty()) LogAutopilot("jump", *pose);
 			}
 		}
 
@@ -181,6 +183,11 @@ public:
 			velocity.x = projected.x;
 			velocity.z = projected.z;
 			verticalVelocity = projected.y - settings.groundSnapSpeed;
+			// Ground snap: close a gap left by a crest or a step edge within one
+			// fixed step, instead of letting gravity open an airborne window.
+			if(groundGap > kGroundSnapMinimumGap) {
+				verticalVelocity = (std::min)(verticalVelocity, -groundGap / dt);
+			}
 		} else {
 			ApplyGravity(dt);
 		}
@@ -318,6 +325,7 @@ private:
 	// 検証用: Autopilot の時刻 / 接地の変化 / 最終位置を "[autopilot] ..." でログへ出す (--play + 非対話起動で stderr に出る)。
 	void TickAutopilot(const TransformComponent& pose, float dt) {
 		if(grounded != wasGrounded) {
+			if(!grounded) ++autopilotAirborneChanges;
 			LogAutopilot(grounded ? "grounded" : "airborne", pose);
 		}
 		const float previous = autopilotTime;
@@ -325,7 +333,11 @@ private:
 		if(static_cast<int>(previous * 2.0f) != static_cast<int>(autopilotTime * 2.0f)) LogAutopilot("tick", pose);
 		if(!autopilotDone && autopilotTime >= autopilot.back()[0]) {
 			autopilotDone = true;
-			LogAutopilot("done", pose);
+			// Summary for ExpectLog: how often support was lost over the whole timeline.
+			// Grounding flicker (ISSUE-006) shows up as extra changes.
+			char what[48];
+			std::snprintf(what, sizeof(what), "done airborneChanges=%d", autopilotAirborneChanges);
+			LogAutopilot(what, pose);
 		}
 	}
 
@@ -428,10 +440,17 @@ private:
 			grounded = false;
 			return;
 		}
+		// `grounded` still holds the previous step's result here. Jumps, stomp
+		// bounces and damage knockback clear it (or arm groundDetachTimer), so
+		// "keep support" only applies to ordinary walking / slope following.
+		const bool keepSupport = grounded && groundDetachTimer <= 0.0f;
+		const float reach = keepSupport
+			? (std::max)(settings.groundProbeDistance, settings.groundSnapDistance)
+			: settings.groundProbeDistance;
 		const PhysicsQueryHit hit = physics->Raycast(
 			Vector3(pose.position.x, pose.position.y + settings.groundProbeStart, pose.position.z),
 			Vector3(0.0f, -1.0f, 0.0f),
-			settings.groundProbeStart + settings.groundProbeDistance,
+			settings.groundProbeStart + reach,
 			selfLayerBit,
 			m_ref);
 		const float minNormalY = std::cos(settings.maxSlopeDegrees * DirectX::XM_PI / 180.0f);
@@ -439,6 +458,9 @@ private:
 		groundNormal = validGround
 			? Vector3(hit.normal.x, hit.normal.y, hit.normal.z)
 			: Vector3(0.0f, 1.0f, 0.0f);
+		// Positive: the surface is below the foot by this much.
+		groundGap = validGround ? hit.distance - settings.groundProbeStart : 0.0f;
+		const bool withinContactReach = validGround && groundGap <= settings.groundProbeDistance;
 
 		// Uphill locomotion legitimately has positive world-Y velocity. Compare the
 		// measured velocity against the slope tangent expected from the current X/Z
@@ -448,9 +470,18 @@ private:
 			? ProjectOnPlane(horizontalVelocity, groundNormal)
 			: Vector3();
 		const float groundedUpwardLimit = (std::max)(1.0f, expectedTangent.y + 0.75f);
-		grounded = validGround &&
-			groundDetachTimer <= 0.0f &&
-			verticalVelocity <= groundedUpwardLimit;
+		if(keepSupport) {
+			// Already supported: the upward velocity is our own slope-following
+			// motion (e.g. arriving at a crest from a ramp), not a launch, so the
+			// upward-velocity test would wrongly fling the character off the crest.
+			// Within snap reach the character stays grounded and is pulled down.
+			grounded = validGround;
+		} else {
+			grounded = withinContactReach &&
+				groundDetachTimer <= 0.0f &&
+				verticalVelocity <= groundedUpwardLimit;
+		}
+		if(!grounded) groundGap = 0.0f;
 		if(grounded) coyoteTimer = settings.coyoteTime;
 	}
 
@@ -681,7 +712,12 @@ private:
 	std::vector<std::array<float, 4>> autopilot;
 	float autopilotTime = 0.0f;
 	bool autopilotDone = false;
+	int autopilotAirborneChanges = 0;
 	float verticalVelocity = 0.0f;
+	// Distance from the foot down to the supporting surface found by the probe.
+	float groundGap = 0.0f;
+	// Below this the capsule is treated as resting (slope rounding, solver slop).
+	static constexpr float kGroundSnapMinimumGap = 0.04f;
 	float horizontalSpeed = 0.0f;
 	float jumpBufferTimer = 0.0f;
 	float coyoteTimer = 0.0f;

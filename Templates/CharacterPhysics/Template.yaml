@@ -16,4 +16,6 @@ Verification:
     PerfFrames: 0
     PixelTolerance: 2
     TimeoutSeconds: 600
-    ExpectLog: ['.autopilot. t=[0-9.]+ grounded grounded=1', '.autopilot. t=[0-9.]+ airborne', 'Trigger Begin', '.autopilot. t=7.0[0-9] done grounded=1']
+    # ISSUE-006: the only support loss on the course is the 0.9 m drop off Step 3 (x ~ 19.6).
+    # Slope crest and 0.3 m step edges must stay grounded; the jump buffer fires on landing there.
+    ExpectLog: ['.autopilot. t=[0-9.]+ grounded grounded=1', '.autopilot. t=4.[0-9]+ airborne grounded=0 pos=.19.[5-9]', '.autopilot. t=4.[0-9]+ jump grounded=0', 'Trigger Begin', '.autopilot. t=7.0[0-9] done airborneChanges=1 grounded=1']

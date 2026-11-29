@@ -11,6 +11,9 @@ Run it with `--play`. In a hidden launch that locksteps time (1 frame = 1 fixed 
 - Both go to stderr as `[log] info …`. The case's `ExpectLog` regexes check landing, take-off, `Trigger Begin`, and that
   the timeline ends grounded.
 
-Observed (Debug, 2026-11-29): grounded flickers at the slope crest (airborne → grounded → airborne within 4 frames, then
-0.22 s airborne before landing on the plateau) and on each step edge. That is the ISSUE-006 grounding behaviour this
-template is meant to track.
+- The `done` line reports `airborneChanges=N`, the number of grounded → airborne changes over the timeline.
+
+ISSUE-006 (fixed 2026-11-29): grounded used to flicker at the slope crest (airborne → grounded → airborne within 4
+frames, then 0.22 s airborne) and on each 0.3 m step edge, `airborneChanges=8`. With ground snap in
+`PlatformerCharacterController` the only support loss is the 0.9 m drop off Step 3, `airborneChanges=1`, and the
+`ExpectLog` patterns assert exactly that.

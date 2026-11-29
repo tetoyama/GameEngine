@@ -33,6 +33,7 @@ public:
 	}
 
 	void Reset() noexcept {
+		m_cullingCandidates.Clear();
 		m_packets.BeginFrame(0);
 		m_packets.Reset();
 		m_visibility.BeginFrame(0);
@@ -98,7 +99,7 @@ public:
 	}
 
 	void PrepareView(const RenderPacketCullingView& view){
-		RenderPacketViewCulling::Prepare(m_visibility, m_packets, view);
+		RenderPacketViewCulling::Prepare(m_visibility, m_packets, view, &m_cullingCandidates);
 	}
 
 	bool ShouldRender(
@@ -176,5 +177,7 @@ private:
 	std::uint64_t m_previousTransformGeneration = 1;
 	RenderPacketFrameBuffer m_packets;
 	CullingVisibilitySet m_visibility;
+	// Shadow Light / Cascade等の複数Viewで共有するFrame内Culling候補（PrepareView用）。
+	RenderPacketViewCulling::CullingCandidateCache m_cullingCandidates;
 	std::uint64_t m_lastSubmittedGeneration = 0;
 };
