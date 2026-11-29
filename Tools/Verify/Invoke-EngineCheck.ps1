@@ -205,9 +205,17 @@ if ($Scene -or $Project) {
             # Store 版 Python は AppData 配下の書き込みを仮想化することがあるので、%TEMP% に書かせてから PowerShell 側で移動する。
             $temporary = Join-Path $env:TEMP "ge-scene-$PID-$([guid]::NewGuid().ToString('N').Substring(0, 8))$([IO.Path]::GetExtension($target))"
             Write-Host "[verify] scene missing; generating with $($generators[0].Name) -> $target"
+            # 同じ理由で、%LOCALAPPDATA% 配下 (例: 回帰テストの作業コピー) のスクリプトは Store 版 Python から見えないことがある。
+            # 生成スクリプトは stdlib のみの単一ファイル (Templates/README.md の契約) なので %TEMP% へ写して実行する。
+            $generatorCopy = Join-Path $env:TEMP "ge-gen-$PID-$([guid]::NewGuid().ToString('N').Substring(0, 8))-$($generators[0].Name)"
+            Copy-Item -LiteralPath $generator -Destination $generatorCopy
             $clock = [Diagnostics.Stopwatch]::StartNew()
-            $generatorOutput = & $python -I $generator --out $temporary 2>&1 | ForEach-Object { "$_" }
+            $previousPreference = $ErrorActionPreference
+            $ErrorActionPreference = 'Continue' # python の stderr で PowerShell 5.1 が止まらないように
+            $generatorOutput = & $python -I $generatorCopy --out $temporary 2>&1 | ForEach-Object { "$_" }
             $generatorExit = $LASTEXITCODE
+            $ErrorActionPreference = $previousPreference
+            Remove-Item -LiteralPath $generatorCopy -ErrorAction SilentlyContinue
             $sceneGenerateSeconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
             $generatorOutput | Select-Object -Last 3 | ForEach-Object { Write-Host "[verify]   $_" }
             if ($generatorExit -ne 0 -or -not (Test-Path -LiteralPath $temporary -PathType Leaf)) {

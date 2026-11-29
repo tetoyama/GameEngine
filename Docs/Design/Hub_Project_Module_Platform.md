@@ -113,8 +113,8 @@ GameEngine.exe --project <root> --hidden --quit-after-seconds 10
 | セッション | 所有範囲 | 触らないもの |
 |---|---|---|
 | 親 (統合) | 共有契約、`Docs/Design/` の本書、マージ | — |
-| hub | `Source/Hub/**`、`Hub/GameEngineHub.vcxproj(.filters)`、`GameEngine.sln` | `GameEngine.vcxproj` 以外のEngineソース |
-| project-paths | `gameApplication.cpp`、`buildSetting.h`、`appConfig.h`、ハードコードされた `"Asset/..."` の置換 (Engine/Service/Game/Script)、`Templates/` | `engineContext.cpp`、`editorService.cpp`、`Source/Hub/**` |
+| hub | `Hub/Source/**`、`Hub/GameEngineHub.vcxproj(.filters)`、`GameEngine.sln` | `GameEngine.vcxproj` 以外のEngineソース |
+| project-paths | `gameApplication.cpp`、`buildSetting.h`、`appConfig.h`、ハードコードされた `"Asset/..."` の置換 (Engine/Service/Game/Script)、`Templates/` | `engineContext.cpp`、`editorService.cpp`、`Hub/Source/**` |
 | engine-modules | `Source/GameApplication/Engine/Module/**`、`engineContext.h/.cpp`、Module Manager Editor Panel、`--dump-module-catalog` | `gameApplication.cpp` (Initialize呼び出し側)、Game/** のパス |
 | physics-query | PhysX Service / Physics System、Physics Query / Contact API | 上記すべての所有範囲 |
 

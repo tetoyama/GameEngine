@@ -6,6 +6,7 @@
 //
 //   GameEngineHub.exe                         通常起動 (UI)
 //   GameEngineHub.exe --modules <projectRoot> そのProjectのModules画面で起動
+//   GameEngineHub.exe --new-project [template] New Project ダイアログで起動
 //   GameEngineHub.exe --self-test <dir> ...   UI無しの動作確認 (HubSelfTest.cpp)
 //
 // =======================================================================
@@ -254,9 +255,15 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 	ImGui_ImplDX11_Init(g_device, g_context);
 
 	auto app = std::make_unique<hub::HubApp>(hwnd, hub::SettingsFilePath());
+	app->SetDevice(g_device);
 	LoadFonts(app->PreferredEngineRoot());
 	for(size_t i = 0; i + 1 < arguments.size(); ++i){
 		if(arguments[i] == L"--modules") app->OpenModulesFor(std::filesystem::absolute(arguments[i + 1]));
+	}
+	for(size_t i = 0; i < arguments.size(); ++i){
+		if(arguments[i] != L"--new-project") continue;
+		const bool hasName = i + 1 < arguments.size() && arguments[i + 1].rfind(L"--", 0) != 0;
+		app->OpenNewProject(hasName ? hub::Narrow(arguments[i + 1]) : std::string{});
 	}
 
 	const float clear[4] = { 0.105f, 0.11f, 0.125f, 1.0f };

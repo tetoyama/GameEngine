@@ -8,6 +8,7 @@
 #pragma once
 
 #include "HubSettings.h"
+#include "TemplateCatalog.h"
 
 #include <atomic>
 #include <cstdint>
@@ -28,14 +29,6 @@ std::filesystem::path EffectiveEngineRoot(const EngineInstall& engine);
 
 // Hub exe の周辺から GameEngine.exe を探す (初回起動時の自動登録用)。
 std::vector<std::filesystem::path> DetectEngineCandidates(const std::filesystem::path& hubExePath);
-
-struct ProjectTemplate {
-	std::string name;
-	std::filesystem::path directory;
-};
-
-// `<EngineRoot>/Templates/*` の各フォルダ。
-std::vector<ProjectTemplate> ListTemplates(const std::filesystem::path& engineRoot);
 
 // 空文字なら有効。それ以外はエラーメッセージ。
 std::string ValidateProjectName(const std::string& name);
