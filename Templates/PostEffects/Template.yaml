@@ -1,0 +1,15 @@
+FormatVersion: 1
+DisplayName: Post Effects
+Description: SSAO・SSR・ブルーム・深度フォグ・被写界深度 (DOF) をカメラのポストエフェクトグラフで掛けた中庭シーン。効果の単独版は generate_post_effects.py --variant で手動生成できる。
+Category: Test
+Tags: [rendering, post-effects, ssao, ssr, bloom, fog, dof]
+Thumbnail: thumbnail.png
+Order: 130
+
+Verification:
+  - Name: all
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2

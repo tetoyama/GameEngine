@@ -1,0 +1,18 @@
+FormatVersion: 1
+DisplayName: Character Physics
+Description: 坂・段差・動く床・トリガーのある横スクロールコース。キャラクターを固定タイムラインのオートパイロットで --play 実行し、接地と接触/トリガーイベントをログで確認する。
+Category: Test
+Tags: [physics, character, platformer, play-mode]
+Thumbnail: thumbnail.png
+Order: 160
+
+# ExpectLog: each regex must match a line of the engine log (stderr). Kept free of commas and brackets
+# so that it stays a plain flow list.
+Verification:
+  - Name: autopilot
+    CaptureView: player
+    CaptureFrame: 450
+    Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.autopilot. t=[0-9.]+ grounded grounded=1', '.autopilot. t=[0-9.]+ airborne', 'Trigger Begin', '.autopilot. t=7.0[0-9] done grounded=1']
