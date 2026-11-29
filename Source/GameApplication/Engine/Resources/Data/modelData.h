@@ -223,15 +223,13 @@ public:
 
 	void LoadAnimation(const char* FileName, const char* Name);
 
-	bool HasImportedAnimationSource(const std::string& filePath) const {
-		for(const auto& [name, animation] : m_Animation){
-			(void)name;
-			if(animation.isImported && animation.FilePath == filePath){
-				return true;
-			}
-		}
-		return false;
-	}
+	// Clip FileをFile単位の共有Keyで1回だけImportし、そのKeyを返す (失敗時は空)。
+	// Keyは解決済みPathから決まるため、同じModelの別Instanceが別Clipを選んでも衝突しない。
+	// 各InstanceはこのKeyを自分のAnimationBlend::nameに入れる (旧来の固定名 "Idle" 等は共有ModelData上で
+	// 最初のInstanceのClipに固定されていた)。
+	std::string AcquireAnimationClip(const char* fileName);
+
+	bool HasImportedAnimationSource(const std::string& filePath) const;
 
 	// 共有ModelDataへ同じSource Pathを重複Importしない公開入口。
 	void LoadAnimationSource(const char* fileName, const char* name){

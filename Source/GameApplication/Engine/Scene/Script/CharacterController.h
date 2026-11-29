@@ -325,18 +325,12 @@ private:
 	void InitAnimations() {
 		if (!model->model) return;
 
-		auto& anim = model->model->m_Animation;
-
-		if (anim.find("Idle")        == anim.end()) model->model->LoadAnimation(idleAnimFile.c_str(),     "Idle");
-		if (anim.find("Run")         == anim.end()) model->model->LoadAnimation(runAnimFile.c_str(),      "Run");
-		if (anim.find("JumpingUp")   == anim.end()) model->model->LoadAnimation(jumpUpAnimFile.c_str(),   "JumpingUp");
-		if (anim.find("JumpingDown") == anim.end()) model->model->LoadAnimation(jumpDownAnimFile.c_str(), "JumpingDown");
-
+		// ClipはFile単位の共有Keyで参照する (同じFBXの別Instanceが別Clipを使えるように)。
 		model->blendedAnimations.clear();
-		model->blendedAnimations.push_back({"Run",         0.0f, 0.0f, true});   // [0] Run
-		model->blendedAnimations.push_back({"Idle",        1.0f, 0.0f, true});   // [1] Idle
-		model->blendedAnimations.push_back({"JumpingUp",   0.0f, 0.0f, false});  // [2] JumpUp
-		model->blendedAnimations.push_back({"JumpingDown", 0.0f, 0.0f, false});  // [3] JumpDown
+		model->blendedAnimations.push_back({model->model->AcquireAnimationClip(runAnimFile.c_str()),         0.0f, 0.0f, true});   // [0] Run
+		model->blendedAnimations.push_back({model->model->AcquireAnimationClip(idleAnimFile.c_str()),        1.0f, 0.0f, true});   // [1] Idle
+		model->blendedAnimations.push_back({model->model->AcquireAnimationClip(jumpUpAnimFile.c_str()),   0.0f, 0.0f, false});  // [2] JumpUp
+		model->blendedAnimations.push_back({model->model->AcquireAnimationClip(jumpDownAnimFile.c_str()), 0.0f, 0.0f, false});  // [3] JumpDown
 
 		animsReady = true;
 	}

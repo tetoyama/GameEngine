@@ -74,17 +74,13 @@ private:
 	void InitializeAnimations() {
 		auto* renderer = model.TryGet();
 		if(!renderer || !renderer->model) return;
-		auto& clips = renderer->model->m_Animation;
-		if(clips.find("PlatformerIdle") == clips.end()) renderer->model->LoadAnimation(idleAnimation.c_str(), "PlatformerIdle");
-		if(clips.find("PlatformerRun") == clips.end()) renderer->model->LoadAnimation(runAnimation.c_str(), "PlatformerRun");
-		if(clips.find("PlatformerJumpUp") == clips.end()) renderer->model->LoadAnimation(jumpUpAnimation.c_str(), "PlatformerJumpUp");
-		if(clips.find("PlatformerFall") == clips.end()) renderer->model->LoadAnimation(fallAnimation.c_str(), "PlatformerFall");
-
+		// ClipはFile単位の共有Keyで参照する。固定名だと同じFBXの別Instanceが最初のInstanceのClipを使ってしまう。
+		ModelData& data = *renderer->model;
 		renderer->blendedAnimations.clear();
-		renderer->blendedAnimations.push_back({"PlatformerRun", 0.0f, 0.0f, true});
-		renderer->blendedAnimations.push_back({"PlatformerIdle", 1.0f, 0.0f, true});
-		renderer->blendedAnimations.push_back({"PlatformerJumpUp", 0.0f, 0.0f, false});
-		renderer->blendedAnimations.push_back({"PlatformerFall", 0.0f, 0.0f, false});
+		renderer->blendedAnimations.push_back({data.AcquireAnimationClip(runAnimation.c_str()), 0.0f, 0.0f, true});
+		renderer->blendedAnimations.push_back({data.AcquireAnimationClip(idleAnimation.c_str()), 1.0f, 0.0f, true});
+		renderer->blendedAnimations.push_back({data.AcquireAnimationClip(jumpUpAnimation.c_str()), 0.0f, 0.0f, false});
+		renderer->blendedAnimations.push_back({data.AcquireAnimationClip(fallAnimation.c_str()), 0.0f, 0.0f, false});
 		animationsReady = true;
 	}
 

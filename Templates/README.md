@@ -68,4 +68,3 @@ Verification:
 - 既知のエンジン側の挙動 (2026-11-29 時点、ベースラインはこの状態を写している):
   - ライトに背を向けた面は ambient が加算されず真っ黒になる (`Source/Shader/Material/MaterialFunc.hlsli` のライトループが
     `NdotL <= 0` で ambient 加算前に `continue` する)。
-  - アニメーションクリップはモデルごとに固定名でキャッシュされるため、同じ FBX の別インスタンスに別クリップを割り当てられない。

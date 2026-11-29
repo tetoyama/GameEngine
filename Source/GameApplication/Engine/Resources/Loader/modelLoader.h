@@ -122,6 +122,15 @@ inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, boo
 					vertex[v].TexCoord = DirectX::XMFLOAT2(0.0f, 0.0f);
 				}
 
+				// Skinned Mesh: AnimationPoseEvaluator は Skeleton Root に Y軸 180度 (aiQuaternion(XM_PI, 0, 0) は
+				// (roty, rotz, rotx) 引数) を掛ける。Clip が無い時の Bind Pose (この静的頂点) にも同じ回転を掛け、
+				// Clip の有無で向きが反転しないようにする。Skinning 入力 (生の aiMesh 頂点) は変更しない。
+				if(mesh->HasBones() && !isBlender){
+					vertex[v].Position = DirectX::XMFLOAT3(-vertex[v].Position.x, vertex[v].Position.y, -vertex[v].Position.z);
+					vertex[v].Normal = DirectX::XMFLOAT3(-vertex[v].Normal.x, vertex[v].Normal.y, -vertex[v].Normal.z);
+					vertex[v].Tangent = DirectX::XMFLOAT3(-vertex[v].Tangent.x, vertex[v].Tangent.y, -vertex[v].Tangent.z);
+				}
+
 
 			}
 
