@@ -2,15 +2,14 @@
 
 Usage:  python generate_skinned_animation.py [--out <path>]
 
-Four skinned characters on a stage, all values fixed:
-  front row (left to right): Akai + Akai_Idle, Akai (1).fbx + Akai_Run (in place),
-                             Y Bot + Akai_Idle (cross-rig clip, as in PlatformerTechDemo)
+Five skinned characters on a stage, all values fixed:
+  front row (left to right): Akai + Akai_Idle, Akai + Akai_Run (in place),
+                             Y Bot + Akai_Idle (cross-rig clip, as in PlatformerTechDemo), Y Bot + Jumping Up
   back right: Y Bot driven by an Autopilot square (input changes direction every 0.6 s), so
               PlatformerAnimationController keeps blending between the run and idle clips.
+Instances of the same FBX use different clips (clips are bound per instance), which this scene checks.
 Each character uses PlatformerCharacterController + PlatformerAnimationController; a character
 that stands still plays its `idleAnimation` clip, so the clip under test is set there.
-Clips are cached per model file under fixed names ("PlatformerIdle", ...), so every instance of one
-FBX plays the clips of the first instance; each clip under test therefore uses its own model file.
 Run with `--play` (lockstep: 1 frame = 1 fixed step), so the pose at a given frame is fixed.
 Without `--play` the scene shows the bind pose (reference case `bind-pose`).
 Camera at (0, 1.5, -6.2) looking at (0, 1.0, 0.6).
@@ -270,12 +269,13 @@ def build():
               texture_path="Asset\\Texture\\mesh.png", uv=0.3)
     box(scene, "Backdrop", (0, 2.5, 5.2), (14, 6, 0.3), color=(0.75, 0.72, 0.68), roughness=0.9)
 
-    akai(scene, "Akai Idle", (-2.4, 0.05, 0), "Asset/Model/Akai_Idle.fbx")
-    akai(scene, "Akai Run (in place)", (-0.8, 0.05, 0), "Asset/Model/Akai_Run.fbx",
-         path="Asset\\Model\\Akai (1).fbx")
-    character(scene, "YBot Idle (Akai clip)", (0.8, 0.05, 0), yaw=180,
+    akai(scene, "Akai Idle", (-2.7, 0.05, 0), "Asset/Model/Akai_Idle.fbx")
+    akai(scene, "Akai Run (in place)", (-0.9, 0.05, 0), "Asset/Model/Akai_Run.fbx")
+    character(scene, "YBot Idle (Akai clip)", (0.9, 0.05, 0), yaw=180,
               animation_fields={"idleAnimation": "Asset/Model/Akai_Idle.fbx"})
-    character(scene, "YBot Blend (autopilot square)", (2.2, 0.05, 1.6), yaw=180, autopilot=SQUARE,
+    character(scene, "YBot Jumping Up", (2.7, 0.05, 0), yaw=180,
+              animation_fields={"idleAnimation": "Asset/Model/Jumping Up.fbx"})
+    character(scene, "YBot Blend (autopilot square)", (1.8, 0.05, 2.0), yaw=180, autopilot=SQUARE,
               controller_fields={"maxGroundSpeed": 1.8}, color=(1.0, 0.85, 0.55),
               animation_fields={"idleAnimation": "Asset/Model/Akai_Idle.fbx"})
     return scene
