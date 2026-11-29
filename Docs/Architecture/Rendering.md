@@ -186,6 +186,9 @@ Frame Graph経路のPlayer Viewだけで動く。Editor View / Gizmo / UI はジ
   履歴は `Persistent("TemporalAA.HistoryA/B")` のping-pong。
 - **Sharpen** (`TemporalAA.Sharpen`): アンシャープを掛けて `Persistent("TemporalAA.Output")` へ書き、これを新しい `SceneColor` にする。
   履歴には累積しない。Sharpness 0 のときはCopy。OutputはPlayerの最終結果になり得るため、Transientではなく View専用Persistent。
+- **決定性**: `--play` の固定ステップ下でRun間ピクセル一致（TemporalMotion回帰で確認）。
+  カメラ速度はCPUが倍精度で合成した再投影行列1回の乗算で求め（深度からの逆変換→再投影を GPU で2段に行うと遠景で桁落ちし、
+  ドライバのShader再最適化で丸めが揺れる）、TAAのShaderは `/Gis`（IEEE厳密）+ `precise` でコンパイルする。
 - **History reset**: 初回・Persistent再生成、TAA無効→有効、解像度変更、カメラEntity変更、カメラカット（25 unit超の移動 / 30度超の回転）、Active Scene集合の変化。
 - **設定**: `EngineConfig.yaml` `Graphics.TemporalAA {Enabled, Feedback(0.5..0.98), Sharpness(0..1)}`、
   System Setting の「Anti-Aliasing」(None / TAA)。FXAAは存在しないため無効時はAAなし。
