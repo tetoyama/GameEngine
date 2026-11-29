@@ -14,27 +14,15 @@ float2 main(in PS_IN In) : SV_Target
     const int2 pixel = int2(In.Position.xy);
     const float depth = SceneDepth.Load(int3(pixel, 0));
 
-    const float2 uv = (float2(pixel) + 0.5f) * TemporalScreen.zw;
-    const float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
+    // 画素中心 (ジッター付きで描かれた位置)。ジッターなしの今Frame位置は uv - jitter で厳密に求まる。
+    precise const float2 uv = (float2(pixel) + 0.5f) * TemporalScreen.zw;
+    precise const float2 ndc = float2(uv.x * 2.0f - 1.0f, 1.0f - uv.y * 2.0f);
+    precise const float2 currentUV = uv - TemporalJitter.xy;
 
-    // 実際に見えている (ジッター付きで描かれた) 点をワールドへ戻す。
-    float4 world = mul(float4(ndc, depth, 1.0f), TemporalInvJitteredViewProj);
-    world.xyz /= world.w;
+    precise const float4 previousClip = depth >= 1.0f
+        ? mul(float4(ndc, depth, 1.0f), TemporalReprojectDirection)
+        : mul(float4(ndc, depth, 1.0f), TemporalReprojectPoint);
 
-    float4 currentClip;
-    float4 previousClip;
-    if (depth >= 1.0f)
-    {
-        // 背景 (空) は無限遠として扱い、回転だけを反映する (w=0 で平行移動を無視)。
-        const float3 direction = world.xyz - TemporalCameraPosition.xyz;
-        currentClip = mul(float4(direction, 0.0f), TemporalCurViewProj);
-        previousClip = mul(float4(direction, 0.0f), TemporalPrevViewProj);
-    }
-    else
-    {
-        currentClip = mul(float4(world.xyz, 1.0f), TemporalCurViewProj);
-        previousClip = mul(float4(world.xyz, 1.0f), TemporalPrevViewProj);
-    }
-
-    return TemporalClipToUV(currentClip) - TemporalClipToUV(previousClip);
+    precise const float2 velocity = currentUV - TemporalClipToUV(previousClip);
+    return velocity;
 }
