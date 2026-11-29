@@ -11,11 +11,8 @@
 // ---- Link support (standalone smoke build) --------------------------------
 // The renderer / terrain / wave components carry editor inspector code, so
 // their vtables reference Dear ImGui and a few engine services that this
-// headless test never calls. Compile Dear ImGui in and stub the rest.
-#include "Backends/ImGui/imgui.cpp"
-#include "Backends/ImGui/imgui_draw.cpp"
-#include "Backends/ImGui/imgui_tables.cpp"
-#include "Backends/ImGui/imgui_widgets.cpp"
+// headless test never calls. Link Dear ImGui as extra TUs and stub the rest.
+// smoke: sources Source/GameApplication/Backends/ImGui/imgui.cpp Source/GameApplication/Backends/ImGui/imgui_draw.cpp Source/GameApplication/Backends/ImGui/imgui_tables.cpp Source/GameApplication/Backends/ImGui/imgui_widgets.cpp
 
 std::atomic<ComponentTypeID> ComponentType::s_nextID{0};
 
