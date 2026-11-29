@@ -54,3 +54,31 @@
 
 perf report の `counters`: `effekseer.cpuUpdateMs`, `cpuDrawMs`, `drawCalls`, `instances`, `simulatedHandles`, `pausedHandles`,
 `drawnHandles`, `culledHandles`, `updateAllocs`, `drawAllocs`。テンプレート `Templates/EffectsShowcase`（`showcase` / `perf`）。
+
+### 結果（2026-11-30、Debug x64、RTX 4070、`EffectsShowcase/perf`、300 Frame の p50、2回の範囲）
+
+96 Effect（画面内48 + カメラ背後48）、約5000〜6000 Instance。Player + Editor の2 View。CPU はエフェクト以外も含む Frame 全体。
+
+| 段階 | 起動引数 | Effekseer 更新 CPU | Effekseer 描画 CPU | Draw Call | Frame CPU | GPU（Effekseer） |
+|---|---|---|---|---|---|---|
+| 変更前: prebuilt lib、Forward内で1 Effectずつ描画 | | 7.2〜7.7 ms | 3.4〜3.5 ms | 95 | 37.0〜39.0 ms | Forward 全体 0.06〜0.08 ms |
+| ソースビルド（/O2）、描画経路は変更前のまま | | 7.1〜7.2 | 3.3 | 95 | 36.5〜36.8 | 同上 |
+| Feature + RHI Renderer、最適化なし | `--effekseer-cull off --effekseer-batch off --effekseer-update main` | 6.9〜7.2 | 13.2 | 96 | 39.7〜40.9 | Draw 0.21 + Copy 0.04 |
+| + バッチ | `--effekseer-cull off --effekseer-update main` | 7.0 | 12.4 | 9 | 39.1 | Draw 0.21 |
+| + 画面外の更新停止・描画除外 | `--effekseer-update main` | 3.7 | 7.2〜7.6 | 4 | 30.8〜30.9 | Draw 0.14〜0.16 |
+| + Job System 更新 | （既定） | 3.7 | 7.3〜7.5 | 4 | 30.4〜31.1 | Draw 0.13〜0.14 |
+| + RHI Backend を Debug でも /O2、Frame毎確保の削除 | （既定、最終） | 3.5 | 1.4〜1.5 | 4〜5 | 23.7〜23.9 | Draw 0.11 + Copy 0.03 |
+| 参考: 最終構成で DX11 Fallback Renderer | `--effekseer-renderer dx11` | 3.6 | 4.0〜4.1 | 4〜5 | 26.5〜27.3 | Draw 0.10〜0.11 |
+
+- 「更新 CPU」は Effekseer の更新処理そのもの。Job System 化しても Frame CPU は変わらなかった: この Scene では同じ Phase に
+  重ねられる他の Task が無く、更新が Frame の Critical Path に残る。Main Thread を空ける効果は他の Task がある Scene で出る。
+- Heap確保（Debug CRT Hook）: 更新 99回 / 45 KB → 3回 / 0.8 KB（残りは ECS のエンティティ一覧の一時 vector）、描画 1回 / View。
+- GPU: 変更前はエフェクトが Forward Pass の中で計られていたので直接は比べられない。新しい経路は Draw に加えて
+  Depth / Background のコピー（約0.03 ms）が増える。
+
+### 回帰スイート（全 Template、`-Accept` なし）
+
+全 23 ケースで画像は 0 px 差（EffectsShowcase の2ケースは新規）。`ClusteredLightsStress/gpu` だけ Pass 別 GPU p50 が
+ベースラインより +14〜21% と判定されたが、同じ時刻に変更前のビルド（cb26cb9a）でも同じ判定・同じ値になる（ベースライン取得時との環境差）。
+なお、コミット済みの `Asset/Shader/*.cso` はビルドで再生成したものと一致せず、そのまま使うと GBuffer / Editor Lighting が
+さらに +0.08 / +0.18 ms 遅く見える（再生成すると変更前と同値）。Effekseer とは無関係の既存の問題。
