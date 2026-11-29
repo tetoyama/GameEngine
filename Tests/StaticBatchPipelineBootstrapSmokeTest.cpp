@@ -24,6 +24,14 @@ bool WriteBinaryFile(
 
 } // namespace
 
+// Defined in ProjectPaths.cpp in the engine. Standalone smoke tests run in
+// legacy mode (no --project), where the engine resolves asset paths as-is.
+namespace project {
+std::filesystem::path ResolveAssetFsPath(std::string_view path){
+	return std::filesystem::path(path);
+}
+} // namespace project
+
 int main(){
 	constexpr const char* vertexPath =
 		"static-batch-pipeline-bootstrap-vs.cso";

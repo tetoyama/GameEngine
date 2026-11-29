@@ -9,6 +9,10 @@ static bool Near(float a, float b){
 	return std::fabs(a - b) < 0.0001f;
 }
 
+// Defined in componentRegistry.cpp in the engine; standalone smoke tests
+// provide it themselves (same as CullingVisibilityGrowthFallbackSmokeTest).
+std::atomic<ComponentTypeID> ComponentType::s_nextID{0};
+
 int main(){
 	EntityRegistry entities;
 	SceneContext context{};

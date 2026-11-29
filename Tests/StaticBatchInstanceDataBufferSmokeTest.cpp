@@ -5,9 +5,18 @@
 
 namespace {
 
+constexpr std::uint32_t SceneID = 9;
+constexpr std::uint32_t MaterialKey = 4;
+
+// Packets must match their candidates (scene, kind, layer, material):
+// StaticBatchPacketCache rejects groups whose packet mapping went stale.
 RenderPacket MakePacket(Entity entity, float translationX){
 	RenderPacket packet;
+	packet.sceneContextID = SceneID;
 	packet.entity = entity;
+	packet.kind = RenderPacketKind::Mesh;
+	packet.layer = RenderLayer::Opaque3D;
+	packet.materialKey = MaterialKey;
 	packet.transform.worldMatrix.values[0] = 1.0f;
 	packet.transform.worldMatrix.values[5] = 1.0f;
 	packet.transform.worldMatrix.values[10] = 1.0f;
@@ -22,15 +31,15 @@ StaticBatchCandidateStorage MakeCandidates(Entity first, Entity second){
 	const StaticBatchCandidateKey key{
 		RenderPacketKind::Mesh,
 		RenderLayer::Opaque3D,
-		4,
+		MaterialKey,
 		11,
 		22,
 		33,
 		44
 	};
 	assert(key.IsCacheReady());
-	assert(storage.Add({key, 9, first, 0, 1}));
-	assert(storage.Add({key, 9, second, 1, 2}));
+	assert(storage.Add({key, SceneID, first, 0, 1}));
+	assert(storage.Add({key, SceneID, second, 1, 2}));
 	storage.Sort();
 	return storage;
 }
