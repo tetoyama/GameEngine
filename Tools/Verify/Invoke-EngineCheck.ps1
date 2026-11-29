@@ -85,7 +85,10 @@ param(
     # Scene を生成する時に generate_*.py へ渡す追加引数 (例: --variant SSAO)。出力先 (--out) は -Scene / StartScene。
     [string[]]$GeneratorArguments = @(),
     # Engineへそのまま渡す追加引数。
-    [string[]]$ExtraArguments = @()
+    [string[]]$ExtraArguments = @(),
+    # 既定の GameEngine\x64\Debug\GameEngine.exe の代わりに起動する実行ファイル (Portable Player:
+    # Tools/Portable/Build-PortablePlayer.ps1 が作る GameEnginePlayer.exe)。キュー / Job / 窓検出は同じ。
+    [string]$Executable = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -106,9 +109,9 @@ if ($Configuration -ne 'Debug') {
     exit 2
 }
 
-$exe = Join-Path $RepositoryRoot "GameEngine\x64\$Configuration\GameEngine.exe"
+$exe = if ($Executable) { [IO.Path]::GetFullPath($Executable) } else { Join-Path $RepositoryRoot "GameEngine\x64\$Configuration\GameEngine.exe" }
 if (-not (Test-Path $exe)) {
-    [Console]::Error.WriteLine("GameEngine.exe not found: $exe (build $Configuration x64 first)")
+    [Console]::Error.WriteLine("Executable not found: $exe (build $Configuration x64 first)")
     exit 2
 }
 
@@ -515,6 +518,7 @@ function Invoke-QueuedCheck {
         sceneGenerator    = $sceneGenerator
         generatorArguments = @($GeneratorArguments)
         sceneGenerateSeconds = $sceneGenerateSeconds
+        executable        = $exe
         capturePath       = $Capture
         captureView       = $(if ($Capture) { $CaptureView } else { '' })
         captureFrame      = $(if ($Capture) { $CaptureFrame } else { 0 })
