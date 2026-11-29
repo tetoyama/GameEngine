@@ -60,6 +60,7 @@ Verification:
 | RenderTest | Test | gpu, cpu | StaticBatch の GPU / CPU カリング |
 | CharacterPhysics | Test | autopilot | `--play` でキャラクターを固定入力で走らせ、接地・接触・トリガーをログで判定 (`ExpectLog`) |
 | SkinnedAnimation | Test | play, bind-pose | GPU スキニングとクリップ / ブレンド |
+| EffectsShowcase | Test | showcase, perf (+perf) | Effekseer の全描画タイプ（`--play`）と、画面内外の多数インスタンス |
 
 - 動きのあるケースは `--play` を使う。非対話起動では 1 Frame = 固定 1 Step になり、同じフレームは同じ時刻になる
   (`Tools/Verify/README.md` の「Play mode and engine log lines」)。
