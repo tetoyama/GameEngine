@@ -3424,8 +3424,20 @@
     <ClInclude Include="Source\GameApplication\Engine\Diagnostics\PerfCounters.h" />
   </ItemGroup>
   <ItemGroup>
-    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIGraphicsDevice.cpp" />
-    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIRenderer.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIGraphicsDevice.cpp">
+      <!-- Effekseer の Common Template（StandardRenderer 等）をここで実体化するので、Effekseer lib と同じく最適化する -->
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
+      <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
+      <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>
+      <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIRenderer.cpp">
+      <!-- Effekseer の Common Template（StandardRenderer 等）をここで実体化するので、Effekseer lib と同じく最適化する -->
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
+      <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
+      <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>
+      <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Effekseer\EffekseerFeature.cpp" />
   </ItemGroup>
   <ItemGroup>

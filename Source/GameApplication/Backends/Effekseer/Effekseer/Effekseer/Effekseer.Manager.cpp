@@ -1560,7 +1560,10 @@ void ManagerImplemented::Flip()
 	GCDrawSet(false);
 
 	renderingDrawSets_.clear();
-	renderingDrawSetMaps_.clear();
+	// GameEngine local change: keep the map nodes of renderingDrawSetMaps_ between frames (clear() + insert
+	// allocated one node per playing effect every frame). drawSets_ and renderingDrawSetMaps_ are both ordered
+	// by handle, so walk them together: update matching nodes, erase stale ones, insert new ones.
+	auto renderingMapIt = renderingDrawSetMaps_.begin();
 
 	{
 		for (auto& it : drawSets_)
@@ -1628,9 +1631,22 @@ void ManagerImplemented::Flip()
 			}
 
 			renderingDrawSets_.push_back(ds);
-			renderingDrawSetMaps_[it.first] = it.second;
+			while (renderingMapIt != renderingDrawSetMaps_.end() && renderingMapIt->first < it.first)
+			{
+				renderingMapIt = renderingDrawSetMaps_.erase(renderingMapIt);
+			}
+			if (renderingMapIt != renderingDrawSetMaps_.end() && renderingMapIt->first == it.first)
+			{
+				renderingMapIt->second = it.second;
+				++renderingMapIt;
+			}
+			else
+			{
+				renderingDrawSetMaps_.emplace_hint(renderingMapIt, it.first, it.second);
+			}
 		}
 	}
+	renderingDrawSetMaps_.erase(renderingMapIt, renderingDrawSetMaps_.end());
 
 	if (!autoFlip_)
 	{

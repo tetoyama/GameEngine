@@ -159,6 +159,7 @@ public:
 		manager->EndUpdate();
 		effects->PublishInstances(m_instances);
 		diagnostics::SetPerfCounter("effekseer.updateAllocs", static_cast<double>(RenderEffectSystem::EndAllocationCount()));
+		diagnostics::SetPerfCounter("effekseer.updateAllocBytes", static_cast<double>(RenderEffectSystem::LastAllocationBytes()));
 
 		diagnostics::SetPerfCounter("effekseer.cpuUpdateMs",
 			std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());

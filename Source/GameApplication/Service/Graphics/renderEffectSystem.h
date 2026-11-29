@@ -86,6 +86,8 @@ public:
 	// このThreadで Begin〜End 間に起きたHeap確保の回数（Debug CRTのAlloc Hook。Release / 非MSVCでは0）。
 	static void BeginAllocationCount();
 	static uint64_t EndAllocationCount();
+	static uint64_t LastAllocationBytes();
+	static uint64_t CurrentAllocationCount();   // 直前のBegin〜Endで確保したByte数
 
 	// Managerへのアクセス（更新Job / Main Threadの描画 / Componentの再生操作）を直列化する。
 	std::recursive_mutex& Mutex() noexcept { return m_mutex; }

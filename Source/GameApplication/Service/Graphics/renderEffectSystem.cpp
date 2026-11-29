@@ -106,10 +106,11 @@ bool RenderEffectSystem::BatchingEnabled(){
 namespace {
 thread_local bool t_countAllocations = false;
 thread_local uint64_t t_allocationCount = 0;
+thread_local uint64_t t_allocationBytes = 0;
 #if defined(_DEBUG) && defined(_MSC_VER)
 _CRT_ALLOC_HOOK g_previousAllocHook = nullptr;
 int __cdecl CountingAllocHook(int type, void* data, size_t size, int blockType, long request, const unsigned char* file, int line){
-	if(t_countAllocations && (type == _HOOK_ALLOC || type == _HOOK_REALLOC)) ++t_allocationCount;
+	if(t_countAllocations && (type == _HOOK_ALLOC || type == _HOOK_REALLOC)){ ++t_allocationCount; t_allocationBytes += size; }
 	return g_previousAllocHook ? g_previousAllocHook(type, data, size, blockType, request, file, line) : TRUE;
 }
 #endif
@@ -124,12 +125,21 @@ void InstallAllocationHook(){
 void RenderEffectSystem::BeginAllocationCount(){
 	InstallAllocationHook();
 	t_allocationCount = 0;
+	t_allocationBytes = 0;
 	t_countAllocations = true;
 }
 
 uint64_t RenderEffectSystem::EndAllocationCount(){
 	t_countAllocations = false;
 	return t_allocationCount;
+}
+
+uint64_t RenderEffectSystem::CurrentAllocationCount(){
+	return t_allocationCount;
+}
+
+uint64_t RenderEffectSystem::LastAllocationBytes(){
+	return t_allocationBytes;
 }
 
 bool RenderEffectSystem::Initialize(GraphicsContext* graphics) {
@@ -288,8 +298,11 @@ EffekseerDrawStats RenderEffectSystem::DrawView(const EffekseerViewDraw& draw){
 		m_drawOrder.push_back(i);
 	}
 	if(BatchingEnabled()){
-		std::stable_sort(m_drawOrder.begin(), m_drawOrder.end(), [this](uint32_t a, uint32_t b){
-			return m_instances[a].effectKey < m_instances[b].effectKey;
+		// stable_sort は32要素を超えると一時Bufferを確保するので、元の順番を第2Keyにした sort にする。
+		std::sort(m_drawOrder.begin(), m_drawOrder.end(), [this](uint32_t a, uint32_t b){
+			const void* ka = m_instances[a].effectKey;
+			const void* kb = m_instances[b].effectKey;
+			return ka != kb ? ka < kb : a < b;
 		});
 	}
 	if(m_drawOrder.empty()) return stats;
