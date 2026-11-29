@@ -203,6 +203,29 @@ void ModelData::UpdateBoneMatrix(aiNode* node, aiMatrix4x4 Matrix) {
 	}
 }
 
+std::string ModelData::AcquireAnimationClip(const char* fileName){
+	if(!fileName || fileName[0] == '\0'){
+		return {};
+	}
+	const std::string key = "clip:" + project::ResolveAssetPathWithFallback(fileName);
+	if(!m_Animation.contains(key)){
+		LoadAnimation(fileName, key.c_str());
+	}
+	return m_Animation.contains(key) ? key : std::string{};
+}
+
+bool ModelData::HasImportedAnimationSource(const std::string& filePath) const {
+	// LoadAnimation は解決済みPathを FilePath に保存するので、比較も解決済みPathで行う。
+	const std::string resolved = project::ResolveAssetPathWithFallback(filePath);
+	for(const auto& [name, animation] : m_Animation){
+		(void)name;
+		if(animation.isImported && (animation.FilePath == filePath || animation.FilePath == resolved)){
+			return true;
+		}
+	}
+	return false;
+}
+
 void ModelData::LoadAnimation(const char* FileName, const char* Name){
 	if(!FileName || !Name || FileName[0] == '\0' || Name[0] == '\0'){
 		return;
