@@ -91,7 +91,6 @@
 #include "RenderPass/EditorView/EditorPass.h"
 #include "Renderable/Wave/RenderableWave.h"
 #include <Editor/UI/ViewWindow.h>
-#include "Renderable/Effect/RenderableEffect.h"
 
 #include "Service/Config/configSystem.h"
 #include "Service/Config/appConfig.h"
@@ -112,7 +111,6 @@ void RenderSystem::Initialize(){
 	m_renderables.push_back(std::make_shared<RenderableParticle>());
 	m_renderables.push_back(std::make_shared<RenderableTerrain>());
 	m_renderables.push_back(std::make_shared<RenderableWave>());
-	m_renderables.push_back(std::make_shared<RenderableEffect>());
 
 	for(auto renderable : m_renderables){
 		renderable->Initialize(m_context);
@@ -316,7 +314,7 @@ IRenderable* RenderSystem::GetRenderableForPacketKind(RenderPacketKind kind){
 		case RenderPacketKind::Wave:
 			return GetRenderable<RenderableWave>();
 		case RenderPacketKind::Effect:
-			return GetRenderable<RenderableEffect>();
+			return nullptr;   // Effekseer は Render Feature（Features/Effekseer）が描く
 		default:
 			return nullptr;
 	}
@@ -496,9 +494,7 @@ void RenderSystem::BuildRenderPackets(){
 			if(wave){
 				appendPacket(RenderPacketKind::Wave);
 			}
-			if(effect){
-				appendPacket(RenderPacketKind::Effect);
-			}
+			// Effekseer は Render Packet にしない（Features/Effekseer が View ごとにまとめて描く）。
 		}
 	}
 

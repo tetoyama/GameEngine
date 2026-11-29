@@ -31,7 +31,8 @@ public:
 	virtual bool SetBufferView(ShaderStage stage, uint32_t slot, BufferViewHandle view) = 0;
 	virtual bool SetTextureView(ShaderStage stage, uint32_t slot, TextureViewHandle view) = 0;
 	virtual bool SetSampler(ShaderStage stage, uint32_t slot, SamplerHandle sampler) = 0;
-	virtual bool UpdateBuffer(BufferHandle buffer, std::span<const std::byte> data, uint32_t destinationOffset = 0) = 0;
+	virtual bool UpdateBuffer(BufferHandle buffer, std::span<const std::byte> data, uint32_t destinationOffset = 0,
+		BufferUpdateMode mode = BufferUpdateMode::Discard) = 0;
 	virtual void Draw(uint32_t vertexCount, uint32_t firstVertex = 0) = 0;
 	virtual void DrawIndexed(uint32_t indexCount, uint32_t firstIndex = 0, int32_t vertexOffset = 0) = 0;
 	virtual bool DrawIndexedInstanced(

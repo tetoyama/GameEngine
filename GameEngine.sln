@@ -12,6 +12,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Script", "Script\Script.vcx
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GameEngineHub", "Hub\GameEngineHub.vcxproj", "{5C86725D-12C6-4967-B64E-398EE32A10BC}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Effekseer", "Source\GameApplication\Backends\Effekseer\Effekseer.vcxproj", "{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -30,6 +32,10 @@ Global
 		{5C86725D-12C6-4967-B64E-398EE32A10BC}.Debug|x64.Build.0 = Debug|x64
 		{5C86725D-12C6-4967-B64E-398EE32A10BC}.Release|x64.ActiveCfg = Release|x64
 		{5C86725D-12C6-4967-B64E-398EE32A10BC}.Release|x64.Build.0 = Release|x64
+		{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}.Debug|x64.ActiveCfg = Debug|x64
+		{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}.Debug|x64.Build.0 = Debug|x64
+		{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}.Release|x64.ActiveCfg = Release|x64
+		{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

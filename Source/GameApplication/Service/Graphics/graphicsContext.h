@@ -25,8 +25,7 @@
 #include "Service/Graphics/RHI/RHIService.h"
 #include "Shader/Common.hlsl"
 
-#include "Backends/Effekseer/Effekseer.h"
-#include "Backends/Effekseer/EffekseerRendererDX11.h"
+#include <Effekseer.h>
 
 class RenderEffectSystem;
 class DebugLogService;
@@ -185,8 +184,9 @@ public:
 	IDWriteFactory* GetDWriteFactory() const{return m_dwriteFactory.Get();}
 	ID3D11Buffer* GetWorldConstantBuffer() { return m_CbPerObject; }
 
+	// Effekseer Manager（初回呼び出しでRendererを作る）。Managerの操作は GetEffectSystem()->Mutex() の下で行う。
 	Effekseer::ManagerRef GetEffectManager();
-	EffekseerRendererDX11::RendererRef GetEffectRenderer();
+	RenderEffectSystem* GetEffectSystem() noexcept { return m_EffectSystem; }
 	LightBuffer* GetLight() { return &m_CbPerFrameData; }
 
 	void SetDepthMode(const DepthMode& mode);

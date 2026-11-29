@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <map>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -23,6 +24,7 @@
 #include <wincodec.h>
 #include <wrl/client.h>
 
+#include "Diagnostics/PerfCounters.h"
 #include "Project/ProjectPaths.h"
 #include "Graphics/graphicsContext.h"
 #include "Runtime/TimeService/timeService.h"
@@ -355,6 +357,9 @@ struct LaunchDiagnostics::Impl {
 	std::uint64_t measuredFrameStart = 0;
 	Series cpuFrameMs, cpuUpdateMs, cpuRenderMs, cpuPresentMs, gpuFrameMs;
 	std::array<Series, GpuPassTimingScopeCount> gpuPassMs;
+	// Frame GraphのPass別（"View/Pass"）とFeatureのカウンタ（PerfCounters.h）。
+	std::map<std::string, Series> gpuNamedMs;
+	std::map<std::string, Series> featureCounters;
 	std::uint64_t gpuFramesResolved = 0;
 	std::uint64_t gpuFramesDropped = 0;
 	Series iaPrimitives, vsInvocations, psInvocations, cPrimitives;
@@ -469,6 +474,12 @@ void LaunchDiagnostics::BeforePresent(
 		for(size_t i = 0; i < GpuPassTimingScopeCount; ++i){
 			if(result.IsPassResolved(static_cast<GpuPassTimingScope>(i))) s.gpuPassMs[i].Add(result.passSeconds[i] * 1000.0);
 		}
+		for(const GpuNamedPassTiming& named : result.namedPasses){
+			if(named.valid) s.gpuNamedMs[named.name].Add(named.seconds * 1000.0);
+		}
+	}
+	for(const auto& [name, value] : diagnostics::ReadPerfCounters()){
+		s.featureCounters[name].Add(value);
 	}
 
 	s.SamplePipelineStats(device, context, frameIndex);
@@ -642,6 +653,26 @@ void LaunchDiagnostics::Impl::WritePerf(GraphicsContext*) {
 		o << ",\n    \"" << JsonEscape(GpuPassTimingScopeName(static_cast<GpuPassTimingScope>(i))) << "\": " << SeriesJson(gpuPassMs[i]);
 	}
 	o << "\n  },\n";
+	// Frame Graph Pass別（"View/Pass"）。
+	o << "  \"gpuNamedMs\": {";
+	{
+		bool first = true;
+		for(const auto& [name, series] : gpuNamedMs){
+			o << (first ? "\n" : ",\n") << "    \"" << JsonEscape(name) << "\": " << SeriesJson(series);
+			first = false;
+		}
+		o << (first ? "},\n" : "\n  },\n");
+	}
+	// Feature側のFrame単位カウンタ（Diagnostics/PerfCounters.h）。
+	o << "  \"counters\": {";
+	{
+		bool first = true;
+		for(const auto& [name, series] : featureCounters){
+			o << (first ? "\n" : ",\n") << "    \"" << JsonEscape(name) << "\": " << SeriesJson(series);
+			first = false;
+		}
+		o << (first ? "},\n" : "\n  },\n");
+	}
 	o << "  \"gpuFramesResolved\": " << gpuFramesResolved << ",\n";
 	o << "  \"gpuFramesDropped\": " << gpuFramesDropped << ",\n";
 	o << "  \"drawCalls\": null,\n";

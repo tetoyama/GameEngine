@@ -13,7 +13,7 @@ This document is a summary of the principal dependencies currently identified by
 | imnodes | Node editor UI | MIT | https://github.com/Nelarius/imnodes |
 | yaml-cpp | YAML serialization | MIT | https://github.com/jbeder/yaml-cpp |
 | Assimp | Model import | BSD 3-Clause | https://github.com/assimp/assimp |
-| Effekseer | Effect rendering | MIT | https://github.com/effekseer/Effekseer |
+| Effekseer 1.80 (tag `1808`, commit `b5700082`), vendored source in `Source/GameApplication/Backends/Effekseer/` (see `VERSION.md`); includes stb_image (`stb_image_effekseer.h`, MIT / public domain) | Effect simulation and rendering | MIT (`Source/GameApplication/Backends/Effekseer/LICENSE`) | https://github.com/effekseer/Effekseer |
 | NVIDIA PhysX | Physics | BSD 3-Clause | https://github.com/NVIDIA-Omniverse/PhysX |
 | llama.cpp | Local LLM inference | MIT | https://github.com/ggml-org/llama.cpp |
 | DirectXTex | Texture processing | MIT | https://github.com/microsoft/DirectXTex |

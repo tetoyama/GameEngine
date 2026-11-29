@@ -39,7 +39,7 @@ public:
 	bool SetBufferView(ShaderStage s, uint32_t, BufferViewHandle h) override { return CanBind(s) && static_cast<bool>(h); }
 	bool SetTextureView(ShaderStage s, uint32_t, TextureViewHandle h) override { return CanBind(s) && static_cast<bool>(h); }
 	bool SetSampler(ShaderStage s, uint32_t, SamplerHandle h) override { return CanBind(s) && static_cast<bool>(h); }
-	bool UpdateBuffer(BufferHandle h, std::span<const std::byte>, uint32_t) override { return m_recording && static_cast<bool>(h); }
+	bool UpdateBuffer(BufferHandle h, std::span<const std::byte>, uint32_t, BufferUpdateMode) override { return m_recording && static_cast<bool>(h); }
 	void Draw(uint32_t, uint32_t) override { if(m_recording && m_queueType == CommandQueueType::Graphics) ++m_drawCount; }
 	void DrawIndexed(uint32_t, uint32_t, int32_t) override { if(m_recording && m_queueType == CommandQueueType::Graphics) ++m_drawCount; }
 	void Dispatch(uint32_t, uint32_t, uint32_t) override { if(m_recording && m_queueType != CommandQueueType::Copy) ++m_dispatchCount; }

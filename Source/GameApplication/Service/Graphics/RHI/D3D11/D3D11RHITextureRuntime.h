@@ -1,5 +1,7 @@
 #pragma once
 
+#include <algorithm>
+#include <vector>
 #include "D3D11RHIConversions.h"
 
 namespace RHI {
@@ -12,7 +14,8 @@ inline TextureHandle D3D11RHIDevice::CreateTexture(
 	if(!m_device || desc.width == 0 || desc.height == 0) return {};
 	if(desc.depth != 1 || desc.arraySize != 1 || desc.mipLevels == 0) return {};
 	if(desc.sampleCount != 1) return {};
-	if(!initialData.empty() && (desc.mipLevels != 1 || initialRowPitch == 0)){
+	// 初期データは mip 0 から順に詰めた全段（各段の行Pitch = max(1, width >> level) * (initialRowPitch / width)）。
+	if(!initialData.empty() && (initialRowPitch == 0 || desc.generateMips)){
 		return {};
 	}
 
@@ -61,12 +64,23 @@ inline TextureHandle D3D11RHIDevice::CreateTexture(
 		nativeDesc.MiscFlags |= D3D11_RESOURCE_MISC_GENERATE_MIPS;
 	}
 
-	D3D11_SUBRESOURCE_DATA upload{};
+	std::vector<D3D11_SUBRESOURCE_DATA> upload;
 	const D3D11_SUBRESOURCE_DATA* uploadPtr = nullptr;
 	if(!initialData.empty()){
-		upload.pSysMem = initialData.data();
-		upload.SysMemPitch = initialRowPitch;
-		uploadPtr = &upload;
+		if(initialRowPitch % desc.width != 0) return {};
+		const size_t bytesPerPixel = initialRowPitch / desc.width;
+		size_t offset = 0;
+		upload.resize(desc.mipLevels);
+		for(uint16_t level = 0; level < desc.mipLevels; ++level){
+			const size_t width = (std::max)(1u, desc.width >> level);
+			const size_t height = (std::max)(1u, desc.height >> level);
+			const size_t pitch = level == 0 ? initialRowPitch : width * bytesPerPixel;
+			if(offset + pitch * height > initialData.size()) return {};
+			upload[level].pSysMem = initialData.data() + offset;
+			upload[level].SysMemPitch = static_cast<UINT>(pitch);
+			offset += pitch * height;
+		}
+		uploadPtr = upload.data();
 	}
 
 	D3D11TextureResource resource;
