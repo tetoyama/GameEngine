@@ -168,14 +168,8 @@ void GraphicsContext::Shutdown(){
 
 Effekseer::ManagerRef GraphicsContext::GetEffectManager(){
 	if(m_EffectSystem){
+		m_EffectSystem->EnsureRenderer();
 		return m_EffectSystem->manager;
-	}
-	return nullptr;
-}
-
-EffekseerRendererDX11::RendererRef GraphicsContext::GetEffectRenderer(){
-	if(m_EffectSystem){
-		return m_EffectSystem->renderer;
 	}
 	return nullptr;
 }
@@ -911,7 +905,7 @@ bool GraphicsContext::CreateEffectSystem(){
 
 	m_EffectSystem = new RenderEffectSystem();
 
-	bool result = m_EffectSystem->Initialize(m_Device.Get(), m_DeviceContext.Get());
+	bool result = m_EffectSystem->Initialize(this);
 
 	return result;
 }

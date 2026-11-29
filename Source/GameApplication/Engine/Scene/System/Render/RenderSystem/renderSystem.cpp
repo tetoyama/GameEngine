@@ -98,7 +98,6 @@
 #include "RenderPass/EditorView/EditorPass.h"
 #include "Renderable/Wave/RenderableWave.h"
 #include <Editor/UI/ViewWindow.h>
-#include "Renderable/Effect/RenderableEffect.h"
 
 #include "Service/Config/configSystem.h"
 #include "Service/Config/appConfig.h"

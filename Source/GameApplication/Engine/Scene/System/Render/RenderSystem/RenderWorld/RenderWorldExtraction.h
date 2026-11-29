@@ -227,7 +227,7 @@ public:
 				if(particle) appendPacket(RenderPacketKind::Particle);
 				if(terrain) appendPacket(RenderPacketKind::Terrain);
 				if(wave) appendPacket(RenderPacketKind::Wave);
-				if(effect) appendPacket(RenderPacketKind::Effect);
+				// Effekseer は Render Packet にしない（Features/Effekseer が View ごとにまとめて描く）。
 			}
 		}
 

@@ -2077,7 +2077,6 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\followComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Interface\IScriptComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\HitInfo.h" />
-    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Effect\RenderableEffect.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\renderLayer.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\LightingPass\LightingPass.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\OverlayUI\OverlayUIPass.h" />
@@ -2783,7 +2782,6 @@
     <ClCompile Include="Source\GameApplication\Engine\Resources\Data\llamaModelData.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Resources\resourceService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\Component\scriptComponent.cpp" />
-    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Effect\RenderableEffect.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ClusteredLighting\ClusteredLightCulling.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ClusteredLighting\ClusteredLightingFeature.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\LightingPass\LightingPass.cpp" />
@@ -3424,6 +3422,139 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\GameApplication\Engine\Diagnostics\PerfCounters.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIGraphicsDevice.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIRenderer.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Effekseer\EffekseerFeature.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIGraphicsDevice.h" />
+    <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIRenderer.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\Effekseer\EffekseerFeature.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Effekseer 組み込みShader（upstream compile_effect.bat と同じ: main, /Zpc, model系は __INST__=40）。Effekseer RHI Renderer が読む。 -->
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_unlit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_lit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_distortion_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_unlit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_lit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_distortion_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_unlit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_lit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_distortion_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_unlit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_lit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_distortion_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_unlit_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_lit_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_distortion_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_unlit_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_lit_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_distortion_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="Source\GameApplication\Backends\Effekseer\Effekseer.vcxproj">

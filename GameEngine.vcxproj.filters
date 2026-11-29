@@ -2028,9 +2028,6 @@
     <ClInclude Include="Source\GameApplication\Service\Config\appConfig.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Effect\RenderableEffect.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\BRAIN\BRAIN.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2469,9 +2466,6 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\viewWindow.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Effect\RenderableEffect.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\BRAIN\BRAIN.cpp">
@@ -3263,5 +3257,47 @@
     <ClInclude Include="Source\GameApplication\Engine\Diagnostics\PerfCounters.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIGraphicsDevice.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIRenderer.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Effekseer\EffekseerFeature.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIGraphicsDevice.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIRenderer.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\Effekseer\EffekseerFeature.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_unlit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_lit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_distortion_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_unlit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_lit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_distortion_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_unlit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_lit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_distortion_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_unlit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_lit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_distortion_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_unlit_ps.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_lit_ps.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_distortion_ps.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_unlit_ps.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_lit_ps.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_distortion_ps.fx" />
   </ItemGroup>
 </Project>
