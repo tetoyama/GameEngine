@@ -18,6 +18,7 @@
 #pragma once
 
 #include <cstdint>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <vector>
@@ -52,6 +53,11 @@ public:
 		SceneManager* scenes,
 		const std::vector<GpuFrameTimingResult>& resolvedGpuTimings,
 		const DrawTimingBreakdown& previousFrameTiming);
+
+	// 指定Viewの現在の出力をPNGへ書く (Automation の capture.view からも使う)。
+	// view: "final" (SwapChain backbuffer) / "player" / "editor"。成功時 summary に寸法と形式。
+	static bool CaptureView(GraphicsContext& graphics, SceneManager* scenes, const std::string& view,
+		const std::filesystem::path& path, std::string* summary, std::string* error);
 
 	// `--scene` の検証。ファイルが無ければ [diagnostics] に失敗を出して false (Engine は既定Sceneで続行)。
 	static bool CheckStartScene(const std::string& scenePath);

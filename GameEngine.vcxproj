@@ -2674,6 +2674,8 @@
     <ClInclude Include="Source\GameApplication\Engine\Project\ProjectAssetPaths.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\EngineModule.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\ModuleRegistry.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationService.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationInternal.h" />
     <ClInclude Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\D2DRenderer.h" />
@@ -3632,6 +3634,8 @@
     <ClCompile Include="Source\GameApplication\Engine\Module\ModuleRegistry.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\BuiltinModules.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationService.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Graphics\D2DRenderer.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Graphics\renderEffectSystem.cpp" />
