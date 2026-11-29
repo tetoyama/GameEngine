@@ -413,6 +413,9 @@ private:
 
 	ID3D11ComputeShader* csSkinning = nullptr;
 	ID3D11DepthStencilState* m_DepthStates[(int)DepthMode::COUNT] = {};
+	// Post Effect Chain専用（s0）: Linear + CLAMP。画面空間のBlur等が反対側の画面端を
+	// 拾わないようにする。MaterialのUV Tiling用WRAPサンプラーとは分ける。
+	Microsoft::WRL::ComPtr<ID3D11SamplerState> m_PostEffectSampler;
 	Microsoft::WRL::ComPtr<ID3D11BlendState> m_BlendStates[(int)BlendMode::COUNT];
 	BlendMode m_CurrentBlendMode = BlendMode::COUNT;
 
