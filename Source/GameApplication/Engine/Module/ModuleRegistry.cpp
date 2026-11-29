@@ -10,8 +10,11 @@
 #include <unordered_set>
 #include <yaml-cpp/yaml.h>
 
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
 #include <windows.h>
 #include <shellapi.h>
+#endif
+#include "Platform/Abstraction/DebugOutput.h"
 
 #include "Project/ProjectManifest.h"
 
@@ -47,7 +50,7 @@ bool ModuleRegistry::Add(std::unique_ptr<IEngineModule> module, std::vector<std:
 	if(!module) return false;
 	const std::string& id = module->Descriptor().id;
 	if(id.empty() || FindEntry(id)){
-		OutputDebugStringA(("ModuleRegistry: duplicate or empty module id '" + id + "'\n").c_str());
+		platform::DebugOutput(("ModuleRegistry: duplicate or empty module id '" + id + "'\n").c_str());
 		return false;
 	}
 	m_entries.push_back(Entry{ std::move(module), std::move(orderAfter) });
@@ -290,7 +293,7 @@ bool ModuleRegistry::RegisterServices(EngineContext& context, const ModuleResolu
 			if(error) *error = "Module '" + id + "' is not registered";
 			return false;
 		}
-		OutputDebugStringA(("ModuleRegistry: registering module " + id + "\n").c_str());
+		platform::DebugOutput(("ModuleRegistry: registering module " + id + "\n").c_str());
 		if(!module->RegisterServices(context)){
 			if(error) *error = "Module '" + id + "' failed to register its services";
 			return false;
@@ -362,6 +365,7 @@ const ModuleResolution& BootResolution(){ return BootResolutionStorage(); }
 void SetBootResolution(ModuleResolution resolution){ BootResolutionStorage() = std::move(resolution); }
 
 std::optional<int> TryRunCatalogDump(std::wstring_view commandLine){
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
 	if(commandLine.empty()) return std::nullopt;
 
 	std::wstring buffer(commandLine);
@@ -383,21 +387,30 @@ std::optional<int> TryRunCatalogDump(std::wstring_view commandLine){
 
 	if(!requested) return std::nullopt;
 	if(!output || output->empty()){
-		OutputDebugStringA("--dump-module-catalog requires an output path\n");
+		platform::DebugOutput("--dump-module-catalog requires an output path\n");
 		return 2;
 	}
 
 	std::string error;
 	if(!ModuleRegistry::Builtin().WriteCatalog(*output, &error)){
-		OutputDebugStringA(("--dump-module-catalog failed: " + error + "\n").c_str());
+		platform::DebugOutput(("--dump-module-catalog failed: " + error + "\n").c_str());
 		return 1;
 	}
 	return 0;
+#else
+	// Portable Player は main(argc, argv) 側で --dump-module-catalog を扱う。
+	(void)commandLine;
+	return std::nullopt;
+#endif
 }
 
 std::optional<int> TryRunCatalogDump(){
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
 	const wchar_t* commandLine = GetCommandLineW();
 	return TryRunCatalogDump(commandLine ? std::wstring_view(commandLine) : std::wstring_view{});
+#else
+	return std::nullopt;
+#endif
 }
 
 } // namespace module

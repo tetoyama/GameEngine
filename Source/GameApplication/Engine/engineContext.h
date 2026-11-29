@@ -6,7 +6,11 @@
 #include <unordered_map>
 #include <utility>
 #include <vector>
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
 #include <windows.h>
+#endif
+
+#include "Platform/Abstraction/DebugOutput.h"
 
 #include "Service/IService.h"
 
@@ -57,7 +61,7 @@ public:
 	ServiceRef<T> Get() const {
 		auto iterator = m_services.find(std::type_index(typeid(T)));
 		if(iterator == m_services.end()){
-			OutputDebugStringA("EngineContext: service not registered.\n");
+			platform::DebugOutput("EngineContext: service not registered.\n");
 			return {};
 		}
 		return ServiceRef<T>(static_cast<T*>(iterator->second.get()));

@@ -11,7 +11,7 @@
 #include <optional>
 #include <system_error>
 
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
 #include <windows.h>
 #include <shellapi.h>
 #endif
@@ -61,7 +61,7 @@ bool LooksLikeEngineRoot(const std::filesystem::path& directory) {
 }
 
 std::filesystem::path ExecutableDirectory() {
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
 	std::wstring buffer(MAX_PATH, L'\0');
 	for(;;){
 		const DWORD length = GetModuleFileNameW(nullptr, buffer.data(), static_cast<DWORD>(buffer.size()));
@@ -179,7 +179,7 @@ bool RootsDiffer() {
 
 ProjectLaunchOptions ParseLaunchOptions(std::wstring_view commandLine) {
 	ProjectLaunchOptions options;
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
 	if(commandLine.empty()) return options;
 	std::wstring buffer(commandLine);
 	int argc = 0;
@@ -266,7 +266,7 @@ const ProjectLaunchOptions& LaunchOptions() {
 	if(state.initialized) return state.options;
 	// Initialize()より前 (例: 起動直後の致命的エラー表示) でも起動モードを尊重できるよう、
 	// プロセスのコマンドラインを一度だけ解析しておく。
-#ifdef _WIN32
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
 	static const ProjectLaunchOptions fallback = ParseLaunchOptions(GetCommandLineW());
 #else
 	static const ProjectLaunchOptions fallback{};
