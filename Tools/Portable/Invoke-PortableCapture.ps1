@@ -9,6 +9,8 @@
      Template.yaml の Verification 既定 (CaptureFrame 60, 1280x720) を使う。
   4. %LOCALAPPDATA%\GameEngineVerify\baselines\<Template>\<Case>\capture.png (D3D11 の Render Regression Baseline) と
      Compare-Capture.ps1 で比べ、差分を報告する。Portable と D3D11 は別実装なので一致は要求しない (-Strict で要求)。
+  5. -Gate: 既知の差 (CSM と単一 Shadow Map などの実装差) を上限として、それを超えたら失敗にする (マージ後チェック用)。
+     上限は $GateLimits (差分画素 %)。2026-11-30 の実測: StarterScene 0.69%, MaterialGallery 3.86%。
 
   出力: %LOCALAPPDATA%\GameEngineVerify\portable\captures\<yyyyMMdd-HHmmss>\<Template>_<backend>.png / _diff.png / .gepak / .txt
   最後の行は `[portable] result: {json}`。
@@ -24,7 +26,10 @@ param(
     [string]$Size = '1280x720',
     [string]$Player = '',
     [string]$Packer = '',
-    [switch]$Strict
+    [switch]$Strict,
+    [switch]$Gate,
+    # Template ごとの差分画素 % の上限 (-Gate)。実測値 + 余裕。Baseline (D3D11) を取り直したら見直す。
+    [hashtable]$GateLimits = @{ StarterScene = 1.0; MaterialGallery = 4.5 }
 )
 $ErrorActionPreference = 'Stop'
 $repo = (Resolve-Path (Join-Path (Split-Path -Parent $MyInvocation.MyCommand.Path) '..\..')).Path
@@ -91,6 +96,11 @@ foreach ($name in $Template) {
                 }
                 $entry.diff = $diff
                 $entry.status = if ($compare -match 'SAME') { 'match' } else { 'differs' }
+                if ($Gate -and $entry.status -eq 'differs') {
+                    $limit = $GateLimits[$name]
+                    $entry.gateLimit = $limit
+                    if ($null -eq $limit -or $null -eq $entry.differentPercent -or $entry.differentPercent -gt $limit) { $entry.status = 'gate-exceeded' }
+                }
             } else { $entry.status = 'no-baseline' }
         }
         $results += [pscustomobject]$entry
@@ -98,7 +108,7 @@ foreach ($name in $Template) {
 }
 Write-Host ''
 $results | Format-Table template, backend, status, differentPercent, maxChannelDiff, psnr, packBytes -AutoSize | Out-Host
-$failed = @($results | Where-Object { $_.status -eq 'error' -or ($Strict -and $_.status -ne 'match') })
+$failed = @($results | Where-Object { $_.status -eq 'error' -or $_.status -eq 'gate-exceeded' -or ($Gate -and $_.status -eq 'no-baseline') -or ($Strict -and $_.status -ne 'match') })
 $summary = [ordered]@{ kind = 'portable-capture'; output = $out; results = $results; failed = $failed.Count }
 Write-Host ('[portable] result: ' + ($summary | ConvertTo-Json -Compress -Depth 4))
 exit $(if ($failed.Count) { 1 } else { 0 })
