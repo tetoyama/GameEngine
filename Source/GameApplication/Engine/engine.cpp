@@ -23,6 +23,7 @@
 #include "Resources/resourceService.h"
 #include "Editor/editorService.h"
 #include "Editor/UI/MenuBar.h"
+#include "Editor/UI/ModernImGui/EngineImGuiStyle.h"
 #include "Config/ConfigSystem.h"
 #include "LlamaService/LLAMAService.h"
 #include "AgentOS/Service/AgentOSService.h"
@@ -143,7 +144,10 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 
 	resources->Initialize(graphics.get(), audio.get(), debug.get());
 	input->Initialize(mainWindow->GetHWND());
-	if(!imgui->Initialize(mainWindow.get(), graphics.get())){
+	ImGuiServiceHooks imguiHooks{};
+	imguiHooks.applyStyle = [](){ MImGui::ApplyEngineStyle(); };
+	imguiHooks.beginFrame = [](){ MImGui::BeginFrame(); };
+	if(!imgui->Initialize(mainWindow.get(), graphics.get(), std::move(imguiHooks))){
 		return FailInitialize(debug.get(), "ImGuiService::Initialize returned false");
 	}
 	renderer->Initialize(graphics.get(), mainWindow.get());
