@@ -26,8 +26,8 @@ GameEngineHub.exe ──(--project <root>)──> GameEngine.exe (Editor / Playe
 
 | ファイル | 内容 |
 |---|---|
-| `Source/GameApplication/Engine/Project/ProjectManifest.h/.cpp` | `Project.geproject` の読み書き。Windows / Engine Service非依存。Hubも同じファイルをコンパイルする |
-| `Source/GameApplication/Engine/Project/ProjectPaths.h/.cpp` | `--project` 解析、Engine Root / Project Root、`ResolveProjectPath` / `ResolveEnginePath` |
+| `Source/GameApplication/Service/Project/ProjectManifest.h/.cpp` | `Project.geproject` の読み書き。Windows / Engine Service非依存。Hubも同じファイルをコンパイルする |
+| `Source/GameApplication/Service/Project/ProjectPaths.h/.cpp` | `--project` 解析、Engine Root / Project Root、`ResolveProjectPath` / `ResolveEnginePath` |
 | `Source/GameApplication/Engine/Module/EngineModule.h` | `ModuleDescriptor` と `IEngineModule` |
 
 契約を変更する場合は統合ブランチ側 (親セッション) で行い、各作業ブランチはそれに追従する。

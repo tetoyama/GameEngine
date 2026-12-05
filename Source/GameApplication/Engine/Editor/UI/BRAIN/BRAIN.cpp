@@ -20,7 +20,7 @@
 #include "../MenuBar.h"
 
 #include "Resources/Data/textureData.h"
-#include "Resources/Data/llamaModelData.h"
+#include "LlamaService/llamaModelData.h"
 #include "Resources/Loader/llamaModelLoader.h"
 #include "Resources/Loader/textureLoader.h"
 #include "Resources/resourceService.h"

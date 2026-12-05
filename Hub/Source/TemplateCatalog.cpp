@@ -8,7 +8,7 @@
 #include "HubPlatform.h"
 #include "HubText.h"
 
-#include "Engine/Project/ProjectManifest.h"
+#include "Service/Project/ProjectManifest.h"
 
 #include <algorithm>
 #include <cctype>

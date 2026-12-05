@@ -95,7 +95,7 @@
     <ClCompile Include="Source\HubNewProject.cpp" />
     <ClCompile Include="Source\HubTextures.cpp" />
     <ClCompile Include="Source\TemplateCatalog.cpp" />
-    <ClCompile Include="..\Source\GameApplication\Engine\Project\ProjectManifest.cpp" />
+    <ClCompile Include="..\Source\GameApplication\Service\Project\ProjectManifest.cpp" />
     <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui.cpp" />
     <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui_draw.cpp" />
     <ClCompile Include="..\Source\GameApplication\Backends\ImGui\imgui_tables.cpp" />
@@ -147,7 +147,7 @@
     <ClInclude Include="Source\HubTextures.h" />
     <ClInclude Include="Source\HubWidgets.h" />
     <ClInclude Include="Source\TemplateCatalog.h" />
-    <ClInclude Include="..\Source\GameApplication\Engine\Project\ProjectManifest.h" />
+    <ClInclude Include="..\Source\GameApplication\Service\Project\ProjectManifest.h" />
   </ItemGroup>
   <ItemGroup>
     <None Include="Source\SampleModuleCatalog.yaml" />

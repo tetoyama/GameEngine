@@ -314,6 +314,26 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Portable/Invoke-Portab
 Exit 0 means pass. Exit 1 means a build failure, a player failure, a limit exceeded, or a missing baseline. The last line
 is `[portable-check] result: {json}`. It takes about 2–3 minutes.
 
+## Layering check (`Test-ServiceLayering.ps1`)
+
+`Source/GameApplication/Service` is the lowest layer (Service → Engine → Editor / AgentOS / Game). This script fails if
+any file under `Service/` includes a header from a higher layer: `Engine/` (including `Engine/Editor`), `AgentOS/`,
+`Game/`, the app files directly in `Source/GameApplication/`, or `Source/Player/`. No build and no engine run; it takes
+a few seconds, so run it whenever you touch `Service/`.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Test-ServiceLayering.ps1
+```
+
+- Includes are resolved like MSVC does for `GameEngine.vcxproj` (next to the file for `"..."`, then the include
+  directories in project order). `Engine` and `Engine/Scene` come before `Service` in that list, so a short spelling
+  such as `"Project/ProjectPaths.h"` can land in Engine without looking like it; the report shows the resolved file.
+- Exit 0 = clean, 1 = violations (one line each: `file:line: #include ... -> resolved path`), 2 = no `Service` folder.
+- Fix a violation by inverting the dependency, not by changing the spelling: pass a callback or interface from the
+  upper layer (examples: `ImGuiServiceHooks`, `LLAMAServiceContext::loadModel`), or move a self-contained type down
+  into `Service` (example: `Service/Project`).
+- CI: `.github/workflows/service-layering.yml` runs it on changes under `Service/`.
+
 ## Smoke tests (`Invoke-SmokeTest.ps1`)
 
 Use this instead of building and running `Tests/*.exe` by hand. A Debug CRT `abort()` / `assert` dialog from a test is a

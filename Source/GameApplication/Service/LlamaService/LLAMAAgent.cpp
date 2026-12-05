@@ -14,7 +14,7 @@
 
 #include "llama.h"
 #include "convertWString.h"
-#include "Resources/Data/llamaModelData.h"
+#include "llamaModelData.h"
 #include "AgentConfig.h"
 
 #define DBG_UTF8(x) OutputDebugStringW(Utf8ToWString(x).c_str())

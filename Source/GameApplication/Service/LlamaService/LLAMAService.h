@@ -23,16 +23,20 @@
 // ============================
 // 前方宣言のみ
 // ============================
-class ResourceService;
 class DebugLogService;
 
 struct LLAMAModelData;
 class LLAMAAgent;
 struct AgentConfig;
 
+// LLAMAService は Service 層なので ResourceService (Engine) を直接持たない。
+// モデルのロード/アンロード (キャッシュ込み) は上位層が関数として渡す。
 struct LLAMAServiceContext
 {
-	ResourceService* resourceService = nullptr;
+	// path のモデルを gpuLayers でロードして返す。失敗時は nullptr。
+	std::function<std::shared_ptr<LLAMAModelData>(const std::string& path, int gpuLayers)> loadModel;
+	// path のモデルをローダー側のキャッシュから外す (ReloadModel で旧設定を解放するため)。省略可。
+	std::function<void(const std::string& path)> unloadModel;
 };
 
 // ============================
@@ -117,7 +121,8 @@ public:
 
 private:
 
-	ResourceService* m_resourceService = nullptr;
+	std::function<std::shared_ptr<LLAMAModelData>(const std::string&, int)> m_loadModel;
+	std::function<void(const std::string&)> m_unloadModel;
 	DebugLogService* m_debugLog = nullptr;
 
 	// バックエンドの状態（Initialize時に一度だけ確定する）
