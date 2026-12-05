@@ -2067,7 +2067,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\performanceMonitor.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\systemSetting.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\viewWindow.h" />
-    <ClInclude Include="Source\GameApplication\Engine\Resources\Data\llamaModelData.h" />
+    <ClInclude Include="Source\GameApplication\Service\LlamaService\llamaModelData.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Loader\llamaModelLoader.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\componentList.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\environmentMapComponent.h" />
@@ -2786,7 +2786,7 @@
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\performanceMonitor.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\systemSetting.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\viewWindow.cpp" />
-    <ClCompile Include="Source\GameApplication\Engine\Resources\Data\llamaModelData.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\LlamaService\llamaModelData.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Resources\resourceService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\Component\scriptComponent.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ClusteredLighting\ClusteredLightCulling.cpp" />

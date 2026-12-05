@@ -21,6 +21,7 @@
 #include "Scene/sceneManager.h"
 #include "Scene/scene.h"
 #include "Resources/resourceService.h"
+#include "Resources/Loader/llamaModelLoader.h"
 #include "Editor/editorService.h"
 #include "Editor/UI/MenuBar.h"
 #include "Editor/UI/ModernImGui/EngineImGuiStyle.h"
@@ -200,9 +201,17 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	}
 
 	if(llama){
+		// LLAMAService (Service 層) は ResourceService を知らないので、
+		// キャッシュ付きのロード/アンロードをここで関数として渡す。
+		ResourceService* resourceService = resources.get();
 		LLAMAServiceContext llamaContext{};
-		llamaContext.resourceService = resources.get();
-		llama->Initialize(llamaContext);
+		llamaContext.loadModel = [resourceService](const std::string& path, int gpuLayers){
+			return resourceService->Load<LLAMAModelData>(path, gpuLayers);
+		};
+		llamaContext.unloadModel = [resourceService](const std::string& path){
+			resourceService->Unload<LLAMAModelData>(path);
+		};
+		llama->Initialize(std::move(llamaContext));
 	}
 
 #ifdef _EDITOR

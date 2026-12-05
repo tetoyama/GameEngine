@@ -15,9 +15,7 @@
 
 #include "llama.h"
 
-#include "Resources/Data/llamaModelData.h"
-#include "Resources/Loader/llamaModelLoader.h"
-#include "Resources/resourceService.h"
+#include "llamaModelData.h"
 
 #pragma comment(lib, "llama.lib")
 #define LLAMA_SERVICE_LOG(level, msg) do { if(m_debugLog) { m_debugLog->Log(level, msg, __FUNCTION__, __FILE__, __LINE__); } } while(0)
@@ -26,9 +24,10 @@
 // ============================
 void LLAMAService::Initialize(LLAMAServiceContext context){
 
-	m_resourceService = context.resourceService;
-	if(!m_resourceService){
-		LLAMA_SERVICE_LOG(LogLevel::Error, "ResourceService が未設定のため LLAMAService の初期化を中止します");
+	m_loadModel = std::move(context.loadModel);
+	m_unloadModel = std::move(context.unloadModel);
+	if(!m_loadModel){
+		LLAMA_SERVICE_LOG(LogLevel::Error, "モデルローダー (LLAMAServiceContext::loadModel) が未設定のため LLAMAService の初期化を中止します");
 		return;
 	}
 
@@ -154,7 +153,7 @@ bool LLAMAService::LoadModel(const std::string& path, int gpuLayers){
 	//
 	// llamaModelLoader.h の LoadLLAMAModelFromFile() が、ロード〜vocab取得〜失敗時の
 	// nullptrチェックまで既に正しく行っているので、ここではその結果をそのまま信頼する。
-	auto modelData = m_resourceService->Load<LLAMAModelData>(path, gpuLayers);
+	auto modelData = m_loadModel(path, gpuLayers);
 	if(!modelData || !modelData->m_model || !modelData->m_vocab){
 		LLAMA_SERVICE_LOG(LogLevel::Error, ("LLAMA モデルデータの取得に失敗しました: " + path));
 		return false;
@@ -187,8 +186,8 @@ bool LLAMAService::ReloadModel(const std::string& path, int gpuLayers){
 
 	// ResourceLoaderのキャッシュキーには引数も含まれるため、
 	// 明示的に落とさないと旧設定のモデルがメモリに残り続ける。
-	if(m_resourceService){
-		m_resourceService->Unload<LLAMAModelData>(path);
+	if(m_unloadModel){
+		m_unloadModel(path);
 	}
 
 	return LoadModel(path, gpuLayers);

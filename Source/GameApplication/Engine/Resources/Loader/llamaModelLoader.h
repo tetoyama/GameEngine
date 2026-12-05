@@ -11,7 +11,7 @@
 #include <string>
 #include <tuple>
 
-#include "../Data/llamaModelData.h"
+#include "LlamaService/llamaModelData.h"
 
 #include <llama.h>
 
