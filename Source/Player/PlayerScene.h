@@ -62,8 +62,24 @@ struct SceneDirectionalLight {
 	float depthBias = 0.002f;
 };
 
+// EffectComponent (Effekseer)。再生は Source/Player/PlayerEffects.cpp。
+struct SceneEffect {
+	std::string name;
+	std::string filePath;
+	Matrix world;                 // Base Matrix
+	Float3 position;              // Culling 中心 (D3D11 版と同じく Transform の Position)
+	float maxScale = 1.0f;
+	bool loop = false;
+	bool playOnStart = false;
+	float timeScale = 1.0f;
+	float maxPlayTime = 0.0f;     // 秒、0 = 無制限
+	float cullRadius = 10.0f;
+	bool pauseWhenOffscreen = true;
+};
+
 struct PlayerScene {
 	std::vector<SceneObject> objects;
+	std::vector<SceneEffect> effects;
 	std::optional<SceneCamera> camera;
 	std::optional<SceneDirectionalLight> light;
 	std::string environmentTexture;    // EnvironmentMapComponent の Entity の Texture

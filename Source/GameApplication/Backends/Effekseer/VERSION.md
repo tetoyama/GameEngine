@@ -28,6 +28,7 @@ Local files (not from upstream): `Effekseer.vcxproj`, `CMakeLists.txt`, this fil
 | File | Change | Why |
 |---|---|---|
 | `Effekseer/Effekseer/Effekseer.Manager.cpp` (`ManagerImplemented::Flip`) | `renderingDrawSetMaps_` keeps its map nodes between frames (ordered merge with `drawSets_`) instead of `clear()` + insert | One heap allocation per playing effect per frame (~470 B each); measured 99 allocations / 45 KB per frame in `Templates/EffectsShowcase` perf |
+| `Effekseer/Effekseer/Utils/Effekseer.CustomAllocator.cpp` | `#include <cstdlib>`; the old-Emscripten branch (`__EMSCRIPTEN_minor__ < 38`) now also requires `__EMSCRIPTEN_major__ < 2` | Emscripten 7.0 matched the 1.37 check and took the `malloc` branch without a declaration (web build of the portable player, ISSUE-041) |
 
 ## Build
 

@@ -24,5 +24,8 @@ bool IsYamlAssetExtension(std::string_view extension);
 std::vector<std::string> CollectYamlReferences(std::string_view yamlText, std::string* error = nullptr);
 // Wavefront OBJ の `mtllib` と MTL の `map_*` (相対パスは OBJ と同じディレクトリ基準)。
 std::vector<std::string> CollectObjReferences(std::string_view objOrMtlText, std::string_view ownerPath);
+// Effekseer .efkefc の INFO Chunk にある Texture / Model / Curve (Effect と同じディレクトリ基準、".." は畳む)。
+// Custom Material (.efkmat) と Sound は Portable Player が使わないので含めない。
+std::vector<std::string> CollectEffekseerReferences(const std::byte* data, size_t size, std::string_view ownerPath);
 
 } // namespace assets

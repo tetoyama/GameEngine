@@ -84,7 +84,8 @@ Portable Player は `BuiltinModules.cpp` の代わりに `Source/Player/PlayerMo
 | `RenderFrameGraph` + `IRenderFeature` (TAA, Clustered Lighting, GPU Culling) | Feature の Execute が `ID3D11DeviceContext` を直接使う契約 (Rendering_Roadmap §5 未決事項)。→ `RenderFramePassContext` に RHI 版 (`IRHICommandList` + Handle→View 解決) を足し、Feature を 1 実装で両方に載せる |
 | CSM (3 Cascade + Atlas) | 1 枚の Directional Shadow (2048², 視錐台 60m を包む球) + PCF 5x5 + 傾斜 Bias |
 | Point / Spot / Clustered Light | Lighting Shader は Directional 1 灯のみ |
-| Camera PostEffect Chain, Forward (透明), Sprite / 2D, Effekseer, Skinning, Terrain, Particle | 未移植 |
+| Camera PostEffect Chain, Forward (透明), Sprite / 2D, Skinning, Terrain, Particle | 未移植 |
+| Effekseer の Custom Material (`.efkmat`) | Runtime の Shader 生成が要る (ISSUE-040)。使う Effect は警告を出して再生しない。Effekseer 本体は ISSUE-041 で移植済み (§2.3) |
 | ECS / Script (DLL) / PhysX / Animation | Scene は静的スナップショット (Transform 階層は解決)。Script DLL と PhysX は Windows 専用 |
 | Mip map, Cube map, Compute | SDL_GPU Backend の Upload は mip 1 枚・2D のみ、Compute 未実装 |
 
@@ -130,6 +131,21 @@ Portable Player は `BuiltinModules.cpp` の代わりに `Source/Player/PlayerMo
 | MaterialGallery | D3D12 | 3.86 % | 108 | 40.8 dB | 2.1 s | 281 MB |
 
 Vulkan と D3D12 の Capture 同士は最大 1/255 (StarterScene 1 画素, MaterialGallery 26 画素)。
+
+### 2.3 Effekseer (ISSUE-041, 2026-12-06)
+
+Editor と同じ `RenderEffectSystem` + Engine RHI 版 Renderer を Player で使う (設計は `Docs/Design/Effekseer_Rendering.md`)。
+Shader は Build 時に `.fx` を書き換えて DXIL / SPIR-V / MSL / WGSL にする。Packer は `.efkefc` の Texture / Model / Curve を集める。
+
+| Template | Backend | D3D11 Baseline (`showcase`, Frame 90) との差 | Max | PSNR | Gate |
+|---|---|---|---|---|---|
+| EffectsShowcase | Vulkan | 5.11 % | 255 | 20.9 dB | 7.0 % |
+| EffectsShowcase | D3D12 | 5.88〜6.15 % | 255 | 20.6〜20.7 dB | 7.0 % |
+
+差の内訳 (Capture を目視): Custom Material を使う `Turbulence Material` (画面右) を描かない、粒子の乱数系列
+(花火の位置・散る粒の配置)、中央の Distortion の見え方。Laser / Sprite / Ribbon / Ring / Track / Model / Distortion の
+形・色・Blend・Soft particle は一致。D3D11 Editor 自体もこの Case は実行ごとに 0.3〜1.4 % 揺れる (変更前の HEAD でも同じ。
+Effect の再生時刻 / 描画順が実行ごとに変わる既存の非決定性)。
 
 残っている差 (一致させていない。§1.3 の未移植部分が原因):
 - **影の輪郭**: CSM + Atlas PCF と単一 Shadow Map + PCF 5x5 の違い。接地影の縁と半影幅が異なる。
@@ -200,6 +216,9 @@ Debug wasm は `-O1 -g2` (`-O0` は CPU 側が数倍遅いため。関数名は�
 |---|---|---|---|---|
 | StarterScene | 4.39 MB | 0.46 MB | 32.8 MB | 36.7 MB |
 | MaterialGallery | 4.39 MB | 0.46 MB | 25.3 MB | 29.5 MB |
+| EffectsShowcase (ISSUE-041 後) | 6.04 MB | 0.46 MB | 0.47 MB | 6.8 MB |
+
+ISSUE-041 で wasm は Effekseer Runtime の分 +1.65 MB (Debug `-O1 -g2`)。StarterScene のサイトは 38.4 MB。
 
 Pack の大半は `sky.fbx` (22 MB) と `grass.jpg` (7.6 MB) → W4 で縮む。
 
@@ -209,16 +228,20 @@ Pack の大半は `sky.fbx` (22 MB) と `grass.jpg` (7.6 MB) → W4 で縮む。
 |---|---|---|---|
 | StarterScene | **0% (最大 1/255, PSNR 112.6 dB)** | 0.69% (Portable と同じ既知差) | 2.8 s |
 | MaterialGallery | **0% (最大 1/255, PSNR 97.8 dB)** | 3.86% (同上) | 2.7 s |
+| EffectsShowcase (Frame 90) | 6.38% (PSNR 21.5 dB) | 6.78% | 3.7 s |
+
+EffectsShowcase の Web と Portable の差は粒子の乱数系列と、Helix / Wave Ribbon の位相 (Readback が非同期のため数 Frame の
+ずれと見られる)。全 Effect が Texture / Blend 込みで描かれることは Capture で確認 (`Turbulence Material` は Portable と同じく非表示)。
 
 Present された Canvas の Screenshot (`<Template>_canvas.png`) も目視で同じ絵。
-`powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Web/Invoke-WebCheck.ps1 -Template StarterScene,MaterialGallery`
+`powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Web/Invoke-WebCheck.ps1 -Template StarterScene,MaterialGallery,EffectsShowcase`
+(Capture Frame と D3D11 Baseline の Case は Template.yaml の最初の Verification Case から取る)
 (出力 `%LOCALAPPDATA%\GameEngineVerify\web\captures\<ts>\`)。
 
 **残り**
 - ISSUE-039 (GitHub Pages): W6 の Actions、Release Build (`-O3`/`-Oz`, `-sASSERTIONS=0`, wasm-opt) とサイズ計測、
   W4 (Mesh / Texture の Packer 変換、Pack 圧縮)、IDBFS (`UserDataDirectory`)。Linux Runner では Tint / dxc の入手方法を決める。
-- ISSUE-041 (Effekseer on WebGPU): Web では Effect を無効 (Player に Effekseer は未統合のまま)。Effekseer Shader の WGSL 化と
-  RHI 版 Renderer の WebGPU 検証。
+- ISSUE-040: Effekseer の Custom Material (`.efkmat`) を Portable / Web で描く (Runtime Shader 生成)。
 - その他: W5 (pthreads + coi-serviceworker)、Browser の Resize (今は起動時サイズ固定)、Audio は SDL の ScriptProcessorNode
   (Chrome が非推奨警告を出す)、Compute 経路の実地検証、Desktop Dawn で WebGPU Backend を動かす経路 (W2-4) は未着手。
 - 既存の問題 (Web 固有ではない): 非 Windows 分岐でも `#include <Assimp/...>` が大文字小文字無視で `Backends/Assimp` の
@@ -303,17 +326,14 @@ jobs:
 3. ECS / Scene System の Windows 依存 (D3D11 Component, Script DLL, PhysX) を切り分け、Snapshot ではなく本物の `SceneManager` を Portable で動かす。
    最初は Transform / Camera / Renderable / Light の System だけ。
 4. Editor の `Engine::Run` を `IPlatform` (Win32 Adapter) 経由に寄せ、Player と同じ Main Loop へ統合。
-5. **Effekseer** (`claude/effekseer-source-f58950`, 統合後): `add_subdirectory(Source/GameApplication/Backends/Effekseer)` +
-   `target_link_libraries(GameEnginePlayer PRIVATE Effekseer::Runtime)`、`GAMEENGINE_EFFEKSEER_DX11=OFF`。
-   Renderer は Engine RHI 版 `Service/Graphics/Effekseer/EffekseerRHI*.cpp` を Player に入れる (D3D11 依存なし)。
-   残り: `renderEffectSystem.cpp` / `EffekseerFeature.cpp` は D3D11 前提 (上記 1. の RHI 版 Pass Context 待ち)、
-   Effekseer の 18 Shader の HLSL→SPIR-V/MSL/WGSL 化 (今は DXBC の .cso のみ)。Web の単一スレッドでは Update は Main Thread で走る。
+5. ~~Effekseer~~ (ISSUE-041 で完了, §2.3)。残りは Custom Material (ISSUE-040)。
 6. macOS (Metal) / Linux (Vulkan) の CI Build (codex 版で Metal は動作確認済みだったが、この Branch の Player は Windows でしか動かしていない)。
 
 ## 6. 実行ログ
 
 - Portable Build: `powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Portable/Build-PortablePlayer.ps1` (Debug, 警告 0)
-- Portable Capture: `powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Portable/Invoke-PortableCapture.ps1 -Template StarterScene,MaterialGallery -Backend vulkan,d3d12`
+- Portable Capture: `powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Portable/Invoke-PortableCapture.ps1 -Template StarterScene,MaterialGallery,EffectsShowcase -Backend vulkan,d3d12`
+  (`Invoke-PortableCheck.ps1` も 3 Template を -Gate で撮る。Build は `/MP2` + `/m:2`)
 - Smoke: `Invoke-SmokeTest.ps1 -Test AssetPackSmokeTest` → PASS
 - D3D11 Render Regression: `Invoke-RenderRegression.ps1` → 20 PASS / 1 perf REGRESSION (§2.1)。
   A/B: `Invoke-RenderRegression.ps1 -RepositoryRoot <hub-integration> -Template ClusteredLightsStress -Case gpu -PerfRetries 0`

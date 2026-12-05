@@ -15,23 +15,19 @@
 // ゴースト / 尾引きが出ない代わりに、エフェクト自体は Temporal AA されない（柔らかいスプライトが主なので許容）。
 // Bloom / Tonemap などの Post Effect はエフェクトにも掛かる。
 //
-// 実際の描画は RenderEffectSystem::DrawView（RHI Renderer、`--effekseer-renderer dx11` で DX11 Fallback）。
-// Feature は Frame Graph 資源の D3D11 View を RHI の View として取り込み、RHI Command List を渡すだけ。
+// 実際の描画は RenderEffectSystem（RHI Renderer、`--effekseer-renderer dx11` で DX11 Fallback）。
+// Feature は RHI と Frame Graph だけを使う: 資源は RenderFramePassContext::RHIShaderView、
+// Command List と D3D11 状態の退避 / 復元は BeginRHI / EndRHI（Frame Graph 側の Glue）。
+// Portable Player は同じ RenderEffectSystem を Source/Player/PlayerEffects.cpp から使う。
 // 描画するエフェクトが無いFrameはPassを追加しない。
 //
 // =======================================================================
 #pragma once
 
 #include <cstdint>
-#include <memory>
-#include <unordered_map>
-
-#include <d3d11.h>
 
 #include "System/Render/RenderSystem/FrameGraph/RenderFeature.h"
-#include "Service/Graphics/RHI/RHIHandle.h"
 
-namespace RHI { class IRHICommandList; class D3D11RHIDevice; }
 class GraphicsContext;
 class RenderEffectSystem;
 
@@ -51,18 +47,10 @@ public:
 	void AddPasses(RenderStage stage, RenderFrameGraphBuilder& graph, RenderFrameView& view) override;
 
 private:
-	struct ImportedView {
-		RHI::TextureViewHandle handle;
-		uint64_t lastUsedFrame = 0;
-	};
-	RHI::TextureViewHandle ImportView(ID3D11ShaderResourceView* srv, uint64_t frame);
-	void ReleaseStaleImports(uint64_t frame, bool all);
 	void PublishCounters(uint64_t frame, const struct EffekseerDrawStats& stats);
 
 	SceneManagerContext* m_context = nullptr;
 	GraphicsContext* m_graphics = nullptr;
-	std::unique_ptr<RHI::IRHICommandList> m_commandList;
-	std::unordered_map<ID3D11ShaderResourceView*, ImportedView> m_imports;
 
 	uint64_t m_counterFrame = ~0ull;
 	uint32_t m_frameDrawCalls = 0;

@@ -108,6 +108,8 @@ int main(int argc, char** argv){
 			if(!parseError.empty()) std::fprintf(stderr, "[pack] warning: YAML parse failed (%s): %s\n", path.c_str(), parseError.c_str());
 		} else if(extension == ".obj" || extension == ".mtl"){
 			references = assets::CollectObjReferences(blob->Text(), path);
+		} else if(extension == ".efkefc"){
+			references = assets::CollectEffekseerReferences(bytes.data(), bytes.size(), path);
 		}
 		for(const auto& reference : references) enqueue(reference);
 		writer.Add(path, std::vector<std::byte>(bytes.begin(), bytes.end()));

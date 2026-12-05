@@ -92,6 +92,12 @@ struct PlayerRenderer::Impl {
 	Format presentFormat = Format::Unknown;
 	std::array<Target, 5> gbuffer{};
 	Target sceneDepth, shadow, sceneColor, output;
+	// SceneOverlay (Effekseer) 用のコピー。Overlay がある間だけ作る。
+	SceneOverlay* overlay = nullptr;
+	ShaderHandle copyPS;
+	PipelineStateHandle copyDepthPipeline, copyColorPipeline;
+	Target overlayDepth, overlayBackground;
+	bool overlayInitialized = false;
 	uint32_t width = 0, height = 0;
 	bool targetsInitialized = false;
 	std::unique_ptr<IRHIFence> fence;
@@ -266,8 +272,10 @@ struct PlayerRenderer::Impl {
 	void DestroyTargets(){
 		for(auto& t : gbuffer) DestroyTarget(t);
 		DestroyTarget(sceneDepth); DestroyTarget(sceneColor); DestroyTarget(output);
+		DestroyTarget(overlayDepth); DestroyTarget(overlayBackground);
 		width = height = 0;
 		targetsInitialized = false;
+		overlayInitialized = false;
 	}
 
 	void Resize(uint32_t w, uint32_t h){
@@ -325,6 +333,20 @@ struct PlayerRenderer::Impl {
 		if(!gpu.view){ device.DestroyTexture(gpu.texture); return 0; }
 		textures.push_back(gpu);
 		return static_cast<TextureId>(textures.size() - 1);
+	}
+
+	void EnsureOverlayTargets(){
+		if(!copyPS){
+			copyPS = LoadShader("Copy.frag", ShaderStage::Pixel, 1, 0);
+			copyDepthPipeline = CreatePipeline(FullscreenPipeline(copyPS, Format::R32_Float), "Effekseer.CopyDepth");
+			copyColorPipeline = CreatePipeline(FullscreenPipeline(copyPS, kSceneColorFormat), "Effekseer.CopyBackground");
+		}
+		if(!overlayDepth.texture){
+			// Soft Particle が Sample する Scene Depth。D32 は Draw 中に Depth Attachment なので R32F へ写す。
+			overlayDepth = CreateTarget(width, height, Format::R32_Float, false, "Effekseer.SceneDepth");
+			overlayBackground = CreateTarget(width, height, kSceneColorFormat, false, "Effekseer.Background");
+			overlayInitialized = false;
+		}
 	}
 
 	void Bind(IRHICommandList& list, uint32_t slot, TextureViewHandle view, SamplerHandle sampler){
@@ -477,6 +499,59 @@ struct PlayerRenderer::Impl {
 				list.EndRenderPass();
 			});
 
+		// ---- SceneOverlay (Effekseer): D3D11 版 EffekseerFeature と同じ CopyDepth → CopyBackground → Draw。
+		bool overlayActive = false;
+		if(overlay){
+			EnsureOverlayTargets();
+			overlayActive = overlay->Record(view, width, height, overlayDepth.sample, overlayBackground.sample);
+		}
+		if(overlayActive){
+			const ResourceState overlayInitial = overlayInitialized ? ResourceState::ShaderResource : ResourceState::Common;
+			const auto depthCopy = graph.ImportTexture(overlayDepth.texture, overlayInitial, "Effekseer.SceneDepth");
+			const auto backgroundCopy = graph.ImportTexture(overlayBackground.texture, overlayInitial, "Effekseer.Background");
+			auto copy = [&](const char* name, RenderGraphResource source, TextureViewHandle sourceView,
+				RenderGraphResource dest, const Target& target, PipelineStateHandle pipeline){
+				graph.AddPass(name, [&](RenderGraphPassBuilder& b){
+						b.Read(source, ResourceState::ShaderResource);
+						b.Write(dest, ResourceState::RenderTarget);
+					},
+					[this, sourceView, &target, pipeline, name](IRHICommandList& list){
+						RenderPassDesc pass;
+						pass.colorAttachments.push_back({ target.attachment, LoadOperation::Discard });
+						Require(list.BeginRenderPass(pass), name);
+						Require(list.SetPipelineState(pipeline), name);
+						list.SetViewport({ 0, 0, float(width), float(height), 0, 1 });
+						Bind(list, 0, sourceView, pointClamp);
+						list.Draw(3);
+						list.EndRenderPass();
+					});
+			};
+			copy("Effekseer.CopyDepth", depthResource, sceneDepth.sample, depthCopy, overlayDepth, copyDepthPipeline);
+			copy("Effekseer.CopyBackground", colorResource, sceneColor.sample, backgroundCopy, overlayBackground, copyColorPipeline);
+			graph.AddPass("Effekseer.Draw", [&](RenderGraphPassBuilder& b){
+					b.Read(depthCopy, ResourceState::ShaderResource);
+					b.Read(backgroundCopy, ResourceState::ShaderResource);
+					b.Write(colorResource, ResourceState::RenderTarget);
+					b.Write(depthResource, ResourceState::DepthWrite);
+				},
+				[this](IRHICommandList& list){
+					// SDL_GPU / WebGPU は Render Pass の中で Buffer を更新できないので、Vertex Ring 等の更新を先に出す。
+					overlay->SubmitUploads(list);
+					RenderPassDesc pass;
+					pass.colorAttachments.push_back({ sceneColor.attachment, LoadOperation::Load, StoreOperation::Store });
+					pass.hasDepthAttachment = true;
+					pass.depthAttachment.view = sceneDepth.attachment;
+					pass.depthAttachment.depthLoadOperation = LoadOperation::Load;
+					pass.depthAttachment.depthStoreOperation = StoreOperation::Store;
+					pass.depthAttachment.stencilLoadOperation = LoadOperation::Discard;
+					pass.depthAttachment.stencilStoreOperation = StoreOperation::Discard;
+					Require(list.BeginRenderPass(pass), "Effekseer pass failed");
+					list.SetViewport({ 0, 0, float(width), float(height), 0, 1 });
+					overlay->SubmitDraws(list);
+					list.EndRenderPass();
+				});
+		}
+
 		// Camera PostEffect Chain は未移植。Output は D3D11 Player View と同じ 0..1 Clamp。
 		graph.AddPass("Output", [&](RenderGraphPassBuilder& b){
 				b.Read(colorResource, ResourceState::ShaderResource);
@@ -506,6 +581,7 @@ struct PlayerRenderer::Impl {
 		for(uint32_t i = 0; i < 5; ++i) (graph.IsPassCulled(i) ? stats.culledPasses : stats.graphPasses)++;
 		Submit(*commands);
 		targetsInitialized = true;
+		if(overlayActive) overlayInitialized = true;
 		++stats.frames;
 		if(present && device.GetSwapChain()) Present(vsync);
 	}
@@ -597,6 +673,7 @@ PlayerRenderer::~PlayerRenderer() = default;
 MeshId PlayerRenderer::CreateMesh(const MeshData& mesh){ return m_impl->CreateMesh(mesh); }
 TextureId PlayerRenderer::CreateTexture(const ImageData& image){ return m_impl->CreateTexture(image); }
 void PlayerRenderer::Resize(uint32_t width, uint32_t height){ m_impl->Resize(width, height); }
+void PlayerRenderer::SetOverlay(SceneOverlay* overlay){ m_impl->overlay = overlay; }
 void PlayerRenderer::Render(const FrameView& view, bool present, bool verticalSync){ m_impl->Render(view, present, verticalSync); }
 bool PlayerRenderer::Capture(ImageData& image){ return m_impl->Capture(image); }
 void PlayerRenderer::BeginCapture(){ m_impl->BeginCapture(); }
