@@ -21,10 +21,17 @@ option(GAMEENGINE_EFFEKSEER_DX11 "Build the Effekseer DX11 fallback renderer" ${
 option(GAMEENGINE_EFFEKSEER_OPTIMIZE "Compile Effekseer optimized in every configuration" ON)
 
 set(EFK_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
+# Public headers are SYSTEM for consumers: the engine builds with -Wall -Wextra / /W4 and Effekseer headers are not warning-clean.
+
+# MSVC_RUNTIME_CHECKS needs CMP0184 (CMake 3.30); with older policies /RTC1 comes from CMAKE_CXX_FLAGS_DEBUG,
+# so strip it for this directory when Effekseer is compiled with /O2.
+if(MSVC AND GAMEENGINE_EFFEKSEER_OPTIMIZE)
+  string(REGEX REPLACE "/RTC[1csu]*" "" CMAKE_CXX_FLAGS_DEBUG "${CMAKE_CXX_FLAGS_DEBUG}")
+endif()
 
 file(GLOB_RECURSE EFK_CORE_SOURCES CONFIGURE_DEPENDS ${EFK_ROOT}/Effekseer/Effekseer/*.cpp)
 add_library(EffekseerCore STATIC ${EFK_CORE_SOURCES})
-target_include_directories(EffekseerCore PUBLIC ${EFK_ROOT}/Effekseer PRIVATE ${EFK_ROOT})
+target_include_directories(EffekseerCore SYSTEM PUBLIC ${EFK_ROOT}/Effekseer PRIVATE ${EFK_ROOT})
 target_compile_features(EffekseerCore PUBLIC cxx_std_17)
 find_package(Threads REQUIRED)
 target_link_libraries(EffekseerCore PUBLIC Threads::Threads)
@@ -35,7 +42,7 @@ endif()
 file(GLOB EFK_COMMON_SOURCES CONFIGURE_DEPENDS
      ${EFK_ROOT}/EffekseerRendererCommon/EffekseerRendererCommon/*.cpp)
 add_library(EffekseerRendererCommon STATIC ${EFK_COMMON_SOURCES})
-target_include_directories(EffekseerRendererCommon PUBLIC ${EFK_ROOT}/EffekseerRendererCommon PRIVATE ${EFK_ROOT})
+target_include_directories(EffekseerRendererCommon SYSTEM PUBLIC ${EFK_ROOT}/EffekseerRendererCommon PRIVATE ${EFK_ROOT})
 target_link_libraries(EffekseerRendererCommon PUBLIC EffekseerCore)
 
 set(EFK_TARGETS EffekseerCore EffekseerRendererCommon)
@@ -45,7 +52,7 @@ if(GAMEENGINE_EFFEKSEER_DX11 AND WIN32)
        ${EFK_ROOT}/EffekseerRendererDX11/EffekseerRendererDX11/*.cpp
        ${EFK_ROOT}/EffekseerMaterialCompiler/*.cpp)
   add_library(EffekseerRendererDX11 STATIC ${EFK_DX11_SOURCES})
-  target_include_directories(EffekseerRendererDX11 PUBLIC ${EFK_ROOT}/EffekseerRendererDX11 PRIVATE ${EFK_ROOT})
+  target_include_directories(EffekseerRendererDX11 SYSTEM PUBLIC ${EFK_ROOT}/EffekseerRendererDX11 PRIVATE ${EFK_ROOT})
   target_link_libraries(EffekseerRendererDX11 PUBLIC EffekseerRendererCommon d3d11 d3dcompiler)
   list(APPEND EFK_TARGETS EffekseerRendererDX11)
 endif()
