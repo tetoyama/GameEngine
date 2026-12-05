@@ -1,4 +1,5 @@
 ﻿#include "Effekseer.CustomAllocator.h"
+#include <cstdlib>
 
 #if defined(_WIN32)
 #include <xmmintrin.h>
@@ -24,7 +25,7 @@ void InternalFree(void* p, unsigned int size)
 
 void* InternalAlignedMalloc(unsigned int size, unsigned int alignement)
 {
-#if defined(__EMSCRIPTEN__) && __EMSCRIPTEN_minor__ < 38
+#if defined(__EMSCRIPTEN__) && __EMSCRIPTEN_major__ < 2 && __EMSCRIPTEN_minor__ < 38
 	return malloc(size);
 #elif defined(_WIN32)
 	return _mm_malloc(size, alignement);
@@ -39,7 +40,7 @@ void* InternalAlignedMalloc(unsigned int size, unsigned int alignement)
 
 void InternalAlignedFree(void* p, unsigned int size)
 {
-#if defined(__EMSCRIPTEN__) && __EMSCRIPTEN_minor__ < 38
+#if defined(__EMSCRIPTEN__) && __EMSCRIPTEN_major__ < 2 && __EMSCRIPTEN_minor__ < 38
 	free(p);
 #elif defined(_WIN32)
 	_mm_free(p);

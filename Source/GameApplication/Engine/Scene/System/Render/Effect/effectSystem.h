@@ -129,7 +129,7 @@ public:
 				if(!comp) continue;
 
 				const auto* transform = context->component->GetComponent<TransformComponent>(entity);
-				DirectX::XMFLOAT3 center{0.0f, 0.0f, 0.0f};
+				EffekseerFloat3 center{0.0f, 0.0f, 0.0f};
 				float radius = 0.0f;
 				if(transform){
 					center = {transform->position.x, transform->position.y, transform->position.z};

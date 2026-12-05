@@ -59,6 +59,8 @@ if (-not $Sdl3Dir) {
 }
 
 $configure = @('-S', $link, '-B', $build, '-G', 'Visual Studio 17 2022', '-A', 'x64')
+# メモリ節約: cl.exe /MP2 と MSBuild /m:2 (Effekseer の翻訳単位が多く、全 Core 並列だと RAM が足りない)。
+$configure += '-DGE_MSVC_PARALLEL=2'
 if ($Sdl3Dir) {
     # SDL3 も非 ASCII パス (main checkout) にあることが多いので ASCII の Junction 経由で渡す。
     $sdlPackage = Split-Path (Resolve-Path $Sdl3Dir).Path -Parent
@@ -72,7 +74,7 @@ Write-Host "[portable-build] configure: $build (SDL3: $(if ($Sdl3Dir) { $Sdl3Dir
 if ($LASTEXITCODE -ne 0) { throw "cmake configure failed ($LASTEXITCODE)" }
 # Junction 経由のビルドでは MSBuild のヘッダ依存追跡が実パスと噛み合わず、ヘッダ変更で再コンパイルされない
 # (古い構造体 Layout のまま Link されて Stack 破壊が出た)。常に --clean-first で作り直す (数十秒)。
-& $cmake --build $build --config Debug --clean-first --target GameEnginePlayer GameEngineAssetPacker -- /nologo /v:minimal /p:BuildInParallel=true | Out-Host
+& $cmake --build $build --config Debug --clean-first --target GameEnginePlayer GameEngineAssetPacker -- /nologo /v:minimal /m:2 /p:BuildInParallel=true | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "cmake build failed ($LASTEXITCODE)" }
 
 $result = [ordered]@{

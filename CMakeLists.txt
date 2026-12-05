@@ -21,8 +21,10 @@ project(GameEnginePortable LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+# GE_MSVC_PARALLEL: cl.exe /MP の並列数 (空 = 全 Core)。Build-PortablePlayer.ps1 はメモリ節約のため 2 を渡す。
+set(GE_MSVC_PARALLEL "" CACHE STRING "cl.exe /MP process count (empty = all cores)")
 if(MSVC)
-  add_compile_options(/utf-8 /MP)
+  add_compile_options(/utf-8 /MP${GE_MSVC_PARALLEL})
 endif()
 
 set(GE_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/Source")
@@ -158,6 +160,18 @@ add_executable(GameEnginePlayer
   "${GE_APP}/Service/Platform/Abstraction/StdFileSystem.cpp"
   "${GE_APP}/Service/Platform/SDL3/SDLPlatform.cpp")
 target_link_libraries(GameEnginePlayer PRIVATE ge_assets ge_assimp SDL3::SDL3)
+
+# Effekseer Runtime (Core + RendererCommon)。DX11 Fallback は Windows Editor 専用なので作らない。
+# Player は Effekseer を Main Thread で更新する (Worker Thread を起動しない。Web は pthread なし)。
+set(GAMEENGINE_EFFEKSEER_DX11 OFF CACHE BOOL "" FORCE)
+add_subdirectory("${GE_APP}/Backends/Effekseer" "${CMAKE_CURRENT_BINARY_DIR}/effekseer")
+target_sources(GameEnginePlayer PRIVATE
+  "${GE_SOURCE}/Player/PlayerEffects.cpp"
+  "${GE_APP}/Service/Graphics/renderEffectSystem.cpp"
+  "${GE_APP}/Service/Graphics/Effekseer/EffekseerRHIRenderer.cpp"
+  "${GE_APP}/Service/Graphics/Effekseer/EffekseerRHIGraphicsDevice.cpp")
+target_link_libraries(GameEnginePlayer PRIVATE Effekseer::Runtime)
+target_include_directories(GameEnginePlayer SYSTEM PRIVATE "${GE_APP}/Backends/Effekseer")
 if(EMSCRIPTEN)
   target_sources(GameEnginePlayer PRIVATE "${GE_APP}/Service/Graphics/RHI/WebGPU/WebGPUBackend.cpp")
   target_link_libraries(GameEnginePlayer PRIVATE ge_webgpu)
@@ -179,7 +193,7 @@ target_compile_options(GameEnginePlayer PRIVATE ${GE_WARNINGS})
 # ---------------------------------------------------------------- shaders: HLSL -> DXIL / SPIR-V / MSL
 set(GE_SHADER_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/Asset/Shader/Portable")
 set(GE_SHADER_OUTPUT "${CMAKE_CURRENT_BINARY_DIR}/shaders")
-set(GE_SHADERS Geometry.vert GBuffer.frag Shadow.frag Fullscreen.vert Lighting.frag Output.frag)
+set(GE_SHADERS Geometry.vert GBuffer.frag Shadow.frag Fullscreen.vert Lighting.frag Output.frag Copy.frag)
 file(GLOB GE_WINDOWS_SDK_DXC "C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64/dxc.exe")
 list(SORT GE_WINDOWS_SDK_DXC COMPARE NATURAL ORDER DESCENDING)
 if(GE_WINDOWS_SDK_DXC)
@@ -202,6 +216,37 @@ else()
 endif()
 file(GLOB GE_SHADER_INCLUDES "${GE_SHADER_SOURCE}/*.hlsli")
 set(GE_SHADER_FILES)
+
+# Effekseer 組み込み Shader (18 本): D3D11 用 .fx を Tools/Portable/EffekseerShaderPort.cmake で
+# SDL_GPU / WebGPU の Binding 規約へ書き換えてから同じ DXC / spirv-cross / Tint に通す。
+# 出力は shaders/Effekseer_<name>.<dxil|spv|msl|wgsl> (Pack では Engine/Shader/Portable/ 下)。
+set(GE_EFK_SHADER_SOURCE "${GE_APP}/Backends/Effekseer/EffekseerRendererDX11/EffekseerRendererDX11/Shader")
+set(GE_EFK_PORTED "${CMAKE_CURRENT_BINARY_DIR}/effekseer-shaders")
+set(GE_EFK_STAMP "${GE_EFK_PORTED}/ported.stamp")
+file(GLOB GE_EFK_FX "${GE_EFK_SHADER_SOURCE}/*.fx")
+add_custom_command(OUTPUT "${GE_EFK_STAMP}"
+  COMMAND "${CMAKE_COMMAND}" "-DSOURCE_DIR=${GE_EFK_SHADER_SOURCE}" "-DOUTPUT_DIR=${GE_EFK_PORTED}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/Tools/Portable/EffekseerShaderPort.cmake"
+  COMMAND "${CMAKE_COMMAND}" -E touch "${GE_EFK_STAMP}"
+  DEPENDS ${GE_EFK_FX} "${CMAKE_CURRENT_SOURCE_DIR}/Tools/Portable/EffekseerShaderPort.cmake"
+  COMMENT "Port Effekseer shaders" VERBATIM)
+set(GE_EFK_SHADERS
+  sprite_unlit_vs sprite_lit_vs sprite_distortion_vs ad_sprite_unlit_vs ad_sprite_lit_vs ad_sprite_distortion_vs
+  model_unlit_vs model_lit_vs model_distortion_vs ad_model_unlit_vs ad_model_lit_vs ad_model_distortion_vs
+  model_unlit_ps model_lit_ps model_distortion_ps ad_model_unlit_ps ad_model_lit_ps ad_model_distortion_ps)
+# FxCompile (GameEngine.vcxproj) と同じ: Entry main、/Zpc、Model VS は __INST__=40。
+function(ge_effekseer_shader_args shader)
+  set(args -Zpc -I "${GE_SHADER_SOURCE}" -E main)
+  if(shader MATCHES "_vs$")
+    list(APPEND args -T vs_6_0)
+  else()
+    list(APPEND args -T ps_6_0)
+  endif()
+  if(shader MATCHES "model_.*_vs$")
+    list(APPEND args -D __INST__=40)
+  endif()
+  set(GE_EFK_ARGS ${args} PARENT_SCOPE)
+endfunction()
 if(EMSCRIPTEN)
   # WebGPU: HLSL -(DXC, -D GE_WEBGPU)-> SPIR-V -(Tint)-> WGSL。Tint は Dawn Release の tint.exe
   # (Tools/Web/Build-WebPlayer.ps1 が固定版を用意して -DGE_TINT=... で渡す)。
@@ -224,6 +269,19 @@ if(EMSCRIPTEN)
       COMMAND "${GE_TINT}" --format wgsl -o "${wgsl}" "${spv}"
       COMMAND "${CMAKE_COMMAND}" -E remove "${spv}"
       DEPENDS "${src}" ${GE_SHADER_INCLUDES} COMMENT "WGSL ${shader}" VERBATIM)
+    list(APPEND GE_SHADER_FILES "${wgsl}")
+  endforeach()
+  foreach(shader IN LISTS GE_EFK_SHADERS)
+    ge_effekseer_shader_args(${shader})
+    set(spv "${GE_SHADER_OUTPUT}/Effekseer_${shader}.webgpu.spv")
+    set(wgsl "${GE_SHADER_OUTPUT}/Effekseer_${shader}.wgsl")
+    # discard の後の Sample (D3D11 では合法) を WGSL の Uniformity 検査が拒むので抑止する。
+    add_custom_command(OUTPUT "${wgsl}"
+      COMMAND "${CMAKE_COMMAND}" -E make_directory "${GE_SHADER_OUTPUT}"
+      COMMAND "${GE_DXC_SPIRV}" -nologo -spirv -fspv-target-env=vulkan1.0 -fvk-use-dx-layout -D GE_WEBGPU=1 ${GE_EFK_ARGS} -Fo "${spv}" "${GE_EFK_PORTED}/${shader}.fx"
+      COMMAND "${GE_TINT}" --allow-non-uniform-derivatives true --format wgsl -o "${wgsl}" "${spv}"
+      COMMAND "${CMAKE_COMMAND}" -E remove "${spv}"
+      DEPENDS "${GE_EFK_STAMP}" "${GE_SHADER_SOURCE}/EffekseerPortable.hlsli" COMMENT "WGSL Effekseer ${shader}" VERBATIM)
     list(APPEND GE_SHADER_FILES "${wgsl}")
   endforeach()
   add_custom_target(GameEnginePortableShaders DEPENDS ${GE_SHADER_FILES})
@@ -260,6 +318,26 @@ foreach(shader IN LISTS GE_SHADERS)
   add_custom_command(OUTPUT "${msl}"
     COMMAND "${GE_SPIRV_CROSS}" "${spv}" --msl --msl-version 20100 --msl-decoration-binding --output "${msl}"
     DEPENDS "${spv}" COMMENT "MSL ${shader}" VERBATIM)
+  list(APPEND GE_SHADER_FILES "${dxil}" "${spv}" "${msl}")
+endforeach()
+foreach(shader IN LISTS GE_EFK_SHADERS)
+  ge_effekseer_shader_args(${shader})
+  set(src "${GE_EFK_PORTED}/${shader}.fx")
+  set(dxil "${GE_SHADER_OUTPUT}/Effekseer_${shader}.dxil")
+  set(spv "${GE_SHADER_OUTPUT}/Effekseer_${shader}.spv")
+  set(msl "${GE_SHADER_OUTPUT}/Effekseer_${shader}.msl")
+  set(deps "${GE_EFK_STAMP}" "${GE_SHADER_SOURCE}/EffekseerPortable.hlsli")
+  add_custom_command(OUTPUT "${dxil}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${GE_SHADER_OUTPUT}"
+    COMMAND "${GE_DXC_DXIL}" -nologo ${GE_EFK_ARGS} -Fo "${dxil}" "${src}"
+    DEPENDS ${deps} COMMENT "DXIL Effekseer ${shader}" VERBATIM)
+  add_custom_command(OUTPUT "${spv}"
+    COMMAND "${CMAKE_COMMAND}" -E make_directory "${GE_SHADER_OUTPUT}"
+    COMMAND "${GE_DXC_SPIRV}" -nologo -spirv -fspv-target-env=vulkan1.0 -fvk-use-dx-layout ${GE_EFK_ARGS} -Fo "${spv}" "${src}"
+    DEPENDS ${deps} COMMENT "SPIR-V Effekseer ${shader}" VERBATIM)
+  add_custom_command(OUTPUT "${msl}"
+    COMMAND "${GE_SPIRV_CROSS}" "${spv}" --msl --msl-version 20100 --msl-decoration-binding --output "${msl}"
+    DEPENDS "${spv}" COMMENT "MSL Effekseer ${shader}" VERBATIM)
   list(APPEND GE_SHADER_FILES "${dxil}" "${spv}" "${msl}")
 endforeach()
 add_custom_target(GameEnginePortableShaders DEPENDS ${GE_SHADER_FILES})

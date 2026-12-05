@@ -24,6 +24,7 @@
 #include "Platform/SDL3/SDLPlatform.h"
 #include "Assets/AssetFileSystem.h"
 #include "Player/PlayerAssetDecoders.h"
+#include "Player/PlayerEffects.h"
 #include "Player/PlayerRenderer.h"
 #include "Player/PlayerScene.h"
 #include "Player/PlayerServices.h"
@@ -352,14 +353,15 @@ void PlayerSession::SetupScene(){
 	platform::IPlatform& os = *m_platform->platform;
 	const std::filesystem::path shaderDirectory = os.Files().BaseDirectory() / "shaders";
 	const assets::AssetFileSystem& assetFiles = m_assets->files;
-	m_graphics->renderer = std::make_unique<PlayerRenderer>(device, [&os, &assetFiles, shaderDirectory](const std::string& name) -> std::optional<std::vector<std::byte>> {
+	const ShaderSource shaderSource = [&os, &assetFiles, shaderDirectory](const std::string& name) -> std::optional<std::vector<std::byte>> {
 		// Pack に Engine Shader が入っていれば優先 (Web 配布用)、無ければ実行ファイル横の shaders/。
 		if(auto blob = assetFiles.Read("Engine/Shader/Portable/" + name)){
 			const auto bytes = blob->Bytes();
 			return std::vector<std::byte>(bytes.begin(), bytes.end());
 		}
 		return os.Files().ReadFile(shaderDirectory / FromUtf8(name));
-	});
+	};
+	m_graphics->renderer = std::make_unique<PlayerRenderer>(device, shaderSource);
 	PlayerRenderer& renderer = *m_graphics->renderer;
 	renderer.Resize(m_options.width, m_options.height);
 
@@ -401,6 +403,20 @@ void PlayerSession::SetupScene(){
 	}
 	if(resources.missing) Log("warning", std::to_string(resources.missing) + " referenced asset(s) are missing");
 
+	// ---- Effekseer (EffectComponent) --------------------------------------
+	if(!scene->effects.empty()){
+		try {
+			m_graphics->effects = std::make_unique<PlayerEffects>(device, assetFiles, shaderSource,
+				[](const char* level, const std::string& message){ Log(level, "Effekseer: " + message); });
+			const size_t playable = m_graphics->effects->Load(scene->effects);
+			Log("info", "effects " + std::to_string(playable) + "/" + std::to_string(scene->effects.size()) + " playable");
+			renderer.SetOverlay(m_graphics->effects.get());
+		} catch(const std::exception& exception){
+			Log("warning", std::string("effects disabled: ") + exception.what());
+			m_graphics->effects.reset();
+		}
+	}
+
 	SceneCamera camera = scene->camera.value_or(SceneCamera{});
 	if(!scene->camera) Log("warning", "scene has no camera; using a default view");
 	frame.cameraPosition = camera.position;
@@ -426,6 +442,8 @@ bool PlayerSession::RunFrame(){
 	if(!m_hidden && os.Input().WasKeyPressed(platform::Key::Escape)) m_window->RequestClose();
 	++m_frameNumber;
 
+	// Editor の --play と同じく 1 Frame = 1/60 秒で進める (Capture を Frame 番号で揃えるため)。
+	if(m_graphics->effects) m_graphics->effects->Update(1.0f / 60.0f);
 	renderer.Render(m_frame, !m_hidden, m_options.verticalSync);
 
 	if(!m_captured && !m_capturePending && m_frameNumber >= launch.captureFrame){

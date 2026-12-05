@@ -61,6 +61,7 @@ Verification:
 | CharacterPhysics | Test | autopilot | `--play` でキャラクターを固定入力で走らせ、接地・接触・トリガーをログで判定 (`ExpectLog`) |
 | SkinnedAnimation | Test | play, bind-pose | GPU スキニングとクリップ / ブレンド |
 | EffectsShowcase | Test | showcase, perf (+perf) | Effekseer の全描画タイプ（`--play`）と、画面内外の多数インスタンス |
+| AssemblyArena | Sample | build, drive, showcase | 組み立て式車両のデモ。ガレージ編集・部位破壊・構造分離・重心再計算を `--play` のオートパイロットとログ (`ExpectLog`) で判定し、ネオンのアリーナを撮影 |
 
 - 動きのあるケースは `--play` を使う。非対話起動では 1 Frame = 固定 1 Step になり、同じフレームは同じ時刻になる
   (`Tools/Verify/README.md` の「Play mode and engine log lines」)。
