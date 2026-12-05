@@ -6,12 +6,14 @@
 // でもそのまま動く。構成は EffekseerRendererDX11/GraphicsDevice.* を下敷きにしている
 // （Effekseer, MIT License, Copyright (c) 2011 Effekseer Project）。
 //
-// - Vertex Buffer: Dynamic（CPU書込）か Immutable。更新は描画中のCommand Listへ積む。
+// - Vertex Buffer: Dynamic（CPU書込）か Immutable。描画中（Renderer の記録中）の更新は
+//                  UploadRecorder へ記録し、Renderer::SubmitUploads で Render Pass の外に発行する。
 // - Index Buffer : Default。Effekseerは生成直後に1回書くだけ。
 // - Texture      : RGBA8 / BGRA8 / R8 / 16F / 32F。Mipは CPU で box filter 生成して
 //                  全段を初期データとして渡す（RHIにGenerateMipsコマンドが無いため）。
-// - Shader       : Engine Shader Pipeline（FxCompile → Asset/Shader/Effekseer/*.cso）の
-//                  Bytecodeを受け取る。Runtime Compileはしない。
+// - Shader       : Engine Shader Pipeline の Bytecode を受け取る。Runtime Compileはしない。
+//                  D3D11: FxCompile → Asset/Shader/Effekseer/*.cso
+//                  SDL_GPU / WebGPU: Tools/Portable/EffekseerShaderPort.cmake → DXIL / SPIR-V / MSL / WGSL
 // =======================================================================
 #pragma once
 
@@ -91,9 +93,11 @@ class Shader final : public Effekseer::Backend::Shader {
 public:
 	explicit Shader(GraphicsDevice* device);
 	~Shader() override;
-	bool Init(const void* vsData, int32_t vsSize, const void* psData, int32_t psSize);
+	bool Init(const void* vsData, int32_t vsSize, const void* psData, int32_t psSize,
+		const RHI::ShaderDesc& vertexDesc, const RHI::ShaderDesc& pixelDesc);
 	RHI::ShaderHandle VertexShader() const noexcept { return m_vertex; }
 	RHI::ShaderHandle PixelShader() const noexcept { return m_pixel; }
+	uint32_t PixelTextureCount() const noexcept { return m_pixelTextures; }
 	// PSO Cache Key用の一意ID（Handleは再利用されるので別に振る）。
 	uint32_t Id() const noexcept { return m_id; }
 
@@ -101,6 +105,7 @@ private:
 	GraphicsDeviceRef m_device;
 	RHI::ShaderHandle m_vertex;
 	RHI::ShaderHandle m_pixel;
+	uint32_t m_pixelTextures = 0;
 	uint32_t m_id = 0;
 };
 
@@ -121,6 +126,13 @@ private:
 	bool m_external = false;
 };
 
+// 描画中の Buffer 更新の記録先（RendererImplemented）。
+class UploadRecorder {
+public:
+	virtual ~UploadRecorder() = default;
+	virtual bool RecordUpload(RHI::BufferHandle buffer, const void* data, int32_t size, int32_t offset, RHI::BufferUpdateMode mode) = 0;
+};
+
 class GraphicsDevice final : public Effekseer::Backend::GraphicsDevice {
 public:
 	explicit GraphicsDevice(RHI::IRHIDevice* device)
@@ -130,10 +142,9 @@ public:
 	// RHI Deviceが破棄済みならnull（Effect資源がGraphicsより後に解放される場合の保護）。
 	RHI::IRHIDevice* Device() const noexcept { return m_lifetime.expired() ? nullptr : m_device; }
 
-	// 描画中のCommand List（Renderer::BeginRendering〜EndRendering）。
+	// 描画中（Renderer::BeginRendering〜EndRendering）の Buffer 更新の記録先。
 	// nullの間のBuffer更新は使い捨てのCommand Listで即時Submitする。
-	void SetCommandList(RHI::IRHICommandList* commandList) noexcept { m_commandList = commandList; }
-	RHI::IRHICommandList* CommandList() const noexcept { return m_commandList; }
+	void SetUploadRecorder(UploadRecorder* recorder) noexcept { m_recorder = recorder; }
 	bool UploadBuffer(RHI::BufferHandle buffer, const void* data, int32_t size, int32_t offset,
 		RHI::BufferUpdateMode mode = RHI::BufferUpdateMode::Discard);
 
@@ -149,6 +160,9 @@ public:
 	Effekseer::Backend::TextureRef CreateTexture(const Effekseer::Backend::TextureParameter& param, const Effekseer::CustomVector<uint8_t>& initialData) override;
 	Effekseer::Backend::ShaderRef CreateShaderFromBinary(const void* vsData, int32_t vsDataSize, const void* psData, int32_t psDataSize) override;
 	std::string GetDeviceName() const override { return "GameEngine RHI"; }
+	// Backend の Shader 形式 / Resource 数を指定して作る（CreateShaderFromBinary は D3D11 既定の Desc）。
+	Effekseer::Backend::ShaderRef CreateShader(const void* vsData, int32_t vsDataSize, const void* psData, int32_t psDataSize,
+		const RHI::ShaderDesc& vertexDesc, const RHI::ShaderDesc& pixelDesc);
 
 	// 外部View（Frame Graph資源）を包むTexture。
 	Effekseer::Backend::TextureRef CreateExternalTexture(RHI::TextureViewHandle view, int32_t width, int32_t height);
@@ -156,7 +170,7 @@ public:
 private:
 	RHI::IRHIDevice* m_device = nullptr;
 	RHI::IRHIDevice::LifetimeToken m_lifetime;
-	RHI::IRHICommandList* m_commandList = nullptr;
+	UploadRecorder* m_recorder = nullptr;
 	uint32_t m_shaderIdCounter = 0;
 };
 

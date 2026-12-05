@@ -4,11 +4,13 @@
 #include "RenderFrameGraphRuntime.h"
 
 #include <algorithm>
+#include <array>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <sstream>
+#include <unordered_map>
 
 #include <Windows.h>
 #include <shellapi.h>
@@ -18,6 +20,7 @@
 
 #include "sceneManager.h"
 #include "Graphics/graphicsContext.h"
+#include "Service/Graphics/RHI/D3D11/D3D11RHIDevice.h"
 #include "Graphics/mainRenderer.h"
 #include "Service/Graphics/GpuPassTimingProfiler.h"
 
@@ -118,6 +121,171 @@ void RenderFrameGraphRuntime::Initialize(RenderSystem* renderSystem, SceneManage
 	}
 }
 
+// ---------------------------------------------------------------------
+// RHI Bridge
+// ---------------------------------------------------------------------
+namespace {
+
+// RHI (D3D11 Backend) の描画は D3D11 Context の状態を書き換えるので、前後で退避・復元する
+// （EffekseerRendererDX11 の OriginalState と同じ範囲）。
+class D3D11StateScope {
+public:
+	explicit D3D11StateScope(ID3D11DeviceContext* context) : m_context(context){
+		m_context->OMGetBlendState(&m_blend, m_blendFactor, &m_sampleMask);
+		m_context->OMGetDepthStencilState(&m_depth, &m_stencilRef);
+		m_context->RSGetState(&m_rasterizer);
+		m_context->IAGetInputLayout(&m_layout);
+		m_context->IAGetPrimitiveTopology(&m_topology);
+		m_context->IAGetVertexBuffers(0, 1, &m_vertexBuffer, &m_vertexStride, &m_vertexOffset);
+		m_context->IAGetIndexBuffer(&m_indexBuffer, &m_indexFormat, &m_indexOffset);
+		m_context->VSGetShader(&m_vs, nullptr, nullptr);
+		m_context->PSGetShader(&m_ps, nullptr, nullptr);
+		m_context->VSGetConstantBuffers(0, 2, m_vsConstants.data());
+		m_context->PSGetConstantBuffers(0, 2, m_psConstants.data());
+		m_context->VSGetShaderResources(0, kSlots, m_vsResources.data());
+		m_context->PSGetShaderResources(0, kSlots, m_psResources.data());
+		m_context->VSGetSamplers(0, kSlots, m_vsSamplers.data());
+		m_context->PSGetSamplers(0, kSlots, m_psSamplers.data());
+	}
+	~D3D11StateScope(){
+		m_context->OMSetBlendState(m_blend, m_blendFactor, m_sampleMask);
+		m_context->OMSetDepthStencilState(m_depth, m_stencilRef);
+		m_context->RSSetState(m_rasterizer);
+		m_context->IASetInputLayout(m_layout);
+		m_context->IASetPrimitiveTopology(m_topology);
+		m_context->IASetVertexBuffers(0, 1, &m_vertexBuffer, &m_vertexStride, &m_vertexOffset);
+		m_context->IASetIndexBuffer(m_indexBuffer, m_indexFormat, m_indexOffset);
+		m_context->VSSetShader(m_vs, nullptr, 0);
+		m_context->PSSetShader(m_ps, nullptr, 0);
+		m_context->VSSetConstantBuffers(0, 2, m_vsConstants.data());
+		m_context->PSSetConstantBuffers(0, 2, m_psConstants.data());
+		m_context->VSSetShaderResources(0, kSlots, m_vsResources.data());
+		m_context->PSSetShaderResources(0, kSlots, m_psResources.data());
+		m_context->VSSetSamplers(0, kSlots, m_vsSamplers.data());
+		m_context->PSSetSamplers(0, kSlots, m_psSamplers.data());
+		auto release = [](auto*& p){ if(p){ p->Release(); p = nullptr; } };
+		release(m_blend); release(m_depth); release(m_rasterizer); release(m_layout);
+		release(m_vertexBuffer); release(m_indexBuffer); release(m_vs); release(m_ps);
+		for(auto*& p : m_vsConstants) release(p);
+		for(auto*& p : m_psConstants) release(p);
+		for(auto*& p : m_vsResources) release(p);
+		for(auto*& p : m_psResources) release(p);
+		for(auto*& p : m_vsSamplers) release(p);
+		for(auto*& p : m_psSamplers) release(p);
+	}
+	D3D11StateScope(const D3D11StateScope&) = delete;
+	D3D11StateScope& operator=(const D3D11StateScope&) = delete;
+
+private:
+	static constexpr UINT kSlots = 8;
+	ID3D11DeviceContext* m_context = nullptr;
+	ID3D11BlendState* m_blend = nullptr;
+	FLOAT m_blendFactor[4]{};
+	UINT m_sampleMask = 0xffffffffu;
+	ID3D11DepthStencilState* m_depth = nullptr;
+	UINT m_stencilRef = 0;
+	ID3D11RasterizerState* m_rasterizer = nullptr;
+	ID3D11InputLayout* m_layout = nullptr;
+	D3D11_PRIMITIVE_TOPOLOGY m_topology = D3D11_PRIMITIVE_TOPOLOGY_UNDEFINED;
+	ID3D11Buffer* m_vertexBuffer = nullptr;
+	UINT m_vertexStride = 0;
+	UINT m_vertexOffset = 0;
+	ID3D11Buffer* m_indexBuffer = nullptr;
+	DXGI_FORMAT m_indexFormat = DXGI_FORMAT_UNKNOWN;
+	UINT m_indexOffset = 0;
+	ID3D11VertexShader* m_vs = nullptr;
+	ID3D11PixelShader* m_ps = nullptr;
+	std::array<ID3D11Buffer*, 2> m_vsConstants{};
+	std::array<ID3D11Buffer*, 2> m_psConstants{};
+	std::array<ID3D11ShaderResourceView*, kSlots> m_vsResources{};
+	std::array<ID3D11ShaderResourceView*, kSlots> m_psResources{};
+	std::array<ID3D11SamplerState*, kSlots> m_vsSamplers{};
+	std::array<ID3D11SamplerState*, kSlots> m_psSamplers{};
+};
+
+} // namespace
+
+struct RenderFrameGraphRuntime::RHIBridge {
+	struct ImportedView {
+		RHI::TextureViewHandle handle;
+		uint64_t lastUsedFrame = 0;
+	};
+	std::unique_ptr<RHI::IRHICommandList> commandList;
+	std::unique_ptr<D3D11StateScope> state;
+	std::unordered_map<ID3D11ShaderResourceView*, ImportedView> imports;
+};
+
+RenderFrameGraphRuntime::RenderFrameGraphRuntime() : m_rhi(std::make_unique<RHIBridge>()){}
+RenderFrameGraphRuntime::~RenderFrameGraphRuntime() = default;
+
+namespace {
+RHI::D3D11RHIDevice* D3D11Device(SceneManagerContext* context){
+	GraphicsContext* graphics = context ? context->graphics : nullptr;
+	RHI::RenderHardwareInterfaceService* service = graphics ? graphics->GetRHIService() : nullptr;
+	RHI::IRHIDevice* device = service ? service->GetDevice() : nullptr;
+	if(!device || device->GetBackendType() != RHI::BackendType::Direct3D11) return nullptr;
+	return static_cast<RHI::D3D11RHIDevice*>(device);
+}
+} // namespace
+
+RHI::IRHICommandList* RenderFrameGraphRuntime::BeginRHI(ID3D11DeviceContext* context){
+	RHI::D3D11RHIDevice* device = D3D11Device(m_context);
+	if(!device || !context || m_rhi->state) return nullptr;
+	if(!m_rhi->commandList){
+		RHI::CommandListCreateDesc desc;
+		desc.queueType = RHI::CommandQueueType::Graphics;
+		m_rhi->commandList = device->CreateCommandList(desc);
+		if(!m_rhi->commandList) return nullptr;
+	}
+	m_rhi->state = std::make_unique<D3D11StateScope>(context);
+	m_rhi->commandList->Begin();
+	return m_rhi->commandList.get();
+}
+
+void RenderFrameGraphRuntime::EndRHI(){
+	if(!m_rhi->state) return;
+	m_rhi->commandList->End();
+	if(RHI::D3D11RHIDevice* device = D3D11Device(m_context)){
+		if(RHI::IRHICommandQueue* queue = device->GetQueue(RHI::CommandQueueType::Graphics)){
+			std::array<RHI::IRHICommandList*, 1> lists{m_rhi->commandList.get()};
+			RHI::QueueSubmitDesc submit;
+			submit.commandLists = lists;
+			queue->Submit(submit);
+		}
+	}
+	m_rhi->state.reset();   // D3D11 状態を戻す
+}
+
+RHI::TextureViewHandle RenderFrameGraphRuntime::ImportRHIView(ID3D11ShaderResourceView* srv){
+	if(!srv) return {};
+	auto it = m_rhi->imports.find(srv);
+	if(it != m_rhi->imports.end()){
+		it->second.lastUsedFrame = m_frameIndex;
+		return it->second.handle;
+	}
+	RHI::D3D11RHIDevice* device = D3D11Device(m_context);
+	if(!device) return {};
+	RHIBridge::ImportedView imported;
+	imported.handle = device->ImportNativeShaderResourceView(srv, "FrameGraph.RHIView");
+	imported.lastUsedFrame = m_frameIndex;
+	if(!imported.handle) return {};
+	m_rhi->imports.emplace(srv, imported);
+	return imported.handle;
+}
+
+void RenderFrameGraphRuntime::ReleaseRHIImports(bool all){
+	RHI::D3D11RHIDevice* device = D3D11Device(m_context);
+	for(auto it = m_rhi->imports.begin(); it != m_rhi->imports.end();){
+		// Transient資源はPoolで再利用されるので、数Frame使われなかったSRVだけ手放す。
+		if(all || it->second.lastUsedFrame + 8 < m_frameIndex){
+			if(device) device->DestroyTextureView(it->second.handle);
+			it = m_rhi->imports.erase(it);
+		} else{
+			++it;
+		}
+	}
+}
+
 void RenderFrameGraphRuntime::Finalize(){
 	if(m_context && m_context->renderer){
 		WriteReport(&m_context->renderer->GetGpuPassTimingProfiler());
@@ -126,6 +294,8 @@ void RenderFrameGraphRuntime::Finalize(){
 		if(feature) feature->Finalize();
 	}
 	m_features.clear();
+	ReleaseRHIImports(true);
+	m_rhi->commandList.reset();
 	m_persistent.clear();
 	m_persistentLastUsed.clear();
 	m_pool.Clear();
@@ -161,6 +331,7 @@ void RenderFrameGraphRuntime::PublishDebug(RenderFrameGraphDebugSnapshot snapsho
 }
 
 void RenderFrameGraphRuntime::EndFrame(GpuPassTimingProfiler* profiler){
+	ReleaseRHIImports(false);
 	m_pool.EndFrame();
 	if(m_pool.GetStats().releasedThisFrame != 0){
 		// 解放された物理資源を指すDebug表示用SRVを残さない。

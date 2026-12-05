@@ -105,6 +105,18 @@ void RenderFramePassContext::UpdateImportedViews(FrameResourceHandle h, const RH
 	resource.legacyTarget = nullptr;
 }
 
+RHI::IRHICommandList* RenderFramePassContext::BeginRHI() const {
+	return m_graph && m_context ? m_graph->m_runtime.BeginRHI(m_context) : nullptr;
+}
+
+void RenderFramePassContext::EndRHI() const {
+	if(m_graph) m_graph->m_runtime.EndRHI();
+}
+
+RHI::TextureViewHandle RenderFramePassContext::RHIShaderView(FrameResourceHandle h) const {
+	return m_graph ? m_graph->m_runtime.ImportRHIView(SRV(h)) : RHI::TextureViewHandle{};
+}
+
 // ---------------------------------------------------------------------
 // RenderFrameGraph
 // ---------------------------------------------------------------------
