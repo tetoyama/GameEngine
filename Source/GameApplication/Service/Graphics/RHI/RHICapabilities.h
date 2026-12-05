@@ -30,6 +30,10 @@ struct DeviceCapabilities {
 	bool supportsAsyncCompute = false;
 	bool supportsMultipleCommandQueues = false;
 	bool supportsTimelineSynchronization = false;
+	// false: IRHIFence::Wait / IRHIDevice::WaitIdle / ReadTexture は CPU で GPU 完了を待てない
+	// (Browser の WebGPU は Main Thread を止められない)。Frame の歩調は Browser (requestAnimationFrame) が決め、
+	// Readback は RequestReadTexture (非同期) を使う。
+	bool supportsBlockingHostWait = true;
 };
 
 // If a Windows header defines DeviceCapabilities after this header has already
