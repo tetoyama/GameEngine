@@ -402,6 +402,13 @@ private:
 	}
 
 	void PushBanner(const std::string& text, D2D1::ColorF color, float duration) {
+		// the same text still on screen (e.g. two singles in a row): restart it instead of stacking a copy
+		for(Banner& b : m_banners) {
+			if(b.time > 0.0f && b.text == text) {
+				b = Banner{text, color, duration, duration};
+				return;
+			}
+		}
 		// newest on top; shift the others down
 		for(size_t i = m_banners.size() - 1; i > 0; --i) m_banners[i] = m_banners[i - 1];
 		m_banners[0] = Banner{text, color, duration, duration};

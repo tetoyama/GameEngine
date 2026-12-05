@@ -9,8 +9,8 @@
 python Templates/NightApex/generate_night_apex.py --out Templates/NightApex/Asset/Scene/Main.scene
 ```
 
-Options: `--autopilot` (プレイヤー車も AI が運転。検証用)、`--laps N` (既定 3)、`--trees N` (既定 520)、
-`--skyline N` (既定 140)、`--out <path>`。
+Options: `--autopilot` (プレイヤー車も AI が運転。検証用)、`--laps N` (既定 3)、`--trees N` (既定 90)、
+`--skyline N` (既定 40)、`--out <path>`。
 
 ## 操作
 
@@ -33,6 +33,9 @@ Options: `--autopilot` (プレイヤー車も AI が運転。検証用)、`--lap
 - ベストラップを取るとゴースト (半透明の車) が次の周から並走する。
 - コース照明 (街灯・ゲート・投光器) は影なしの点/スポット光で Clustered Lighting に乗る。木と街並みは
   `StaticEntityComponent` の静的バッチ (GPU カリング)。TAA は EngineConfig で有効。
+- **規模**: 現在のエンジンは Debug でエンティティ 1 個あたりの CPU コストが大きい (ISSUE-030、静的バッチでも同じ)。
+  そのため路面・縁石・バリアは 2〜8 区間ぶんを 1 個の箱にまとめ、観客席は列ごとに 1 個、木 90 本・ビル 40 棟に
+  抑えて、シーン全体を約 1100 エンティティにしている。`--trees` / `--skyline` で増やすと Debug では重くなる。
 - HUD・タイトル・カウントダウン・リザルトは Runtime UI (`MiniGameRuntimeUi`)。エンジン音とスキール音は
   手続き生成 PCM、BGM は `Asset/Audio/BGM.wav`。
 

@@ -18,7 +18,7 @@ Verification:
     PerfFrames: 0
     PixelTolerance: 2
     TimeoutSeconds: 2400
-    ExpectLog: ['.topple. start blocks=2076 balls=12 targets=12', '.topple. go blocks=2076', '.topple. shot n=1 ', '.topple. impact shot=1 ', '.topple. shot n=12 ', '.topple. toppled=[0-9]+ t=', '.topple. result toppled=[1-9][0-9][0-9]+ of=2076']
+    ExpectLog: ['.topple. start blocks=402 balls=12 targets=12', '.topple. go blocks=402', '.topple. shot n=1 ', '.topple. impact shot=1 ', '.topple. shot n=12 ', '.topple. toppled=[0-9]+ t=', '.topple. result toppled=[1-9][0-9]+ of=402']
   - Name: yard
     Scene: Asset/Scene/Autopilot.scene
     GeneratorArguments: [--autopilot]

@@ -449,8 +449,8 @@ def build(args):
     box(scene, "Ground", (30, -0.52, 45), (700, 1.0, 600), (0.06, 0.12, 0.06), roughness=1.0,
         texture_path="Asset\\Texture\\grass.jpg", uv=0.02, extra=(collider(),))
     road = (0.075, 0.078, 0.09)
-    for i in range(n):
-        a, b = points[i], points[(i + 1) % n]
+    for i in range(0, n, 2):
+        a, b = points[i], points[(i + 2) % n]
         segment_box(scene, f"Road {i:03d}", a, b, -0.15, 0.3, ROAD_WIDTH, road, overlap=0.9,
                     metallic=0.15, roughness=0.42, extra=(collider(layer=8, friction=(0.9, 0.8)),))
 
@@ -459,21 +459,22 @@ def build(args):
         j = (i + 1) % n
         k = abs(curvature(points, i))
         for side in (-1, 1):
-            if i % 2 == 0:
-                j2 = (i + 2) % n
+            if i % 8 == 0:
+                j2 = (i + 8) % n
                 a = offset(points[i], frs[i], side * (ROAD_WIDTH / 2 - 0.35))
                 b = offset(points[j2], frs[j2], side * (ROAD_WIDTH / 2 - 0.35))
                 segment_box(scene, "Edge Line", a, b, 0.006, 0.02, 0.25, (0.8, 0.8, 0.82), overlap=0.15,
                             roughness=0.6, static=True)
-            if k > 1 / 70.0:
+            if k > 1 / 70.0 and i % 4 == 0:
+                j = (i + 4) % n
                 a = offset(points[i], frs[i], side * (ROAD_WIDTH / 2 + 0.6))
                 b = offset(points[j], frs[j], side * (ROAD_WIDTH / 2 + 0.6))
-                red = (i // 1) % 2 == 0
+                red = (i // 4) % 2 == 0
                 segment_box(scene, "Kerb Red" if red else "Kerb White", a, b, 0.02, 0.08, 1.2,
                             (0.75, 0.06, 0.05) if red else (0.85, 0.85, 0.85), overlap=0.0, roughness=0.55,
                             static=True)
-    for i in range(0, n, 2):
-        j = (i + 2) % n
+    for i in range(0, n, 4):
+        j = (i + 4) % n
         for side in (-1, 1):
             a = offset(points[i], frs[i], side * BARRIER_OFFSET)
             b = offset(points[j], frs[j], side * BARRIER_OFFSET)
@@ -529,29 +530,27 @@ def build(args):
             lights += 1
 
     # trackside lamps: every 4th point on both sides, sodium warm with a few cool ones
-    for i in range(2, n, 4):
+    for i in range(2, n, 6):
         for side in (-1, 1):
-            if (i // 4) % 2 == (0 if side < 0 else 1):
-                pass
+            if (i // 6) % 2 == (0 if side < 0 else 1):
+                continue
             p, f = points[i], frs[i]
             q = offset(p, f, side * (BARRIER_OFFSET + 1.4))
             head = offset(p, f, side * (BARRIER_OFFSET - 0.4))
             yaw = math.atan2(f[0][0], f[0][1])
             box(scene, "Lamp Pole", (q[0], 3.2, q[1]), (0.18, 6.4, 0.18), (0.2, 0.2, 0.22), metallic=0.7,
                 roughness=0.4, static=True)
-            box(scene, "Lamp Arm", ((q[0] + head[0]) / 2, 6.35, (q[1] + head[1]) / 2), (0.12, 0.12, 2.0),
-                (0.2, 0.2, 0.22), rotation=yaw_rotation(yaw + math.pi / 2), metallic=0.7, roughness=0.4, static=True)
-            cool = (i // 4) % 5 == 0
+            cool = (i // 6) % 5 == 0
             col = (0.75, 0.88, 1.0) if cool else (1.0, 0.68, 0.32)
-            box(scene, "Lamp Head Cool" if cool else "Lamp Head Warm", (head[0], 6.25, head[1]), (0.55, 0.14, 0.9),
-                col, rotation=yaw_rotation(yaw), emissive=col, emissive_intensity=6.0, static=True)
+            box(scene, "Lamp Head Cool" if cool else "Lamp Head Warm", ((q[0] + head[0]) / 2, 6.3, (q[1] + head[1]) / 2),
+                (0.3, 0.16, 2.3), col, rotation=yaw_rotation(yaw + math.pi / 2), emissive=col, emissive_intensity=6.0, static=True)
             scene.add("Lamp Light", (head[0], 5.6, head[1]), components=(
                 light(2, color=tuple(v * 2.4 for v in col), position=(head[0], 5.6, head[1]), range_=17,
                       shadow=False),))
             lights += 1
 
     # grandstand + crowd outside the start straight (right side, -z)
-    stand_points = range(n - 10, n + 14, 2)
+    stand_points = range(n - 10, n + 14, 4)
     for idx in stand_points:
         i = idx % n
         p, f = points[i], frs[i]
@@ -559,15 +558,12 @@ def build(args):
         for row in range(6):
             d = BARRIER_OFFSET + 6 + row * 1.6
             q = offset(p, f, d)
-            box(scene, "Stand Step", (q[0], 0.5 + row * 0.7, q[1]), (1.6, 1.0 + row * 1.4, 5.2), (0.18, 0.19, 0.22),
+            box(scene, "Stand Step", (q[0], 0.5 + row * 0.7, q[1]), (1.6, 1.0 + row * 1.4, 10.3), (0.18, 0.19, 0.22),
                 rotation=yaw_rotation(yaw), roughness=0.85, static=True)
-            for seat in range(-2, 3):
-                along = seat * 1.0
-                s = (q[0] + f[0][0] * along, q[1] + f[0][1] * along)
-                tone = rng.choice([(0.8, 0.2, 0.2), (0.2, 0.4, 0.85), (0.9, 0.8, 0.3), (0.85, 0.85, 0.85),
-                                   (0.25, 0.7, 0.35)])
-                box(scene, "Crowd", (s[0], 1.25 + row * 1.4, s[1]), (0.42, 0.55, 0.36), tone, roughness=0.8,
-                    static=True)
+            tone = rng.choice([(0.8, 0.2, 0.2), (0.2, 0.4, 0.85), (0.9, 0.8, 0.3), (0.85, 0.85, 0.85),
+                               (0.25, 0.7, 0.35)])
+            box(scene, "Crowd", (q[0], 1.25 + row * 1.4, q[1]), (0.42, 0.55, 9.4), tone,
+                rotation=yaw_rotation(yaw), roughness=0.8, static=True)
     for k, idx in enumerate((n - 8, n + 10)):
         i = idx % n
         q = offset(points[i], frs[i], BARRIER_OFFSET + 18)
@@ -661,8 +657,8 @@ def main():
         os.path.dirname(os.path.abspath(__file__)), "Asset", "Scene", "Main.scene"))
     parser.add_argument("--autopilot", action="store_true", help="the AI drives the player car (Verification)")
     parser.add_argument("--laps", type=int, default=3)
-    parser.add_argument("--trees", type=int, default=520)
-    parser.add_argument("--skyline", type=int, default=140)
+    parser.add_argument("--trees", type=int, default=90)
+    parser.add_argument("--skyline", type=int, default=40)
     args = parser.parse_args()
     scene = build(args)
     path = scene.write(args.out)

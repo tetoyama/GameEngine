@@ -299,25 +299,25 @@ def block(scene, counter, position, size, color, rotation=(0, 0, 0, 1)):
 
 
 def tower(scene, counter, x, z, layers, rng):
-    """Cross-stacked bricks, 4 per layer, alternate layers turned 90 degrees."""
-    length, height, width = 2.4, 0.45, 0.6
+    """Cross-stacked beams, 2 per layer, alternate layers turned 90 degrees (large pieces keep the count low)."""
+    length, height, width = 2.4, 0.9, 1.2
     tone = rng.randrange(len(WOOD))
     for layer in range(layers):
         y = height / 2 + layer * (height + 0.002)
         turned = layer % 2 == 1
-        c = WOOD[(tone + layer // 3) % len(WOOD)]
-        for k in range(4):
-            off = -0.9 + k * width
+        c = WOOD[(tone + layer // 2) % len(WOOD)]
+        for k in range(2):
+            off = -0.6 + k * width
             if turned:
-                block(scene, counter, (x + off, y, z), (width - 0.01, height, length), c)
+                block(scene, counter, (x + off, y, z), (width - 0.02, height, length), c)
             else:
-                block(scene, counter, (x, y, z + off), (length, height, width - 0.01), c)
+                block(scene, counter, (x, y, z + off), (length, height, width - 0.02), c)
     return layers * (height + 0.002)
 
 
 def wall(scene, counter, x0, x1, z, rows, rng):
     """Running-bond brick wall between x0 and x1."""
-    length, height, depth = 1.2, 0.6, 0.6
+    length, height, depth = 2.4, 1.2, 0.9
     count = int(round((x1 - x0) / length))
     for row in range(rows):
         y = height / 2 + row * (height + 0.002)
@@ -331,7 +331,7 @@ def wall(scene, counter, x0, x1, z, rows, rng):
 
 
 def pyramid(scene, counter, x, z, base, rng):
-    size = 0.8
+    size = 1.4
     for level in range(base):
         n = base - level
         y = size / 2 + level * (size + 0.002)
@@ -359,16 +359,16 @@ def build(args):
         extra=(collider(friction=(0.8, 0.7)),))
 
     # quarry cliffs (static) around the yard
-    for k in range(70):
-        a = k / 70 * math.tau
+    for k in range(40):
+        a = k / 40 * math.tau
         r = rng.uniform(92, 110)
         x, z = math.cos(a) * r, 40 + math.sin(a) * r
         h = rng.uniform(10, 28)
         c = rng.choice([(0.5, 0.4, 0.32), (0.56, 0.45, 0.35), (0.44, 0.35, 0.28)])
-        box(scene, "Cliff", (x, h / 2 - 1, z), (rng.uniform(14, 26), h, rng.uniform(10, 18)), c,
+        box(scene, "Cliff", (x, h / 2 - 1, z), (rng.uniform(22, 36), h, rng.uniform(10, 18)), c,
             rotation=yaw_rotation(-a + rng.uniform(-0.3, 0.3)), roughness=1.0, static=True)
     # scattered rubble and crates (static)
-    for k in range(220):
+    for k in range(80):
         x, z = rng.uniform(-70, 70), rng.uniform(-30, 100)
         if abs(x) < 34 and 20 < z < 84:
             continue
@@ -413,20 +413,20 @@ def build(args):
     targets = []
     row1 = [(-18, 32), (-6, 32), (6, 32), (18, 32)]
     for x, z in row1:
-        h = tower(scene, counter, x, z, 26, rng)
+        h = tower(scene, counter, x, z, 10, rng)
         targets.append(((x, h * 0.32, z - 0.6), h))
     for x0, x1 in ((-15, -3), (3, 15)):
-        h = wall(scene, counter, x0, x1, 44, 12, rng)
+        h = wall(scene, counter, x0, x1, 44, 6, rng)
         targets.append((((x0 + x1) / 2, h * 0.45, 44), h))
     for x in (-30, 30):
-        pyramid(scene, counter, x, 44, 8, rng)
+        pyramid(scene, counter, x, 44, 4, rng)
     row3 = [(-21, 58), (-7, 58), (7, 58), (21, 58)]
     for x, z in row3:
-        h = tower(scene, counter, x, z, 30, rng)
+        h = tower(scene, counter, x, z, 12, rng)
         targets.append(((x, h * 0.38, z - 0.6), h))
     row4 = [(-14, 74), (-4.7, 74), (4.7, 74), (14, 74)]
     for i, (x, z) in enumerate(row4):
-        h = tower(scene, counter, x, z, 34, rng)
+        h = tower(scene, counter, x, z, 14, rng)
         if i in (1, 2):
             targets.append(((x, h * 0.45, z - 0.6), h))
     for k, (p, h) in enumerate(targets):
@@ -465,7 +465,7 @@ def main():
     parser.add_argument("--out", default=os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "Asset", "Scene", "Main.scene"))
     parser.add_argument("--autopilot", action="store_true", help="fire a fixed plan (Verification)")
-    parser.add_argument("--city", type=int, default=1200, help="city buildings (2 static instances each)")
+    parser.add_argument("--city", type=int, default=220, help="city buildings (2 static instances each)")
     parser.add_argument("--shots", type=int, default=12)
     args = parser.parse_args()
     scene = build(args)

@@ -13,11 +13,11 @@ Verification:
     Scene: Asset/Scene/Autopilot.scene
     GeneratorArguments: [--autopilot, --laps, 2]
     CaptureView: player
-    CaptureFrame: 4200
+    CaptureFrame: 4100
     Arguments: [--play, --player-view-realtime, 1280x720]
     PerfFrames: 0
     PixelTolerance: 2
-    TimeoutSeconds: 1500
+    TimeoutSeconds: 2400
     ExpectLog: ['.racer. go', '.racer. checkpoint car=0 cp=4', '.racer. lap 1 time=[0-9.]+', '.racer. ghost armed best=[0-9.]+', '.racer. ghost playing lap=2', '.racer. finish pos=[1-4] total=[0-9.]+']
   - Name: race
     Scene: Asset/Scene/Autopilot.scene

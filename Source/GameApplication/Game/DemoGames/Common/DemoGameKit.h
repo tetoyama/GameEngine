@@ -587,7 +587,18 @@ public:
 
 	static float TextWidth(std::string_view text, float size) {
 		float units = 0.0f;
-		for(unsigned char c : text) units += c <= 0x7f ? 0.58f : 0.33f; // UTF-8 continuation bytes count less
+		// Rough per-glyph advances of the runtime UI's proportional font (no text measuring API there):
+		// narrow punctuation and spaces must not count as a full digit or right-aligned columns drift.
+		for(unsigned char c : text) {
+			if(c > 0x7f) units += 0.33f; // UTF-8 bytes; a CJK glyph (3 bytes) ~ 1 em
+			else if(c == ' ' || c == '.' || c == ',' || c == ':' || c == ';' || c == '!' || c == '\'' || c == '|') units += 0.37f;
+			else if(c == '/' || c == '-' || c == '(' || c == ')' || c == '[' || c == ']') units += 0.40f;
+			else if(c == 'I' || c == 'i' || c == 'l' || c == 'j' || c == 'f' || c == 't' || c == 'r') units += 0.30f;
+			else if(c == 'M' || c == 'W' || c == 'm' || c == 'w') units += 0.84f;
+			else if(c >= 'A' && c <= 'Z') units += 0.66f;
+			else if(c >= 'a' && c <= 'z') units += 0.55f;
+			else units += 0.62f; // digits and the rest
+		}
 		return units * size;
 	}
 

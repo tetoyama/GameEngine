@@ -1,16 +1,16 @@
 # Topple Yard (Sample game: physics demolition)
 
-夕暮れの採石場に、動的剛体のブロック約 2100 個で組んだ塔 12 本・レンガ壁 2 枚・石のピラミッド 2 基。
+夕暮れの採石場に、動的剛体のブロック約 400 個で組んだ塔 12 本・レンガ壁 2 枚・石のピラミッド 2 基。
 砲台から重い弾を 12 発撃ち、倒れたブロックの数を競う。設計は `Docs/Games/DemoGames.md`。
 
-`Asset/Scene/Main.scene` は生成物 (既定で約 5.8 MB) でコミットしない。Hub の「New Project」は作成時に自動で生成する。手動なら:
+`Asset/Scene/Main.scene` は生成物 (既定で約 1000 エンティティ) でコミットしない。Hub の「New Project」は作成時に自動で生成する。手動なら:
 
 ```powershell
 python Templates/ToppleYard/generate_topple_yard.py --out Templates/ToppleYard/Asset/Scene/Main.scene
 ```
 
 Options: `--autopilot` (決まった照準計画で撃つ。検証用)、`--city N` (街の建物数。1 棟 = 静的インスタンス 2 個、
-既定 1200)、`--shots N` (弾数、既定 12)、`--out <path>`。
+既定 220)、`--shots N` (弾数、既定 12)、`--out <path>`。
 
 ## 操作
 
@@ -29,6 +29,11 @@ Options: `--autopilot` (決まった照準計画で撃つ。検証用)、`--city
 - `ToppleYardGame` (シーンの "Yard Manager") が照準・弾道予測・弾のプール・採点・カメラ・HUD を持つ。
   `ToppleBall` (各弾) は PhysX の接触コールバックのインパルスを貯め、強さに応じて土煙 (Effekseer) と音を出す。
 - ブロックは個別の動的剛体 (autoMass)。弾は 40 kg の球。採点は毎ステップ全ブロックの姿勢を開始時と比べる。
+- **規模の上限**: 現在のエンジンは Debug でエンティティ 1 個あたり約 0.15 ms の CPU コストがある (ISSUE-030)。
+  そのため塔は「1 層 2 本の大きな梁」、壁とピラミッドも大きめの石で組み、動的ブロックを約 400 個、シーン全体を
+  約 1000 エンティティに抑えている。ブロックを数千個に増やす (`tower()` の段数を上げる等) と Debug では
+  フレームレートが大きく落ちる。インスタンス描画やバッチ化された剛体 (1 エンティティで多数の破片) がエンジンに
+  入るまではこの規模が目安。
 - 崖・瓦礫・街 (建物と窓) は `StaticEntityComponent` + `CullingComponent` の静的バッチで GPU カリング。
 - 光: 低い夕日の CSM + 砲台まわりの点光源 4 灯。SSAO + ブルーム。
 - 音: `Asset/Audio/Shot.wav` / `Bone.wav`、`Asset/Game/Platformer/Sound/Impact.wav` / `Clear.wav`、手続き生成の
