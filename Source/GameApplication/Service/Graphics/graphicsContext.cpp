@@ -18,6 +18,7 @@
 
 #include <Effekseer.h>
 #include "renderEffectSystem.h"
+#include "Effekseer/EffekseerEditorBackend.h"
 #include "DebugTools/DebugSystem.h"
 
 #include <io.h>
@@ -906,7 +907,8 @@ bool GraphicsContext::CreateEffectSystem(){
 
 	m_EffectSystem = new RenderEffectSystem();
 
-	bool result = m_EffectSystem->Initialize(this);
+	ApplyEditorEffekseerLaunchOptions();
+	bool result = m_EffectSystem->Initialize(MakeEditorEffekseerDesc(this));
 
 	return result;
 }

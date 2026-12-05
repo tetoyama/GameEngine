@@ -30,6 +30,11 @@ struct SceneManagerContext;
 
 class RenderFrameGraphRuntime {
 public:
+	RenderFrameGraphRuntime();
+	~RenderFrameGraphRuntime();
+	RenderFrameGraphRuntime(const RenderFrameGraphRuntime&) = delete;
+	RenderFrameGraphRuntime& operator=(const RenderFrameGraphRuntime&) = delete;
+
 	using TransientPool = RHI::TransientResourceAllocator<
 		RHI::FrameResourceDesc,
 		RHI::D3D11FramePhysicalResource
@@ -66,6 +71,11 @@ public:
 	// View結果のCapture（--render-graph-capture）。対象Frameなら保存する。
 	void CaptureViewResult(const std::string& viewName, ID3D11ShaderResourceView* result);
 
+	// RenderFramePassContext::BeginRHI / EndRHI / RHIShaderView の実体（D3D11 RHI Device と Context の橋渡し）。
+	RHI::IRHICommandList* BeginRHI(ID3D11DeviceContext* context);
+	void EndRHI();
+	RHI::TextureViewHandle ImportRHIView(ID3D11ShaderResourceView* srv);
+
 	std::vector<std::unique_ptr<IRenderFeature>>& Features() noexcept { return m_features; }
 	const std::vector<std::string>& DisabledFeatures() const noexcept { return m_disabledFeatures; }
 	uint64_t FrameIndex() const noexcept { return m_frameIndex; }
@@ -78,6 +88,10 @@ public:
 
 private:
 	void WriteReport(const GpuPassTimingProfiler* profiler) const;
+	void ReleaseRHIImports(bool all);
+
+	struct RHIBridge;
+	std::unique_ptr<RHIBridge> m_rhi;
 
 	RenderSystem* m_renderSystem = nullptr;
 	SceneManagerContext* m_context = nullptr;

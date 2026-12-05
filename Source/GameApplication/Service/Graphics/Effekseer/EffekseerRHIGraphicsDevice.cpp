@@ -193,19 +193,21 @@ Shader::~Shader(){
 	if(m_pixel) m_device->Device()->DestroyShader(m_pixel);
 }
 
-bool Shader::Init(const void* vsData, int32_t vsSize, const void* psData, int32_t psSize){
+bool Shader::Init(const void* vsData, int32_t vsSize, const void* psData, int32_t psSize,
+	const RHI::ShaderDesc& vertexDesc, const RHI::ShaderDesc& pixelDesc){
 	RHI::IRHIDevice* rhi = m_device->Device();
 	if(!rhi || !vsData || !psData || vsSize <= 0 || psSize <= 0) return false;
-	RHI::ShaderDesc vs;
+	RHI::ShaderDesc vs = vertexDesc;
 	vs.stage = RHI::ShaderStage::Vertex;
-	vs.entryPoint = "main";
-	vs.debugName = "Effekseer.VS";
-	RHI::ShaderDesc ps;
+	if(vs.entryPoint.empty()) vs.entryPoint = "main";
+	if(vs.debugName.empty()) vs.debugName = "Effekseer.VS";
+	RHI::ShaderDesc ps = pixelDesc;
 	ps.stage = RHI::ShaderStage::Pixel;
-	ps.entryPoint = "main";
-	ps.debugName = "Effekseer.PS";
+	if(ps.entryPoint.empty()) ps.entryPoint = "main";
+	if(ps.debugName.empty()) ps.debugName = "Effekseer.PS";
 	m_vertex = rhi->CreateShader(vs, AsBytes(vsData, static_cast<size_t>(vsSize)));
 	m_pixel = rhi->CreateShader(ps, AsBytes(psData, static_cast<size_t>(psSize)));
+	m_pixelTextures = ps.sampledTextures;
 	m_id = m_device->NextShaderId();
 	return m_vertex && m_pixel;
 }
@@ -324,10 +326,10 @@ void Texture::InitExternal(RHI::TextureViewHandle view, int32_t width, int32_t h
 
 bool GraphicsDevice::UploadBuffer(RHI::BufferHandle buffer, const void* data, int32_t size, int32_t offset, RHI::BufferUpdateMode mode){
 	if(!Device() || !buffer || !data || size <= 0 || offset < 0) return false;
-	const std::span<const std::byte> bytes = AsBytes(data, static_cast<size_t>(size));
-	if(m_commandList){
-		return m_commandList->UpdateBuffer(buffer, bytes, static_cast<uint32_t>(offset), mode);
+	if(m_recorder){
+		return m_recorder->RecordUpload(buffer, data, size, offset, mode);
 	}
+	const std::span<const std::byte> bytes = AsBytes(data, static_cast<size_t>(size));
 	RHI::CommandListCreateDesc createDesc;
 	createDesc.queueType = RHI::CommandQueueType::Graphics;
 	std::unique_ptr<RHI::IRHICommandList> list = m_device->CreateCommandList(createDesc);
@@ -391,8 +393,13 @@ Effekseer::Backend::TextureRef GraphicsDevice::CreateTexture(const Effekseer::Ba
 }
 
 Effekseer::Backend::ShaderRef GraphicsDevice::CreateShaderFromBinary(const void* vsData, int32_t vsDataSize, const void* psData, int32_t psDataSize){
+	return CreateShader(vsData, vsDataSize, psData, psDataSize, RHI::ShaderDesc{}, RHI::ShaderDesc{});
+}
+
+Effekseer::Backend::ShaderRef GraphicsDevice::CreateShader(const void* vsData, int32_t vsDataSize, const void* psData, int32_t psDataSize,
+	const RHI::ShaderDesc& vertexDesc, const RHI::ShaderDesc& pixelDesc){
 	auto shader = Effekseer::MakeRefPtr<Shader>(this);
-	if(!shader->Init(vsData, vsDataSize, psData, psDataSize)) return nullptr;
+	if(!shader->Init(vsData, vsDataSize, psData, psDataSize, vertexDesc, pixelDesc)) return nullptr;
 	return shader;
 }
 

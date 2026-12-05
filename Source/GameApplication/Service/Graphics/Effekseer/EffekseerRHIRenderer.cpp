@@ -64,25 +64,19 @@ private:
 // ---------------------------------------------------------------- RenderState
 
 // D3D11版は State ごとに Device State を即時Bindするが、RHIでは Pipeline State にまとまるので
-// Update は「次のDrawで使う状態」を確定するだけ。Bind は Draw 直前（RendererImplemented::FlushState）。
+// Update は「次のDrawで使う状態」を確定するだけ。Draw の記録時に Pipeline / Sampler を解決する。
 class RenderState final : public EffekseerRenderer::RenderStateBase {
 public:
 	void Update(bool forced) override {
 		(void)forced;
 		next_.CopyTo(active_);
-		m_dirty = true;
 	}
 	const State& Active() const { return active_; }
-	bool ConsumeDirty(){ const bool dirty = m_dirty; m_dirty = false; return dirty; }
-	void MarkDirty(){ m_dirty = true; }
-
-private:
-	bool m_dirty = true;
 };
 
 // ---------------------------------------------------------------- Renderer
 
-class RendererImplemented final : public Renderer, public Effekseer::ReferenceObject {
+class RendererImplemented final : public Renderer, public Effekseer::ReferenceObject, public UploadRecorder {
 public:
 	explicit RendererImplemented(int32_t squareMaxCount) : m_squareMaxCount(squareMaxCount){}
 	~RendererImplemented() override;
@@ -90,10 +84,10 @@ public:
 	bool Initialize(RHI::IRHIDevice* device, const BuiltinShaderSet& shaders, const RendererSettings& settings);
 
 	// --- Renderer (RHI) ---
-	void SetRHICommandList(RHI::IRHICommandList* commandList) override {
-		m_commandList = commandList;
-		m_graphicsDevice->SetCommandList(commandList);
-	}
+	void SubmitUploads(RHI::IRHICommandList& commandList) override;
+	void SubmitDraws(RHI::IRHICommandList& commandList) override;
+	// --- UploadRecorder ---
+	bool RecordUpload(RHI::BufferHandle buffer, const void* data, int32_t size, int32_t offset, RHI::BufferUpdateMode mode) override;
 	void SetDepthView(RHI::TextureViewHandle view, int32_t width, int32_t height,
 		const EffekseerRenderer::DepthReconstructionParameter& parameter) override;
 	void SetBackgroundView(RHI::TextureViewHandle view, int32_t width, int32_t height) override;
@@ -156,7 +150,7 @@ public:
 	void DrawSprites(int32_t spriteCount, int32_t vertexOffset);
 	void DrawPolygon(int32_t vertexCount, int32_t indexCount);
 	void DrawPolygonInstanced(int32_t vertexCount, int32_t indexCount, int32_t instanceCount);
-	void BeginShader(ShaderProgram* shader){ m_currentShader = shader; m_renderState->MarkDirty(); }
+	void BeginShader(ShaderProgram* shader){ m_currentShader = shader; }
 	void EndShader(ShaderProgram*){ m_currentShader = nullptr; }
 	void SetVertexBufferToShader(const void* data, int32_t size, int32_t dstOffset);
 	void SetPixelBufferToShader(const void* data, int32_t size, int32_t dstOffset);
@@ -169,7 +163,31 @@ public:
 	ShaderProgram* ModelShader(size_t index) const { return m_modelShaders[index].get(); }
 
 private:
-	bool FlushState();
+	struct RecordedUpload {
+		RHI::BufferHandle buffer;
+		uint32_t offset = 0;
+		uint32_t size = 0;
+		size_t data = 0;   // m_uploadData 内の位置
+		RHI::BufferUpdateMode mode = RHI::BufferUpdateMode::Discard;
+	};
+	struct RecordedDraw {
+		RHI::PipelineStateHandle pipeline;
+		RHI::BufferHandle vertexBuffer;
+		uint32_t vertexStride = 0;
+		RHI::BufferHandle indexBuffer;
+		RHI::IndexFormat indexFormat = RHI::IndexFormat::UInt16;
+		std::array<RHI::TextureViewHandle, Effekseer::TextureSlotMax> textures{};
+		std::array<RHI::SamplerHandle, Effekseer::TextureSlotMax> samplers{};
+		uint32_t textureCount = 0;
+		uint32_t vertexConstants = 0, vertexConstantSize = 0;   // m_constantData 内
+		uint32_t pixelConstants = 0, pixelConstantSize = 0;
+		uint32_t indexCount = 0;
+		uint32_t instanceCount = 0;   // 0 = DrawIndexed
+		int32_t baseVertex = 0;
+	};
+
+	bool RecordDraw(uint32_t indexCount, uint32_t instanceCount, int32_t baseVertex);
+	uint32_t AppendConstants(const std::vector<uint8_t>& data);
 	RHI::PipelineStateHandle ResolvePipeline(const ShaderProgram& shader, const EffekseerRenderer::RenderStateBase::State& state);
 	RHI::SamplerHandle Sampler(Effekseer::TextureFilterType filter, Effekseer::TextureWrapType wrap);
 	RHI::BufferHandle AcquireConstantBuffer(uint32_t size);
@@ -177,7 +195,6 @@ private:
 
 	int32_t m_squareMaxCount = 0;
 	RHI::IRHIDevice* m_device = nullptr;
-	RHI::IRHICommandList* m_commandList = nullptr;
 	GraphicsDeviceRef m_graphicsDevice;
 	RendererSettings m_settings;
 	std::unique_ptr<RenderState> m_renderState;
@@ -187,14 +204,26 @@ private:
 	std::array<std::unique_ptr<ShaderProgram>, static_cast<size_t>(BuiltinShader::Count)> m_modelShaders;
 
 	ShaderProgram* m_currentShader = nullptr;
-	// Bind済み状態（同じなら再発行しない）
-	RHI::PipelineStateHandle m_boundPipeline;
-	RHI::BufferHandle m_boundVertexBuffer;
-	uint32_t m_boundVertexStride = 0;
-	RHI::BufferHandle m_boundIndexBuffer;
-	std::array<RHI::TextureViewHandle, Effekseer::TextureSlotMax> m_boundTextures{};
-	std::array<RHI::SamplerHandle, Effekseer::TextureSlotMax> m_boundSamplers{};
+	// 記録中の「次の Draw の状態」
+	bool m_recording = false;
+	RHI::BufferHandle m_currentVertexBuffer;
+	uint32_t m_currentVertexStride = 0;
+	RHI::BufferHandle m_currentIndexBuffer;
+	RHI::IndexFormat m_currentIndexFormat = RHI::IndexFormat::UInt16;
+	std::array<RHI::TextureViewHandle, Effekseer::TextureSlotMax> m_currentTextures{};
 	int32_t m_textureCount = 0;
+	uint32_t m_vertexConstants = 0, m_vertexConstantSize = 0;
+	uint32_t m_pixelConstants = 0, m_pixelConstantSize = 0;
+
+	// 記録（Frame / View を跨いで容量を再利用し、定常状態では確保しない）
+	std::vector<RecordedUpload> m_uploads;
+	std::vector<std::byte> m_uploadData;
+	std::vector<RecordedDraw> m_draws;
+	std::vector<uint8_t> m_constantData;
+	bool m_overlapReported = false;
+
+	RHI::TextureHandle m_whiteTexture;
+	RHI::TextureViewHandle m_whiteView;
 
 	std::unordered_map<uint64_t, RHI::PipelineStateHandle> m_pipelines;
 	std::array<RHI::SamplerHandle, 2 * 3> m_samplers{};
@@ -266,14 +295,25 @@ RendererImplemented::~RendererImplemented(){
 		for(ConstantPool& pool : m_constantPools){
 			for(RHI::BufferHandle buffer : pool.buffers) device->DestroyBuffer(buffer);
 		}
+		if(m_whiteView) device->DestroyTextureView(m_whiteView);
+		if(m_whiteTexture) device->DestroyTexture(m_whiteTexture);
 	}
 }
 
 std::unique_ptr<ShaderProgram> RendererImplemented::MakeShader(const ShaderBytecode& code, EffekseerRenderer::RendererShaderType layoutType, bool model){
 	if(!code.IsValid()) return nullptr;
-	auto backend = m_graphicsDevice->CreateShaderFromBinary(
+	RHI::ShaderDesc vertex;
+	vertex.codeFormat = code.codeFormat;
+	vertex.entryPoint = code.entryPoint;
+	RHI::ShaderDesc pixel = vertex;
+	if(m_settings.declareResourceCounts){
+		vertex.uniformBuffers = 1;
+		pixel.uniformBuffers = m_settings.pixelConstantSlot + 1;
+		pixel.sampledTextures = code.pixelTextures;
+	}
+	auto backend = m_graphicsDevice->CreateShader(
 		code.vertex.data(), static_cast<int32_t>(code.vertex.size()),
-		code.pixel.data(), static_cast<int32_t>(code.pixel.size()));
+		code.pixel.data(), static_cast<int32_t>(code.pixel.size()), vertex, pixel);
 	if(backend == nullptr) return nullptr;
 	Effekseer::Backend::VertexLayoutRef layout = model
 		? EffekseerRenderer::GetModelRendererVertexLayout(m_graphicsDevice)
@@ -302,14 +342,14 @@ bool RendererImplemented::Initialize(RHI::IRHIDevice* device, const BuiltinShade
 
 	using RST = EffekseerRenderer::RendererShaderType;
 	struct Entry { BuiltinShader type; RST layout; std::unique_ptr<EffekseerRenderer::ShaderBase>* slot; int32_t pixelSize; };
-	auto* impl = GetImpl();
+	auto* common = GetImpl();
 	const Entry entries[] = {
-		{BuiltinShader::Unlit, RST::Unlit, &impl->ShaderUnlit, sizeof(EffekseerRenderer::PixelConstantBuffer)},
-		{BuiltinShader::Lit, RST::Lit, &impl->ShaderLit, sizeof(EffekseerRenderer::PixelConstantBuffer)},
-		{BuiltinShader::Distortion, RST::BackDistortion, &impl->ShaderDistortion, sizeof(EffekseerRenderer::PixelConstantBufferDistortion)},
-		{BuiltinShader::AdvancedUnlit, RST::AdvancedUnlit, &impl->ShaderAdUnlit, sizeof(EffekseerRenderer::PixelConstantBuffer)},
-		{BuiltinShader::AdvancedLit, RST::AdvancedLit, &impl->ShaderAdLit, sizeof(EffekseerRenderer::PixelConstantBuffer)},
-		{BuiltinShader::AdvancedDistortion, RST::AdvancedBackDistortion, &impl->ShaderAdDistortion, sizeof(EffekseerRenderer::PixelConstantBufferDistortion)},
+		{BuiltinShader::Unlit, RST::Unlit, &common->ShaderUnlit, sizeof(EffekseerRenderer::PixelConstantBuffer)},
+		{BuiltinShader::Lit, RST::Lit, &common->ShaderLit, sizeof(EffekseerRenderer::PixelConstantBuffer)},
+		{BuiltinShader::Distortion, RST::BackDistortion, &common->ShaderDistortion, sizeof(EffekseerRenderer::PixelConstantBufferDistortion)},
+		{BuiltinShader::AdvancedUnlit, RST::AdvancedUnlit, &common->ShaderAdUnlit, sizeof(EffekseerRenderer::PixelConstantBuffer)},
+		{BuiltinShader::AdvancedLit, RST::AdvancedLit, &common->ShaderAdLit, sizeof(EffekseerRenderer::PixelConstantBuffer)},
+		{BuiltinShader::AdvancedDistortion, RST::AdvancedBackDistortion, &common->ShaderAdDistortion, sizeof(EffekseerRenderer::PixelConstantBufferDistortion)},
 	};
 	for(const Entry& entry : entries){
 		const size_t index = static_cast<size_t>(entry.type);
@@ -328,6 +368,24 @@ bool RendererImplemented::Initialize(RHI::IRHIDevice* device, const BuiltinShade
 		model->SetPixelConstantBufferSize(entry.pixelSize);
 		*entry.slot = std::move(standard);
 		m_modelShaders[index] = std::move(model);
+	}
+
+	// 未使用 Slot / null Texture の代わり（SDL_GPU / WebGPU は宣言した全 Slot の Binding が要る）。
+	{
+		const std::array<std::byte, 4> white{std::byte{255}, std::byte{255}, std::byte{255}, std::byte{255}};
+		RHI::TextureDesc desc;
+		desc.width = desc.height = 1;
+		desc.format = RHI::Format::RGBA8_UNorm;
+		desc.usage = RHI::ResourceUsage::Immutable;
+		desc.bindFlags = RHI::TextureBindFlags::ShaderResource;
+		desc.initialState = RHI::ResourceState::ShaderResource;
+		desc.debugName = "Effekseer.White";
+		m_whiteTexture = m_device->CreateTexture(desc, white, 4);
+		RHI::TextureViewDesc view;
+		view.texture = m_whiteTexture;
+		view.type = RHI::TextureViewType::ShaderResource;
+		m_whiteView = m_whiteTexture ? m_device->CreateTextureView(view) : RHI::TextureViewHandle{};
+		if(!m_whiteView) return false;
 	}
 
 	m_standardRenderer = std::make_unique<EffekseerRenderer::StandardRenderer<RendererImplemented, ShaderProgram>>(this);
@@ -364,21 +422,21 @@ void RendererImplemented::SetBackgroundView(RHI::TextureViewHandle view, int32_t
 }
 
 bool RendererImplemented::BeginRendering(){
-	if(!m_commandList) return false;
 	impl->CalculateCameraProjectionMatrix();
 
-	// Command Listの状態は呼び出し側と共有なので、毎回Bind状態を忘れる。
-	m_boundPipeline = {};
-	m_boundVertexBuffer = {};
-	m_boundVertexStride = 0;
-	m_boundIndexBuffer = {};
-	m_boundTextures.fill({});
-	m_boundSamplers.fill({});
+	m_uploads.clear();
+	m_uploadData.clear();
+	m_draws.clear();
+	m_constantData.clear();
+	m_currentVertexBuffer = {};
+	m_currentVertexStride = 0;
+	m_currentIndexBuffer = {};
+	m_currentTextures.fill({});
+	m_textureCount = 0;
+	m_vertexConstantSize = m_pixelConstantSize = 0;
 	m_currentShader = nullptr;
-	// Constant BufferはFrame内で再利用しない（WebGPU等の writeBuffer 順序でも正しい）。
-	// 次のFrameで同じBufferを再び使う（GPUがFrameを越えて読み残すことは無い前提: Frame Latency分は
-	// Driver / Backend が版を保持する。D3D11 は MAP_WRITE_DISCARD で版が分かれる）。
-	for(ConstantPool& pool : m_constantPools) pool.next = 0;
+	m_recording = true;
+	m_graphicsDevice->SetUploadRecorder(this);
 
 	m_renderState->GetActiveState().Reset();
 	m_renderState->Update(true);
@@ -389,24 +447,128 @@ bool RendererImplemented::BeginRendering(){
 bool RendererImplemented::EndRendering(){
 	m_standardRenderer->ResetAndRenderingIfRequired();
 	m_currentShader = nullptr;
+	m_recording = false;
+	m_graphicsDevice->SetUploadRecorder(nullptr);
 	return true;
 }
 
-void RendererImplemented::SetVertexBuffer(const Effekseer::Backend::VertexBufferRef& vertexBuffer, int32_t stride){
-	const RHI::BufferHandle handle = vertexBuffer.DownCast<VertexBuffer>()->Handle();
-	if(handle == m_boundVertexBuffer && static_cast<uint32_t>(stride) == m_boundVertexStride) return;
-	if(m_commandList->SetVertexBuffer(0, handle, static_cast<uint32_t>(stride), 0)){
-		m_boundVertexBuffer = handle;
-		m_boundVertexStride = static_cast<uint32_t>(stride);
+bool RendererImplemented::RecordUpload(RHI::BufferHandle buffer, const void* data, int32_t size, int32_t offset, RHI::BufferUpdateMode mode){
+	if(!buffer || !data || size <= 0 || offset < 0) return false;
+	const uint32_t begin = static_cast<uint32_t>(offset);
+	const uint32_t bytes = static_cast<uint32_t>(size);
+	// Vertex Ring が 1 View 内で一周すると、先に記録した Draw が後の内容を読む（即時発行では起きない）。
+	if(!m_overlapReported){
+		for(const RecordedUpload& upload : m_uploads){
+			if(upload.buffer == buffer && begin < upload.offset + upload.size && upload.offset < begin + bytes){
+				Effekseer::Log(Effekseer::LogType::Warning, "EffekseerRendererRHI: vertex ring wrapped within one view; raise squareMaxCount");
+				m_overlapReported = true;
+				break;
+			}
+		}
 	}
+	// Discard（Ring の一周）は D3D11 / SDL_GPU では Buffer の版を切り替える。この View の更新はまとめて先に発行するので、
+	// 途中の Discard はそれより前に記録した内容（先の Draw が読む）まで捨ててしまう。そこで Discard はこの View で
+	// その Buffer への最初の更新に移し、以降は NoOverwrite で同じ新しい版へ書く（前 Frame の GPU 読み出しとは別の版になる。
+	// 一周後の書き込みは先頭からで、この View の先の範囲と重ならない限り正しい。重なりは上で警告する）。
+	if(mode == RHI::BufferUpdateMode::Discard){
+		for(RecordedUpload& upload : m_uploads){
+			if(upload.buffer == buffer){
+				upload.mode = RHI::BufferUpdateMode::Discard;
+				mode = RHI::BufferUpdateMode::NoOverwrite;
+				break;
+			}
+		}
+	}
+	const size_t at = m_uploadData.size();
+	m_uploadData.resize(at + bytes);
+	std::memcpy(m_uploadData.data() + at, data, bytes);
+	// Ring の追記は連続範囲になるので 1 回の UpdateBuffer にまとめる（WebGPU は更新ごとに Staging Buffer を作る）。
+	if(!m_uploads.empty()){
+		RecordedUpload& last = m_uploads.back();
+		if(last.buffer == buffer && last.offset + last.size == begin && last.data + last.size == at){
+			last.size += bytes;
+			return true;
+		}
+	}
+	m_uploads.push_back({buffer, begin, bytes, at, mode});
+	return true;
+}
+
+void RendererImplemented::SubmitUploads(RHI::IRHICommandList& commandList){
+	for(const RecordedUpload& upload : m_uploads){
+		if(commandList.UpdateBuffer(upload.buffer, {m_uploadData.data() + upload.data, upload.size}, upload.offset, upload.mode)){
+			++m_stats.bufferUploads;
+			m_stats.uploadBytes += upload.size;
+		}
+	}
+}
+
+void RendererImplemented::SubmitDraws(RHI::IRHICommandList& commandList){
+	// Constant Buffer は Draw ごとに Pool の別 Buffer（同一 View 内で同じ Buffer を書き換えない）。
+	// 次の View / Frame で同じ Buffer を再び使う（D3D11 は MAP_WRITE_DISCARD で版が分かれ、
+	// SDL_GPU / WebGPU の Uniform は Backend が Draw 時点の内容を複製する）。
+	for(ConstantPool& pool : m_constantPools) pool.next = 0;
+	RHI::PipelineStateHandle pipeline;
+	RHI::BufferHandle vertexBuffer, indexBuffer;
+	uint32_t vertexStride = 0;
+	std::array<RHI::TextureViewHandle, Effekseer::TextureSlotMax> textures{};
+	std::array<RHI::SamplerHandle, Effekseer::TextureSlotMax> samplers{};
+	auto constants = [&](uint32_t offset, uint32_t size, RHI::ShaderStage stage, uint32_t slot){
+		if(size == 0) return;
+		const RHI::BufferHandle buffer = AcquireConstantBuffer(size);
+		if(!buffer) return;
+		commandList.UpdateBuffer(buffer, {reinterpret_cast<const std::byte*>(m_constantData.data() + offset), size}, 0);
+		commandList.SetConstantBuffer(stage, slot, buffer);
+		++m_stats.constantUploads;
+	};
+	for(const RecordedDraw& draw : m_draws){
+		if(draw.pipeline != pipeline){
+			if(!commandList.SetPipelineState(draw.pipeline)) continue;
+			pipeline = draw.pipeline;
+			vertexBuffer = {};   // SDL_GPU は Pipeline の Vertex Stride で Binding を検証する
+			++m_stats.pipelineBinds;
+		}
+		if(draw.vertexBuffer != vertexBuffer || draw.vertexStride != vertexStride){
+			if(commandList.SetVertexBuffer(0, draw.vertexBuffer, draw.vertexStride, 0)){
+				vertexBuffer = draw.vertexBuffer;
+				vertexStride = draw.vertexStride;
+			}
+		}
+		if(draw.indexBuffer != indexBuffer && commandList.SetIndexBuffer(draw.indexBuffer, draw.indexFormat, 0)){
+			indexBuffer = draw.indexBuffer;
+		}
+		for(uint32_t slot = 0; slot < draw.textureCount; ++slot){
+			if(draw.textures[slot] && draw.textures[slot] != textures[slot]){
+				if(m_settings.bindVertexTextures) commandList.SetTextureView(RHI::ShaderStage::Vertex, slot, draw.textures[slot]);
+				commandList.SetTextureView(RHI::ShaderStage::Pixel, slot, draw.textures[slot]);
+				textures[slot] = draw.textures[slot];
+			}
+			if(draw.samplers[slot] && draw.samplers[slot] != samplers[slot]){
+				if(m_settings.bindVertexTextures) commandList.SetSampler(RHI::ShaderStage::Vertex, slot, draw.samplers[slot]);
+				commandList.SetSampler(RHI::ShaderStage::Pixel, slot, draw.samplers[slot]);
+				samplers[slot] = draw.samplers[slot];
+			}
+		}
+		// Effekseer HLSL: VS b0 / PS b1（D3D11 .cso）、Portable は Vertex / Fragment Uniform slot 0。
+		constants(draw.vertexConstants, draw.vertexConstantSize, RHI::ShaderStage::Vertex, 0);
+		constants(draw.pixelConstants, draw.pixelConstantSize, RHI::ShaderStage::Pixel, m_settings.pixelConstantSlot);
+		if(draw.instanceCount > 0){
+			commandList.DrawIndexedInstanced(draw.indexCount, draw.instanceCount, 0, draw.baseVertex, 0);
+		} else{
+			commandList.DrawIndexed(draw.indexCount, 0, draw.baseVertex);
+		}
+	}
+}
+
+void RendererImplemented::SetVertexBuffer(const Effekseer::Backend::VertexBufferRef& vertexBuffer, int32_t stride){
+	m_currentVertexBuffer = vertexBuffer.DownCast<VertexBuffer>()->Handle();
+	m_currentVertexStride = static_cast<uint32_t>(stride);
 }
 
 void RendererImplemented::SetIndexBuffer(const Effekseer::Backend::IndexBufferRef& indexBuffer){
 	auto* buffer = indexBuffer.DownCast<IndexBuffer>().Get();
-	if(buffer->Handle() == m_boundIndexBuffer) return;
-	if(m_commandList->SetIndexBuffer(buffer->Handle(), buffer->Format(), 0)){
-		m_boundIndexBuffer = buffer->Handle();
-	}
+	m_currentIndexBuffer = buffer->Handle();
+	m_currentIndexFormat = buffer->Format();
 }
 
 void RendererImplemented::SetVertexBufferToShader(const void* data, int32_t size, int32_t dstOffset){
@@ -422,12 +584,10 @@ void RendererImplemented::SetPixelBufferToShader(const void* data, int32_t size,
 void RendererImplemented::SetTextures(ShaderProgram*, Effekseer::Backend::TextureRef* textures, int32_t count){
 	m_textureCount = (std::min)(count, static_cast<int32_t>(Effekseer::TextureSlotMax));
 	for(int32_t slot = 0; slot < m_textureCount; ++slot){
-		if(textures[slot] == nullptr) continue;   // RHIはnull Bindを持たない。Shaderは未使用Slotを読まない
+		// null は直前の Binding を残す（EffekseerRendererDX11 と同じ）。Shader は未使用 Slot を読まない。
+		if(textures[slot] == nullptr) continue;
 		const RHI::TextureViewHandle view = textures[slot].DownCast<Texture>()->View();
-		if(!view || view == m_boundTextures[static_cast<size_t>(slot)]) continue;
-		m_commandList->SetTextureView(RHI::ShaderStage::Vertex, static_cast<uint32_t>(slot), view);
-		m_commandList->SetTextureView(RHI::ShaderStage::Pixel, static_cast<uint32_t>(slot), view);
-		m_boundTextures[static_cast<size_t>(slot)] = view;
+		if(view) m_currentTextures[static_cast<size_t>(slot)] = view;
 	}
 }
 
@@ -456,19 +616,19 @@ RHI::BufferHandle RendererImplemented::AcquireConstantBuffer(uint32_t size){
 	return pool->buffers[pool->next++];
 }
 
+uint32_t RendererImplemented::AppendConstants(const std::vector<uint8_t>& data){
+	// 16 byte 境界に揃えて詰める（Pool の Buffer も 16 byte 単位）。
+	const uint32_t at = static_cast<uint32_t>((m_constantData.size() + 15u) & ~size_t{15});
+	m_constantData.resize(at + ((data.size() + 15u) & ~size_t{15}), 0);
+	std::memcpy(m_constantData.data() + at, data.data(), data.size());
+	return at;
+}
+
 void RendererImplemented::UploadConstants(const std::vector<uint8_t>& vertex, const std::vector<uint8_t>& pixel){
-	if(!m_commandList) return;
-	auto upload = [this](const std::vector<uint8_t>& data, RHI::ShaderStage stage, uint32_t slot){
-		if(data.empty()) return;
-		const RHI::BufferHandle buffer = AcquireConstantBuffer(static_cast<uint32_t>(data.size()));
-		if(!buffer) return;
-		m_commandList->UpdateBuffer(buffer, {reinterpret_cast<const std::byte*>(data.data()), data.size()}, 0);
-		m_commandList->SetConstantBuffer(stage, slot, buffer);
-		++m_stats.constantUploads;
-	};
-	// Effekseer HLSL: VS b0 / PS b1（EffekseerRendererDX11 と同じ）
-	upload(vertex, RHI::ShaderStage::Vertex, 0);
-	upload(pixel, RHI::ShaderStage::Pixel, 1);
+	m_vertexConstantSize = static_cast<uint32_t>(vertex.size());
+	m_pixelConstantSize = static_cast<uint32_t>(pixel.size());
+	if(!vertex.empty()) m_vertexConstants = AppendConstants(vertex);
+	if(!pixel.empty()) m_pixelConstants = AppendConstants(pixel);
 }
 
 RHI::SamplerHandle RendererImplemented::Sampler(Effekseer::TextureFilterType filter, Effekseer::TextureWrapType wrap){
@@ -506,6 +666,8 @@ RHI::PipelineStateHandle RendererImplemented::ResolvePipeline(const ShaderProgra
 	desc.vertexShader = program->VertexShader();
 	desc.pixelShader = program->PixelShader();
 	desc.inputLayout = shader.Layout()->Elements();
+	// SDL_GPU / WebGPU は Pipeline に Vertex Buffer の Stride が要る（D3D11 は Draw 時の Stride）。
+	desc.vertexBuffers = {{0, shader.Layout()->Stride(), false}};
 	desc.topology = RHI::PrimitiveTopology::TriangleList;
 	// Effekseer::CullingType: Front(0) = 表を描く、Back(1)、Double(2)
 	static constexpr RHI::CullMode kCull[] = {RHI::CullMode::Back, RHI::CullMode::Front, RHI::CullMode::None};
@@ -564,50 +726,60 @@ RHI::PipelineStateHandle RendererImplemented::ResolvePipeline(const ShaderProgra
 	return pipeline;
 }
 
-bool RendererImplemented::FlushState(){
-	if(!m_commandList || !m_currentShader) return false;
-	if(!m_renderState->ConsumeDirty() && m_boundPipeline) return true;
-
+bool RendererImplemented::RecordDraw(uint32_t indexCount, uint32_t instanceCount, int32_t baseVertex){
+	if(!m_recording || !m_currentShader || !m_currentVertexBuffer || !m_currentIndexBuffer) return false;
 	const auto& state = m_renderState->Active();
-	const RHI::PipelineStateHandle pipeline = ResolvePipeline(*m_currentShader, state);
-	if(!pipeline) return false;
-	if(pipeline != m_boundPipeline){
-		m_commandList->SetPipelineState(pipeline);
-		m_boundPipeline = pipeline;
-		++m_stats.pipelineBinds;
+	RecordedDraw draw;
+	draw.pipeline = ResolvePipeline(*m_currentShader, state);
+	if(!draw.pipeline) return false;
+	draw.vertexBuffer = m_currentVertexBuffer;
+	draw.vertexStride = m_currentVertexStride;
+	draw.indexBuffer = m_currentIndexBuffer;
+	draw.indexFormat = m_currentIndexFormat;
+	const Shader* program = m_currentShader->Program();
+	const uint32_t required = m_settings.declareResourceCounts && program ? program->PixelTextureCount() : 0;
+	draw.textureCount = (std::min)((std::max)(static_cast<uint32_t>(m_textureCount), required), static_cast<uint32_t>(Effekseer::TextureSlotMax));
+	const RHI::TextureViewHandle depthView = m_depthTexture != nullptr ? m_depthTexture.DownCast<Texture>()->View() : RHI::TextureViewHandle{};
+	for(uint32_t slot = 0; slot < draw.textureCount; ++slot){
+		RHI::TextureViewHandle view = slot < static_cast<uint32_t>(m_textureCount) ? m_currentTextures[slot] : RHI::TextureViewHandle{};
+		if(!view && m_settings.declareResourceCounts) view = m_whiteView;
+		draw.textures[slot] = view;
+		// Scene Depth（R32F / D32）は Filter できない Backend がある（WebGPU）。
+		const Effekseer::TextureFilterType filter = m_settings.nearestDepthSampler && view && view == depthView
+			? Effekseer::TextureFilterType::Nearest : state.TextureFilterTypes[slot];
+		draw.samplers[slot] = Sampler(filter, state.TextureWrapTypes[slot]);
 	}
-	for(int32_t slot = 0; slot < m_textureCount; ++slot){
-		const RHI::SamplerHandle sampler = Sampler(state.TextureFilterTypes[static_cast<size_t>(slot)], state.TextureWrapTypes[static_cast<size_t>(slot)]);
-		if(!sampler || sampler == m_boundSamplers[static_cast<size_t>(slot)]) continue;
-		m_commandList->SetSampler(RHI::ShaderStage::Vertex, static_cast<uint32_t>(slot), sampler);
-		m_commandList->SetSampler(RHI::ShaderStage::Pixel, static_cast<uint32_t>(slot), sampler);
-		m_boundSamplers[static_cast<size_t>(slot)] = sampler;
-	}
+	draw.vertexConstants = m_vertexConstants;
+	draw.vertexConstantSize = m_vertexConstantSize;
+	draw.pixelConstants = m_pixelConstants;
+	draw.pixelConstantSize = m_pixelConstantSize;
+	draw.indexCount = indexCount;
+	draw.instanceCount = instanceCount;
+	draw.baseVertex = baseVertex;
+	m_draws.push_back(draw);
+	++m_stats.drawCalls;
 	return true;
 }
 
 void RendererImplemented::DrawSprites(int32_t spriteCount, int32_t vertexOffset){
-	if(GetRenderMode() != Effekseer::RenderMode::Normal || !FlushState()) return;
+	if(GetRenderMode() != Effekseer::RenderMode::Normal) return;
+	if(!RecordDraw(static_cast<uint32_t>(spriteCount * 6), 0, vertexOffset)) return;
 	impl->drawcallCount++;
 	impl->drawvertexCount += spriteCount * 4;
-	++m_stats.drawCalls;
-	m_commandList->DrawIndexed(static_cast<uint32_t>(spriteCount * 6), 0, vertexOffset);
 }
 
 void RendererImplemented::DrawPolygon(int32_t vertexCount, int32_t indexCount){
-	if(GetRenderMode() != Effekseer::RenderMode::Normal || !FlushState()) return;
+	if(GetRenderMode() != Effekseer::RenderMode::Normal) return;
+	if(!RecordDraw(static_cast<uint32_t>(indexCount), 0, 0)) return;
 	impl->drawcallCount++;
 	impl->drawvertexCount += vertexCount;
-	++m_stats.drawCalls;
-	m_commandList->DrawIndexed(static_cast<uint32_t>(indexCount), 0, 0);
 }
 
 void RendererImplemented::DrawPolygonInstanced(int32_t vertexCount, int32_t indexCount, int32_t instanceCount){
-	if(GetRenderMode() != Effekseer::RenderMode::Normal || !FlushState()) return;
+	if(GetRenderMode() != Effekseer::RenderMode::Normal) return;
+	if(!RecordDraw(static_cast<uint32_t>(indexCount), static_cast<uint32_t>(instanceCount), 0)) return;
 	impl->drawcallCount++;
 	impl->drawvertexCount += vertexCount * instanceCount;
-	++m_stats.drawCalls;
-	m_commandList->DrawIndexedInstanced(static_cast<uint32_t>(indexCount), static_cast<uint32_t>(instanceCount), 0, 0, 0);
 }
 
 // ---------------------------------------------------------------- factory

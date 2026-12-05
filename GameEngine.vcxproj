@@ -3451,11 +3451,13 @@
       <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Effekseer\EffekseerFeature.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerEditorBackend.cpp" />
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIGraphicsDevice.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIRenderer.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\Effekseer\EffekseerFeature.h" />
+    <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerEditorBackend.h" />
   </ItemGroup>
   <ItemGroup>
     <!-- Effekseer 組み込みShader（upstream compile_effect.bat と同じ: main, /Zpc, model系は __INST__=40）。Effekseer RHI Renderer が読む。 -->
