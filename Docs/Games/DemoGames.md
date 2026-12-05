@@ -53,11 +53,16 @@ Status: **設計 → 実装中**
 - **HUD**: 速度 (km/h) とメーター、周回、ラップタイム / ベスト、順位、ミニマップ、ドリフトブースト、カウントダウン、
   リザルト (順位・合計タイム・ベストラップ)。
 - **音**: 合成エンジン音 (回転数でピッチ)、カウントダウンのビープ、チェックポイント / ゴール音。
-- **検証**: `autopilot` (プレイヤー車を AI が運転し 2 周、`[racer] lap 1 time=`、`ghost armed`、`finish`)、`night` (走行中の
-  キャプチャ)。
+- **検証**: `autopilot` (プレイヤー車を AI が運転し 2 周、`[racer] lap 1 time=`、`ghost armed`、`ghost playing`、`finish`)、
+  `race` (15 秒時点のキャプチャ)。
 
 ## 2. SHARDFALL (落ち物パズル)
 
+- **Web 対応を前提にしたコア**: ルール (`ShardfallRules.h`)、オートパイロット (`ShardfallPlanner.h`)、状態機械
+  (`ShardfallSession.h`)、破片 (`ShardfallDebris.h`) は標準ライブラリだけで書き、Win32 / D3D11 / PhysX / ImGui / ECS に
+  依存しない。エンジンの `ShardfallGame` は入力の変換と表示だけ。エンジン本体が Web Player で動くようになったら
+  (ISSUE-050) このパズルがその最初の検証対象になる。コアは `Tests/ShardfallRulesSmokeTest.cpp` で単体テストする。
+  破片は PhysX があれば動的剛体、無ければコアの CPU シミュレーション (床でバウンド) で動かす。
 - **ルール** (`ShardfallRules.h`、描画から独立した純粋なモデル): 10x20 (+ 上部の見えない 2 行)、7 種のテトロミノ、
   7-bag ランダマイザ (シード固定)、ホールド (1 回 / ピース)、NEXT 5 個、SRS 型の回転と壁蹴り表 (I は専用表)、
   ゴースト、ソフト / ハードドロップ、ロック遅延 0.5 秒 (移動・回転でリセット、最大 15 回)、ライン消去、
@@ -68,7 +73,9 @@ Status: **設計 → 実装中**
   4 ライン消去はカメラシェイクと強い演出。
 - **オートパイロット**: 盤面評価 (高さ・穴・凸凹・消去数) で置き場所を決め、回転 / 移動 / ハードドロップの入力列を出す。
   同じ入力経路 (DAS 含む) を通るので、ルールと操作の両方を検証できる。
-- **検証**: `autopilot` (`[shardfall] clear lines=`、`level 2`、`pieces=60` 以上でゲームオーバーにならない)、`board` (キャプチャ)。
+- **検証**: `autopilot` (40 ラインのゴールまで。`[shardfall] hold`、`clear lines=`、`level 3`、`goal reached`、`result`、
+  RejectLog `gameover`)、`play` (25 秒時点のキャプチャ)、`cpu-debris`
+  (`--debris cpu` で破片の CPU 経路)。
 
 ## 3. PRISM RUN (ネオンアクション)
 
@@ -77,14 +84,16 @@ Status: **設計 → 実装中**
 - 機体: 動的球 (速度制御)。ダッシュ (Space) はシェイプキャストで壁を先読みして止まる。Effekseer のリボンが機体を追う。
 - 収集物: トリガー。取ると Effekseer のバースト + 光が弾ける。コンボで得点倍率。
 - 危険物: 回転するレーザーバーと往復するスパイク (キネマティック)。接触でシールドを失い、0 で終了。
-- **検証**: `autopilot` (経路に沿って収集、`[prism] collect`、`[prism] finish collected=`)、`arena` (キャプチャ)。
+- **検証**: `autopilot` (内蔵ドライバーが 60 秒プレイ、`[prism] dash n=1`、`collect n=10`、`finish collected=` 10 以上)、
+  `arena` (20 秒時点のキャプチャ)。
 
 ## 4. TOPPLE YARD (物理崩し)
 
 - 夕暮れの採石場に、ブロック (動的剛体、合計 約 2000 個) を積んだ塔が数本。砲台から弾 (重い球) を撃って崩す。
 - 弾は 12 発。落ちた / 大きく動いたブロック数がスコア。接触イベントのインパルスで破片エフェクトと音を出す。
 - 周囲の街並みは静的インスタンス 数千個 (GPU カリング)。SSAO + Bloom。
-- **検証**: `autopilot` (決まった照準で撃ち、`[topple] toppled=` が N 以上)、`yard` (キャプチャ)。
+- **検証**: `autopilot` (`Target 00..11` を低弾道で順に撃ち、`[topple] impact`、`shot n=12`、`result toppled=` 100 以上)、
+  `yard` (1 発目直後のキャプチャ)。
 
 ## 未解決 / メモ
 

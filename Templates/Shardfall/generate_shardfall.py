@@ -1,10 +1,11 @@
 """Generate the SHARDFALL scene (Asset/Scene/Main.scene).
 
-Usage:  python generate_shardfall.py [--out <path>] [--autopilot] [--goal N] [--level N] [--seed N]
+Usage:  python generate_shardfall.py [--out <path>] [--autopilot] [--goal N] [--level N] [--seed N] [--debris cpu]
 
 A 10x20 well of crystal blocks in front of a dark glass backdrop:
   * 200 board cells, 4 active-piece cubes and 4 ghost plates (pooled; ShardfallGame positions and tints them),
-  * 48 dynamic debris cubes parked on a hidden shelf (cleared rows are thrown out as PhysX bodies),
+  * 48 debris cubes: dynamic PhysX bodies parked on a hidden shelf, or with `--debris cpu` plain cubes that
+    the CPU debris simulation moves (builds without PhysX),
   * a framed well with glowing edges, a backdrop grid, a glossy stage floor,
   * 40 floating crystal shards and 10 colored unshadowed point lights (clustered) behind the well,
   * Effekseer pools for clears / bursts / drops, audio channels, the camera with bloom,
@@ -354,11 +355,14 @@ def build(args):
              emissive_intensity=0.5, metallic=0.0, roughness=0.6)
 
     # debris: dynamic cubes resting on a hidden shelf until a clear throws them
-    cube(scene, "Shelf", (0, -81, 60), (110, 1.0, 4), (0.1, 0.1, 0.1), extra=(collider(),))
+    # (--debris cpu: plain cubes without colliders; ShardfallGame then simulates them on the CPU)
+    physics_debris = args.debris != "cpu"
+    if physics_debris:
+        cube(scene, "Shelf", (0, -81, 60), (110, 1.0, 4), (0.1, 0.1, 0.1), extra=(collider(),))
     for k in range(48):
+        extra = (collider(dynamic=True, friction=(0.5, 0.4), restitution=0.25),) if physics_debris else ()
         cube(scene, f"Debris {k:02d}", (-47 + k * 2, -80.05, 60), (0.88, 0.88, 0.88), PALETTE[k % 7],
-             emissive=PALETTE[k % 7], emissive_intensity=0.5,
-             extra=(collider(dynamic=True, friction=(0.5, 0.4), restitution=0.25),))
+             emissive=PALETTE[k % 7], emissive_intensity=0.5, extra=extra)
 
     # floating crystal shards and colored point lights behind the well
     for k in range(40):
@@ -393,7 +397,7 @@ def build(args):
 
     scene.add("Shardfall", components=(script("ShardfallGame", {
         "Autopilot": str(args.autopilot).lower(), "GoalLines": args.goal, "StartLevel": args.level,
-        "Seed": args.seed}),))
+        "Seed": args.seed, "DebrisMode": "cpu" if args.debris == "cpu" else "auto"}),))
     return scene
 
 
@@ -405,6 +409,8 @@ def main():
     parser.add_argument("--goal", type=int, default=150, help="lines to clear (0 = endless)")
     parser.add_argument("--level", type=int, default=1)
     parser.add_argument("--seed", type=int, default=20491)
+    parser.add_argument("--debris", choices=["physics", "cpu"], default="physics",
+                        help="line-clear shards as PhysX bodies (falls back to CPU without PhysX) or CPU only")
     args = parser.parse_args()
     scene = build(args)
     path = scene.write(args.out)

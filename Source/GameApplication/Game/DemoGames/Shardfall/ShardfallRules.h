@@ -325,6 +325,18 @@ public:
 		return ev;
 	}
 
+	// ---- setup hooks (tests, puzzle presets). Not used by normal play.
+	void DebugClearBoard() { m_board.fill(Piece::None); }
+	void DebugSetCell(int x, int y, Piece p) {
+		if(x >= 0 && x < kWidth && y >= 0 && y < kHeight) m_board[static_cast<size_t>(y * kWidth + x)] = p;
+	}
+	// Replaces the active piece with `kind` at the spawn position. Returns false if it does not fit.
+	bool DebugSetActive(Piece kind) {
+		StepEvents ev;
+		Spawn(ev, kind, true);
+		return !m_gameOver;
+	}
+
 	// Place the active piece directly (used by the autopilot planner to evaluate moves on a copy).
 	bool Place(Piece kind, int rotation, int x, std::vector<int>* clearedOut = nullptr, int* landingY = nullptr) {
 		if(!Fits(kind, rotation, x, 21)) return false;

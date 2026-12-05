@@ -2,14 +2,20 @@
 
 // SHARDFALL - falling-block puzzle with crystal blocks (ISSUE-049, Docs/Games/DemoGames.md).
 //
-// ShardfallGame is the single manager. The rules live in ShardfallRules.h (pure model); this component
-// feeds them keyboard or autopilot input each fixed step, mirrors the board onto a pool of cube
-// entities, throws cleared rows out as PhysX debris with Effekseer bursts, animates the backdrop
-// (floating shards, pulsing clustered lights) and draws the HUD, title and result screens.
+// The game itself is the platform-independent core (standard library only):
+//   ShardfallRules.h   board, pieces, rotation / kicks, DAS / ARR, lock delay, scoring
+//   ShardfallPlanner.h autopilot (placement search -> the same step inputs a player presses)
+//   ShardfallSession.h state machine Title -> Countdown -> Playing -> Result and round stats
+//   ShardfallDebris.h  line-clear shards (launch parameters + a CPU simulation for builds without PhysX)
+// ShardfallGame is only the engine front-end: it maps keys to SessionInput each fixed step, mirrors the
+// board onto a pool of cube entities, presents the events (sounds, Effekseer, banners, shake), animates
+// the backdrop and draws the HUD. Debris uses pooled PhysX bodies when the physics system and the
+// debris colliders exist ("auto"), otherwise the CPU path.
 
 #include "Game/DemoGames/Common/DemoGameKit.h"
-#include "Game/DemoGames/Shardfall/ShardfallPlanner.h"
+#include "Game/DemoGames/Shardfall/ShardfallDebris.h"
 #include "Game/DemoGames/Shardfall/ShardfallRules.h"
+#include "Game/DemoGames/Shardfall/ShardfallSession.h"
 
 #include <algorithm>
 #include <array>
@@ -26,6 +32,7 @@ public:
 	int goalLines = 150;     // 0 = endless (until top-out)
 	int startLevel = 1;
 	uint32_t seed = 20491u;
+	std::string debrisMode = "auto"; // auto | physics | cpu
 
 	YAML::Node encode() override {
 		YAML::Node node;
@@ -33,6 +40,7 @@ public:
 		node["GoalLines"] = goalLines;
 		node["StartLevel"] = startLevel;
 		node["Seed"] = seed;
+		node["DebrisMode"] = debrisMode;
 		return node;
 	}
 
@@ -42,25 +50,28 @@ public:
 		if(node["GoalLines"]) goalLines = (std::max)(0, node["GoalLines"].as<int>());
 		if(node["StartLevel"]) startLevel = (std::max)(1, node["StartLevel"].as<int>());
 		if(node["Seed"]) seed = node["Seed"].as<uint32_t>();
+		if(node["DebrisMode"]) debrisMode = node["DebrisMode"].as<std::string>();
 		return true;
 	}
 
 	void inspector(SceneContext* context) override {
 		(void)context;
-		ImGui::Text("ShardfallGame autopilot=%d goal=%d seed=%u", autopilot ? 1 : 0, goalLines, seed);
-		ImGui::Text("phase=%d score=%d lines=%d level=%d", static_cast<int>(m_session.phase), m_rules.Score(),
-			m_rules.Lines(), m_rules.Level());
+		ImGui::Text("ShardfallGame autopilot=%d goal=%d seed=%u debris=%s", autopilot ? 1 : 0, goalLines, seed,
+			m_cpuDebris ? "cpu" : "physics");
+		ImGui::Text("phase=%d score=%d lines=%d level=%d", static_cast<int>(m_session.GetPhase()), Rules().Score(),
+			Rules().Lines(), Rules().Level());
 	}
 
 	void OnStart() override {
-		using namespace DemoGames;
 		TrackKeys({VK_LEFT, VK_RIGHT, VK_DOWN, VK_UP, VK_SPACE, VK_RETURN, VK_SHIFT, VK_CONTROL,
 			'A', 'D', 'S', 'W', 'X', 'Z', 'C', 'R'});
 		m_bound = false;
-		m_session.Enter(DemoPhase::Title);
-		m_session.countdownSeconds = 3.0f;
-		m_round = 0;
-		m_rules.Reset(seed, startLevel);
+		DemoGames::Shardfall::SessionConfig config;
+		config.autopilot = autopilot;
+		config.goalLines = goalLines;
+		config.startLevel = startLevel;
+		config.seed = seed;
+		m_session.Configure(config);
 	}
 
 	void OnUpdate(float dt) override {
@@ -68,51 +79,40 @@ public:
 		if(!m_bound) return;
 		m_visualTime += dt;
 		UpdateBoardVisuals(dt);
-		UpdateBackdrop(dt);
-		UpdateCamera(dt);
+		UpdateDebrisVisuals();
+		UpdateBackdrop();
+		UpdateCamera();
 	}
 
 	void OnFixedUpdate(float dt) override {
 		using namespace DemoGames;
 		if(dt <= 0.0f) return;
 		if(!m_bound && !Bind()) return;
-		m_time += dt;
 		for(Banner& b : m_banners) b.time = (std::max)(0.0f, b.time - dt);
 		m_shake = (std::max)(0.0f, m_shake - dt * 3.0f);
 		m_pulse = (std::max)(0.0f, m_pulse - dt * 1.6f);
 		StepDebris(dt);
 
-		switch(m_session.phase) {
-		case DemoPhase::Title:
-			m_session.phaseTime += dt;
-			if((autopilot && m_session.phaseTime > 0.5f) || Pressed(VK_RETURN) || Pressed(VK_SPACE)) BeginCountdown();
-			break;
-		case DemoPhase::Countdown: {
-			const int beat = m_session.TickCountdown(dt);
-			if(beat >= 1) {
-				m_audio.Play(m_beepLow, 0.6f);
-				DemoLog(Scene(), "[shardfall] countdown %d", beat);
-			}
-			if(m_session.CountdownDone()) {
-				m_session.Enter(DemoPhase::Playing);
-				m_audio.Play(m_beepHigh, 0.65f);
-				DemoLog(Scene(), "[shardfall] go seed=%u level=%d goal=%d autopilot=%d", m_roundSeed, m_rules.Level(),
-					goalLines, autopilot ? 1 : 0);
-			}
-			break;
+		const Shardfall::SessionEvents ev = m_session.Step(dt, ReadInput());
+		if(ev.countdownBegan) {
+			m_flash.fill(0.0f);
+			m_rowDrop.fill(0.0f);
+			m_lastTick = 0.0f;
+			m_activeInit = false;
+			for(Banner& b : m_banners) b.time = 0.0f;
+			DemoLog(Scene(), "[shardfall] countdown begin round=%d", m_session.Round());
 		}
-		case DemoPhase::Playing:
-			m_session.phaseTime += dt;
-			StepGame(dt);
-			break;
-		case DemoPhase::Result:
-			m_session.phaseTime += dt;
-			if(m_session.phaseTime > 1.0f && (Pressed('R') || Pressed(VK_RETURN))) {
-				++m_round;
-				BeginCountdown();
-			}
-			break;
+		if(ev.countdownBeat >= 1) {
+			m_audio.Play(m_beepLow, 0.6f);
+			DemoLog(Scene(), "[shardfall] countdown %d", ev.countdownBeat);
 		}
+		if(ev.go) {
+			m_audio.Play(m_beepHigh, 0.65f);
+			DemoLog(Scene(), "[shardfall] go seed=%u level=%d goal=%d autopilot=%d debris=%s", m_session.RoundSeed(),
+				Rules().Level(), goalLines, autopilot ? 1 : 0, m_cpuDebris ? "cpu" : "physics");
+		}
+		if(ev.stepped) PresentStep(ev.step);
+		if(ev.ended) PresentEnd(ev.cleared);
 		ClearPresses();
 	}
 
@@ -122,21 +122,17 @@ public:
 	}
 
 private:
-	using DemoPhase = DemoGames::DemoPhase;
 	using Piece = DemoGames::Shardfall::Piece;
-	using Rules = DemoGames::Shardfall::Rules;
+	using Phase = DemoGames::Shardfall::Phase;
 	static constexpr int W = DemoGames::Shardfall::kWidth;
 	static constexpr int H = DemoGames::Shardfall::kVisible;
 
-	struct Debris {
+	struct DebrisEntity {
 		DemoGames::DemoBody body;
 		DemoGames::DemoVisual visual;
 		Vector3 parked;
-		float life = 0.0f;   // > 0 while flying
-		float glow = 0.0f;
-		float3 color{1, 1, 1};
 	};
-	struct Shard {
+	struct Crystal {
 		DemoGames::DemoVisual visual;
 		Vector3 base;
 		float spin = 0.0f;
@@ -154,6 +150,8 @@ private:
 		float time = 0.0f;
 		float duration = 1.4f;
 	};
+
+	const DemoGames::Shardfall::Rules& Rules() const { return m_session.GetRules(); }
 
 	// ---- palette (crystal tones, one per shape)
 	static float3 PieceColor(Piece p) {
@@ -175,6 +173,7 @@ private:
 
 	static Vector3 CellPosition(float x, float y) { return Vector3(x - 4.5f, y + 0.5f, 0.0f); }
 	static Vector3 Hidden(int i) { return Vector3(static_cast<float>(i % 20) * 1.2f - 12.0f, -80.0f, 40.0f); }
+	static Vector3 ToVector(const DemoGames::Shardfall::Vec3f& v) { return Vector3(v.x, v.y, v.z); }
 
 	bool Bind() {
 		using namespace DemoGames;
@@ -188,24 +187,31 @@ private:
 		}
 		if(!m_cells.front().T() || !m_active[0].T()) return false;
 
-		m_debris.clear();
+		m_debrisEntities.clear();
+		bool collidersPresent = true;
 		for(const EntityRef& ref : DemoScene::FindByPrefix(context, "Debris ")) {
-			Debris d;
+			DebrisEntity d;
 			d.body = DemoBody::From(ref);
 			d.visual = DemoVisual::From(ref);
 			if(TransformComponent* t = d.body.T()) d.parked = t->position;
-			m_debris.push_back(d);
+			if(!d.body.collider.TryGet()) collidersPresent = false;
+			m_debrisEntities.push_back(d);
 		}
-		m_shards.clear();
+		const bool physicsAvailable = DemoScene::Physics(context) != nullptr && collidersPresent && !m_debrisEntities.empty();
+		m_cpuDebris = debrisMode == "cpu" || (debrisMode != "physics" && !physicsAvailable);
+		m_debris.Resize(m_debrisEntities.size());
+		m_debris.Seed(seed ^ 0x5A17u);
+
+		m_crystals.clear();
 		DemoRng rng(911u);
 		for(const EntityRef& ref : DemoScene::FindByPrefix(context, "Shard ")) {
-			Shard s;
+			Crystal s;
 			s.visual = DemoVisual::From(ref);
 			if(TransformComponent* t = s.visual.T()) s.base = t->position;
 			s.spin = rng.Range(0.08f, 0.35f) * (rng.Next01() < 0.5f ? -1.0f : 1.0f);
 			s.phase = rng.Range(0.0f, kTwoPi);
 			s.tilt = rng.Range(-0.6f, 0.6f);
-			m_shards.push_back(s);
+			m_crystals.push_back(s);
 		}
 		m_lights.clear();
 		for(const EntityRef& ref : DemoScene::FindByPrefix(context, "Glow Light ")) {
@@ -251,85 +257,58 @@ private:
 		}
 
 		m_bound = true;
-		ResetRound();
-		DemoLog(context, "[shardfall] start cells=%d debris=%d shards=%d lights=%d autopilot=%d",
-			static_cast<int>(m_cells.size()), static_cast<int>(m_debris.size()), static_cast<int>(m_shards.size()),
-			static_cast<int>(m_lights.size()), autopilot ? 1 : 0);
+		DemoLog(context, "[shardfall] start cells=%d debris=%d shards=%d lights=%d autopilot=%d debrisMode=%s",
+			static_cast<int>(m_cells.size()), static_cast<int>(m_debrisEntities.size()), static_cast<int>(m_crystals.size()),
+			static_cast<int>(m_lights.size()), autopilot ? 1 : 0, m_cpuDebris ? "cpu" : "physics");
 		return true;
 	}
 
-	void ResetRound() {
-		m_roundSeed = seed + static_cast<uint32_t>(m_round) * 7919u;
-		m_rules.Reset(m_roundSeed, startLevel);
-		m_driver.Reset();
-		m_flash.fill(0.0f);
-		m_rowDrop.fill(0.0f);
-		m_bestCombo = 0;
-		m_quads = 0;
-		m_tSpins = 0;
-		m_cleared = false;
-		m_lastTick = 0.0f;
-		m_activeInit = false;
-		for(Banner& b : m_banners) b.time = 0.0f;
-	}
-
-	void BeginCountdown() {
-		ResetRound();
-		m_session.Enter(DemoPhase::Countdown);
-		DemoLog(Scene(), "[shardfall] countdown begin round=%d", m_round);
-	}
-
-	// ------------------------------------------------------------------ game step
-	DemoGames::Shardfall::StepInput ReadInput() {
-		DemoGames::Shardfall::StepInput in;
-		in.leftHeld = Held(VK_LEFT) || Held('A');
-		in.rightHeld = Held(VK_RIGHT) || Held('D');
-		in.softDropHeld = Held(VK_DOWN) || Held('S');
+	// ------------------------------------------------------------------ input
+	DemoGames::Shardfall::SessionInput ReadInput() {
+		DemoGames::Shardfall::SessionInput in;
+		DemoGames::Shardfall::StepInput& p = in.play;
+		p.leftHeld = Held(VK_LEFT) || Held('A');
+		p.rightHeld = Held(VK_RIGHT) || Held('D');
+		p.softDropHeld = Held(VK_DOWN) || Held('S');
 		const bool left = Pressed(VK_LEFT), a = Pressed('A');
 		const bool right = Pressed(VK_RIGHT), d = Pressed('D');
-		in.leftPressed = left || a;
-		in.rightPressed = right || d;
-		in.hardDropPressed = Pressed(VK_SPACE);
+		p.leftPressed = left || a;
+		p.rightPressed = right || d;
+		const bool space = Pressed(VK_SPACE);
+		p.hardDropPressed = space;
 		const bool up = Pressed(VK_UP), x = Pressed('X'), w = Pressed('W');
-		in.rotateCwPressed = up || x || w;
+		p.rotateCwPressed = up || x || w;
 		const bool z = Pressed('Z'), ctrl = Pressed(VK_CONTROL);
-		in.rotateCcwPressed = z || ctrl;
+		p.rotateCcwPressed = z || ctrl;
 		const bool c = Pressed('C'), shift = Pressed(VK_SHIFT);
-		in.holdPressed = c || shift;
+		p.holdPressed = c || shift;
+		const bool enter = Pressed(VK_RETURN), r = Pressed('R');
+		in.start = enter || (space && m_session.Is(Phase::Title));
+		in.retry = enter || r;
 		return in;
 	}
 
-	void StepGame(float dt) {
+	// ------------------------------------------------------------------ event presentation
+	void PresentStep(const DemoGames::Shardfall::StepEvents& ev) {
 		using namespace DemoGames;
-		const Shardfall::StepInput in = autopilot ? m_driver.Next(m_rules, true) : ReadInput();
-		const Shardfall::StepEvents ev = m_rules.Step(dt, in);
-
 		if(ev.moved) m_audio.Play(m_moveSound, 0.35f);
 		if(ev.rotated) m_audio.Play(m_rotateSound, 0.35f, ev.kickIndex > 0 ? 1.15f : 1.0f);
 		if(ev.held) {
 			m_audio.Play(m_holdSound, 0.5f);
-			DemoLog(Scene(), "[shardfall] hold piece=%c t=%.2f", Shardfall::PieceLetter(m_rules.Hold()), m_rules.Time());
+			DemoLog(Scene(), "[shardfall] hold piece=%c t=%.2f", Shardfall::PieceLetter(Rules().Hold()), Rules().Time());
 		}
 		if(ev.spawned) m_activeInit = false;
-		if(ev.locked) OnLock(ev);
-		if(ev.gameOver) {
-			EndGame(false);
-			return;
-		}
-		if(goalLines > 0 && m_rules.Lines() >= goalLines) {
-			EndGame(true);
-			return;
-		}
-		if(m_rules.Time() - m_lastTick >= 10.0f) {
-			m_lastTick = m_rules.Time();
+		if(ev.locked) PresentLock(ev);
+		if(Rules().Time() - m_lastTick >= 10.0f) {
+			m_lastTick = Rules().Time();
 			int aggregate = 0, holes = 0, bump = 0, maxHeight = 0, wells = 0;
-			m_rules.Features(aggregate, holes, bump, maxHeight, wells);
+			Rules().Features(aggregate, holes, bump, maxHeight, wells);
 			DemoLog(Scene(), "[shardfall] tick t=%.1f pieces=%d lines=%d score=%d level=%d height=%d holes=%d",
-				m_rules.Time(), m_rules.Pieces(), m_rules.Lines(), m_rules.Score(), m_rules.Level(), maxHeight, holes);
+				Rules().Time(), Rules().Pieces(), Rules().Lines(), Rules().Score(), Rules().Level(), maxHeight, holes);
 		}
 	}
 
-	void OnLock(const DemoGames::Shardfall::StepEvents& ev) {
+	void PresentLock(const DemoGames::Shardfall::StepEvents& ev) {
 		using namespace DemoGames;
 		for(const Shardfall::Cell& c : ev.lockedCells) {
 			if(c.x >= 0 && c.x < W && c.y >= 0 && c.y < H) m_flash[static_cast<size_t>(c.y * W + c.x)] = 1.0f;
@@ -343,39 +322,31 @@ private:
 		} else {
 			m_audio.Play(m_lockSound, 0.45f);
 		}
-
-		if(ev.linesCleared > 0) {
-			OnClear(ev);
-		}
+		if(ev.linesCleared > 0) PresentClear(ev);
 		if(ev.levelUp) {
 			m_audio.Play(m_levelSound, 0.7f);
-			PushBanner(Format("LEVEL %d", m_rules.Level()), Rgba(1.0f, 0.85f, 0.35f), 1.8f);
+			PushBanner(Format("LEVEL %d", Rules().Level()), Rgba(1.0f, 0.85f, 0.35f), 1.8f);
 			m_burstFx.Spawn(Vector3(0.0f, 12.0f, -1.5f), 1.3f);
-			DemoLog(Scene(), "[shardfall] level %d lines=%d t=%.2f", m_rules.Level(), m_rules.Lines(), m_rules.Time());
+			DemoLog(Scene(), "[shardfall] level %d lines=%d t=%.2f", Rules().Level(), Rules().Lines(), Rules().Time());
 		}
-		if(m_rules.Pieces() % 25 == 0) {
-			DemoLog(Scene(), "[shardfall] lock n=%d piece=%c score=%d lines=%d", m_rules.Pieces(),
-				Shardfall::PieceLetter(ev.lockedKind), m_rules.Score(), m_rules.Lines());
+		if(Rules().Pieces() % 25 == 0) {
+			DemoLog(Scene(), "[shardfall] lock n=%d piece=%c score=%d lines=%d", Rules().Pieces(),
+				Shardfall::PieceLetter(ev.lockedKind), Rules().Score(), Rules().Lines());
 		}
 	}
 
-	void OnClear(const DemoGames::Shardfall::StepEvents& ev) {
+	void PresentClear(const DemoGames::Shardfall::StepEvents& ev) {
 		using namespace DemoGames;
 		const int lines = ev.linesCleared;
-		m_bestCombo = (std::max)(m_bestCombo, ev.combo);
-		if(lines == 4) ++m_quads;
-		if(ev.tSpin) ++m_tSpins;
-
 		// rows above the cleared ones fall into place visually
 		for(int r = 0; r < H; ++r) {
 			const float drop = static_cast<float>(ev.rowSource[static_cast<size_t>(r)] - r);
 			m_rowDrop[static_cast<size_t>(r)] = (std::max)(0.0f, drop);
 		}
-		// every removed cell becomes a physics shard
-		DemoRng rng(static_cast<uint32_t>(m_rules.Pieces() * 2654435761u + 17u));
+		// every removed cell becomes a shard
 		for(const auto& [cell, kind] : ev.clearedCells) {
 			if(cell.y >= H) continue;
-			SpawnDebris(CellPosition(static_cast<float>(cell.x), static_cast<float>(cell.y)), PieceColor(kind), rng, lines);
+			SpawnDebris(static_cast<float>(cell.x), static_cast<float>(cell.y), kind, lines);
 		}
 		for(int i = 0; i < lines && i < 4; ++i) {
 			const int row = ev.clearedRows[static_cast<size_t>(i)];
@@ -383,51 +354,51 @@ private:
 		}
 		if(lines == 4 || ev.tSpin) m_burstFx.Spawn(CellPosition(4.5f, static_cast<float>(ev.clearedRows[0]) + 1.5f) + Vector3(0, 0, -1.0f), 1.1f);
 
-		m_audio.Play(m_lineChime[(std::min)(lines, 4) - 1], 0.6f);
+		m_audio.Play(m_lineChime[static_cast<size_t>((std::min)(lines, 4) - 1)], 0.6f);
 		m_audio.Play(m_crackSound, 0.55f, 0.9f + 0.08f * lines);
 		if(lines == 4) m_audio.Play(m_clearSound, 0.55f);
 		m_shake = (std::max)(m_shake, 0.25f + 0.18f * lines);
 		m_pulse = (std::min)(1.0f, 0.35f + 0.18f * lines);
 
 		static const char* names[] = {"", "SINGLE", "DOUBLE", "TRIPLE", "QUAD"};
-		std::string text = ev.tSpin ? Format("T-SPIN %s", names[(std::min)(lines, 4)]) : std::string(names[(std::min)(lines, 4)]);
+		const char* name = names[(std::min)(lines, 4)];
+		const std::string text = ev.tSpin ? Format("T-SPIN %s", name) : std::string(name);
 		const D2D1::ColorF color = lines == 4 ? Rgba(0.45f, 0.95f, 1.0f) : ev.tSpin ? Rgba(0.85f, 0.5f, 1.0f) : Rgba(0.95f, 0.97f, 1.0f);
 		PushBanner(text, color, 1.4f);
 		if(ev.backToBack) PushBanner("BACK-TO-BACK", Rgba(1.0f, 0.75f, 0.3f), 1.4f);
 		if(ev.combo >= 1) PushBanner(Format("COMBO x%d", ev.combo + 1), Rgba(1.0f, 0.55f, 0.75f), 1.2f);
 
 		DemoLog(Scene(), "[shardfall] clear lines=%d total=%d score=%d gained=%d combo=%d b2b=%d tspin=%d t=%.2f", lines,
-			m_rules.Lines(), m_rules.Score(), ev.scoreGained, ev.combo, ev.backToBack ? 1 : 0, ev.tSpin ? 1 : 0,
-			m_rules.Time());
+			Rules().Lines(), Rules().Score(), ev.scoreGained, ev.combo, ev.backToBack ? 1 : 0, ev.tSpin ? 1 : 0,
+			Rules().Time());
 	}
 
-	void EndGame(bool cleared) {
+	void PresentEnd(bool cleared) {
 		using namespace DemoGames;
-		m_cleared = cleared;
-		m_session.Enter(DemoPhase::Result);
+		const Shardfall::SessionStats& stats = m_session.Stats();
 		if(cleared) {
 			m_audio.Play(m_clearSound, 0.8f);
 			for(int i = 0; i < 3; ++i) m_burstFx.Spawn(Vector3(-4.0f + 4.0f * i, 10.0f + 2.0f * (i % 2), -1.5f), 1.4f);
-			DemoLog(Scene(), "[shardfall] goal reached lines=%d t=%.2f", m_rules.Lines(), m_rules.Time());
+			DemoLog(Scene(), "[shardfall] goal reached lines=%d t=%.2f", Rules().Lines(), Rules().Time());
 		} else {
 			m_audio.Play(m_overSound, 0.8f);
 			m_shake = 0.8f;
-			// the whole stack collapses into debris
-			DemoRng rng(4242u);
+			// the stack crumbles: every other cell becomes a shard
 			int thrown = 0;
-			for(int y = 0; y < H && thrown < static_cast<int>(m_debris.size()); ++y) {
-				for(int x = 0; x < W && thrown < static_cast<int>(m_debris.size()); ++x) {
-					const Piece p = m_rules.At(x, y);
+			const int limit = static_cast<int>(m_debris.Size());
+			for(int y = 0; y < H && thrown < limit; ++y) {
+				for(int x = 0; x < W && thrown < limit; ++x) {
+					const Piece p = Rules().At(x, y);
 					if(p == Piece::None || ((x + y) & 1)) continue;
-					SpawnDebris(CellPosition(static_cast<float>(x), static_cast<float>(y)), PieceColor(p), rng, 2);
+					SpawnDebris(static_cast<float>(x), static_cast<float>(y), p, 2);
 					++thrown;
 				}
 			}
-			DemoLog(Scene(), "[shardfall] gameover lines=%d t=%.2f", m_rules.Lines(), m_rules.Time());
+			DemoLog(Scene(), "[shardfall] gameover lines=%d t=%.2f", Rules().Lines(), Rules().Time());
 		}
 		DemoLog(Scene(), "[shardfall] result cleared=%d score=%d lines=%d level=%d pieces=%d quads=%d tspins=%d combo=%d time=%.2f",
-			cleared ? 1 : 0, m_rules.Score(), m_rules.Lines(), m_rules.Level(), m_rules.Pieces(), m_quads, m_tSpins,
-			m_bestCombo + 1, m_rules.Time());
+			cleared ? 1 : 0, Rules().Score(), Rules().Lines(), Rules().Level(), Rules().Pieces(), stats.quads, stats.tSpins,
+			stats.bestCombo + 1, Rules().Time());
 	}
 
 	void PushBanner(const std::string& text, D2D1::ColorF color, float duration) {
@@ -436,35 +407,59 @@ private:
 		m_banners[0] = Banner{text, color, duration, duration};
 	}
 
-	// ------------------------------------------------------------------ debris (PhysX)
-	void SpawnDebris(const Vector3& position, const float3& color, DemoGames::DemoRng& rng, int lines) {
+	// ------------------------------------------------------------------ debris
+	void SpawnDebris(float boardX, float boardY, Piece kind, int lines) {
 		using namespace DemoGames;
-		if(m_debris.empty()) return;
-		Debris& d = m_debris[m_nextDebris % m_debris.size()];
-		++m_nextDebris;
-		const float side = position.x >= 0.0f ? 1.0f : -1.0f;
-		const float power = 1.0f + 0.25f * static_cast<float>(lines);
-		d.body.Teleport(position + Vector3(0, 0, -0.2f), EulerQuaternion(rng.Range(-0.2f, 0.2f), rng.Range(-0.2f, 0.2f), 0.0f));
-		d.body.SetVelocity(
-			Vector3(side * rng.Range(1.5f, 6.0f) * power, rng.Range(3.0f, 8.0f) * power, -rng.Range(1.5f, 5.5f)),
-			Vector3(rng.Range(-9.0f, 9.0f), rng.Range(-9.0f, 9.0f), rng.Range(-9.0f, 9.0f)));
-		d.life = 2.6f + rng.Range(0.0f, 0.6f);
-		d.glow = 1.0f;
-		d.color = color;
-		d.visual.SetColor(color.x, color.y, color.z, 3.0f);
+		const Vector3 at = CellPosition(boardX, boardY) + Vector3(0.0f, 0.0f, -0.2f);
+		const int index = m_debris.Spawn(Shardfall::Vec3f{at.x, at.y, at.z}, boardX, kind, lines);
+		if(index < 0) return;
+		const Shardfall::Shard& s = m_debris.At(static_cast<size_t>(index));
+		DebrisEntity& e = m_debrisEntities[static_cast<size_t>(index)];
+		const float3 c = PieceColor(kind);
+		e.visual.SetColor(c.x, c.y, c.z, 3.0f);
+		if(m_cpuDebris) {
+			if(TransformComponent* t = e.visual.T()) {
+				t->position = at;
+				t->SetRotation(EulerQuaternion(s.euler.x, s.euler.y, s.euler.z));
+			}
+		} else {
+			e.body.Teleport(at, EulerQuaternion(s.euler.x, s.euler.y, s.euler.z));
+			e.body.SetVelocity(ToVector(s.velocity), ToVector(s.spin));
+		}
 	}
 
 	void StepDebris(float dt) {
-		for(size_t i = 0; i < m_debris.size(); ++i) {
-			Debris& d = m_debris[i];
-			if(d.life <= 0.0f) continue;
-			d.life -= dt;
-			d.glow = (std::max)(0.0f, d.glow - dt * 0.9f);
-			d.visual.SetEmissive(d.color.x, d.color.y, d.color.z, 0.25f + d.glow * 2.75f);
-			TransformComponent* t = d.body.T();
-			if(d.life <= 0.0f || (t && t->position.y < -12.0f)) {
-				d.life = 0.0f;
-				d.body.Teleport(d.parked);
+		m_debris.Step(dt, m_cpuDebris);
+		for(size_t i = 0; i < m_debris.Size() && i < m_debrisEntities.size(); ++i) {
+			const DemoGames::Shardfall::Shard& s = m_debris.At(i);
+			DebrisEntity& e = m_debrisEntities[i];
+			bool park = s.expired;
+			if(!m_cpuDebris && s.life > 0.0f) {
+				const TransformComponent* t = e.body.T();
+				if(t && t->position.y < -12.0f) park = true;
+			}
+			if(!park) continue;
+			if(m_cpuDebris) {
+				if(TransformComponent* t = e.visual.T()) t->position = e.parked;
+			} else {
+				e.body.Teleport(e.parked);
+			}
+		}
+	}
+
+	void UpdateDebrisVisuals() {
+		using namespace DemoGames;
+		for(size_t i = 0; i < m_debris.Size() && i < m_debrisEntities.size(); ++i) {
+			const Shardfall::Shard& s = m_debris.At(i);
+			if(s.life <= 0.0f) continue;
+			const DebrisEntity& e = m_debrisEntities[i];
+			const float3 c = PieceColor(s.kind);
+			e.visual.SetEmissive(c.x, c.y, c.z, 0.25f + s.glow * 2.75f);
+			if(m_cpuDebris) {
+				if(TransformComponent* t = e.visual.T()) {
+					t->position = ToVector(s.position);
+					t->SetRotation(EulerQuaternion(s.euler.x, s.euler.y, s.euler.z));
+				}
 			}
 		}
 	}
@@ -472,12 +467,12 @@ private:
 	// ------------------------------------------------------------------ visuals
 	void UpdateBoardVisuals(float dt) {
 		using namespace DemoGames;
-		const bool over = m_session.Is(DemoPhase::Result) && !m_cleared;
+		const bool over = m_session.Is(Phase::Result) && !m_session.Cleared();
 		for(float& drop : m_rowDrop) drop = MoveTowards(drop, 0.0f, dt * (6.0f + drop * 10.0f));
 		for(float& f : m_flash) f = (std::max)(0.0f, f - dt * 3.0f);
 
 		int maxHeight = 0;
-		for(int y = 0; y < H; ++y) for(int x = 0; x < W; ++x) if(m_rules.At(x, y) != Piece::None) maxHeight = y + 1;
+		for(int y = 0; y < H; ++y) for(int x = 0; x < W; ++x) if(Rules().At(x, y) != Piece::None) maxHeight = y + 1;
 		const float danger = Clamp01((static_cast<float>(maxHeight) - 13.0f) / 5.0f);
 
 		for(int y = 0; y < H; ++y) {
@@ -486,8 +481,8 @@ private:
 				const DemoVisual& v = m_cells[i];
 				TransformComponent* t = v.T();
 				if(!t) continue;
-				const Piece p = m_rules.At(x, y);
-				if(p == Piece::None || (over && ((x + y) & 1) == 0 && m_session.phaseTime > 0.05f)) {
+				const Piece p = Rules().At(x, y);
+				if(p == Piece::None || (over && ((x + y) & 1) == 0)) {
 					t->position = Hidden(static_cast<int>(i));
 					continue;
 				}
@@ -495,18 +490,19 @@ private:
 				float3 c = PieceColor(p);
 				if(over) c = float3(c.x * 0.35f + 0.1f, c.y * 0.35f + 0.1f, c.z * 0.35f + 0.12f);
 				const float shimmer = 0.5f + 0.5f * std::sin(m_visualTime * 1.7f + static_cast<float>(x) * 0.6f + static_cast<float>(y) * 0.35f);
-				const float glow = 0.32f + 0.12f * shimmer + m_flash[i] * 2.2f + m_pulse * 0.6f + danger * 0.25f * (0.5f + 0.5f * std::sin(m_visualTime * 8.0f));
+				const float glow = 0.32f + 0.12f * shimmer + m_flash[i] * 2.2f + m_pulse * 0.6f +
+					danger * 0.25f * (0.5f + 0.5f * std::sin(m_visualTime * 8.0f));
 				v.SetColor(c.x, c.y, c.z);
 				v.SetEmissive(c.x, c.y, c.z, glow);
 			}
 		}
 
 		// active piece (smoothed) and ghost
-		const bool playing = m_session.Is(DemoPhase::Playing) && m_rules.HasActive();
-		const auto& active = m_rules.Active();
+		const bool playing = m_session.Is(Phase::Playing) && Rules().HasActive();
+		const auto& active = Rules().Active();
 		const auto cells = active.Cells();
-		const int ghostY = playing ? m_rules.GhostY() : 0;
-		const float lock = m_rules.LockProgress();
+		const int ghostY = playing ? Rules().GhostY() : 0;
+		const float lock = Rules().LockProgress();
 		const float3 c = PieceColor(active.kind);
 		for(int k = 0; k < 4; ++k) {
 			TransformComponent* at = m_active[static_cast<size_t>(k)].T();
@@ -535,12 +531,10 @@ private:
 		m_activeInit = playing;
 	}
 
-	void UpdateBackdrop(float dt) {
+	void UpdateBackdrop() {
 		using namespace DemoGames;
-		(void)dt;
-		const float level = static_cast<float>(m_rules.Level());
-		for(size_t i = 0; i < m_shards.size(); ++i) {
-			Shard& s = m_shards[i];
+		const float level = static_cast<float>(Rules().Level());
+		for(Crystal& s : m_crystals) {
 			TransformComponent* t = s.visual.T();
 			if(!t) continue;
 			const float a = m_visualTime * s.spin + s.phase;
@@ -570,13 +564,11 @@ private:
 		return float3(0.25f + r * 0.75f, 0.25f + g * 0.75f, 0.25f + b * 0.75f);
 	}
 
-	void UpdateCamera(float dt) {
-		using namespace DemoGames;
-		(void)dt;
+	void UpdateCamera() {
 		TransformComponent* camera = m_cameraTransform.TryGet();
 		CameraComponent* lens = m_camera.TryGet();
 		if(!camera || !lens) return;
-		const float sway = m_session.Is(DemoPhase::Title) ? 1.6f : 0.35f;
+		const float sway = m_session.Is(Phase::Title) ? 1.6f : 0.35f;
 		const Vector3 drift(std::sin(m_visualTime * 0.23f) * sway, std::sin(m_visualTime * 0.31f) * sway * 0.4f, 0.0f);
 		const float amount = m_shake * 0.12f;
 		const Vector3 jitter(std::sin(m_visualTime * 53.0f) * amount, std::sin(m_visualTime * 67.0f + 1.1f) * amount, 0.0f);
@@ -611,7 +603,7 @@ private:
 		const D2D1::ColorF accent = Rgba(0.45f, 0.85f, 1.0f);
 		const D2D1::ColorF dim = Rgba(0.62f, 0.7f, 0.85f);
 
-		if(m_session.Is(DemoPhase::Title)) {
+		if(m_session.Is(Phase::Title)) {
 			DrawTitle(hud, accent);
 			return;
 		}
@@ -620,7 +612,7 @@ private:
 		const float lx = 262.0f, lw = 190.0f;
 		hud.AccentPanel(lx, 70.0f, lw, 150.0f, accent);
 		hud.Text("HOLD", lx + 16.0f, 78.0f, 18.0f, dim);
-		DrawMini(hud, m_rules.Hold(), lx + lw * 0.5f, 152.0f, 28.0f, m_rules.HoldUsed() ? 0.35f : 1.0f);
+		DrawMini(hud, Rules().Hold(), lx + lw * 0.5f, 152.0f, 28.0f, Rules().HoldUsed() ? 0.35f : 1.0f);
 
 		hud.AccentPanel(lx, 240.0f, lw, 300.0f, accent);
 		float y = 250.0f;
@@ -629,23 +621,22 @@ private:
 			hud.Text(value, lx + 16.0f, y + 18.0f, size);
 			y += 26.0f + size;
 		};
-		stat("SCORE", Format("%d", m_rules.Score()), 30.0f);
-		stat("LEVEL", Format("%d", m_rules.Level()), 26.0f);
-		stat("LINES", goalLines > 0 ? Format("%d / %d", m_rules.Lines(), goalLines) : Format("%d", m_rules.Lines()), 22.0f);
-		hud.Bar(lx + 16.0f, y - 6.0f, lw - 32.0f, 6.0f, static_cast<float>(m_rules.Lines() % 10) / 10.0f, accent);
+		stat("SCORE", Format("%d", Rules().Score()), 30.0f);
+		stat("LEVEL", Format("%d", Rules().Level()), 26.0f);
+		stat("LINES", goalLines > 0 ? Format("%d / %d", Rules().Lines(), goalLines) : Format("%d", Rules().Lines()), 22.0f);
+		hud.Bar(lx + 16.0f, y - 6.0f, lw - 32.0f, 6.0f, static_cast<float>(Rules().Lines() % 10) / 10.0f, accent);
 		y += 8.0f;
-		stat("TIME", FormatTime(m_rules.Time()), 22.0f);
+		stat("TIME", FormatTime(Rules().Time()), 22.0f);
 
 		// right column: next queue
 		const float rx = 828.0f, rw = 170.0f;
 		hud.AccentPanel(rx, 70.0f, rw, 470.0f, accent);
 		hud.Text("NEXT", rx + 16.0f, 78.0f, 18.0f, dim);
-		DrawMini(hud, m_rules.Next(0), rx + rw * 0.5f, 150.0f, 30.0f, 1.0f);
+		DrawMini(hud, Rules().Next(0), rx + rw * 0.5f, 150.0f, 30.0f, 1.0f);
 		for(int i = 1; i < DemoGames::Shardfall::kPreview; ++i) {
-			DrawMini(hud, m_rules.Next(i), rx + rw * 0.5f, 220.0f + 78.0f * static_cast<float>(i - 1), 20.0f, 0.85f);
+			DrawMini(hud, Rules().Next(i), rx + rw * 0.5f, 220.0f + 78.0f * static_cast<float>(i - 1), 20.0f, 0.85f);
 		}
 
-		// controls hint
 		if(!autopilot) {
 			hud.Text("<- -> move   Up/X rotate   Z ccw   Down soft   Space drop   C hold", 262.0f, 680.0f, 15.0f,
 				Rgba(0.7f, 0.76f, 0.9f, 0.75f));
@@ -664,14 +655,14 @@ private:
 			by += size + 8.0f;
 		}
 
-		if(m_session.Is(DemoPhase::Countdown)) {
-			const float beatFraction = m_session.phaseTime - std::floor(m_session.phaseTime);
-			hud.Countdown((std::max)(1, m_session.lastBeat), beatFraction, accent);
-		} else if(m_session.Is(DemoPhase::Playing) && m_session.phaseTime < 0.8f) {
-			hud.Countdown(0, m_session.phaseTime / 0.8f, accent);
+		if(m_session.Is(Phase::Countdown)) {
+			const float t = m_session.PhaseTime();
+			hud.Countdown((std::max)(1, m_session.LastBeat()), t - std::floor(t), accent);
+		} else if(m_session.Is(Phase::Playing) && m_session.PhaseTime() < 0.8f) {
+			hud.Countdown(0, m_session.PhaseTime() / 0.8f, accent);
 		}
 
-		if(m_session.Is(DemoPhase::Result)) DrawResult(hud, accent);
+		if(m_session.Is(Phase::Result)) DrawResult(hud, accent);
 	}
 
 	void DrawTitle(const DemoGames::DemoHud& hud, D2D1::ColorF accent) const {
@@ -696,18 +687,20 @@ private:
 
 	void DrawResult(const DemoGames::DemoHud& hud, D2D1::ColorF accent) const {
 		using namespace DemoGames;
+		const Shardfall::SessionStats& stats = m_session.Stats();
 		const float w = 520.0f, h = 340.0f;
-		const D2D1::ColorF tone = m_cleared ? accent : Rgba(1.0f, 0.4f, 0.45f);
-		hud.Card(w, h, tone, 0.35f * Clamp01(m_session.phaseTime * 2.0f));
+		const bool cleared = m_session.Cleared();
+		const D2D1::ColorF tone = cleared ? accent : Rgba(1.0f, 0.4f, 0.45f);
+		hud.Card(w, h, tone, 0.35f * Clamp01(m_session.PhaseTime() * 2.0f));
 		const float x = hud.CardX(w), y = hud.CardY(h);
-		hud.TextCenter(m_cleared ? "GOAL CLEAR" : "TOP OUT", 640.0f, y + 24.0f, 48.0f, tone);
+		hud.TextCenter(cleared ? "GOAL CLEAR" : "TOP OUT", 640.0f, y + 24.0f, 48.0f, tone);
 		const std::pair<const char*, std::string> rows[] = {
-			{"SCORE", Format("%d", m_rules.Score())},
-			{"LINES", Format("%d", m_rules.Lines())},
-			{"LEVEL", Format("%d", m_rules.Level())},
-			{"TIME", FormatTime(m_rules.Time())},
-			{"QUADS / T-SPINS", Format("%d / %d", m_quads, m_tSpins)},
-			{"BEST COMBO", Format("%d", m_bestCombo + 1)},
+			{"SCORE", Format("%d", Rules().Score())},
+			{"LINES", Format("%d", Rules().Lines())},
+			{"LEVEL", Format("%d", Rules().Level())},
+			{"TIME", FormatTime(Rules().Time())},
+			{"QUADS / T-SPINS", Format("%d / %d", stats.quads, stats.tSpins)},
+			{"BEST COMBO", Format("%d", stats.bestCombo + 1)},
 		};
 		float ry = y + 98.0f;
 		for(const auto& row : rows) {
@@ -715,25 +708,18 @@ private:
 			hud.TextRight(row.second, x + w - 60.0f, ry - 4.0f, 24.0f);
 			ry += 34.0f;
 		}
-		if(m_session.phaseTime > 1.0f) hud.TextCenter("R / Enter  -  play again", 640.0f, y + h - 34.0f, 17.0f, Rgba(1, 1, 1, 0.8f));
+		if(m_session.PhaseTime() > 1.0f) hud.TextCenter("R / Enter  -  play again", 640.0f, y + h - 34.0f, 17.0f, Rgba(1, 1, 1, 0.8f));
 	}
 
 	// ---- state
-	DemoGames::DemoSession m_session;
-	Rules m_rules;
-	DemoGames::Shardfall::AutoDriver m_driver;
+	DemoGames::Shardfall::Session m_session;
+	DemoGames::Shardfall::DebrisField m_debris;
+	bool m_cpuDebris = false;
 	bool m_bound = false;
-	int m_round = 0;
-	uint32_t m_roundSeed = 0;
-	float m_time = 0.0f;
 	float m_visualTime = 0.0f;
 	float m_shake = 0.0f;
 	float m_pulse = 0.0f;
 	float m_lastTick = 0.0f;
-	int m_bestCombo = 0;
-	int m_quads = 0;
-	int m_tSpins = 0;
-	bool m_cleared = false;
 
 	std::vector<DemoGames::DemoVisual> m_cells;
 	std::array<DemoGames::DemoVisual, 4> m_active{};
@@ -742,9 +728,8 @@ private:
 	bool m_activeInit = false;
 	std::array<float, W * H> m_flash{};
 	std::array<float, DemoGames::Shardfall::kHeight> m_rowDrop{};
-	std::vector<Debris> m_debris;
-	size_t m_nextDebris = 0;
-	std::vector<Shard> m_shards;
+	std::vector<DebrisEntity> m_debrisEntities;
+	std::vector<Crystal> m_crystals;
 	std::vector<GlowLight> m_lights;
 	std::vector<DemoGames::DemoVisual> m_frameGlow;
 	std::array<Banner, 3> m_banners{};

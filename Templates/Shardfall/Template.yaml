@@ -29,4 +29,14 @@ Verification:
     PerfFrames: 0
     PixelTolerance: 2
     TimeoutSeconds: 600
-    ExpectLog: ['.shardfall. start cells=200 debris=48']
+    ExpectLog: ['.shardfall. start cells=200 debris=48 .*debrisMode=physics']
+  - Name: cpu-debris
+    Scene: Asset/Scene/AutopilotCpu.scene
+    GeneratorArguments: [--autopilot, --goal, 40, --debris, cpu]
+    CaptureView: player
+    CaptureFrame: 1500
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 600
+    ExpectLog: ['.shardfall. start cells=200 debris=48 .*debrisMode=cpu', '.shardfall. clear lines=[1-4] total=']

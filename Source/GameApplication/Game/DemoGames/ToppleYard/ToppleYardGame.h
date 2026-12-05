@@ -220,7 +220,7 @@ private:
 		m_reload = 0.0f;
 		m_lastTick = 0.0f;
 		m_bestShot = 0;
-		DemoLog(Scene(), "[topple] countdown begin");
+		DemoGames::DemoLog(Scene(), "[topple] countdown begin");
 	}
 
 	// Puts every brick back on its settled pose and starts a new round.
@@ -238,7 +238,7 @@ private:
 		m_followBall = -1;
 		m_lastMilestone = 0;
 		m_loggedImpactShot = 0;
-		DemoLog(Scene(), "[topple] rebuild blocks=%d", static_cast<int>(m_blocks.size()));
+		DemoGames::DemoLog(Scene(), "[topple] rebuild blocks=%d", static_cast<int>(m_blocks.size()));
 		BeginCountdown();
 	}
 

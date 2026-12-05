@@ -297,7 +297,7 @@ private:
 		++m_round;
 		ResetRound();
 		m_session.Enter(DemoPhase::Countdown);
-		DemoLog(Scene(), "[prism] countdown begin round=%d", m_round);
+		DemoGames::DemoLog(Scene(), "[prism] countdown begin round=%d", m_round);
 	}
 
 	void Finish() {
@@ -611,10 +611,10 @@ private:
 			if(!l) continue;
 			const float r = std::sqrt(f.x * f.x + f.z * f.z);
 			const float wave = 0.5f + 0.5f * std::sin(r * 0.35f - t * 3.0f);
-			const float near = Clamp01(1.0f - LengthXZ(Vector3(f.x, 0, f.z) - p) / 7.0f);
+			const float nearPlayer = Clamp01(1.0f - LengthXZ(Vector3(f.x, 0, f.z) - p) / 7.0f);
 			const float hue = std::fmod(0.55f + std::atan2(f.z, f.x) / kTwoPi * 0.5f + t * 0.03f + 1.0f, 1.0f);
 			const float3 c = Hue(hue);
-			const float k = 0.25f + 0.9f * wave * wave + 0.35f * beat + 1.6f * near + m_flash * 0.8f;
+			const float k = 0.25f + 0.9f * wave * wave + 0.35f * beat + 1.6f * nearPlayer + m_flash * 0.8f;
 			l->light.Diffuse = DirectX::XMFLOAT4(c.x * k, c.y * k, c.z * k, 1.0f);
 			l->dirty = true;
 		}
