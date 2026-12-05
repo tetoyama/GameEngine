@@ -95,7 +95,7 @@ add_library(ge_assets STATIC
   "${GE_APP}/Engine/Assets/AssetPack.cpp"
   "${GE_APP}/Engine/Assets/AssetFileSystem.cpp"
   "${GE_APP}/Engine/Assets/AssetDependencies.cpp"
-  "${GE_APP}/Engine/Project/ProjectManifest.cpp")
+  "${GE_APP}/Service/Project/ProjectManifest.cpp")
 target_include_directories(ge_assets PUBLIC ${GE_INCLUDES})
 target_compile_definitions(ge_assets PUBLIC ${GE_DEFINES})
 target_link_libraries(ge_assets PUBLIC ge_yaml)
@@ -122,7 +122,7 @@ add_executable(GameEnginePlayer
   "${GE_SOURCE}/Player/PngWriter.cpp"
   "${GE_APP}/Engine/engineContext.cpp"
   "${GE_APP}/Engine/Module/ModuleRegistry.cpp"
-  "${GE_APP}/Engine/Project/ProjectPaths.cpp"
+  "${GE_APP}/Service/Project/ProjectPaths.cpp"
   "${GE_APP}/Service/Platform/Abstraction/StdFileSystem.cpp"
   "${GE_APP}/Service/Platform/SDL3/SDLPlatform.cpp"
   "${GE_APP}/Service/Graphics/RHI/SDL/SDLGPUBackend.cpp")

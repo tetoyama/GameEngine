@@ -21,7 +21,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <crtdbg.h>
-#include "GameApplication/Engine/Project/ProjectPaths.h"
+#include "GameApplication/Service/Project/ProjectPaths.h"
 
 // 致命的エラーの通知。--hidden / --background 起動ではダイアログで停止させず、
 // デバッガ出力とstderrへ書いて終了コードで知らせる。
