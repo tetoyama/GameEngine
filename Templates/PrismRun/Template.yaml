@@ -1,0 +1,31 @@
+FormatVersion: 1
+DisplayName: Prism Run (Neon Action)
+Description: 約 400 灯の色付き点光源 (Clustered Lighting) が波打つネオンアリーナを光る球で駆け、60 秒でプリズムを集めるアクション。回転レーザーとスパイクをダッシュ (シェイプキャスト) ですり抜け、連続取得で倍率が上がる。Effekseer のリボンとブルーム。
+Category: Sample
+Tags: [game, action, clustered-lighting, physics, effekseer, bloom, play-mode]
+Thumbnail: thumbnail.png
+Order: 320
+
+# The autopilot scene lets the built-in driver play the 60 s round (generated with --autopilot).
+# ExpectLog regexes are kept free of commas and brackets so they stay a plain flow list.
+Verification:
+  - Name: autopilot
+    Scene: Asset/Scene/Autopilot.scene
+    GeneratorArguments: [--autopilot]
+    CaptureView: player
+    CaptureFrame: 3900
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 1500
+    ExpectLog: ['.prism. go prisms=18', '.prism. dash n=1 ', '.prism. collect n=10 ', '.prism. finish collected=[1-9][0-9]+ score=']
+  - Name: arena
+    Scene: Asset/Scene/Autopilot.scene
+    GeneratorArguments: [--autopilot]
+    CaptureView: player
+    CaptureFrame: 1200
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 900
+    ExpectLog: ['.prism. start prisms=18 lasers.spikes=10 lights=412']
