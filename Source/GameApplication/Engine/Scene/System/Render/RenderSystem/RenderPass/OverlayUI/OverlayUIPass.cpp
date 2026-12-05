@@ -35,7 +35,6 @@
 #include "System/Render/RenderSystem/Renderable/Sprite/RenderableSprite.h"
 #include "System/Render/RenderSystem/Renderable/Terrain/RenderableTerrain.h"
 #include "System/Render/RenderSystem/Renderable/Wave/RenderableWave.h"
-#include "System/Render/RenderSystem/Renderable/Effect/RenderableEffect.h"
 
 #include <algorithm>
 #include <Component/outlineComponent.h>

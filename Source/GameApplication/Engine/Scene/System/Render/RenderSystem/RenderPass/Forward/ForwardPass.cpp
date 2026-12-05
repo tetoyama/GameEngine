@@ -39,7 +39,6 @@
 #include "System/Render/RenderSystem/Renderable/Sprite/RenderableSprite.h"
 #include "System/Render/RenderSystem/Renderable/Terrain/RenderableTerrain.h"
 #include "System/Render/RenderSystem/Renderable/Wave/RenderableWave.h"
-#include "System/Render/RenderSystem/Renderable/Effect/RenderableEffect.h"
 
 #include <algorithm>
 #include <Component/outlineComponent.h>
@@ -61,7 +60,6 @@ void ForwardPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* co
 	renderables.push_back(renderSystem->GetRenderable<RenderableSprite>());
 	renderables.push_back(renderSystem->GetRenderable<RenderableTerrain>());
 	renderables.push_back(renderSystem->GetRenderable<RenderableWave>());
-	renderables.push_back(renderSystem->GetRenderable<RenderableEffect>());
 }
 
 void ForwardPass::Finalize() {

@@ -113,7 +113,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>$(ProjectDir)/Source/GameApplication/BackEnds/llama/ggml/include;$(ProjectDir)/Source/GameApplication/BackEnds/llama/include;$(ProjectDir)/Source/GameApplication/BackEnds/llama;$(ProjectDir)/Source/GameApplication/Engine/Scene;$(ProjectDir)/Source/GameApplication/Engine;$(ProjectDir)/Source/GameApplication/BackEnds;$(ProjectDir)/Source/GameApplication/Service;$(ProjectDir)/Source/GameApplication;$(ProjectDir)/Source;$(ProjectDir)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)/Source/GameApplication/BackEnds/llama/ggml/include;$(ProjectDir)/Source/GameApplication/BackEnds/llama/include;$(ProjectDir)/Source/GameApplication/BackEnds/llama;$(ProjectDir)/Source/GameApplication/Engine/Scene;$(ProjectDir)/Source/GameApplication/Engine;$(ProjectDir)/Source/GameApplication/BackEnds;$(ProjectDir)/Source/GameApplication/Service;$(ProjectDir)/Source/GameApplication;$(ProjectDir)/Source;$(ProjectDir);$(ProjectDir)/Source/GameApplication/Backends/Effekseer/Effekseer;$(ProjectDir)/Source/GameApplication/Backends/Effekseer/EffekseerRendererCommon;$(ProjectDir)/Source/GameApplication/Backends/Effekseer/EffekseerRendererDX11</AdditionalIncludeDirectories>
       <EnableParallelCodeGeneration>true</EnableParallelCodeGeneration>
       <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
@@ -132,6 +132,8 @@
     <FxCompile>
       <ObjectFileOutput>Asset\Shader\%(Filename).cso</ObjectFileOutput>
       <ShaderModel>5.0</ShaderModel>
+      <DisableOptimizations>false</DisableOptimizations>
+      <EnableDebuggingInformation>true</EnableDebuggingInformation>
     </FxCompile>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
@@ -142,7 +144,7 @@
       <SDLCheck>true</SDLCheck>
       <PreprocessorDefinitions>NDEBUG;_CONSOLE;_CRT_SECURE_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
-      <AdditionalIncludeDirectories>$(ProjectDir)/Source/GameApplication/BackEnds/llama/ggml/include;$(ProjectDir)/Source/GameApplication/BackEnds/llama/include;$(ProjectDir)/Source/GameApplication/BackEnds/llama;$(ProjectDir)/Source/GameApplication/Engine/Scene;$(ProjectDir)/Source/GameApplication/Engine;$(ProjectDir)/Source/GameApplication/BackEnds;$(ProjectDir)/Source/GameApplication/Service;$(ProjectDir)/Source/GameApplication;$(ProjectDir)/Source;$(ProjectDir)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(ProjectDir)/Source/GameApplication/BackEnds/llama/ggml/include;$(ProjectDir)/Source/GameApplication/BackEnds/llama/include;$(ProjectDir)/Source/GameApplication/BackEnds/llama;$(ProjectDir)/Source/GameApplication/Engine/Scene;$(ProjectDir)/Source/GameApplication/Engine;$(ProjectDir)/Source/GameApplication/BackEnds;$(ProjectDir)/Source/GameApplication/Service;$(ProjectDir)/Source/GameApplication;$(ProjectDir)/Source;$(ProjectDir);$(ProjectDir)/Source/GameApplication/Backends/Effekseer/Effekseer;$(ProjectDir)/Source/GameApplication/Backends/Effekseer/EffekseerRendererCommon;$(ProjectDir)/Source/GameApplication/Backends/Effekseer/EffekseerRendererDX11</AdditionalIncludeDirectories>
       <EnableParallelCodeGeneration>true</EnableParallelCodeGeneration>
       <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
       <MultiProcessorCompilation>true</MultiProcessorCompilation>
@@ -501,582 +503,6 @@
     <ClInclude Include="Source\GameApplication\Backends\convertMatrix.h" />
     <ClInclude Include="Source\GameApplication\Backends\convertWString.h" />
     <ClInclude Include="Source\GameApplication\Backends\DirectX11\DirectXTex.h" />
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer.Modules.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer.SIMD.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Base.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Base.Pre.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.DeviceObject.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.IndexBuffer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.MaterialLoader.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.ModelRenderer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Renderer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.RendererImplemented.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.RenderState.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Shader.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.VertexBuffer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\GraphicsDevice.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_distortion_ps.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_distortion_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_lit_ps.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_lit_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_unlit_ps.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_unlit_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_sprite_distortion_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_sprite_lit_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_sprite_unlit_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_distortion_ps.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_distortion_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_lit_ps.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_lit_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_unlit_ps.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_unlit_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\sprite_distortion_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\sprite_lit_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\sprite_unlit_vs.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSoundXAudio2.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundImplemented.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundLoader.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundPlayer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundVoice.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Backend\GraphicsDevice.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Base.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Base.Pre.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Client.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.ClientImplemented.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Color.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Curve.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.CurveLoader.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.DefaultEffectLoader.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.DefaultFile.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Effect.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectImplemented.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectLoader.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNode.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeModel.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRibbon.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRing.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRoot.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeSprite.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeTrack.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.FCurves.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.File.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Instance.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceChunk.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceContainer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceGlobal.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceGroup.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InternalScript.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InternalStruct.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.IntrusiveList.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Manager.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.ManagerImplemented.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.MaterialLoader.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Math.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Matrix43.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Matrix44.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Random.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.RectF.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Resource.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.ResourceManager.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Server.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.ServerImplemented.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Setting.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Socket.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.SoundLoader.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.TextureLoader.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Vector2D.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Vector3D.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.WorkerThread.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\ForceField\ForceFields.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Geometry\GeometryUtility.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\IO\Effekseer.EfkEfcFactory.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.CompiledMaterial.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.MaterialCompiler.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.MaterialFile.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\Model.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\ModelLoader.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\ProceduralModelGenerator.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\ProceduralModelParameter.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\SplineGenerator.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Noise\CurlNoise.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Noise\PerlinNoise.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\AllTypeColor.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\AlphaCutoff.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\CustomData.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\DynamicParameter.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Easing.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Effekseer.Parameters.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Rotation.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Scaling.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\SpawnMethod.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Translation.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\UV.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.ModelRenderer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.ParticleRenderer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.RibbonRenderer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.RingRenderer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.SpriteRenderer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.TrackRenderer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Base.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Bridge.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Bridge_Gen.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Bridge_NEON.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Bridge_SSE.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Float4.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Float4_Gen.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Float4_NEON.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Float4_SSE.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Int4.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Int4_Gen.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Int4_NEON.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Int4_SSE.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Mat43f.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Mat44f.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Quaternionf.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Utils.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Vec2f.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Vec3f.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Vec4f.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Sound\Effekseer.SoundPlayer.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\BinaryVersion.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\Compatiblity.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\Effekseer.BinaryReader.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\Effekseer.CustomAllocator.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\Profiler.h">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClInclude>
     <ClInclude Include="Source\GameApplication\Backends\Icon\icon.h" />
     <ClInclude Include="Source\GameApplication\Backends\ImGui\ImApp.h" />
     <ClInclude Include="Source\GameApplication\Backends\ImGui\imconfig.h">
@@ -2641,7 +2067,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\performanceMonitor.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\systemSetting.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\viewWindow.h" />
-    <ClInclude Include="Source\GameApplication\Engine\Resources\Data\llamaModelData.h" />
+    <ClInclude Include="Source\GameApplication\Service\LlamaService\llamaModelData.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Loader\llamaModelLoader.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\componentList.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\environmentMapComponent.h" />
@@ -2651,7 +2077,6 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\followComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Interface\IScriptComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\HitInfo.h" />
-    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Effect\RenderableEffect.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\renderLayer.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\LightingPass\LightingPass.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\OverlayUI\OverlayUIPass.h" />
@@ -2669,11 +2094,20 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\menuBar.h" />
     <ClInclude Include="Source\GameApplication\Engine\engine.h" />
     <ClInclude Include="Source\GameApplication\Engine\engineContext.h" />
-    <ClInclude Include="Source\GameApplication\Engine\Project\ProjectManifest.h" />
-    <ClInclude Include="Source\GameApplication\Engine\Project\ProjectPaths.h" />
-    <ClInclude Include="Source\GameApplication\Engine\Project\ProjectAssetPaths.h" />
+    <ClInclude Include="Source\GameApplication\Service\Project\ProjectManifest.h" />
+    <ClInclude Include="Source\GameApplication\Service\Project\ProjectPaths.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\AssetPack.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\AssetFileSystem.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\AssetDependencies.h" />
+    <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\PlatformInterfaces.h" />
+    <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\WaveFile.h" />
+    <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\DebugOutput.h" />
+    <ClInclude Include="Source\GameApplication\Service\Platform\Windows\Win32Platform.h" />
+    <ClInclude Include="Source\GameApplication\Service\Project\ProjectAssetPaths.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\EngineModule.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\ModuleRegistry.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationService.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationInternal.h" />
     <ClInclude Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\D2DRenderer.h" />
@@ -2859,262 +2293,6 @@
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Source\GameApplication\Backends\checkFileExtention.cpp" />
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.DeviceObject.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.IndexBuffer.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.MaterialLoader.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.ModelRenderer.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Renderer.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.RenderState.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Shader.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.VertexBuffer.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\GraphicsDevice.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.Sound.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundLoader.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundPlayer.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundVoice.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Client.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Color.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.CurveLoader.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.DefaultEffectLoader.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.DefaultFile.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Effect.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNode.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeModel.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRibbon.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRing.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRoot.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeSprite.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeTrack.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.FCurves.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Instance.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceChunk.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceContainer.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceGlobal.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceGroup.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InternalScript.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.IntrusiveList.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Manager.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Matrix43.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Matrix44.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Random.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.RectF.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Resource.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.ResourceManager.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Server.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Setting.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Socket.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Vector2D.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Vector3D.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.WorkerThread.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\ForceField\ForceFields.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\IO\Effekseer.EfkEfcFactory.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.CompiledMaterial.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.MaterialCompiler.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.MaterialFile.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\Model.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\ModelLoader.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\ProceduralModelGenerator.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\SplineGenerator.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Noise\CurlNoise.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Easing.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Effekseer.Parameters.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Rotation.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Mat43f.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Mat44f.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Utils.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\Effekseer.CustomAllocator.cpp">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </ClCompile>
     <ClCompile Include="Source\GameApplication\Backends\Icon\icon.cpp" />
     <ClCompile Include="Source\GameApplication\Backends\ImGui\imgui.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
@@ -3608,10 +2786,9 @@
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\performanceMonitor.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\systemSetting.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\viewWindow.cpp" />
-    <ClCompile Include="Source\GameApplication\Engine\Resources\Data\llamaModelData.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\LlamaService\llamaModelData.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Resources\resourceService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\Component\scriptComponent.cpp" />
-    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Effect\RenderableEffect.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ClusteredLighting\ClusteredLightCulling.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ClusteredLighting\ClusteredLightingFeature.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\LightingPass\LightingPass.cpp" />
@@ -3627,11 +2804,18 @@
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\menuBar.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\engine.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\engineContext.cpp" />
-    <ClCompile Include="Source\GameApplication\Engine\Project\ProjectManifest.cpp" />
-    <ClCompile Include="Source\GameApplication\Engine\Project\ProjectPaths.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Project\ProjectManifest.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Project\ProjectPaths.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetPack.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetFileSystem.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetDependencies.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Platform\Abstraction\StdFileSystem.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Platform\Windows\Win32Platform.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\ModuleRegistry.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\BuiltinModules.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationService.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Graphics\D2DRenderer.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Graphics\renderEffectSystem.cpp" />
@@ -3812,6 +2996,7 @@
     <None Include="Source\Shader\Material\ToonShader.hlsli" />
     <None Include="Source\Shader\Material\UnlitShader.hlsli" />
     <None Include="Source\Shader\PostEffect\PostEffectFunc.hlsli" />
+    <None Include="Source\Shader\PostEffect\SSAOCommon.hlsli" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Source\Shader\commonVS.hlsl">
@@ -4007,22 +3192,32 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\TemporalAA\VelocityCameraPS.hlsl">
+      <!-- /Gis: IEEE厳密。ドライバの再最適化で丸めが変わりTAAがRun間で非決定になるのを防ぐ -->
+      <AdditionalOptions>/Gis %(AdditionalOptions)</AdditionalOptions>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\TemporalAA\VelocityObjectVS.hlsl">
+      <!-- /Gis: IEEE厳密。ドライバの再最適化で丸めが変わりTAAがRun間で非決定になるのを防ぐ -->
+      <AdditionalOptions>/Gis %(AdditionalOptions)</AdditionalOptions>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\TemporalAA\VelocityObjectPS.hlsl">
+      <!-- /Gis: IEEE厳密。ドライバの再最適化で丸めが変わりTAAがRun間で非決定になるのを防ぐ -->
+      <AdditionalOptions>/Gis %(AdditionalOptions)</AdditionalOptions>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\TemporalAA\TemporalAAResolvePS.hlsl">
+      <!-- /Gis: IEEE厳密。ドライバの再最適化で丸めが変わりTAAがRun間で非決定になるのを防ぐ -->
+      <AdditionalOptions>/Gis %(AdditionalOptions)</AdditionalOptions>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\TemporalAA\TemporalAASharpenPS.hlsl">
+      <!-- /Gis: IEEE厳密。ドライバの再最適化で丸めが変わりTAAがRun間で非決定になるのを防ぐ -->
+      <AdditionalOptions>/Gis %(AdditionalOptions)</AdditionalOptions>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
@@ -4060,30 +3255,6 @@
     </Library>
     <Library Include="Source\GameApplication\Backends\DirectX11\DirectXTex_Release.lib">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-    </Library>
-    <Library Include="Source\GameApplication\Backends\Effekseer\Effekseer.lib">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-    </Library>
-    <Library Include="Source\GameApplication\Backends\Effekseer\Effekseerd.lib">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </Library>
-    <Library Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11.lib">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-    </Library>
-    <Library Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11d.lib">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
-    </Library>
-    <Library Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2.lib">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</ExcludedFromBuild>
-    </Library>
-    <Library Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2d.lib">
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
-      <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </Library>
     <Library Include="Source\GameApplication\Backends\PhysX\lib\Debug\LowLevelAABB_static_64.lib">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
@@ -4260,6 +3431,161 @@
   </ItemGroup>
   <ItemGroup>
     <ResourceCompile Include="Resource.rc" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\GameApplication\Engine\Diagnostics\PerfCounters.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIGraphicsDevice.cpp">
+      <!-- Effekseer の Common Template（StandardRenderer 等）をここで実体化するので、Effekseer lib と同じく最適化する -->
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
+      <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
+      <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>
+      <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIRenderer.cpp">
+      <!-- Effekseer の Common Template（StandardRenderer 等）をここで実体化するので、Effekseer lib と同じく最適化する -->
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
+      <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
+      <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>
+      <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Effekseer\EffekseerFeature.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerEditorBackend.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIGraphicsDevice.h" />
+    <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIRenderer.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\Effekseer\EffekseerFeature.h" />
+    <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerEditorBackend.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Effekseer 組み込みShader（upstream compile_effect.bat と同じ: main, /Zpc, model系は __INST__=40）。Effekseer RHI Renderer が読む。 -->
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_unlit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_lit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_distortion_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_unlit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_lit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_distortion_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_unlit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_lit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_distortion_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_unlit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_lit_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_distortion_vs.fx">
+      <ShaderType>Vertex</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_unlit_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_lit_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_distortion_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_unlit_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_lit_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_distortion_ps.fx">
+      <ShaderType>Pixel</ShaderType>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\Effekseer\%(Filename).cso</ObjectFileOutput>
+      <PreprocessorDefinitions>__INST__=40;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <AdditionalOptions>/Zpc %(AdditionalOptions)</AdditionalOptions>
+    </FxCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="Source\GameApplication\Backends\Effekseer\Effekseer.vcxproj">
+      <Project>{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}</Project>
+    </ProjectReference>
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

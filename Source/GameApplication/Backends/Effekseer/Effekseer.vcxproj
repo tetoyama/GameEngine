@@ -1,0 +1,377 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Effekseer runtime (vendored source, see VERSION.md) as a static library.
+  Debug|x64 compiles with /O2 + intrinsics and keeps /Zi debug info, like other third-party code:
+  the engine stays debuggable while effect simulation runs at optimized speed.
+  CRT (/MTd) and _DEBUG / _ITERATOR_DEBUG_LEVEL match GameEngine so std types can cross the boundary.
+  SIMD: x64 SSE2 path (EFK_SIMD_SSE2). AVX2 is not enabled because the Effekseer SIMD headers are
+  included by engine code compiled for SSE2 (mixing would violate the ODR).
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>17.0</VCProjectVersion>
+    <Keyword>Win32Proj</Keyword>
+    <ProjectGuid>{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}</ProjectGuid>
+    <RootNamespace>Effekseer</RootNamespace>
+    <ProjectName>Effekseer</ProjectName>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Debug'" Label="Configuration">
+    <UseDebugLibraries>true</UseDebugLibraries>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)'=='Release'" Label="Configuration">
+    <UseDebugLibraries>false</UseDebugLibraries>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <PropertyGroup>
+    <EffekseerRepoRoot>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\..\..\..'))\</EffekseerRepoRoot>
+    <OutDir>$(EffekseerRepoRoot)x64\$(Configuration)\Effekseer\</OutDir>
+    <IntDir>$(EffekseerRepoRoot)x64\$(Configuration)\Effekseer\obj\</IntDir>
+    <TargetName>Effekseer</TargetName>
+  </PropertyGroup>
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <AdditionalIncludeDirectories>$(MSBuildThisFileDirectory)Effekseer;$(MSBuildThisFileDirectory)EffekseerRendererCommon;$(MSBuildThisFileDirectory)EffekseerRendererDX11;$(MSBuildThisFileDirectory);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32;_WINDOWS;_LIB;_CRT_SECURE_NO_WARNINGS;_WINSOCK_DEPRECATED_NO_WARNINGS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <WarningLevel>Level3</WarningLevel>
+      <SDLCheck>false</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <AdditionalOptions>/utf-8 /bigobj %(AdditionalOptions)</AdditionalOptions>
+      <DisableSpecificWarnings>4244;4267;4305;4100;4996;4819;4018;4101;4302;4311;4312;5208;4005;4838;4065</DisableSpecificWarnings>
+      <Optimization>MaxSpeed</Optimization>
+      <InlineFunctionExpansion>AnySuitable</InlineFunctionExpansion>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+      <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
+      <BasicRuntimeChecks>Default</BasicRuntimeChecks>
+      <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <ProgramDataBaseFileName>$(OutDir)Effekseer.pdb</ProgramDataBaseFileName>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <StringPooling>true</StringPooling>
+      <FloatingPointModel>Precise</FloatingPointModel>
+    </ClCompile>
+    <Lib>
+      <AdditionalDependencies>d3dcompiler.lib;ws2_32.lib;%(AdditionalDependencies)</AdditionalDependencies>
+    </Lib>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Debug'">
+    <ClCompile>
+      <PreprocessorDefinitions>_DEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreadedDebug</RuntimeLibrary>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)'=='Release'">
+    <ClCompile>
+      <PreprocessorDefinitions>NDEBUG;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.Color.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.CoordinateSystem.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.CurveLoader.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.DefaultEffectLoader.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.DefaultFile.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.Effect.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.EffectNode.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.EffectNodeModel.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.EffectNodeRibbon.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.EffectNodeRing.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.EffectNodeRoot.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.EffectNodeSprite.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.EffectNodeTrack.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.FCurves.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.Instance.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.InstanceChunk.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.InstanceContainer.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.InstanceGlobal.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.InstanceGroup.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.InternalScript.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.IntrusiveList.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.Manager.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.Matrix43.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.Matrix44.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.Random.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.RectF.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.RenderingTransform.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.Resource.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.ResourceManager.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.Setting.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.Vector2D.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.Vector3D.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Effekseer.WorkerThread.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\ForceField\Effekseer.ForceFields.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\IO\Effekseer.EfkEfcFactory.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Material\Effekseer.CompiledMaterial.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Material\Effekseer.MaterialCompiler.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Material\Effekseer.MaterialFile.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Model\Effekseer.Model.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Model\Effekseer.ModelLoader.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Model\Effekseer.PointCacheGenerator.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Model\Effekseer.ProceduralModelGenerator.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Model\Effekseer.SplineGenerator.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Network\Effekseer.Client.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Network\Effekseer.Server.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Network\Effekseer.Session.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Network\Effekseer.Socket.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Noise\Effekseer.CurlNoise.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Parameter\Effekseer.Collisions.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Parameter\Effekseer.Easing.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Parameter\Effekseer.GpuParticlesParameter.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Parameter\Effekseer.KillRules.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Parameter\Effekseer.Parameters.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Parameter\Effekseer.Rotation.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Parameter\Effekseer.Trigger.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\SIMD\Mat43f.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\SIMD\Mat44f.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\SIMD\Utils.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\Utils\Effekseer.CustomAllocator.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\VectorField\Effekseer.VectorField.cpp" />
+    <ClCompile Include="Effekseer\Effekseer\VectorField\Effekseer.VectorFieldLoader.cpp" />
+    <ClCompile Include="EffekseerMaterialCompiler\Common\ShaderGeneratorCommon.cpp" />
+    <ClCompile Include="EffekseerMaterialCompiler\DirectX11\EffekseerMaterialCompilerDX11.cpp" />
+    <ClCompile Include="EffekseerMaterialCompiler\HLSLGenerator\ShaderGenerator.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.CommonUtils.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.DDSTextureLoader.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.GpuParticles.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.ModelRendererBase.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.PngTextureLoader.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.RenderStateBase.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.Renderer.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.Renderer_Impl.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.RibbonRendererBase.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.RingRendererBase.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.SpriteRendererBase.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.TGATextureLoader.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.TrackRendererBase.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\GraphicsDeviceCPU.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\ModelLoader.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\TextureLoader.cpp" />
+    <ClCompile Include="EffekseerRendererCommon\EffekseerRendererCommon\VertexBuffer.cpp" />
+    <ClCompile Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.DeviceObject.cpp" />
+    <ClCompile Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.GpuParticles.cpp" />
+    <ClCompile Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.GpuTimer.cpp" />
+    <ClCompile Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.MaterialLoader.cpp" />
+    <ClCompile Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.ModelRenderer.cpp" />
+    <ClCompile Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.RenderState.cpp" />
+    <ClCompile Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.Renderer.cpp" />
+    <ClCompile Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.Shader.cpp" />
+    <ClCompile Include="EffekseerRendererDX11\EffekseerRendererDX11\GraphicsDevice.cpp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="3rdParty\stb_effekseer\stb_image_effekseer.h" />
+    <ClInclude Include="Effekseer\Effekseer.Modules.h" />
+    <ClInclude Include="Effekseer\Effekseer.SIMD.h" />
+    <ClInclude Include="Effekseer\Effekseer.h" />
+    <ClInclude Include="Effekseer\Effekseer\Backend\Effekseer.GraphicsDevice.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Base.Pre.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Base.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Color.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.CoordinateSystem.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Curve.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.CurveLoader.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.DefaultEffectLoader.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.DefaultFile.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Effect.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.EffectImplemented.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.EffectLoader.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.EffectNode.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.EffectNodeModel.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.EffectNodeRibbon.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.EffectNodeRing.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.EffectNodeRoot.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.EffectNodeSprite.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.EffectNodeTrack.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.ExternalModel.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.FCurves.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.File.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Instance.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.InstanceChunk.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.InstanceContainer.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.InstanceGlobal.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.InstanceGroup.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.InternalScript.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.InternalStruct.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.IntrusiveList.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Manager.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.ManagerImplemented.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.MaterialLoader.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Math.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Matrix43.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Matrix44.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Random.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.RectF.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.RenderingTransform.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Resource.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.ResourceManager.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Setting.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.SoundLoader.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.TextureLoader.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Vector2D.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.Vector3D.h" />
+    <ClInclude Include="Effekseer\Effekseer\Effekseer.WorkerThread.h" />
+    <ClInclude Include="Effekseer\Effekseer\ForceField\Effekseer.ForceFields.h" />
+    <ClInclude Include="Effekseer\Effekseer\Geometry\Effekseer.GeometryUtility.h" />
+    <ClInclude Include="Effekseer\Effekseer\IO\Effekseer.EfkEfcFactory.h" />
+    <ClInclude Include="Effekseer\Effekseer\Material\Effekseer.CompiledMaterial.h" />
+    <ClInclude Include="Effekseer\Effekseer\Material\Effekseer.MaterialCompiler.h" />
+    <ClInclude Include="Effekseer\Effekseer\Material\Effekseer.MaterialFile.h" />
+    <ClInclude Include="Effekseer\Effekseer\Model\Effekseer.Model.h" />
+    <ClInclude Include="Effekseer\Effekseer\Model\Effekseer.ModelLoader.h" />
+    <ClInclude Include="Effekseer\Effekseer\Model\Effekseer.PointCacheGenerator.h" />
+    <ClInclude Include="Effekseer\Effekseer\Model\Effekseer.ProceduralModelGenerator.h" />
+    <ClInclude Include="Effekseer\Effekseer\Model\Effekseer.ProceduralModelParameter.h" />
+    <ClInclude Include="Effekseer\Effekseer\Model\Effekseer.SplineGenerator.h" />
+    <ClInclude Include="Effekseer\Effekseer\Network\Effekseer.Client.h" />
+    <ClInclude Include="Effekseer\Effekseer\Network\Effekseer.ClientImplemented.h" />
+    <ClInclude Include="Effekseer\Effekseer\Network\Effekseer.Server.h" />
+    <ClInclude Include="Effekseer\Effekseer\Network\Effekseer.ServerImplemented.h" />
+    <ClInclude Include="Effekseer\Effekseer\Network\Effekseer.Session.h" />
+    <ClInclude Include="Effekseer\Effekseer\Network\Effekseer.Socket.h" />
+    <ClInclude Include="Effekseer\Effekseer\Network\data\profiler_generated.h" />
+    <ClInclude Include="Effekseer\Effekseer\Network\data\reload_generated.h" />
+    <ClInclude Include="Effekseer\Effekseer\Noise\Effekseer.CurlNoise.h" />
+    <ClInclude Include="Effekseer\Effekseer\Noise\Effekseer.PerlinNoise.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.AllTypeColor.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.AlphaCutoff.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.BasicSettings.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.Collisions.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.CustomData.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.DepthParameter.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.DynamicParameter.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.Easing.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.GpuParticlesParameter.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.KillRules.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.LOD.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.Parameters.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.Rotation.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.Scaling.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.Sound.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.SpawnMethod.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.Translation.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.Trigger.h" />
+    <ClInclude Include="Effekseer\Effekseer\Parameter\Effekseer.UV.h" />
+    <ClInclude Include="Effekseer\Effekseer\Renderer\Effekseer.GpuParticles.h" />
+    <ClInclude Include="Effekseer\Effekseer\Renderer\Effekseer.GpuTimer.h" />
+    <ClInclude Include="Effekseer\Effekseer\Renderer\Effekseer.ModelRenderer.h" />
+    <ClInclude Include="Effekseer\Effekseer\Renderer\Effekseer.ParticleRenderer.h" />
+    <ClInclude Include="Effekseer\Effekseer\Renderer\Effekseer.RibbonRenderer.h" />
+    <ClInclude Include="Effekseer\Effekseer\Renderer\Effekseer.RingRenderer.h" />
+    <ClInclude Include="Effekseer\Effekseer\Renderer\Effekseer.SpriteRenderer.h" />
+    <ClInclude Include="Effekseer\Effekseer\Renderer\Effekseer.TrackRenderer.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Base.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Bridge.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Bridge_Gen.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Bridge_NEON.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Bridge_SSE.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Float4.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Float4_Gen.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Float4_NEON.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Float4_SSE.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Int4.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Int4_Gen.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Int4_NEON.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Int4_SSE.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Mat43f.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Mat44f.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Quaternionf.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Utils.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Vec2f.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Vec3f.h" />
+    <ClInclude Include="Effekseer\Effekseer\SIMD\Vec4f.h" />
+    <ClInclude Include="Effekseer\Effekseer\Sound\Effekseer.SoundPlayer.h" />
+    <ClInclude Include="Effekseer\Effekseer\Utils\Effekseer.BinaryReader.h" />
+    <ClInclude Include="Effekseer\Effekseer\Utils\Effekseer.BinaryVersion.h" />
+    <ClInclude Include="Effekseer\Effekseer\Utils\Effekseer.Compatiblity.h" />
+    <ClInclude Include="Effekseer\Effekseer\Utils\Effekseer.CustomAllocator.h" />
+    <ClInclude Include="Effekseer\Effekseer\Utils\Effekseer.InstancePool.h" />
+    <ClInclude Include="Effekseer\Effekseer\Utils\Effekseer.Profiler.h" />
+    <ClInclude Include="Effekseer\Effekseer\Utils\Effekseer.String.h" />
+    <ClInclude Include="Effekseer\Effekseer\VectorField\Effekseer.VectorField.h" />
+    <ClInclude Include="Effekseer\Effekseer\VectorField\Effekseer.VectorFieldLoader.h" />
+    <ClInclude Include="EffekseerMaterialCompiler\Common\ShaderGeneratorCommon.h" />
+    <ClInclude Include="EffekseerMaterialCompiler\DirectX11\EffekseerMaterialCompilerDX11.h" />
+    <ClInclude Include="EffekseerMaterialCompiler\HLSLGenerator\ShaderGenerator.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.CommonUtils.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.DDSTextureLoader.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.GpuParticles.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.ModelRendererBase.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.PngTextureLoader.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.RenderStateBase.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.Renderer.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.Renderer_Impl.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.RibbonRendererBase.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.RingRendererBase.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.ShaderBase.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.SpriteRendererBase.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.StandardRenderer.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.TGATextureLoader.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRenderer.TrackRendererBase.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\EffekseerRendererFlags.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\GraphicsDeviceCPU.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\ModelLoader.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\Shader\gpu_particles_data.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\TextureLoader.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\TrailRenderer.h" />
+    <ClInclude Include="EffekseerRendererCommon\EffekseerRendererCommon\VertexBuffer.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.Base.Pre.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.Base.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.DeviceObject.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.GpuParticles.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.GpuTimer.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.MaterialLoader.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.ModelRenderer.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.RenderState.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.Renderer.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.RendererImplemented.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\EffekseerRendererDX11.Shader.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\GraphicsDevice.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\ad_model_distortion_ps.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\ad_model_distortion_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\ad_model_lit_ps.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\ad_model_lit_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\ad_model_unlit_ps.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\ad_model_unlit_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\ad_sprite_distortion_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\ad_sprite_lit_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\ad_sprite_unlit_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\gpu_particles_clear_cs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\gpu_particles_render_ps.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\gpu_particles_render_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\gpu_particles_spawn_cs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\gpu_particles_update_cs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\model_distortion_ps.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\model_distortion_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\model_lit_ps.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\model_lit_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\model_unlit_ps.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\model_unlit_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\sprite_distortion_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\sprite_lit_vs.h" />
+    <ClInclude Include="EffekseerRendererDX11\EffekseerRendererDX11\ShaderHeader\sprite_unlit_vs.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="VERSION.md" />
+    <None Include="LICENSE" />
+    <None Include="CMakeLists.txt" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

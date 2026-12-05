@@ -17,7 +17,7 @@
 //   ASSET_PATH / TEMP_SAVE_PATH / APPLICATION_CONFIG_PATH / EDITOR_CONFIG_PATH
 // DEFAULT_WINDOW_POSTEFFECT_* などのShaderは Engine 同梱資産で、Projectに
 // 無い場合は ResourceLoader / GraphicsContext が Engine Root へフォールバックする
-// (Source/GameApplication/Engine/Project/ProjectAssetPaths.h)。
+// (Source/GameApplication/Service/Project/ProjectAssetPaths.h)。
 #define ASSET_PATH "Asset/"
 #define TEMP_SAVE_PATH "Asset/Temp/"
 #define APPLICATION_CONFIG_PATH L"Asset/ApplicationConfig.yaml"

@@ -31,7 +31,8 @@ public:
 	virtual bool SetBufferView(ShaderStage stage, uint32_t slot, BufferViewHandle view) = 0;
 	virtual bool SetTextureView(ShaderStage stage, uint32_t slot, TextureViewHandle view) = 0;
 	virtual bool SetSampler(ShaderStage stage, uint32_t slot, SamplerHandle sampler) = 0;
-	virtual bool UpdateBuffer(BufferHandle buffer, std::span<const std::byte> data, uint32_t destinationOffset = 0) = 0;
+	virtual bool UpdateBuffer(BufferHandle buffer, std::span<const std::byte> data, uint32_t destinationOffset = 0,
+		BufferUpdateMode mode = BufferUpdateMode::Discard) = 0;
 	virtual void Draw(uint32_t vertexCount, uint32_t firstVertex = 0) = 0;
 	virtual void DrawIndexed(uint32_t indexCount, uint32_t firstIndex = 0, int32_t vertexOffset = 0) = 0;
 	virtual bool DrawIndexedInstanced(
@@ -61,6 +62,10 @@ public:
 	virtual uint32_t GetCurrentImageIndex() const noexcept = 0;
 	virtual TextureHandle GetImage(uint32_t imageIndex) const noexcept = 0;
 	virtual CommandQueueType GetPresentQueueType() const noexcept = 0;
+	// Explicit acquire is needed on Vulkan/Metal. Call after commandList.Begin(),
+	// on the window thread, before referencing the current image. False includes
+	// an unavailable/minimized surface; do not render to its image in that case.
+	virtual bool AcquireNextImage(IRHICommandList&) { return true; }
 	TextureHandle GetCurrentImage() const noexcept { return GetImage(GetCurrentImageIndex()); }
 };
 
@@ -100,6 +105,16 @@ public:
 	virtual IRHISwapChain* GetSwapChain() = 0;
 	virtual const IRHISwapChain* GetSwapChain() const = 0;
 	virtual void WaitIdle() = 0;
+	// Diagnostic capture; supported formats and row pitch are returned explicitly.
+	virtual bool ReadTexture(TextureHandle, TextureReadback&, uint64_t) { return false; }
+	// 非同期版 (WebGPU は Map の完了を待てない)。complete になるまで Frame ごとに見る。
+	// 既定は同期 ReadTexture を呼んで完了済みの Request を返す。
+	virtual std::shared_ptr<TextureReadbackRequest> RequestReadTexture(TextureHandle texture){
+		auto request = std::make_shared<TextureReadbackRequest>();
+		request->succeeded = ReadTexture(texture, request->result, 10'000'000'000ull);
+		request->complete = true;
+		return request;
+	}
 
 	// Runtime StorageはこのTokenを弱参照し、Device破棄後に保存済みの
 	// 生Pointerを逆参照せずAbandonへ切り替える。

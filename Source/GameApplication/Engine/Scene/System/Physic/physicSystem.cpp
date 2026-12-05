@@ -1,4 +1,4 @@
-// =======================================================================
+﻿// =======================================================================
 // 
 // physicSystem.cpp
 // 
@@ -730,10 +730,13 @@ YAML::Node PhysicSystem::encode() {
 		}
 	}
 
+	if (LogContactEvents) node["LogContactEvents"] = true;
 	return node;
 }
 
 bool PhysicSystem::decode(const YAML::Node& node) {
+	// 検証用: EngineConfig の PhysicSystem.LogContactEvents で Begin/End をログへ出す (UIのチェックボックスと同じ)。
+	if (node["LogContactEvents"]) LogContactEvents = node["LogContactEvents"].as<bool>();
 	if (!node["layers"]) return true;
 
 	m_layers.clear();

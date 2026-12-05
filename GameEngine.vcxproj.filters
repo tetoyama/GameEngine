@@ -30,6 +30,12 @@
     <ClInclude Include="Source\GameApplication\Engine\Module\ModuleRegistry.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationService.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationInternal.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -301,438 +307,6 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Backends\DirectX11\DirectXTex.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Backend\GraphicsDevice.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Base.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Base.Pre.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Client.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.ClientImplemented.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Color.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Curve.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.CurveLoader.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.DefaultEffectLoader.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.DefaultFile.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Effect.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectImplemented.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectLoader.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNode.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeModel.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRibbon.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRing.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRoot.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeSprite.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeTrack.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.FCurves.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.File.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Instance.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceChunk.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceContainer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceGlobal.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceGroup.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InternalScript.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InternalStruct.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.IntrusiveList.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Manager.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.ManagerImplemented.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.MaterialLoader.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Math.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Matrix43.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Matrix44.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Random.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.RectF.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Resource.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.ResourceManager.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Server.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.ServerImplemented.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Setting.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Socket.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.SoundLoader.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.TextureLoader.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Vector2D.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Vector3D.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.WorkerThread.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\ForceField\ForceFields.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Geometry\GeometryUtility.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\IO\Effekseer.EfkEfcFactory.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.CompiledMaterial.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.MaterialCompiler.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.MaterialFile.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\Model.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\ModelLoader.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\ProceduralModelGenerator.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\ProceduralModelParameter.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\SplineGenerator.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Noise\CurlNoise.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Noise\PerlinNoise.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\AllTypeColor.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\AlphaCutoff.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\CustomData.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\DynamicParameter.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Easing.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Effekseer.Parameters.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Rotation.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Scaling.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\SpawnMethod.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Translation.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\UV.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.ModelRenderer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.ParticleRenderer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.RibbonRenderer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.RingRenderer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.SpriteRenderer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Renderer\Effekseer.TrackRenderer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Base.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Bridge.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Bridge_Gen.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Bridge_NEON.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Bridge_SSE.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Float4.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Float4_Gen.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Float4_NEON.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Float4_SSE.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Int4.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Int4_Gen.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Int4_NEON.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Int4_SSE.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Mat43f.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Mat44f.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Quaternionf.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Utils.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Vec2f.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Vec3f.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Vec4f.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Sound\Effekseer.SoundPlayer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\BinaryVersion.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\Compatiblity.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\Effekseer.BinaryReader.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\Effekseer.CustomAllocator.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\Profiler.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer.Modules.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\Effekseer.SIMD.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Base.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Base.Pre.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.DeviceObject.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.IndexBuffer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.MaterialLoader.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.ModelRenderer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Renderer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.RendererImplemented.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.RenderState.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Shader.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.VertexBuffer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\GraphicsDevice.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_distortion_ps.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_distortion_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_lit_ps.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_lit_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_unlit_ps.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_model_unlit_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_sprite_distortion_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_sprite_lit_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\ad_sprite_unlit_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_distortion_ps.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_distortion_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_lit_ps.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_lit_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_unlit_ps.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\model_unlit_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\sprite_distortion_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\sprite_lit_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\ShaderHeader\sprite_unlit_vs.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundImplemented.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundLoader.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundPlayer.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundVoice.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
-    <ClInclude Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSoundXAudio2.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Backends\ImGui\imconfig.h">
@@ -2454,16 +2028,13 @@
     <ClInclude Include="Source\GameApplication\Service\Config\appConfig.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Effect\RenderableEffect.h">
-      <Filter>ヘッダー ファイル</Filter>
-    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\BRAIN\BRAIN.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Backends\llama\models\models.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
-    <ClInclude Include="Source\GameApplication\Engine\Resources\Data\llamaModelData.h">
+    <ClInclude Include="Source\GameApplication\Service\LlamaService\llamaModelData.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Resources\Loader\llamaModelLoader.h">
@@ -2573,6 +2144,12 @@
     <ClCompile Include="Source\GameApplication\Engine\Module\BuiltinModules.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationService.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationMethods.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -2595,198 +2172,6 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Service\DebugTools\ImGuiSystem.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Client.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Color.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.CurveLoader.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.DefaultEffectLoader.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.DefaultFile.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Effect.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNode.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeModel.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRibbon.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRing.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeRoot.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeSprite.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.EffectNodeTrack.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.FCurves.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Instance.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceChunk.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceContainer.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceGlobal.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InstanceGroup.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.InternalScript.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.IntrusiveList.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Manager.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Matrix43.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Matrix44.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Random.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.RectF.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Resource.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.ResourceManager.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Server.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Setting.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Socket.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Vector2D.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.Vector3D.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Effekseer.WorkerThread.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\ForceField\ForceFields.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\IO\Effekseer.EfkEfcFactory.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.CompiledMaterial.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.MaterialCompiler.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Material\Effekseer.MaterialFile.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\Model.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\ModelLoader.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\ProceduralModelGenerator.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Model\SplineGenerator.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Noise\CurlNoise.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Easing.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Effekseer.Parameters.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Parameter\Rotation.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Mat43f.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Mat44f.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\SIMD\Utils.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\Effekseer\Utils\Effekseer.CustomAllocator.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.DeviceObject.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.IndexBuffer.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.MaterialLoader.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.ModelRenderer.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Renderer.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.RenderState.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.Shader.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\EffekseerRendererDX11.VertexBuffer.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRenderer\GraphicsDevice.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.Sound.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundLoader.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundPlayer.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2\EffekseerSound\EffekseerSoundXAudio2.SoundVoice.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Backends\ImGui\imgui.cpp">
@@ -3081,9 +2466,6 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\viewWindow.cpp">
-      <Filter>ソース ファイル</Filter>
-    </ClCompile>
-    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Effect\RenderableEffect.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\BRAIN\BRAIN.cpp">
@@ -3407,7 +2789,7 @@
     <ClCompile Include="Source\GameApplication\Service\LlamaService\LLAMAService.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
-    <ClCompile Include="Source\GameApplication\Engine\Resources\Data\llamaModelData.cpp">
+    <ClCompile Include="Source\GameApplication\Service\LlamaService\llamaModelData.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Resources\resourceService.cpp">
@@ -3486,6 +2868,7 @@
     <None Include="Source\Shader\Material\PBRToonShader.hlsli" />
     <None Include="Source\Shader\Material\RimToonShader.hlsli" />
     <None Include="Source\Shader\PostEffect\PostEffectFunc.hlsli" />
+    <None Include="Source\Shader\PostEffect\SSAOCommon.hlsli" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Source\Shader\commonVS.hlsl" />
@@ -3553,12 +2936,6 @@
     <Library Include="Source\GameApplication\Backends\PhysX\lib\Debug\SceneQuery_static_64.lib" />
     <Library Include="Source\GameApplication\Backends\PhysX\lib\Debug\SimulationController_static_64.lib" />
     <Library Include="Source\GameApplication\Backends\PhysX\lib\Debug\SnippetRender_static_64.lib" />
-    <Library Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2d.lib" />
-    <Library Include="Source\GameApplication\Backends\Effekseer\Effekseer.lib" />
-    <Library Include="Source\GameApplication\Backends\Effekseer\Effekseerd.lib" />
-    <Library Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11.lib" />
-    <Library Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11d.lib" />
-    <Library Include="Source\GameApplication\Backends\Effekseer\EffekseerSoundXAudio2.lib" />
     <Library Include="Source\GameApplication\Backends\PhysX\lib\Release\SnippetUtils_static_64.lib" />
     <Library Include="Source\GameApplication\Backends\PhysX\lib\Release\LowLevel_static_64.lib" />
     <Library Include="Source\GameApplication\Backends\PhysX\lib\Release\LowLevelAABB_static_64.lib" />
@@ -3875,5 +3252,58 @@
     <ClCompile Include="Source\GameApplication\Backends\sqlite\sqlite3.c">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\GameApplication\Engine\Diagnostics\PerfCounters.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIGraphicsDevice.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIRenderer.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Effekseer\EffekseerFeature.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerEditorBackend.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIGraphicsDevice.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerRHIRenderer.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\Effekseer\EffekseerFeature.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Service\Graphics\Effekseer\EffekseerEditorBackend.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+  </ItemGroup>
+  <ItemGroup>
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_unlit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_lit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\sprite_distortion_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_unlit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_lit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_sprite_distortion_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_unlit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_lit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_distortion_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_unlit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_lit_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_distortion_vs.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_unlit_ps.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_lit_ps.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\model_distortion_ps.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_unlit_ps.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_lit_ps.fx" />
+    <FxCompile Include="Source\GameApplication\Backends\Effekseer\EffekseerRendererDX11\EffekseerRendererDX11\Shader\ad_model_distortion_ps.fx" />
   </ItemGroup>
 </Project>

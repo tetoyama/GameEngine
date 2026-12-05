@@ -1,0 +1,22 @@
+FormatVersion: 1
+DisplayName: Dense Culling
+Description: 4096 個の StaticBatch キューブを遮蔽壁の裏と視錐台外に並べたカリング検証シーン。GPU カリング / HZB オクルージョンと CPU 経路の見た目の一致と描画時間を見る。
+Category: Test
+Tags: [rendering, culling, static-batch, performance]
+Thumbnail: thumbnail.png
+Order: 150
+
+Verification:
+  - Name: gpu
+    CaptureView: player
+    CaptureFrame: 30
+    Arguments: [--player-view-realtime, 1280x720, --taa, off, --static-batch-culling, gpu]
+    PerfFrames: 0   # Debug: capture + perf exceeds the 300 s case timeout (verifier, 2026-11)
+    PixelTolerance: 2
+  - Name: cpu
+    CaptureView: player
+    CaptureFrame: 30
+    Arguments: [--player-view-realtime, 1280x720, --taa, off, --static-batch-culling, cpu]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 600

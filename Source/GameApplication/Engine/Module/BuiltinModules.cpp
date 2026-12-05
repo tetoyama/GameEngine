@@ -48,6 +48,7 @@
 #include "Editor/editorService.h"
 #include "LlamaService/LLAMAService.h"
 #include "AgentOS/Service/AgentOSService.h"
+#include "Automation/AutomationService.h"
 
 namespace module {
 
@@ -221,6 +222,23 @@ void RegisterBuiltinModules(ModuleRegistry& registry){
 				std::make_unique<agentos::AgentOSService>()));
 		});
 #endif
+
+	// 外部ツール (MCP Bridge / 自動テスト) 向けのローカル専用 JSON-RPC サーバー。
+	// 既定では無効。`--automation-port <port>` を付けると起動オプションで強制有効化される
+	// (engineContext.cpp)。最後に登録して最初に終了させる (他Serviceを操作するため)。
+	{
+		ModuleDescriptor descriptor = Describe("engine.automation", "Automation Server", ModuleCategory::Editor, false,
+			"Localhost-only (127.0.0.1) JSON-RPC 2.0 server for external tools and the MCP bridge (Tools/MCP): "
+			"scene load, play/stop, entity query, capture, log tail, perf. Started by --automation-port <port>.",
+			{ "engine.core.platform", "engine.core.graphics", "engine.core.scene" }, { "automation", "jsonrpc" });
+		descriptor.enabledByDefault = false;
+		Add(registry, std::move(descriptor),
+			[](EngineContext& context){
+				return Registered(context.Register<automation::AutomationService>(
+					std::make_unique<automation::AutomationService>()));
+			},
+			{ "engine.core.imgui", "engine.editor", "engine.llm.llama", "engine.agentos" });
+	}
 }
 
 } // namespace module

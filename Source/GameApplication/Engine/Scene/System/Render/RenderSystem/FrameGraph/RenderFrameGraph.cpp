@@ -105,6 +105,18 @@ void RenderFramePassContext::UpdateImportedViews(FrameResourceHandle h, const RH
 	resource.legacyTarget = nullptr;
 }
 
+RHI::IRHICommandList* RenderFramePassContext::BeginRHI() const {
+	return m_graph && m_context ? m_graph->m_runtime.BeginRHI(m_context) : nullptr;
+}
+
+void RenderFramePassContext::EndRHI() const {
+	if(m_graph) m_graph->m_runtime.EndRHI();
+}
+
+RHI::TextureViewHandle RenderFramePassContext::RHIShaderView(FrameResourceHandle h) const {
+	return m_graph ? m_graph->m_runtime.ImportRHIView(SRV(h)) : RHI::TextureViewHandle{};
+}
+
 // ---------------------------------------------------------------------
 // RenderFrameGraph
 // ---------------------------------------------------------------------
@@ -407,6 +419,10 @@ bool RenderFrameGraph::Execute(GraphicsContext* graphics, GpuPassTimingProfiler*
 		}
 		if(pass.execute) pass.execute(passContext);
 	}
+	// View単位でCommandをGPUへ送る。D3D11のTimestampは実際にFlushされるまでGPUで実行されないため、
+	// 送らないとこのViewのPass計測区間が、Present前に積まれるEditor UI構築等のCPU時間まで含んでしまう
+	// （CPU-boundなDebug Frameで「Shadowが0.7 s」と見えた原因）。GPUも早く仕事を始められる。
+	context->Flush();
 	return true;
 }
 

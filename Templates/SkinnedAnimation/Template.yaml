@@ -1,0 +1,21 @@
+FormatVersion: 1
+DisplayName: Skinned Animation
+Description: Akai / Y Bot に異なるクリップ (Idle・Run・他リグのクリップ) を割り当て、--play の固定ステップで決まったフレームの姿勢を撮る。奥の 1 体はオートパイロットで Idle と Run のブレンドを繰り返す。
+Category: Test
+Tags: [animation, skinning, gpu-skinning, play-mode]
+Thumbnail: thumbnail.png
+Order: 170
+
+Verification:
+  - Name: play
+    CaptureView: player
+    CaptureFrame: 150
+    Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+  - Name: bind-pose
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2

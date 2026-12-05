@@ -1,9 +1,38 @@
+// Needed before the first imgui.h include: the Dear ImGui sources compiled
+// into this test below (link support) require it.
+#define IMGUI_DEFINE_MATH_OPERATORS
 #include <cassert>
 
 #include "Engine/Scene/System/Render/Culling/MeshCullingBoundsProvider.h"
 #include "Engine/Scene/System/Render/Culling/ModelCullingBoundsProvider.h"
 #include "Engine/Scene/System/Render/Culling/TerrainCullingBoundsProvider.h"
 #include "Engine/Scene/System/Render/Culling/WaveCullingBoundsProvider.h"
+
+// ---- Link support (standalone smoke build) --------------------------------
+// The renderer / terrain / wave components carry editor inspector code, so
+// their vtables reference Dear ImGui and a few engine services that this
+// headless test never calls. Link Dear ImGui as extra TUs and stub the rest.
+// smoke: sources Source/GameApplication/Backends/ImGui/imgui.cpp Source/GameApplication/Backends/ImGui/imgui_draw.cpp Source/GameApplication/Backends/ImGui/imgui_tables.cpp Source/GameApplication/Backends/ImGui/imgui_widgets.cpp
+
+std::atomic<ComponentTypeID> ComponentType::s_nextID{0};
+
+namespace ImGui {
+bool UndoCheckbox(const char* label, bool* value){ return Checkbox(label, value); }
+bool UndoDragFloat(const char* label, float* value, float speed, float minimum, float maximum, const char* format){
+	return DragFloat(label, value, speed, minimum, maximum, format);
+}
+bool UndoDragInt(const char* label, int* value, float speed, int minimum, int maximum){
+	return DragInt(label, value, speed, minimum, maximum);
+}
+} // namespace ImGui
+
+void DebugLogService::Log(LogLevel, const std::string&, const std::string&, const std::string&, int){}
+void ModelData::LoadAnimation(const char*, const char*){}
+
+namespace project {
+std::string ResolveAssetPathWithFallback(std::string_view path){ return std::string(path); }
+} // namespace project
+// ----------------------------------------------------------------------------
 
 int main(){
 	EntityRegistry entities;

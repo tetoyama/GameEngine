@@ -56,7 +56,7 @@ public:
 	bool SetBufferView(ShaderStage, uint32_t, BufferViewHandle) override;
 	bool SetTextureView(ShaderStage, uint32_t, TextureViewHandle) override;
 	bool SetSampler(ShaderStage, uint32_t, SamplerHandle) override;
-	bool UpdateBuffer(BufferHandle, std::span<const std::byte>, uint32_t) override;
+	bool UpdateBuffer(BufferHandle, std::span<const std::byte>, uint32_t, BufferUpdateMode) override;
 	void Draw(uint32_t, uint32_t) override;
 	void DrawIndexed(uint32_t, uint32_t, int32_t) override;
 	bool DrawIndexedInstanced(uint32_t, uint32_t, uint32_t, int32_t, uint32_t) override;
@@ -162,6 +162,9 @@ public:
 		const D3D11BufferResource* resource = Find(handle);
 		return resource ? resource->object.Get() : nullptr;
 	}
+	// Transitional interop: 他所が所有するSRV（Frame Graphの資源など）をTextureViewとして参照する。
+	// Handleを破棄してもSRVの所有者には影響しない（参照カウントを1つ持つだけ）。
+	TextureViewHandle ImportNativeShaderResourceView(ID3D11ShaderResourceView* view, const char* debugName = nullptr);
 private:
 	friend class D3D11RHICommandList;
 	friend class D3D11RHICommandQueue;

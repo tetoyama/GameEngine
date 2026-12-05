@@ -23,7 +23,10 @@ enum class BackendType : uint8_t {
 	Null,
 	Direct3D11,
 	Direct3D12,
-	Vulkan
+	Vulkan,
+	Metal,
+	// 末尾に追加 (既存値を変えない)。Browser の WebGPU (Emscripten + emdawnwebgpu)。
+	WebGPU
 };
 
 enum class CommandQueueType : uint8_t {
@@ -55,7 +58,9 @@ enum class Format : uint16_t {
 	RGBA32_UInt,
 	D24_UNorm_S8_UInt,
 	D32_Float,
-	D32_Float_S8X24_UInt
+	D32_Float_S8X24_UInt,
+	// 末尾に追加 (既存値を変えない)。sRGB → Linear をサンプリング時に行う。
+	RGBA8_UNorm_sRGB
 };
 
 enum class ResourceUsage : uint8_t {
@@ -218,6 +223,16 @@ enum class BlendOperation : uint8_t {
 	Maximum
 };
 
+// Dynamic Bufferの部分更新の意味。
+//   Discard    : 以前の内容を捨てて新しい版を書く（既定。D3D11 MAP_WRITE_DISCARD）
+//   NoOverwrite: 現在の版へ追記する。呼び出し側は、提出済みDrawが読む範囲と重ならないことを保証する
+//                （Ring Buffer。D3D11 MAP_WRITE_NO_OVERWRITE、WebGPU writeBufferの別範囲書込）
+// Dynamic以外のBufferでは無視される。
+enum class BufferUpdateMode : uint8_t {
+	Discard,
+	NoOverwrite
+};
+
 enum class LoadOperation : uint8_t {
 	Load,
 	Clear,
@@ -330,6 +345,14 @@ struct ShaderDesc {
 	ShaderStage stage = ShaderStage::Vertex;
 	std::string entryPoint;
 	std::string debugName;
+	// Explicit shader metadata makes creation independent of D3D reflection.
+	// WGSL は末尾に追加 (既存値を変えない)。WebGPU の Shader Text (NUL 終端なし)。
+	enum class CodeFormat : uint8_t { BackendNative, DXBC, DXIL, SPIRV, MetalSource, MetalLibrary, WGSL };
+	CodeFormat codeFormat = CodeFormat::BackendNative;
+	uint32_t sampledTextures = 0;
+	uint32_t storageTextures = 0;
+	uint32_t storageBuffers = 0;
+	uint32_t uniformBuffers = 0;
 };
 
 struct InputElementDesc {
@@ -340,6 +363,14 @@ struct InputElementDesc {
 	uint32_t alignedByteOffset = 0;
 	bool perInstance = false;
 	uint32_t instanceStepRate = 0;
+	// Unspecified preserves the existing sequential input-layout convention.
+	uint32_t location = AllSubresources;
+};
+
+struct VertexBufferLayoutDesc {
+	uint32_t slot = 0;
+	uint32_t stride = 0;
+	bool perInstance = false;
 };
 
 struct RasterizerDesc {
@@ -392,6 +423,22 @@ struct PipelineStateDesc {
 	BlendDesc blend;
 	RenderTargetLayoutDesc renderTargets;
 	std::string debugName;
+	std::vector<VertexBufferLayoutDesc> vertexBuffers;
+};
+
+struct TextureReadback {
+	uint32_t width = 0;
+	uint32_t height = 0;
+	uint32_t rowPitch = 0;
+	Format format = Format::Unknown;
+	std::vector<std::byte> pixels;
+};
+
+// IRHIDevice::RequestReadTexture の結果。complete == true になった後だけ succeeded / result を読む。
+struct TextureReadbackRequest {
+	bool complete = false;
+	bool succeeded = false;
+	TextureReadback result;
 };
 
 struct SwapChainDesc {

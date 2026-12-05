@@ -14,8 +14,9 @@
 #include "scene.h"
 
 #include "Resources/Data/effectData.h"
-#include "Backends/Effekseer/Effekseer.h"
-#include "Backends/Effekseer/EffekseerRendererDX11.h"
+#include <Effekseer.h>
+#include <mutex>
+#include "Graphics/renderEffectSystem.h"
 
 // Effekseer エフェクトの再生を管理するコンポーネント
 // EffectSystem によって毎フレーム Update が呼ばれ、
@@ -39,6 +40,14 @@ public:
 	float MaxPlayTime = 0.0f;  // 最大再生時間（秒、0.0 = 無制限）
 
 	// --------------------
+	// Culling（カリング）
+	// --------------------
+	// Transform位置を中心とする境界球の半径（m、Scaleの最大成分を掛ける）。0以下ならCullingしない。
+	float CullRadius = 10.0f;
+	// どのViewにも映っていない間は更新を止める（再び映ると続きから再生）。falseなら常に更新する。
+	bool PauseWhenOffscreen = true;
+
+	// --------------------
 	// Runtime state（実行時状態）
 	// --------------------
 	bool Playing = false;         // 現在再生中かどうか
@@ -57,6 +66,8 @@ public:
 		node["PlayOnStart"] = PlayOnStart;
 		node["TimeScale"] = TimeScale;
 		node["MaxPlayTime"] = MaxPlayTime;
+		node["CullRadius"] = CullRadius;
+		node["PauseWhenOffscreen"] = PauseWhenOffscreen;
 		return node;
 	}
 
@@ -68,6 +79,8 @@ public:
 		if(node["PlayOnStart"])  PlayOnStart = node["PlayOnStart"].as<bool>();
 		if(node["TimeScale"])    TimeScale = node["TimeScale"].as<float>();
 		if(node["MaxPlayTime"])  MaxPlayTime = node["MaxPlayTime"].as<float>();
+		if(node["CullRadius"])   CullRadius = node["CullRadius"].as<float>();
+		if(node["PauseWhenOffscreen"]) PauseWhenOffscreen = node["PauseWhenOffscreen"].as<bool>();
 		return true;
 	}
 
@@ -110,6 +123,8 @@ public:
 
 		ImGui::UndoSliderFloat("Time Scale", &TimeScale, 0.0f, 3.0f);
 		ImGui::UndoDragFloat("Max Play Time (sec)", &MaxPlayTime,0.01f, 0.0f, 0.0f);
+		ImGui::UndoDragFloat("Cull Radius (m)", &CullRadius, 0.1f, 0.0f, 0.0f);
+		ImGui::UndoCheckbox("Pause When Offscreen", &PauseWhenOffscreen);
 
 		if(ImGui::UndoSliderFloat("Current Time", &CurrentPlayTime,0.0f,MaxPlayTime)){
 			SeekForEditor(context, CurrentPlayTime);
@@ -132,7 +147,10 @@ public:
 		if(Playing)
 			return false;
 
+		RenderEffectSystem* effects = sceneContext->manager->graphics->GetEffectSystem();
 		auto manager = sceneContext->manager->graphics->GetEffectManager();
+		if(!effects || manager == nullptr) return false;
+		std::lock_guard<std::recursive_mutex> lock(effects->Mutex());
 
 		m_Handle = manager->Play(
 			m_EffectData->effect,
@@ -151,6 +169,14 @@ public:
 	// Update (毎フレーム呼ぶ)
 	// --------------------
 	void Update(SceneContext* sceneContext, float deltaTime){
+		auto manager = sceneContext->manager->graphics->GetEffectManager();
+		if(manager == nullptr) return;
+		std::lock_guard<std::recursive_mutex> lock(sceneContext->manager->graphics->GetEffectSystem()->Mutex());
+		Tick(sceneContext, manager, deltaTime, true);
+	}
+
+	// EffectSystem から（Mutex保持中）。simulate=false は時間を進めず UpdateHandle もしない（画面外で停止中）。
+	void Tick(SceneContext* sceneContext, const Effekseer::ManagerRef& manager, float deltaTime, bool simulate){
 		if(!Playing){
 			if(CurrentPlayTime > 0.0f){
 				if(MaxPlayTime <= 0.0f || CurrentPlayTime < MaxPlayTime){
@@ -162,16 +188,15 @@ public:
 			}
 			return;
 		}
-		auto manager = sceneContext->manager->graphics->GetEffectManager();
 
-		if(manager->Exists(m_Handle)){
-
-			manager->UpdateHandle(m_Handle, deltaTime * 60.0f);
-
-		}else{
+		if(!manager->Exists(m_Handle)){
 			Playing = false;
 			return;
 		}
+		if(!simulate){
+			return;
+		}
+		manager->UpdateHandle(m_Handle, deltaTime * 60.0f);
 
 		// 再生速度反映
 		manager->SetSpeed(m_Handle, TimeScale);
@@ -189,6 +214,8 @@ public:
 	// --------------------
 	void Stop(SceneContext* sceneContext){
 		auto manager = sceneContext->manager->graphics->GetEffectManager();
+		if(manager == nullptr) return;
+		std::lock_guard<std::recursive_mutex> lock(sceneContext->manager->graphics->GetEffectSystem()->Mutex());
 
 		if(Playing && manager->Exists(m_Handle)){
 			manager->StopEffect(m_Handle);
@@ -203,6 +230,8 @@ public:
 		Play(ctx);
 
 		auto manager = ctx->manager->graphics->GetEffectManager();
+		if(manager == nullptr) return;
+		std::lock_guard<std::recursive_mutex> lock(ctx->manager->graphics->GetEffectSystem()->Mutex());
 
 		const float fps = 60.0f;
 		const int maxStep = static_cast<int>(targetTimeSec * fps);

@@ -24,12 +24,14 @@
 
 #include "Service/Graphics/GpuFrameTiming.h"
 #include "Service/Graphics/RHI/RHIFrameGraphTypes.h"
+#include "Service/Graphics/RHI/RHIHandle.h"
 #include "Service/Graphics/RHI/D3D11/D3D11FrameGraphResources.h"
 
 class GraphicsContext;
 class GpuPassTimingProfiler;
 class RenderFrameGraphRuntime;
 struct RenderTarget;
+namespace RHI { class IRHICommandList; class IRHIDevice; }
 
 struct FrameResourceHandle {
 	static constexpr uint32_t Invalid = (std::numeric_limits<uint32_t>::max)();
@@ -112,6 +114,16 @@ public:
 
 	// 実行時に決まるImport資源（例: PostEffect Chainの最終出力）のViewを更新する。
 	void UpdateImportedViews(FrameResourceHandle h, const RHI::D3D11FrameViews& views) const;
+
+	// ---- RHI で描く Feature 用（Effekseer 等）----
+	// BeginRHI: D3D11 Context の状態（Blend / Depth / Rasterizer / IA / Shader / Constant / SRV / Sampler）を
+	// 退避し、RHI Command List を開く。描画先は SetRenderTarget で Bind しておく（D3D11 RHI は Render Pass を持たない）。
+	// EndRHI: Submit して状態を戻す（後続の Legacy Pass が暗黙の既定状態に依存しないため）。
+	// RHI Device が D3D11 でなければ null。
+	RHI::IRHICommandList* BeginRHI() const;
+	void EndRHI() const;
+	// Graph 資源の SRV を RHI の Texture View として見せる（Runtime が Cache し、数 Frame 未使用で解放）。
+	RHI::TextureViewHandle RHIShaderView(FrameResourceHandle h) const;
 
 private:
 	friend class RenderFrameGraph;

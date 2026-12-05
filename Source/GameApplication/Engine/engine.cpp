@@ -21,8 +21,10 @@
 #include "Scene/sceneManager.h"
 #include "Scene/scene.h"
 #include "Resources/resourceService.h"
+#include "Resources/Loader/llamaModelLoader.h"
 #include "Editor/editorService.h"
 #include "Editor/UI/MenuBar.h"
+#include "Editor/UI/ModernImGui/EngineImGuiStyle.h"
 #include "Config/ConfigSystem.h"
 #include "LlamaService/LLAMAService.h"
 #include "AgentOS/Service/AgentOSService.h"
@@ -32,6 +34,7 @@
 #include "Audio/audioContext.h"
 #include "Module/ModuleRegistry.h"
 #include "Diagnostics/LaunchDiagnostics.h"
+#include "Automation/AutomationService.h"
 
 namespace {
 	bool FailInitialize(DebugLogService* debug, const char* reason){
@@ -66,6 +69,8 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	auto debug = context->Get<DebugLogService>();
 	if(!debug) return FailInitialize(nullptr, "DebugLogService is not registered");
 	debug->Initialize();
+	// 非対話起動: Info 以上を "[log] ..." で stderr へ (検証ケースのログ判定用)。
+	if(!project::IsInteractiveLaunch()) debug->AddSink(std::make_shared<StderrLogSink>());
 	for(const std::string& warning : module::BootResolution().warnings){
 		debug->LOG_WARNING("EngineModule: " + warning);
 	}
@@ -140,7 +145,10 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 
 	resources->Initialize(graphics.get(), audio.get(), debug.get());
 	input->Initialize(mainWindow->GetHWND());
-	if(!imgui->Initialize(mainWindow.get(), graphics.get())){
+	ImGuiServiceHooks imguiHooks{};
+	imguiHooks.applyStyle = [](){ MImGui::ApplyEngineStyle(); };
+	imguiHooks.beginFrame = [](){ MImGui::BeginFrame(); };
+	if(!imgui->Initialize(mainWindow.get(), graphics.get(), std::move(imguiHooks))){
 		return FailInitialize(debug.get(), "ImGuiService::Initialize returned false");
 	}
 	renderer->Initialize(graphics.get(), mainWindow.get());
@@ -193,9 +201,17 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	}
 
 	if(llama){
+		// LLAMAService (Service 層) は ResourceService を知らないので、
+		// キャッシュ付きのロード/アンロードをここで関数として渡す。
+		ResourceService* resourceService = resources.get();
 		LLAMAServiceContext llamaContext{};
-		llamaContext.resourceService = resources.get();
-		llama->Initialize(llamaContext);
+		llamaContext.loadModel = [resourceService](const std::string& path, int gpuLayers){
+			return resourceService->Load<LLAMAModelData>(path, gpuLayers);
+		};
+		llamaContext.unloadModel = [resourceService](const std::string& path){
+			resourceService->Unload<LLAMAModelData>(path);
+		};
+		llama->Initialize(std::move(llamaContext));
 	}
 
 #ifdef _EDITOR
@@ -221,6 +237,17 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 		}
 	}
 #endif
+
+	// engine.automation (任意)。他Serviceの初期化がすべて終わってから外部要求を受け付ける。
+	if(auto automationService = context->Get<automation::AutomationService>()){
+		automation::AutomationContext automationContext{};
+		automationContext.debug = debug.get();
+		automationContext.scenes = scenes.get();
+		automationContext.graphics = graphics.get();
+		automationContext.time = time.get();
+		automationContext.window = window.get();
+		automationService->Initialize(automationContext);
+	}
 
 	return true;
 }
@@ -295,6 +322,7 @@ void Engine::Run(EngineContext* context){
 	bool launchQuitRequested = false;
 	// --capture-frame / --perf-report (自動検証用)。要求が無ければ何もしない。
 	diagnostics::LaunchDiagnostics launchDiagnostics(launch);
+	auto automationServer = context->Get<automation::AutomationService>();
 
 	while(!mainWindow->ShouldClose()){
 		// 自動終了は通常の「ウィンドウを閉じる」と同じ経路 (WM_CLOSE → WM_DESTROY → WM_QUIT) を通す。
@@ -312,6 +340,8 @@ void Engine::Run(EngineContext* context){
 			}
 		}
 		++launchFrameCount;
+		// 外部 Automation 要求は Frame 先頭 (Update 前) の安全な境界でだけ実行する。
+		if(automationServer) automationServer->PumpFrameStart(launchFrameCount);
 
 		// 非表示ウィンドウではPresentがVSyncで待たないため、CPU/GPUを空回りさせないよう約60fpsへ制限する。
 		if(launch.windowMode == project::WindowLaunchMode::Hidden && !launchDiagnostics.WantsUncappedFrames()){
@@ -321,7 +351,14 @@ void Engine::Run(EngineContext* context){
 		}
 
 		time->Tick();
-		while(time->ShouldRunFixedUpdate()){
+		// `--play` の非対話起動: 壁時計に依らず 1 Frame = 固定 1 Step (検証の Frame番号決定性)。
+		const bool lockstep = launch.playOnStart && launch.windowMode != project::WindowLaunchMode::Normal;
+		if(lockstep){
+			while(time->ShouldRunFixedUpdate()){}
+			scenes->FixedUpdate(time->GetFixedDeltaTime());
+			time->EndFixedUpdate();
+		}
+		while(!lockstep && time->ShouldRunFixedUpdate()){
 			scenes->FixedUpdate(time->GetFixedDeltaTime());
 			time->EndFixedUpdate();
 		}
@@ -332,7 +369,7 @@ void Engine::Run(EngineContext* context){
 		// Script/System scheduleから予約されたAdditive Sceneを、
 		// 次フレームのschedule開始前に安全に初期化する。
 		scenes->ProcessQueuedAdditiveSceneLoads();
-		scenes->Update(time->GetDeltaTime());
+		scenes->Update(lockstep ? time->GetFixedDeltaTime() : time->GetDeltaTime());
 		time->EndDeltaUpdate();
 		if(mainWindow->ShouldClose()) break;
 
@@ -409,6 +446,7 @@ void Engine::Run(EngineContext* context){
 
 		gpuPassTiming.EndFrame(graphics->GetDeviceContext());
 
+		if(automationServer) automationServer->BeforePresent(*graphics.get(), scenes.get());
 		launchDiagnostics.BeforePresent(launchFrameCount, *graphics.get(), scenes.get(),
 			resolvedGpuFrameTimings, time->GetDrawTimingBreakdown());
 

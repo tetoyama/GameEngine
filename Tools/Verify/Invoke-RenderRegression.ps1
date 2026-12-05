@@ -15,7 +15,11 @@
   出力: コンソールの表と、%LOCALAPPDATA%\GameEngineVerify\regression\<timestamp>\report.html
         (ベースライン / 今回 / 差分の画像を横並び、Pass 別タイミング表)。summary.json も書く。
 
-  終了コード: 0 全ケース pass / new / accepted、1 回帰またはエラーがある、2 使い方の誤り (Template / ケースが見つからない等)
+  ケースの追加キー: ExpectLog [regex...] (各正規表現がエンジンの [log] 行のどれかに一致すること)、RejectLog [regex...]
+  (どれにも一致しないこと)、GeneratorArguments [...] (generate_*.py へ渡す。生成先はケースの Scene)。
+  ログ判定の失敗は status=fail (-Accept でもベースラインにしない)。
+
+  終了コード: 0 全ケース pass / new / accepted、1 回帰 / 失敗 / エラーがある、2 使い方の誤り (Template / ケースが見つからない等)
 
 .EXAMPLE
   powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-RenderRegression.ps1
@@ -42,6 +46,7 @@ param(
     [double]$PerfThresholdPercent = 10,
     # 性能回帰が出たら、この回数まで perf だけ再計測し、再現した時だけ回帰とする (共有GPUのノイズ対策)。
     [int]$PerfRetries = 1,
+    # ケースに TimeoutSeconds が無い時の、ケースごとのエンジン実行タイムアウト (秒)。
     [int]$TimeoutSeconds = 300,
     [string]$Label = ''
 )
@@ -176,9 +181,28 @@ foreach ($dir in $templateDirs) {
         $names[$caseName] = $true
         $view = [string](Get-Value $entry 'CaptureView' 'player')
         if ($view -notin 'player', 'editor', 'final') { Fail-Usage "$($dir.Name)/${caseName}: CaptureView must be player|editor|final (got '$view')" }
-        $arguments = Get-Value $entry 'Arguments' @()
-        if ($arguments -is [string]) { $arguments = @($arguments -split '\s+' | Where-Object { $_ }) }
+        function Get-ListValue([string]$key) {
+            $value = Get-Value $entry $key @()
+            if ($value -is [string]) { return @($value -split '\s+' | Where-Object { $_ }) }
+            return @($value | ForEach-Object { [string]$_ })
+        }
+        $arguments = Get-ListValue 'Arguments'
+        $generatorArguments = Get-ListValue 'GeneratorArguments'
+        if ($generatorArguments.Count -gt 0 -and -not (Get-Value $entry 'Scene' '')) {
+            Fail-Usage "$($dir.Name)/${caseName}: GeneratorArguments needs Scene (each variant is generated into its own scene file)"
+        }
+        # ExpectLog / RejectLog は1要素でも文字列として読まれるので、そのまま正規表現として扱う (空白で分割しない)。
+        $expectLog = @(Get-Value $entry 'ExpectLog' @() | ForEach-Object { [string]$_ } | Where-Object { $_ })
+        $rejectLog = @(Get-Value $entry 'RejectLog' @() | ForEach-Object { [string]$_ } | Where-Object { $_ })
+        foreach ($pattern in $expectLog + $rejectLog) {
+            try { [void][regex]::new($pattern) } catch { Fail-Usage "$($dir.Name)/${caseName}: invalid log regex '$pattern': $($_.Exception.InnerException.Message)" }
+        }
         $cases.Add([pscustomobject]@{
+            GeneratorArguments = $generatorArguments
+            # ケースごとのタイムアウト (秒)。省略時は -TimeoutSeconds (既定 300)。長い --play ケース用。
+            TimeoutSeconds = [int](Get-Value $entry 'TimeoutSeconds' $TimeoutSeconds)
+            ExpectLog      = $expectLog
+            RejectLog      = $rejectLog
             Template       = $dir.Name
             TemplateDir    = $dir.FullName
             DisplayName    = [string](Get-Value $yaml 'DisplayName' $dir.Name)
@@ -225,11 +249,12 @@ foreach ($c in $cases) {
     $perfJson = Join-Path $caseOut 'perf.json'
     function New-CheckCommand([string]$capturePath, [string]$perfPath, [string]$suffix) {
         $parts = @('&', (Format-PsArg $engineCheck), '-Project', (Format-PsArg $work), '-Label', (Format-PsArg "regression $id$suffix$(if ($Label) { " ($Label)" })"),
-            '-TimeoutSeconds', $TimeoutSeconds)
+            '-TimeoutSeconds', $c.TimeoutSeconds)
         if ($capturePath) { $parts += @('-Capture', (Format-PsArg $capturePath), '-CaptureView', $c.CaptureView, '-CaptureFrame', $c.CaptureFrame) }
         if ($c.Scene) { $parts += @('-Scene', (Format-PsArg $c.Scene)) }
         if ($perfPath) { $parts += @('-PerfReport', (Format-PsArg $perfPath), '-PerfFrames', $c.PerfFrames) }
         if ($c.Arguments.Count -gt 0) { $parts += @('-ExtraArguments', ('@(' + (($c.Arguments | ForEach-Object { Format-PsArg $_ }) -join ',') + ')')) }
+        if ($c.GeneratorArguments.Count -gt 0) { $parts += @('-GeneratorArguments', ('@(' + (($c.GeneratorArguments | ForEach-Object { Format-PsArg $_ }) -join ',') + ')')) }
         return ($parts -join ' ') + '; exit $LASTEXITCODE'
     }
     function Invoke-Check([string]$command) {
@@ -242,11 +267,19 @@ foreach ($c in $cases) {
         return [pscustomobject]@{ Output = $out; Exit = $exitCode; Result = $parsed }
     }
     $command = New-CheckCommand $capture $(if ($c.PerfFrames -gt 0) { $perfJson } else { '' }) ''
+    if ($c.GeneratorArguments.Count -gt 0) {
+        # ケース固有のバリアント: コピー元に生成済みのシーンがあっても使わず、このケースの引数で生成し直させる。
+        $variantScene = Join-Path $work ($c.Scene -replace '/', '\')
+        if (Test-Path -LiteralPath $variantScene) { Remove-Item -Force -LiteralPath $variantScene }
+    }
 
     Write-Host "[regression] $id ..."
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $run = Invoke-Check $command
     $output = $run.Output; $checkExit = $run.Exit; $check = $run.Result
+    # キュー待ち (他の検証の後ろで待った時間) を実行時間と分けて見せる。再計測分も合算する。
+    $queueSeconds = if ($check) { [double]$check.queueWait } else { 0.0 }
+    $engineSeconds = if ($check) { [double]$check.runSeconds } else { 0.0 }
     $output | Set-Content -Encoding UTF8 -Path (Join-Path $caseOut 'check.log')
 
     $notes = New-Object System.Collections.Generic.List[string]
@@ -256,6 +289,29 @@ foreach ($c in $cases) {
         $notes.Add("engine check failed (exit $checkExit): $why")
     }
     if ($check -and @($check.trackedFilesChanged).Count -gt 0) { $notes.Add("WARNING tracked files changed: $(@($check.trackedFilesChanged) -join ', ')") }
+
+    # ---- log assertions: ExpectLog (each must match a [log] line) / RejectLog (none may match) ----
+    $logStatus = if ($c.ExpectLog.Count + $c.RejectLog.Count -gt 0) { 'skipped' } else { 'off' }
+    $logMissing = @(); $logRejected = @()
+    if ($logStatus -ne 'off' -and $check -and $check.logPath -and (Test-Path -LiteralPath $check.logPath)) {
+        $engineLog = Join-Path $caseOut 'engine.log'
+        Copy-Item -Force -LiteralPath $check.logPath -Destination $engineLog
+        $logLines = @([IO.File]::ReadAllLines($engineLog, [Text.Encoding]::UTF8) | Where-Object { $_.StartsWith('[log] ') })
+        foreach ($pattern in $c.ExpectLog) {
+            $regex = [regex]::new($pattern)
+            if (-not ($logLines | Where-Object { $regex.IsMatch($_) } | Select-Object -First 1)) { $logMissing += $pattern }
+        }
+        foreach ($pattern in $c.RejectLog) {
+            $regex = [regex]::new($pattern)
+            $hit = $logLines | Where-Object { $regex.IsMatch($_) } | Select-Object -First 1
+            if ($hit) { $logRejected += "'$pattern' matched: $hit" }
+        }
+        $logStatus = if ($logMissing.Count + $logRejected.Count -eq 0) { 'pass' } else { 'fail' }
+        foreach ($m in $logMissing) { $notes.Add("ExpectLog not found in $($logLines.Count) [log] lines: '$m'") }
+        foreach ($m in $logRejected) { $notes.Add("RejectLog $m") }
+    } elseif ($logStatus -ne 'off') {
+        $notes.Add('log assertions skipped: engine log not available')
+    }
 
     $baseDir = Join-Path $BaselineRoot "$($c.Template)\$($c.Name)"
     $baseCapture = Join-Path $baseDir 'capture.png'
@@ -291,6 +347,7 @@ foreach ($c in $cases) {
                     Write-Host "[regression]   perf regression on attempt $($attempt - 1); re-measuring ($first)"
                     $retry = Invoke-Check (New-CheckCommand '' $retryJson " perf-retry$attempt")
                     $retry.Output | Set-Content -Encoding UTF8 -Path (Join-Path $caseOut "check.retry$attempt.log")
+                    if ($retry.Result) { $queueSeconds += [double]$retry.Result.queueWait; $engineSeconds += [double]$retry.Result.runSeconds }
                     if (-not ($retry.Result -and $retry.Result.perf -and $retry.Result.perf.complete)) {
                         $notes.Add("perf retry $attempt failed to produce a complete report; keeping the first result")
                         break
@@ -315,15 +372,18 @@ foreach ($c in $cases) {
     }
 
     $status = if (-not $engineOk) { 'error' }
+        elseif ($logStatus -eq 'fail') { 'fail' }
         elseif ($imageStatus -eq 'regression' -or $perfStatus -eq 'regression') { 'regression' }
         elseif ($imageStatus -eq 'new' -or $perfStatus -eq 'new') { 'new' }
         else { 'pass' }
 
-    if ($Accept -and $engineOk) {
+    # ログ判定 (ExpectLog / RejectLog) の失敗はロジックの失敗なので、-Accept でもベースラインにしない。
+    if ($Accept -and $engineOk -and $logStatus -eq 'fail') { $notes.Add('not accepted: log assertions failed') }
+    if ($Accept -and $engineOk -and $logStatus -ne 'fail') {
         New-Item -ItemType Directory -Force -Path $baseDir | Out-Null
         Copy-Item -Force -LiteralPath $capture -Destination $baseCapture
         if ($c.PerfFrames -gt 0) { Copy-Item -Force -LiteralPath $perfJson -Destination $basePerf }
-        [ordered]@{ acceptedAt = (Get-Date).ToString('o'); commit = $commit; repository = $RepositoryRoot; case = $id; arguments = $c.Arguments; captureView = $c.CaptureView; captureFrame = $c.CaptureFrame } |
+        [ordered]@{ acceptedAt = (Get-Date).ToString('o'); commit = $commit; repository = $RepositoryRoot; case = $id; arguments = $c.Arguments; generatorArguments = $c.GeneratorArguments; captureView = $c.CaptureView; captureFrame = $c.CaptureFrame } |
             ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 -Path (Join-Path $baseDir 'baseline.json')
         $notes.Add("accepted as baseline (was: $status)")
         $status = 'accepted'
@@ -335,12 +395,15 @@ foreach ($c in $cases) {
     $results.Add([pscustomobject]@{
         id = $id; template = $c.Template; case = $c.Name; displayName = $c.DisplayName; status = $status
         image = $imageStatus; imageSummary = $imageSummary; perf = $perfStatus; perfRegressions = $perfRegressions; perfRows = $perfRows
+        log = $logStatus; logMissing = $logMissing; logRejected = $logRejected; generatorArguments = $c.GeneratorArguments
         notes = @($notes); seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1); checkExit = $checkExit
         capture = $(if (Test-Path -LiteralPath $capture) { $capture } else { '' }); baseline = $baselineCopy; diff = $diffPath
         arguments = $c.Arguments; captureView = $c.CaptureView; captureFrame = $c.CaptureFrame; perfFrames = $c.PerfFrames
         peakPrivateMB = $(if ($check) { $check.peakPrivateMB } else { $null }); runSeconds = $(if ($check) { $check.runSeconds } else { $null })
+        queueSeconds = [math]::Round($queueSeconds, 1); engineSeconds = [math]::Round($engineSeconds, 1)
     })
-    Write-Host ("[regression]   {0,-10} image={1,-10} perf={2,-10} {3}s {4}" -f $status.ToUpper(), $imageStatus, $perfStatus, [math]::Round($clock.Elapsed.TotalSeconds, 1), $imageSummary)
+    Write-Host ("[regression]   {0,-10} image={1,-10} perf={2,-10} log={3,-7} total={4}s (queue {5}s, engine {6}s) {7}" -f $status.ToUpper(), $imageStatus, $perfStatus, $logStatus,
+        [math]::Round($clock.Elapsed.TotalSeconds, 1), [math]::Round($queueSeconds, 1), [math]::Round($engineSeconds, 1), $imageSummary)
     foreach ($n in $notes) { Write-Host "[regression]     $n" }
     foreach ($r in $perfRegressions) { Write-Host "[regression]     perf regression: $r" }
 }
@@ -361,7 +424,7 @@ body{margin:0;padding:24px 16px;background:var(--bg);color:var(--fg);font:14px/1
 h1{font-size:20px;margin:0 0 4px} .muted{color:var(--muted)} table{border-collapse:collapse;width:100%}
 th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top} th{font-weight:600}
 .badge{display:inline-block;padding:1px 8px;border-radius:10px;font-weight:600;font-size:12px;color:#fff}
-.pass{background:var(--pass)} .new{background:var(--new)} .regression{background:var(--reg)} .error{background:var(--err)} .accepted{background:var(--acc)}
+.pass{background:var(--pass)} .new{background:var(--new)} .regression,.fail{background:var(--reg)} .error{background:var(--err)} .accepted{background:var(--acc)}
 .card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:16px 0}
 .imgs{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:12px}
 .imgs figure{margin:0} .imgs img{width:100%;border:1px solid var(--line);border-radius:4px;background:#000;image-rendering:pixelated}
@@ -370,15 +433,15 @@ figcaption{font-size:12px;color:var(--muted);margin-top:4px} .num{text-align:rig
 </style></head><body>
 <h1>Render regression</h1>
 <div class="muted">$(ConvertTo-HtmlText $stamp) · commit $(ConvertTo-HtmlText $commit) · $(ConvertTo-HtmlText ($counts -join ', '))$(if ($Accept) { ' · ACCEPT mode' })$(if ($Label) { ' · ' + (ConvertTo-HtmlText $Label) })</div>
-<div class="card"><table><tr><th>Case</th><th>Status</th><th>Image</th><th>Perf (pass p50)</th><th class="num">Time</th></tr>
+<div class="card"><table><tr><th>Case</th><th>Status</th><th>Image</th><th>Perf (pass p50)</th><th>Log</th><th class="num">Queue</th><th class="num">Engine</th><th class="num">Total</th></tr>
 "@)
 foreach ($r in $results) {
-    [void]$html.Append("<tr><td><a href=""#$(ConvertTo-HtmlText $r.id)"">$(ConvertTo-HtmlText $r.id)</a></td><td><span class=""badge $($r.status)"">$(ConvertTo-HtmlText $r.status)</span></td><td>$(ConvertTo-HtmlText $r.image) <span class=""muted"">$(ConvertTo-HtmlText $r.imageSummary)</span></td><td>$(ConvertTo-HtmlText $r.perf)</td><td class=""num"">$($r.seconds)s</td></tr>")
+    [void]$html.Append("<tr><td><a href=""#$(ConvertTo-HtmlText $r.id)"">$(ConvertTo-HtmlText $r.id)</a></td><td><span class=""badge $($r.status)"">$(ConvertTo-HtmlText $r.status)</span></td><td>$(ConvertTo-HtmlText $r.image) <span class=""muted"">$(ConvertTo-HtmlText $r.imageSummary)</span></td><td>$(ConvertTo-HtmlText $r.perf)</td><td>$(ConvertTo-HtmlText $r.log)</td><td class=""num"">$($r.queueSeconds)s</td><td class=""num"">$($r.engineSeconds)s</td><td class=""num"">$($r.seconds)s</td></tr>")
 }
 [void]$html.Append('</table></div>')
 foreach ($r in $results) {
     [void]$html.Append("<div class=""card"" id=""$(ConvertTo-HtmlText $r.id)""><h2 style=""font-size:16px;margin:0"">$(ConvertTo-HtmlText $r.id) <span class=""badge $($r.status)"">$(ConvertTo-HtmlText $r.status)</span></h2>")
-    [void]$html.Append("<div class=""muted"">$(ConvertTo-HtmlText $r.displayName) · view <code>$(ConvertTo-HtmlText $r.captureView)</code> · frame $($r.captureFrame) · args <code>$(ConvertTo-HtmlText ($r.arguments -join ' '))</code>$(if ($r.perfFrames) { " · perf $($r.perfFrames) frames" }) · engine run $($r.runSeconds)s · peak private $($r.peakPrivateMB) MB</div>")
+    [void]$html.Append("<div class=""muted"">$(ConvertTo-HtmlText $r.displayName) · view <code>$(ConvertTo-HtmlText $r.captureView)</code> · frame $($r.captureFrame) · args <code>$(ConvertTo-HtmlText ($r.arguments -join ' '))</code>$(if (@($r.generatorArguments).Count) { " · generator <code>$(ConvertTo-HtmlText ($r.generatorArguments -join ' '))</code>" })$(if ($r.perfFrames) { " · perf $($r.perfFrames) frames" }) · engine run $($r.runSeconds)s · peak private $($r.peakPrivateMB) MB</div>")
     foreach ($n in $r.notes) { [void]$html.Append("<div class=""bad"">$(ConvertTo-HtmlText $n)</div>") }
     [void]$html.Append('<div class="imgs">')
     foreach ($pair in @(@('Baseline', $r.baseline), @('Current', $r.capture), @('Diff (red = differs)', $r.diff))) {
@@ -401,13 +464,13 @@ foreach ($r in $results) {
 [void]$html.Append('</body></html>')
 $reportPath = Join-Path $OutputDirectory 'report.html'
 [IO.File]::WriteAllText($reportPath, $html.ToString(), (New-Object Text.UTF8Encoding($false)))
-$results | Select-Object id, status, image, imageSummary, perf, perfRegressions, notes, seconds, checkExit, capture, baseline, diff |
+$results | Select-Object id, status, image, imageSummary, perf, perfRegressions, log, logMissing, logRejected, generatorArguments, notes, seconds, queueSeconds, engineSeconds, checkExit, capture, baseline, diff |
     ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 -Path (Join-Path $OutputDirectory 'summary.json')
 Remove-Item -Recurse -Force -LiteralPath (Join-Path $OutputDirectory 'work') -ErrorAction SilentlyContinue
 
 Write-Host ''
-$results | Format-Table @{ n = 'Case'; e = { $_.id } }, @{ n = 'Status'; e = { $_.status } }, @{ n = 'Image'; e = { $_.image } }, @{ n = 'Perf'; e = { $_.perf } }, @{ n = 'Time'; e = { "$($_.seconds)s" } } -AutoSize | Out-String -Width 200 | Write-Host
+$results | Format-Table @{ n = 'Case'; e = { $_.id } }, @{ n = 'Status'; e = { $_.status } }, @{ n = 'Image'; e = { $_.image } }, @{ n = 'Perf'; e = { $_.perf } }, @{ n = 'Log'; e = { $_.log } }, @{ n = 'Queue'; e = { "$($_.queueSeconds)s" } }, @{ n = 'Engine'; e = { "$($_.engineSeconds)s" } }, @{ n = 'Total'; e = { "$($_.seconds)s" } } -AutoSize | Out-String -Width 200 | Write-Host
 Write-Host "[regression] report: $reportPath"
-$failed = @($results | Where-Object { $_.status -in 'regression', 'error' })
+$failed = @($results | Where-Object { $_.status -in 'regression', 'error', 'fail' })
 Write-Host "[regression] result: $(@{ total = $results.Count; failed = $failed.Count; report = $reportPath } | ConvertTo-Json -Compress)"
 exit $(if ($failed.Count -gt 0) { 1 } else { 0 })

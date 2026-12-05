@@ -12,7 +12,7 @@
 #include "Data/shaderData.h"
 #include "Data/audioData.h"
 #include "Data/effectData.h"
-#include "Data/llamaModelData.h"
+#include "LlamaService/llamaModelData.h"
 #include "Data/prefabData.h"
 
 #include "Loader/textureLoader.h"

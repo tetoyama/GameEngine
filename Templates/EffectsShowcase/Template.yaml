@@ -1,0 +1,22 @@
+FormatVersion: 1
+DisplayName: Effects Showcase
+Description: Effekseer の Laser / Sprite / Ribbon / Ring / Track / Model / Distortion を並べた検証シーンと、画面内外に多数配置した性能シーン。--play の固定ステップで再生する。
+Category: Test
+Tags: [rendering, effekseer, effects, particles, play-mode]
+Order: 130
+
+Verification:
+  - Name: showcase
+    CaptureView: player
+    CaptureFrame: 90
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+  - Name: perf
+    Scene: Asset/Scene/Perf.scene
+    GeneratorArguments: [--variant, Perf]
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 300
+    PixelTolerance: 2

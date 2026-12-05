@@ -10,6 +10,7 @@
 #include <memory>
 #include <vector>
 #include <mutex>
+#include <cstdio>
 #include <Windows.h>
 
 #include <unordered_map>
@@ -96,6 +97,19 @@ private:
 		MultiByteToWideChar(CP_UTF8, 0, utf8.c_str(), -1, &wide[0], size);
 		wide.pop_back(); // null終端除去
 		return wide;
+	}
+};
+
+// 非対話起動用: "[log] <level> <function>: <message>" を stderr へ書く (Info 以上)。
+// engineContext が --hidden / --background のときだけ登録する。Invoke-EngineCheck がログに取り込む。
+class StderrLogSink: public ILogSink {
+public:
+	void Write(const LogEntry& entry) override{
+		if(entry.level < LogLevel::Info) return;
+		static const char* const names[] = { "trace", "debug", "info", "warning", "error", "critical" };
+		std::fprintf(stderr, "[log] %s %s: %s\n", names[static_cast<int>(entry.level)],
+			entry.function.c_str(), entry.message.c_str());
+		std::fflush(stderr);
 	}
 };
 

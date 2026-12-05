@@ -62,10 +62,34 @@ inline CullingFrustum BuildFrustum(
 	return frustum;
 }
 
+// SceneContext毎のFrame内Culling候補Cache（RenderWorldが所有）。
+struct CullingCandidateCache {
+	std::vector<std::pair<const SceneContext*, CullingVisibilityBuilder::CullingCandidateList>> scenes;
+
+	const CullingVisibilityBuilder::CullingCandidateList& Get(
+		SceneContext& context,
+		std::uint64_t serial
+	){
+		for(auto& [scene, list] : scenes){
+			if(scene != &context) continue;
+			if(!list.valid || list.serial != serial || list.registry != context.component){
+				CullingVisibilityBuilder::BuildCandidates(list, *context.component, serial);
+			}
+			return list;
+		}
+		scenes.emplace_back(&context, CullingVisibilityBuilder::CullingCandidateList{});
+		CullingVisibilityBuilder::BuildCandidates(scenes.back().second, *context.component, serial);
+		return scenes.back().second;
+	}
+
+	void Clear() noexcept { scenes.clear(); }
+};
+
 inline void Prepare(
 	CullingVisibilitySet& visibility,
 	const RenderPacketFrameBuffer& packets,
-	const RenderPacketCullingView& view
+	const RenderPacketCullingView& view,
+	CullingCandidateCache* candidateCache = nullptr
 ){
 	if(visibility.FrameSerial() != packets.Generation()){
 		visibility.BeginFrame(packets.Generation());
@@ -87,6 +111,17 @@ inline void Prepare(
 		const CullingViewKey key = MakeViewKey(context->contextID, view);
 		if(visibility.HasView(key)) continue;
 
+		if(candidateCache){
+			CullingVisibilityBuilder::BuildViewFromCandidates(
+				visibility,
+				key,
+				frustum,
+				candidateCache->Get(*context, packets.Generation()),
+				context->storageConfig.visibleEntityReserve,
+				context->storageConfig.allowRuntimeGrowth
+			);
+			continue;
+		}
 		CullingVisibilityBuilder::BuildView(
 			visibility,
 			key,

@@ -1,0 +1,35 @@
+name: Service Layering
+
+# Service is the lowest layer. Fails when Source/GameApplication/Service includes
+# Engine / Editor / AgentOS / Game headers (see Tools/Verify/Test-ServiceLayering.ps1).
+on:
+  push:
+    branches: [develop]
+    paths:
+      - "Source/GameApplication/Service/**"
+      - "Tools/Verify/Test-ServiceLayering.ps1"
+      - ".github/workflows/service-layering.yml"
+  pull_request:
+    branches: [develop]
+    paths:
+      - "Source/GameApplication/Service/**"
+      - "Tools/Verify/Test-ServiceLayering.ps1"
+      - ".github/workflows/service-layering.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  service-layering:
+    runs-on: windows-2022
+    timeout-minutes: 5
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          show-progress: false
+
+      - name: Check Service has no upward includes
+        shell: pwsh
+        run: ./Tools/Verify/Test-ServiceLayering.ps1

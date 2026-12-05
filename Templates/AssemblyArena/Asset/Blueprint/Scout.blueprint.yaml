@@ -1,0 +1,36 @@
+# Player vehicle: 3x7 frame deck, armour bumper, four wheels, two pulse cannons, two thrusters. Rot: 0 +Z, 1 +X, 2 -Z, 3 -X.
+FormatVersion: 1
+Name: Scout
+Parts:
+  - {Type: cockpit, X: 0, Y: 1, Z: 0, Rot: 0}
+  - {Type: frame, X: -1, Y: 1, Z: -3, Rot: 0}
+  - {Type: frame, X: 0, Y: 1, Z: -3, Rot: 0}
+  - {Type: frame, X: 1, Y: 1, Z: -3, Rot: 0}
+  - {Type: frame, X: -1, Y: 1, Z: -2, Rot: 0}
+  - {Type: frame, X: 0, Y: 1, Z: -2, Rot: 0}
+  - {Type: frame, X: 1, Y: 1, Z: -2, Rot: 0}
+  - {Type: frame, X: -1, Y: 1, Z: -1, Rot: 0}
+  - {Type: frame, X: 0, Y: 1, Z: -1, Rot: 0}
+  - {Type: frame, X: 1, Y: 1, Z: -1, Rot: 0}
+  - {Type: frame, X: -1, Y: 1, Z: 0, Rot: 0}
+  - {Type: frame, X: 1, Y: 1, Z: 0, Rot: 0}
+  - {Type: frame, X: -1, Y: 1, Z: 1, Rot: 0}
+  - {Type: frame, X: 0, Y: 1, Z: 1, Rot: 0}
+  - {Type: frame, X: 1, Y: 1, Z: 1, Rot: 0}
+  - {Type: frame, X: -1, Y: 1, Z: 2, Rot: 0}
+  - {Type: frame, X: 0, Y: 1, Z: 2, Rot: 0}
+  - {Type: frame, X: 1, Y: 1, Z: 2, Rot: 0}
+  - {Type: frame, X: -1, Y: 1, Z: 3, Rot: 0}
+  - {Type: frame, X: 0, Y: 1, Z: 3, Rot: 0}
+  - {Type: frame, X: 1, Y: 1, Z: 3, Rot: 0}
+  - {Type: armor, X: -1, Y: 1, Z: 4, Rot: 0}
+  - {Type: armor, X: 0, Y: 1, Z: 4, Rot: 0}
+  - {Type: armor, X: 1, Y: 1, Z: 4, Rot: 0}
+  - {Type: wheel, X: -2, Y: 1, Z: 2, Rot: 3}
+  - {Type: wheel, X: 2, Y: 1, Z: 2, Rot: 1}
+  - {Type: wheel, X: -2, Y: 1, Z: -2, Rot: 3}
+  - {Type: wheel, X: 2, Y: 1, Z: -2, Rot: 1}
+  - {Type: cannon, X: -1, Y: 2, Z: 1, Rot: 0}
+  - {Type: cannon, X: 1, Y: 2, Z: 1, Rot: 0}
+  - {Type: thruster, X: -1, Y: 2, Z: -3, Rot: 0}
+  - {Type: thruster, X: 1, Y: 2, Z: -3, Rot: 0}

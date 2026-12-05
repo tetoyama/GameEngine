@@ -434,7 +434,8 @@ void Scene::Save(){
 
 void Scene::TempSave(){
 
-	std::wstring savePath = StringToWString(TEMP_SAVE_PATH) + L"Temp_" + StringToWString(SceneName) + L".yaml";
+	// 保存先は SceneManager::TempSaveDirectory() (通常 Asset/Temp/、非対話起動ではプロセス専用の %TEMP% 配下)。
+	std::wstring savePath = (SceneManager::TempSaveDirectory() / (L"Temp_" + StringToWString(SceneName) + L".yaml")).wstring();
 
 	YAML::Node root;
 	YAML::Node entitiesNode = YAML::Node(YAML::NodeType::Sequence);

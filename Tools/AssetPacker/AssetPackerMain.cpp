@@ -1,0 +1,154 @@
+// =======================================================================
+//
+// AssetPackerMain.cpp  (CMake: GameEngineAssetPacker)
+//
+// Project の Scene が参照する資産だけを集めて .gepak を作る。
+//
+//   GameEngineAssetPacker --project <ProjectRoot> [--engine-root <dir>] --out <file.gepak>
+//                         [--scene <path>]... [--include <path>]... [--shaders <dir>]
+//                         [--list <file.txt>] [--strict]
+//
+// 収集規則:
+//   1. Project.geproject と StartScene (+ --scene, --include)
+//   2. Scene / Prefab / YAML の全スカラーのうち資産拡張子で終わるもの (再帰)
+//   3. OBJ の mtllib と MTL の map_* (OBJ と同じディレクトリ基準)
+//   解決は Project Root → Engine Root の順 (Engine の ResolveAssetFsPath と同じ)。
+//   格納パスは Scene に書かれた論理パス ("Asset/Texture/grass.jpg") のまま。
+//   --shaders <dir> を付けると <dir> 直下の Shader を "Engine/Shader/Portable/<name>" へ入れる (Web 配布用)。
+//
+// Exit: 0 = 成功, 1 = 書き込み失敗 / --strict で参照欠落, 2 = 引数エラー
+//
+// =======================================================================
+#include <cstdio>
+#include <cstring>
+#include <deque>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "Assets/AssetDependencies.h"
+#include "Assets/AssetFileSystem.h"
+#include "Assets/AssetPack.h"
+#include "Project/ProjectManifest.h"
+
+namespace {
+
+std::filesystem::path FromUtf8(const std::string& text){ return std::filesystem::path(std::u8string(text.begin(), text.end())); }
+std::string Utf8(const std::filesystem::path& path){ const auto t = path.u8string(); return std::string(t.begin(), t.end()); }
+
+int Usage(const char* message){
+	std::fprintf(stderr, "error: %s\n"
+		"usage: GameEngineAssetPacker --project <root> [--engine-root <dir>] --out <file.gepak>\n"
+		"       [--scene <path>]... [--include <path>]... [--shaders <dir>] [--list <file.txt>] [--strict]\n", message);
+	return 2;
+}
+
+} // namespace
+
+int main(int argc, char** argv){
+	std::filesystem::path projectRoot, engineRoot, output, listPath, shaderDirectory;
+	std::vector<std::string> roots;
+	bool strict = false;
+	for(int i = 1; i < argc; ++i){
+		const std::string option = argv[i];
+		auto value = [&]() -> std::string { return i + 1 < argc ? std::string(argv[++i]) : std::string{}; };
+		if(option == "--project") projectRoot = FromUtf8(value());
+		else if(option == "--engine-root") engineRoot = FromUtf8(value());
+		else if(option == "--out") output = FromUtf8(value());
+		else if(option == "--scene" || option == "--include") roots.push_back(value());
+		else if(option == "--list") listPath = FromUtf8(value());
+		else if(option == "--shaders") shaderDirectory = FromUtf8(value());
+		else if(option == "--strict") strict = true;
+		else return Usage(("unknown option " + option).c_str());
+	}
+	if(projectRoot.empty() || output.empty()) return Usage("--project and --out are required");
+	if(engineRoot.empty()) engineRoot = std::filesystem::current_path();
+
+	std::string error;
+	auto manifest = project::LoadManifest(project::ManifestPathFor(projectRoot), &error);
+	if(!manifest) return Usage(error.c_str());
+
+	assets::DirectoryAssetSource projectSource(projectRoot), engineSource(engineRoot);
+	assets::AssetPackWriter writer;
+	std::deque<std::string> queue;
+	std::set<std::string> seen, missing;
+	std::vector<std::string> listing;
+
+	auto enqueue = [&](const std::string& path){
+		const std::string key = assets::AssetLookupKey(path);
+		if(key.empty() || key.find("..") != std::string::npos) return;
+		if(seen.insert(key).second) queue.push_back(path);
+	};
+	enqueue(project::kManifestFileName);
+	if(!manifest->startScene.empty()) enqueue(manifest->startScene);
+	for(const auto& root : roots) enqueue(root);
+
+	uint64_t fromProject = 0, fromEngine = 0;
+	while(!queue.empty()){
+		const std::string path = queue.front();
+		queue.pop_front();
+		std::optional<assets::AssetBlob> blob = projectSource.Read(path);
+		const char* origin = "project";
+		if(!blob){ blob = engineSource.Read(path); origin = "engine"; }
+		if(!blob){
+			missing.insert(path);
+			std::fprintf(stderr, "[pack] missing: %s\n", path.c_str());
+			continue;
+		}
+		(std::string(origin) == "project" ? fromProject : fromEngine) += blob->Size();
+		const auto bytes = blob->Bytes();
+		const std::string extension = assets::AssetExtension(path);
+		std::vector<std::string> references;
+		if(assets::IsYamlAssetExtension(extension) || path == project::kManifestFileName){
+			std::string parseError;
+			references = assets::CollectYamlReferences(blob->Text(), &parseError);
+			if(!parseError.empty()) std::fprintf(stderr, "[pack] warning: YAML parse failed (%s): %s\n", path.c_str(), parseError.c_str());
+		} else if(extension == ".obj" || extension == ".mtl"){
+			references = assets::CollectObjReferences(blob->Text(), path);
+		} else if(extension == ".efkefc"){
+			references = assets::CollectEffekseerReferences(bytes.data(), bytes.size(), path);
+		}
+		for(const auto& reference : references) enqueue(reference);
+		writer.Add(path, std::vector<std::byte>(bytes.begin(), bytes.end()));
+		listing.push_back(assets::NormalizeAssetPath(path) + "\t" + std::to_string(bytes.size()) + "\t" + origin);
+	}
+
+	// Engine Shader (Web では実行ファイル横のディレクトリが無いので Pack に入れる)。
+	if(!shaderDirectory.empty()){
+		std::error_code ec;
+		for(const auto& entry : std::filesystem::directory_iterator(shaderDirectory, ec)){
+			if(!entry.is_regular_file()) continue;
+			std::ifstream file(entry.path(), std::ios::binary);
+			std::vector<char> data((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+			std::vector<std::byte> bytes(data.size());
+			std::memcpy(bytes.data(), data.data(), data.size());
+			const std::string name = "Engine/Shader/Portable/" + Utf8(entry.path().filename());
+			listing.push_back(name + "\t" + std::to_string(bytes.size()) + "\tshader");
+			writer.Add(name, std::move(bytes));
+		}
+	}
+
+	if(!writer.Write(output, &error)){
+		std::fprintf(stderr, "[pack] error: %s\n", error.c_str());
+		return 1;
+	}
+	// 書いたものを読み直して CRC を検証する。
+	assets::AssetPackReader verify;
+	if(!verify.Open(output, &error) || !verify.Verify(&error)){
+		std::fprintf(stderr, "[pack] error: verification failed: %s\n", error.c_str());
+		return 1;
+	}
+	if(!listPath.empty()){
+		std::ofstream list(listPath, std::ios::binary | std::ios::trunc);
+		for(const auto& line : listing) list << line << "\n";
+	}
+	const uint64_t packSize = std::filesystem::file_size(output);
+	std::printf("[pack] %s: %zu entries, payload %llu bytes (project %llu, engine %llu), file %llu bytes, missing %zu\n",
+		Utf8(output).c_str(), writer.Count(), static_cast<unsigned long long>(writer.PayloadBytes()),
+		static_cast<unsigned long long>(fromProject), static_cast<unsigned long long>(fromEngine),
+		static_cast<unsigned long long>(packSize), missing.size());
+	return strict && !missing.empty() ? 1 : 0;
+}

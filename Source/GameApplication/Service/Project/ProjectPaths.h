@@ -1,0 +1,100 @@
+// =======================================================================
+//
+// ProjectPaths.h
+//
+// Engine Root と Project Root を分離するためのパス解決契約。
+//
+//   Engine Root : GameEngine.exe と Engine同梱資産 (Shader, Editor Icon,
+//                 Template Prefab など) を持つディレクトリ。
+//   Project Root: Project.geproject と Project固有の Asset/ を持つディレクトリ。
+//
+// 起動直後に Initialize() を一度だけ呼ぶ。`--project` 未指定時は
+// 従来互換として Engine Root == Project Root (= カレントディレクトリ) とする。
+//
+// 実装: ProjectPaths.cpp (project-paths 担当セッション)
+//
+// =======================================================================
+#pragma once
+
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "ProjectManifest.h"
+
+namespace project {
+
+// メインウィンドウの起動表示モード。
+//   Normal     : 従来通り (nCmdShowに従い前面表示)
+//   Background : 表示するがアクティブ化せず最背面へ置く (--background)
+//   Hidden     : ウィンドウを表示せず描画ループだけ回す (--hidden)
+// Normal以外では前面化、終了確認ダイアログ、エラーダイアログ、
+// ImGuiのマルチビューポート(別OSウィンドウ)を抑止する。
+enum class WindowLaunchMode {
+	Normal,
+	Background,
+	Hidden,
+};
+
+struct ProjectLaunchOptions {
+	// 空なら従来互換モード。
+	std::filesystem::path projectRoot;
+	// 空なら実行ファイルの位置から推定する。
+	std::filesystem::path engineRoot;
+
+	WindowLaunchMode windowMode = WindowLaunchMode::Normal;
+	// 0以外なら指定Frame数 / 秒数経過後に確認なしで正常終了する (--quit-after-frames / --quit-after-seconds)。
+	// 自動検証やHub / MCP経由の起動確認用。
+	unsigned long long quitAfterFrames = 0;
+	double quitAfterSeconds = 0.0;
+	// `--disable-module <id>` (複数可)。manifestの上から無効化する。必須Moduleを指定すると起動を中止する。
+	// 自動検証でLLM / AgentOS / Audioなど重いModuleを外してメモリを抑える用途。
+	std::vector<std::string> disabledModules;
+
+	// `--scene <path>`: 開始Sceneを上書きする (Project manifest / ApplicationConfig より優先)。
+	std::string startScene;
+	// `--play`: 開始Sceneを再生状態で始める (自動検証用)。非対話起動では 1 Frame = 固定 1 Step で進め、Frame番号で決定的にする。
+	bool playOnStart = false;
+
+	// 自動検証用の診断 (Engine/Diagnostics/LaunchDiagnostics.h)。
+	// `--capture-frame <n> --capture-path <png> [--capture-view final|editor|player]`
+	unsigned long long captureFrame = 0;
+	std::filesystem::path capturePath;
+	std::string captureView;
+	// `--perf-report <json> [--perf-frames <n>] [--perf-warmup <n>]`
+	std::filesystem::path perfReportPath;
+	unsigned long long perfFrames = 300;
+	unsigned long long perfWarmupFrames = 120;
+	// `--imgui-ini <path>`: 非対話起動で読み込む固定レイアウト (読み込みのみ、保存しない)。
+	// 非対話起動では Asset/imgui.ini を読みも書きもしないので、未指定なら ImGui の既定レイアウトになる。
+	std::filesystem::path imguiIniPath;
+};
+
+// コマンドライン (WinMainのlpCmdLine / argv) から `--project <path>` を取り出す。
+ProjectLaunchOptions ParseLaunchOptions(std::wstring_view commandLine);
+ProjectLaunchOptions ParseLaunchOptions(int argc, char** argv);
+
+// 起動時に一度だけ呼ぶ。Project manifestを読み込み、失敗時はfalse。
+bool Initialize(const ProjectLaunchOptions& options, std::string* error = nullptr);
+
+const std::filesystem::path& EngineRoot();
+const std::filesystem::path& ProjectRoot();
+const ProjectManifest& ActiveManifest();
+// Project modeでなければ空のmanifestを返す。
+bool HasProject();
+
+// "Asset/..." 形式の従来パスを Project Root 基準の絶対パスへ解決する。
+std::filesystem::path ResolveProjectPath(std::string_view relativePath);
+// Engine同梱資産 (Shader, Editor resource) を Engine Root 基準で解決する。
+std::filesystem::path ResolveEnginePath(std::string_view relativePath);
+
+// 起動オプション。Initialize()前に呼ばれた場合はプロセスのコマンドラインを解析した値を返す。
+const ProjectLaunchOptions& LaunchOptions();
+// 人が操作する通常起動か。falseならモーダルダイアログや前面化を行ってはならない。
+bool IsInteractiveLaunch();
+
+// 変更をProject.geprojectへ書き戻す (Editor の Module Manager 用)。
+ManifestResult SaveActiveManifest(const ProjectManifest& manifest);
+
+} // namespace project

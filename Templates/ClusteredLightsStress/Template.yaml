@@ -1,0 +1,27 @@
+FormatVersion: 1
+DisplayName: Many Lights (Clustered)
+Description: 512 灯の影なし点光源を床面に格子配置したクラスタードライティングの負荷シーン。GPU クラスタ判定と BruteForce の一致、Player Lighting の時間を見る。
+Category: Test
+Tags: [rendering, lighting, clustered, performance]
+Thumbnail: thumbnail.png
+Order: 140
+
+Verification:
+  - Name: gpu
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off, --clustered-lighting, GPU]
+    PerfFrames: 300
+    PixelTolerance: 2
+  - Name: bruteforce
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off, --clustered-lighting, BruteForce]
+    PerfFrames: 0
+    PixelTolerance: 2
+  - Name: heatmap
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off, --clustered-lighting, GPU, --clustered-heatmap]
+    PerfFrames: 0
+    PixelTolerance: 2

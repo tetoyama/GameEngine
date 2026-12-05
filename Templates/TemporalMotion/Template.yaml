@@ -1,0 +1,27 @@
+FormatVersion: 1
+DisplayName: Temporal Motion
+Description: 細い柵・電線・格子塔と、横に動く箱・回転する薄い板を置いた TAA / 速度バッファ検証シーン。--play の固定ステップと --taa-verify-motion のカメラ運動で、TAA あり / なしを同じフレームで比べる。
+Category: Test
+Tags: [rendering, taa, velocity, motion, play-mode]
+Thumbnail: thumbnail.png
+Order: 125
+
+Verification:
+  - Name: taa-on-motion
+    CaptureView: player
+    CaptureFrame: 90
+    Arguments: [--play, --player-view-realtime, 1280x720, --taa, on, --taa-verify-motion]
+    PerfFrames: 0
+    PixelTolerance: 2
+  - Name: taa-off-motion
+    CaptureView: player
+    CaptureFrame: 90
+    Arguments: [--play, --player-view-realtime, 1280x720, --taa, off, --taa-verify-motion]
+    PerfFrames: 0
+    PixelTolerance: 2
+  - Name: taa-on-static
+    CaptureView: player
+    CaptureFrame: 120
+    Arguments: [--player-view-realtime, 1280x720, --taa, on]
+    PerfFrames: 0
+    PixelTolerance: 2

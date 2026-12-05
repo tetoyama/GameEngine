@@ -11,7 +11,7 @@
 #include "ModuleCatalog.h"
 #include "ProjectOps.h"
 
-#include "Engine/Project/ProjectManifest.h"
+#include "Service/Project/ProjectManifest.h"
 
 #include <algorithm>
 #include <filesystem>

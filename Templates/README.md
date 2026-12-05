@@ -46,3 +46,27 @@ Verification:
 - 期待画像と性能ベースラインはリポジトリに入れない。`%LOCALAPPDATA%\GameEngineVerify\baselines\<Template>\<Case>\` に保存し、
   `-Accept` で更新する。
 - 決定的であること: 固定カメラ、固定時刻、乱数シードは生成スクリプト内で固定する。
+
+## 収録テンプレート (検証スイート)
+
+| Template | Category | Cases | 何を見るか |
+|---|---|---|---|
+| StarterScene | Starter | default | 新規プロジェクトの標準シーン (地面・空・太陽・小物)。シーンはコミット済み |
+| MaterialGallery | Test | default | PBR metallic × roughness、Toon / RimToon / PBRToon / Unlit、IBL |
+| ShadowCascades | Test | default (+perf) | CSM 4 カスケード、点光源 / スポットの影、アクネ・ピーターパン |
+| TemporalMotion | Test | taa-on-motion, taa-off-motion, taa-on-static | TAA と速度 (細い形状、移動・回転物体、`--taa-verify-motion`) |
+| PostEffects | Test | all | SSAO → SSR → Bloom → Fog → DOF のグラフ |
+| ClusteredLightsStress | Test | gpu (+perf), bruteforce, heatmap | 512 灯のクラスタードライティング |
+| RenderTest | Test | gpu, cpu | StaticBatch の GPU / CPU カリング |
+| CharacterPhysics | Test | autopilot | `--play` でキャラクターを固定入力で走らせ、接地・接触・トリガーをログで判定 (`ExpectLog`) |
+| SkinnedAnimation | Test | play, bind-pose | GPU スキニングとクリップ / ブレンド |
+| EffectsShowcase | Test | showcase, perf (+perf) | Effekseer の全描画タイプ（`--play`）と、画面内外の多数インスタンス |
+| AssemblyArena | Sample | build, drive, showcase | 組み立て式車両のデモ。ガレージ編集・部位破壊・構造分離・重心再計算を `--play` のオートパイロットとログ (`ExpectLog`) で判定し、ネオンのアリーナを撮影 |
+
+- 動きのあるケースは `--play` を使う。非対話起動では 1 Frame = 固定 1 Step になり、同じフレームは同じ時刻になる
+  (`Tools/Verify/README.md` の「Play mode and engine log lines」)。
+- `ExpectLog: ['<regex>', ...]` はケースの追加キー。エンジンのログ (stderr の `[log] ...` 行) に各正規表現が現れることを要求する。
+  カンマと角括弧は含めない。`Invoke-RenderRegression.ps1` は現状このキーを無視する。
+- 既知のエンジン側の挙動 (2026-11-29 時点、ベースラインはこの状態を写している):
+  - ライトに背を向けた面は ambient が加算されず真っ黒になる (`Source/Shader/Material/MaterialFunc.hlsli` のライトループが
+    `NdotL <= 0` で ambient 加算前に `continue` する)。

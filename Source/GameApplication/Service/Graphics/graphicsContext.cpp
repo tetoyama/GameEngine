@@ -16,7 +16,9 @@
 #include <windows.h> // GetDpiForWindowを使用するために必要
 #include <dxgi1_5.h> // [FIX] IDXGIFactory5 / DXGI_FEATURE_PRESENT_ALLOW_TEARING のために必要
 
+#include <Effekseer.h>
 #include "renderEffectSystem.h"
+#include "Effekseer/EffekseerEditorBackend.h"
 #include "DebugTools/DebugSystem.h"
 
 #include <io.h>
@@ -115,6 +117,7 @@ bool GraphicsContext::Initialize(HWND hwnd, UINT width, UINT height){
 
 void GraphicsContext::Shutdown(){
 	GRAPHICS_LOG(LogLevel::Info, "GraphicsContext を終了します");
+	m_PostEffectSampler.Reset();
 
 	if(m_EffectSystem){
 		m_EffectSystem->Shutdown();
@@ -167,14 +170,8 @@ void GraphicsContext::Shutdown(){
 
 Effekseer::ManagerRef GraphicsContext::GetEffectManager(){
 	if(m_EffectSystem){
+		m_EffectSystem->EnsureRenderer();
 		return m_EffectSystem->manager;
-	}
-	return nullptr;
-}
-
-EffekseerRendererDX11::RendererRef GraphicsContext::GetEffectRenderer(){
-	if(m_EffectSystem){
-		return m_EffectSystem->renderer;
 	}
 	return nullptr;
 }
@@ -549,6 +546,17 @@ bool GraphicsContext::CreateSamplerState(){
 	m_DeviceContext->PSSetSamplers(0, 1, samplerState.GetAddressOf());
 	samplerState.Reset();
 
+	if(SUCCEEDED(hr)){
+		D3D11_SAMPLER_DESC postDesc{};
+		postDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+		postDesc.AddressU = D3D11_TEXTURE_ADDRESS_CLAMP;
+		postDesc.AddressV = D3D11_TEXTURE_ADDRESS_CLAMP;
+		postDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+		postDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
+		postDesc.MaxLOD = D3D11_FLOAT32_MAX;
+		hr = m_Device->CreateSamplerState(&postDesc, m_PostEffectSampler.ReleaseAndGetAddressOf());
+	}
+
 	if(FAILED(hr)){
 		GRAPHICS_LOG(LogLevel::Error, "サンプラーステートの作成に失敗しました");
 		OutputDebugStringA("サンプラーステートの作成に失敗しました。\n");
@@ -899,7 +907,8 @@ bool GraphicsContext::CreateEffectSystem(){
 
 	m_EffectSystem = new RenderEffectSystem();
 
-	bool result = m_EffectSystem->Initialize(m_Device.Get(), m_DeviceContext.Get());
+	ApplyEditorEffekseerLaunchOptions();
+	bool result = m_EffectSystem->Initialize(MakeEditorEffekseerDesc(this));
 
 	return result;
 }
@@ -1277,6 +1286,19 @@ void GraphicsContext::ResetBuffer(const float clearColor[4]){
 void GraphicsContext::ApplyPostProcessChain(std::vector<PostProcessNode>& effects, ID3D11ShaderResourceView* initialSRV,
 											ID3D11ShaderResourceView* const* gbufferSRVs, int gbufferCount){
 	ID3D11DeviceContext* deviceContext = m_DeviceContext.Get();
+
+	// s0 はMaterial描画のWRAPサンプラーが残っているため、Chain中だけCLAMPへ差し替え、終了時に戻す。
+	Microsoft::WRL::ComPtr<ID3D11SamplerState> previousSampler;
+	deviceContext->PSGetSamplers(0, 1, previousSampler.GetAddressOf());
+	if(m_PostEffectSampler){
+		deviceContext->PSSetSamplers(0, 1, m_PostEffectSampler.GetAddressOf());
+	}
+	struct RestoreSampler {
+		ID3D11DeviceContext* context;
+		Microsoft::WRL::ComPtr<ID3D11SamplerState>& sampler;
+		~RestoreSampler(){ context->PSSetSamplers(0, 1, sampler.GetAddressOf()); }
+	} restoreSampler{deviceContext, previousSampler};
+
 	ID3D11ShaderResourceView* boundSRVs[PostEffectTextureSlot_Max] = {nullptr};
 	ID3D11RenderTargetView* boundRTV = nullptr;
 	UINT currentViewportWidth = 0;

@@ -16,8 +16,11 @@ void main(in VS_IN In, out VELOCITY_VS_OUT Out)
     // 浮動小数の丸め差で GBuffer 深度と僅かにずれても描けるよう、ごく小さく手前へ寄せる。
     Out.Position.z -= 1e-6f * Out.Position.w;
 
-    const float4 worldPosition = mul(In.Position, World);
-    const float4 previousWorldPosition = mul(In.Position, TemporalPrevWorld);
-    Out.CurClip = mul(worldPosition, TemporalCurViewProj);
-    Out.PrevClip = mul(previousWorldPosition, TemporalPrevViewProj);
+    // precise: ドライバの命令最適化差で丸めが揺れてRun間で結果が変わらないようにする。
+    precise const float4 worldPosition = mul(In.Position, World);
+    precise const float4 previousWorldPosition = mul(In.Position, TemporalPrevWorld);
+    precise const float4 currentClip = mul(worldPosition, TemporalCurViewProj);
+    precise const float4 previousClip = mul(previousWorldPosition, TemporalPrevViewProj);
+    Out.CurClip = currentClip;
+    Out.PrevClip = previousClip;
 }

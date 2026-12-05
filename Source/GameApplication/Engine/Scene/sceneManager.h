@@ -5,6 +5,7 @@
 // =======================================================================
 #pragma once
 #include "buildSetting.h"
+#include <filesystem>
 #include <memory>
 #include <Windows.h>
 #include <string>
@@ -133,6 +134,11 @@ public:
 
 	SceneManagerState State = SceneManagerState::Stopped;
 	SceneManagerState OldState = SceneManagerState::Stopped;
+
+	// Play 開始時の一時保存 / Stop 時の復元に使うフォルダ。通常は Asset/Temp/ (TEMP_SAVE_PATH)。
+	// 非対話起動 (自動検証・Automation) では追跡ファイルを書き換えないよう %TEMP%\GameEngine\play-<pid>\ を使い、
+	// プロセス終了時に削除する。保存と復元の内容・手順は対話起動と同じ。
+	static std::filesystem::path TempSaveDirectory();
 
 private:
 	void TempSave();

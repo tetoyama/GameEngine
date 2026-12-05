@@ -25,8 +25,13 @@
 #include "Service/Graphics/RHI/RHIService.h"
 #include "Shader/Common.hlsl"
 
-#include "Backends/Effekseer/Effekseer.h"
-#include "Backends/Effekseer/EffekseerRendererDX11.h"
+// Effekseer の型は前方宣言だけにする（graphicsContext.h を含むだけの翻訳単位に vendored Effekseer の
+// include path を要求しない。CI Smoke Test など）。GetEffectManager() を呼ぶ側が <Effekseer.h> を include する。
+namespace Effekseer {
+class Manager;
+template <typename T> class RefPtr;
+using ManagerRef = RefPtr<Manager>;
+}
 
 class RenderEffectSystem;
 class DebugLogService;
@@ -185,8 +190,9 @@ public:
 	IDWriteFactory* GetDWriteFactory() const{return m_dwriteFactory.Get();}
 	ID3D11Buffer* GetWorldConstantBuffer() { return m_CbPerObject; }
 
+	// Effekseer Manager（初回呼び出しでRendererを作る）。Managerの操作は GetEffectSystem()->Mutex() の下で行う。
 	Effekseer::ManagerRef GetEffectManager();
-	EffekseerRendererDX11::RendererRef GetEffectRenderer();
+	RenderEffectSystem* GetEffectSystem() noexcept { return m_EffectSystem; }
 	LightBuffer* GetLight() { return &m_CbPerFrameData; }
 
 	void SetDepthMode(const DepthMode& mode);
@@ -413,6 +419,9 @@ private:
 
 	ID3D11ComputeShader* csSkinning = nullptr;
 	ID3D11DepthStencilState* m_DepthStates[(int)DepthMode::COUNT] = {};
+	// Post Effect Chain専用（s0）: Linear + CLAMP。画面空間のBlur等が反対側の画面端を
+	// 拾わないようにする。MaterialのUV Tiling用WRAPサンプラーとは分ける。
+	Microsoft::WRL::ComPtr<ID3D11SamplerState> m_PostEffectSampler;
 	Microsoft::WRL::ComPtr<ID3D11BlendState> m_BlendStates[(int)BlendMode::COUNT];
 	BlendMode m_CurrentBlendMode = BlendMode::COUNT;
 

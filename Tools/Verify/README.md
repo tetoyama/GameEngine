@@ -173,6 +173,24 @@ When `-Capture` or `-PerfReport` is given and `-Seconds` is not, the engine's ow
 
 Use Debug for these checks, as everywhere in `Tools/Verify`.
 
+### Play mode and engine log lines (`--play`, `[log]`)
+
+- **`--play`** (engine option, pass it with `-ExtraArguments`): the start scene enters Playing on the first update, through
+  the normal Play path (TempSave, then `StartAll`). Scripts, physics, and animation run. Without the flag, a Debug editor
+  build stays in Edit mode, as before.
+- In a non-interactive launch (`--hidden` / `--background`), `--play` also **locksteps time**: each frame runs exactly one
+  fixed step, and `Update` gets the fixed delta instead of wall-clock time. A capture at frame N is the same simulated
+  time on every run, however slow the machine or the queue is.
+- **Engine log on stderr:** in non-interactive launches, `DebugLogService` messages at Info and above are also written to
+  stderr as `[log] <level> <function>: <message>`. `Invoke-EngineCheck.ps1` already keeps stderr in `logPath`, so a check
+  can grep for them.
+- **Physics contact logging:** `PhysicSystem: LogContactEvents: true` in a project's `EngineConfig.yaml` turns on the
+  Begin/End contact and trigger log (the same switch as the checkbox in the PhysicSystem settings UI). With `--play` it
+  appears as `[log] info PhysicSystem::LogLastStepContactEvents: [Physics] step N Contact|Trigger Begin|End ...`.
+- Example: `Templates/CharacterPhysics` runs a scripted character (`PlatformerCharacterController` `Autopilot`) with
+  `--play`, and its Verification case lists regexes under `ExpectLog` that must match lines in that log.
+  `Invoke-RenderRegression.ps1` does not check `ExpectLog` yet (unknown keys are ignored).
+
 ## Render regression suite (`Invoke-RenderRegression.ps1`)
 
 A Graphics Test Framework–style runner over the template contract in `Templates/README.md`. Every
@@ -206,10 +224,11 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-RenderRe
 | `pass` | Everything matched the baseline |
 | `new` | No baseline yet. Not a failure; run with `-Accept` once the image looks right |
 | `regression` | The image or a pass's p50 is worse than the baseline |
+| `fail` | A log assertion failed (`ExpectLog` pattern missing, or a `RejectLog` pattern matched). Never accepted as a baseline |
 | `error` | The engine check failed: no capture, an incomplete perf report, a crash, or a timeout. See `check.log` |
 | `accepted` | `-Accept` stored this run as the baseline (only when the engine check succeeded) |
 
-Exit 0 when every case is `pass`, `new`, or `accepted`; 1 when any case is `regression` or `error`; 2 on a usage error
+Exit 0 when every case is `pass`, `new`, or `accepted`; 1 when any case is `regression`, `fail`, or `error`; 2 on a usage error
 (unknown template or case, a template without `Verification`, an unparsable `Template.yaml`, or a bad `CaptureView`).
 
 **Verified:**
@@ -230,13 +249,90 @@ Exit 0 when every case is `pass`, `new`, or `accepted`; 1 when any case is `regr
 The console prints a table and the report path; the last line is `[regression] result: {json}`. Baselines carry
 `baseline.json` (time, commit, arguments). Baselines are per machine (GPU and driver), so accept on the machine that compares.
 
+**Extra case keys:**
+- `ExpectLog: ['<regex>', ...]`: each regex must match at least one `[log] ...` line in the engine's stderr log, which
+  is copied to `<Case>\engine.log`. A failure lists the missing patterns and how many `[log]` lines were searched.
+- `RejectLog: ['<regex>', ...]`: none may match. A failure shows the first matching line. Example:
+  `RejectLog: ['.autopilot. t=[0-9.]+ airborne']` for "never airborne".
+- Regexes are .NET syntax and validated up front (exit 2 on a bad one). Keep them free of commas and brackets, or quote
+  them, so they stay a plain flow list.
+- `GeneratorArguments: [...]`: passed to the template's `generate_*.py`, before `--out`. `Scene` is required with it,
+  and the generated file is written to that path, so each case gets its own variant. For example,
+  `Scene: Asset/Scene/SSAO.scene` + `GeneratorArguments: [--variant, SSAO]`. The case's scene is deleted from the fresh
+  copy first, so the variant is always regenerated. `Invoke-EngineCheck.ps1 -GeneratorArguments` does the same for a single check.
+- Verified: CharacterPhysics `autopilot` (4 ExpectLog patterns) → accepted. A case with a missing pattern plus
+  `RejectLog` on `airborne` → `fail`, listing both and not accepted. PostEffects `nopost` / `ssao` variants each
+  generated their own scene, and their captures differ by 57.7% of pixels.
+
+**`--play` in checks:**
+- Non-interactive launches redirect the Play-start temp save, and the matching restore on Stop, from the tracked
+  `Asset/Temp/` to a per-process `%TEMP%\GameEngine\play-<pid>\`, which is deleted when the process exits
+  (`SceneManager::TempSaveDirectory()`).
+- Save and restore behave exactly as in the editor: Stop restores the pre-Play scene, which the automation bridge's
+  `play_stop` relies on. The tracked `Asset/Temp/TempSave.yaml` and `Temp_*.yaml` stay untouched.
+- The engine logs `非対話起動のため一時保存先を Asset/Temp ではなく ... にします`.
+- An earlier version (86fec379) skipped the save and restore entirely, which broke Stop; fixed.
+- Verified: `automation_selftest.py` passes, `git status Asset/Temp` is clean after a `--play` check, and the temp folder
+  is gone after exit. Long `--play` cases (for example 450 frames of CharacterPhysics in Debug, about 300 s
+including load) set a longer timeout in the case itself: `TimeoutSeconds: 600` (CharacterPhysics/autopilot does).
+
 **`Template.yaml` parsing** is a tolerant YAML subset:
 - maps, block lists, lists of maps, flow lists (`[a, b]`), quoted or unquoted strings, and `#` comments;
 - unknown keys are ignored;
 - `Arguments` can be a flow list or a block list.
 
 Case defaults: `Scene` = the project's StartScene, `CaptureView` = `player`, `CaptureFrame` = 120, `PerfFrames` = 0
-(no perf), `PixelTolerance` = 2. `-TemplatesRoot` and `-BaselineRoot` point the runner elsewhere (used for its self-test).
+(no perf), `PixelTolerance` = 2, `TimeoutSeconds` = the runner's `-TimeoutSeconds` (300). That is the engine-run
+timeout per case, and queue waiting doesn't count toward it. `-TemplatesRoot` and `-BaselineRoot` point the runner elsewhere (used for its self-test).
+
+## Portable Player check (`Tools/Portable/Invoke-PortableCheck.ps1`) — run after every merge
+
+The SDL_GPU backend and the portable player are built only by CMake, not by `GameEngine.sln`. An RHI interface change
+can pass the editor build and the render regression but still break the portable build. Example: an extra parameter on
+`IRHICommandList::UpdateBuffer` caused `error C3668` in `SDLGPUBackend.cpp`. **After merging into the integration
+branch, run this check in addition to the editor checks:**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Portable/Invoke-PortableCheck.ps1
+```
+
+1. `Build-PortablePlayer.ps1`: Debug CMake build of `GameEnginePlayer` and `GameEngineAssetPacker`, always `--clean-first`.
+   - It configures through an ASCII junction under `%LOCALAPPDATA%\GameEngineVerify\portable\`, because CMake crashes on
+     the OneDrive `ドキュメント` path.
+   - It needs the Vulkan SDK (dxc, spirv-cross) and SDL3. SDL3 comes from `<main checkout>\build-portable-dependencies\SDL3-*`,
+     or CMake fetches it.
+2. `Invoke-PortableCapture.ps1 -Gate`:
+   - Packs `StarterScene` and `MaterialGallery` into `.gepak` files.
+   - Runs the player through `Invoke-EngineCheck.ps1 -Executable GameEnginePlayer.exe`, so the queue, job object and
+     window detector are the same as for the editor.
+   - Captures with Vulkan and D3D12, and compares with the D3D11 render-regression baselines.
+   - The portable renderer is a different implementation (single shadow map instead of CSM, and so on), so exact matches
+     are not expected. `-Gate` fails only when the differing-pixel share exceeds the known gap. As measured on 2026-11-30,
+     StarterScene differs by 0.69% (limit 1.0%) and MaterialGallery by 3.86% (limit 4.5%). Vulkan and D3D12 agree within 1/255.
+   - The limits live in `-GateLimits`. Revisit them when the D3D11 baselines are re-accepted.
+
+Exit 0 means pass. Exit 1 means a build failure, a player failure, a limit exceeded, or a missing baseline. The last line
+is `[portable-check] result: {json}`. It takes about 2–3 minutes.
+
+## Layering check (`Test-ServiceLayering.ps1`)
+
+`Source/GameApplication/Service` is the lowest layer (Service → Engine → Editor / AgentOS / Game). This script fails if
+any file under `Service/` includes a header from a higher layer: `Engine/` (including `Engine/Editor`), `AgentOS/`,
+`Game/`, the app files directly in `Source/GameApplication/`, or `Source/Player/`. No build and no engine run; it takes
+a few seconds, so run it whenever you touch `Service/`.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Test-ServiceLayering.ps1
+```
+
+- Includes are resolved like MSVC does for `GameEngine.vcxproj` (next to the file for `"..."`, then the include
+  directories in project order). `Engine` and `Engine/Scene` come before `Service` in that list, so a short spelling
+  such as `"Project/ProjectPaths.h"` can land in Engine without looking like it; the report shows the resolved file.
+- Exit 0 = clean, 1 = violations (one line each: `file:line: #include ... -> resolved path`), 2 = no `Service` folder.
+- Fix a violation by inverting the dependency, not by changing the spelling: pass a callback or interface from the
+  upper layer (examples: `ImGuiServiceHooks`, `LLAMAServiceContext::loadModel`), or move a self-contained type down
+  into `Service` (example: `Service/Project`).
+- CI: `.github/workflows/service-layering.yml` runs it on changes under `Service/`.
 
 ## Smoke tests (`Invoke-SmokeTest.ps1`)
 
@@ -265,6 +361,19 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTes
     The chosen CRT and the added libraries are printed on each test line (`PASS Foo ... /MDd yaml-cppd.lib`) and recorded
     as `crt` / `autoLibraries` in history. An explicit `/MTd` or `/MDd` in `-ExtraCompileArgs` overrides the choice.
     The scan ignores `#ifdef`, so it errs toward linking more, which is harmless.
+  - **Per-test sources and libraries:** declare them in the test file itself, so the runner (not the test) compiles them:
+    ```cpp
+    // smoke: sources Source/GameApplication/Backends/ImGui/imgui.cpp Source/GameApplication/Backends/ImGui/imgui_draw.cpp
+    // smoke: sources Source/GameApplication/Backends/ImGui/imgui_tables.cpp Source/GameApplication/Backends/ImGui/imgui_widgets.cpp
+    // smoke: libs ole32.lib
+    ```
+    - Paths are relative to the repo root; wildcards are allowed (`Source/.../imgui*.cpp`). Several lines are fine.
+    - The sources are compiled as extra translation units, with the same flags and the forced `NoCrtDialogs.h`, and
+      their includes count toward the yaml / d3dcompiler detection.
+    - A path that matches nothing fails the test with `smoke: sources not found`. The test line shows `+N TU`, and
+      history records `extraSources`.
+    - Verified: a copy of `CullingBoundsSourcePrioritySmokeTest` with its four `#include "Backends/ImGui/imgui*.cpp"`
+      lines replaced by this directive builds and passes.
   - `-ExtraCompileArgs` adds sources, `/D`, or libraries. Tests that need engine TUs (`ComponentType::s_nextID`,
     `project::ResolveAssetFsPath`, ImGui, ...) still fail to link standalone; that is tracked separately.
   - MSVC is found with vswhere, and the `vcvars64` environment is cached in `%LOCALAPPDATA%\GameEngineVerify\bin`. Output goes to

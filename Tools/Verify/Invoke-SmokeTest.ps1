@@ -171,10 +171,32 @@ function Get-FileIncludeInfo([string]$path) {
     }
     return $info
 }
+# テストファイル内のディレクティブ (コメント) で、単体ビルドに必要な追加 TU / ライブラリを宣言できる:
+#   // smoke: sources Source/GameApplication/Backends/ImGui/imgui*.cpp Source/.../Foo.cpp   (リポジトリ相対、ワイルドカード可)
+#   // smoke: libs foo.lib
+function Get-SmokeDirectives([string]$source) {
+    $sources = New-Object System.Collections.Generic.List[string]
+    $libs = New-Object System.Collections.Generic.List[string]
+    $missing = New-Object System.Collections.Generic.List[string]
+    foreach ($line in [IO.File]::ReadLines($source)) {
+        $m = [regex]::Match($line, '^\s*//\s*smoke:\s*(sources|libs)\s+(.+?)\s*$')
+        if (-not $m.Success) { continue }
+        foreach ($item in ($m.Groups[2].Value -split '\s+' | Where-Object { $_ })) {
+            if ($m.Groups[1].Value -eq 'libs') { $libs.Add($item); continue }
+            $resolved = @(Get-ChildItem -Path (Join-Path $RepositoryRoot $item) -File -ErrorAction SilentlyContinue | Sort-Object FullName)
+            if ($resolved.Count -eq 0) { $missing.Add($item) }
+            foreach ($file in $resolved) { if (-not $sources.Contains($file.FullName)) { $sources.Add($file.FullName) } }
+        }
+    }
+    return [pscustomobject]@{ Sources = $sources.ToArray(); Libraries = $libs.ToArray(); Missing = $missing.ToArray() }
+}
+
 function Get-TestDependencies([string]$source) {
+    $directives = Get-SmokeDirectives $source
     $visited = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
     $stack = New-Object System.Collections.Generic.Stack[string]
     $stack.Push([IO.Path]::GetFullPath($source))
+    foreach ($extra in $directives.Sources) { $stack.Push($extra) } # 追加 TU の include も yaml / d3dcompiler 判定に含める
     $yaml = $false; $d3dcompiler = $false
     while ($stack.Count -gt 0) {
         $file = $stack.Pop()
@@ -190,7 +212,9 @@ function Get-TestDependencies([string]$source) {
     # -ExtraCompileArgs で /MTd か /MDd を明示したら (最後のものが) 優先。表示と実際のビルドを一致させる。
     $explicitCrt = @($ExtraCompileArgs | Where-Object { $_ -match '^[/-]M[TD]d$' } | Select-Object -Last 1)
     $crt = if ($explicitCrt.Count -gt 0) { '/' + $explicitCrt[0].Substring(1) } elseif ($yaml) { '/MDd' } else { '/MTd' }
-    return [pscustomobject]@{ Crt = $crt; Libraries = $libs; Yaml = $yaml; D3DCompiler = $d3dcompiler; ScannedFiles = $visited.Count }
+    $libs += $directives.Libraries
+    return [pscustomobject]@{ Crt = $crt; Libraries = $libs; Yaml = $yaml; D3DCompiler = $d3dcompiler; ScannedFiles = $visited.Count
+        ExtraSources = $directives.Sources; MissingSources = $directives.Missing }
 }
 
 function Invoke-Compile([string]$source, [string]$name, [string]$compileLog, $deps) {
@@ -201,7 +225,7 @@ function Invoke-Compile([string]$source, [string]$name, [string]$compileLog, $de
     # 旧ビルドの .obj が別CRTのまま残るとリンクが混ざるので掃除する。
     Get-ChildItem $outDir -Filter *.obj -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
     $clArgs = @('/nologo', '/utf-8', '/std:c++20', '/EHsc', '/W4', $deps.Crt, '/FI', $noDialogsHeader) + $includeArgs +
-        @($source) + @($ExtraCompileArgs | Where-Object { $_ -notmatch '^[/-]M[TD]d$' }) + @('d3d11.lib', 'dxgi.lib', 'user32.lib') + $deps.Libraries + @("/Fe:$exe", "/Fo:$outDir\", "/Fd:$outDir\")
+        @($source) + @($deps.ExtraSources) + @($ExtraCompileArgs | Where-Object { $_ -notmatch '^[/-]M[TD]d$' }) + @('d3d11.lib', 'dxgi.lib', 'user32.lib') + $deps.Libraries + @("/Fe:$exe", "/Fo:$outDir\", "/Fd:$outDir\")
     $quoted = ($clArgs | ForEach-Object { if ($_ -match '[\s"]') { '"' + ($_ -replace '"', '\"') + '"' } else { $_ } }) -join ' '
     $info = New-Object System.Diagnostics.ProcessStartInfo
     $info.FileName = 'cl.exe'
@@ -253,9 +277,13 @@ try {
             if (-not $NoBuild) {
                 $clock = [Diagnostics.Stopwatch]::StartNew()
                 $deps = Get-TestDependencies $source
-                $compile = Invoke-Compile $source $name $compileLog $deps
-                $compileSeconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
-                if ($compile.ExitCode -ne 0 -or -not (Test-Path $exe)) { $failures.Add("compile: cl exit $($compile.ExitCode)") }
+                if (@($deps.MissingSources).Count -gt 0) {
+                    $failures.Add("smoke: sources not found (relative to the repo root): $(@($deps.MissingSources) -join ', ')")
+                } else {
+                    $compile = Invoke-Compile $source $name $compileLog $deps
+                    $compileSeconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
+                    if ($compile.ExitCode -ne 0 -or -not (Test-Path $exe)) { $failures.Add("compile: cl exit $($compile.ExitCode)") }
+                }
             } elseif (-not (Test-Path $exe)) {
                 $failures.Add("missing exe (run without -NoBuild first): $exe")
             }
@@ -301,6 +329,7 @@ try {
                 compileSeconds   = $compileSeconds
                 crt              = $(if ($deps) { $deps.Crt } else { '' })
                 autoLibraries    = $(if ($deps) { @($deps.Libraries | ForEach-Object { Split-Path -Leaf $_ }) } else { @() })
+                extraSources     = $(if ($deps) { @($deps.ExtraSources | ForEach-Object { $_.Substring($RepositoryRoot.TrimEnd('\').Length + 1).Replace('\', '/') }) } else { @() })
                 runSeconds       = $(if ($run) { $run.RunSeconds } else { 0 })
                 timedOut         = $(if ($run) { $run.TimedOut } else { $false })
                 memoryLimitMB    = $MemoryLimitMB
@@ -319,7 +348,7 @@ try {
             $results.Add([pscustomobject]$result)
 
             $line = if ($passed) { 'PASS' } else { 'FAIL' }
-            $depText = if ($deps) { ' ' + (@($deps.Crt) + @($result.autoLibraries) -join ' ') } else { '' }
+            $depText = if ($deps) { ' ' + (@($deps.Crt) + @($result.autoLibraries) -join ' ') + $(if (@($deps.ExtraSources).Count) { " +$(@($deps.ExtraSources).Count) TU" } else { '' }) } else { '' }
             Write-Host ("[smoke] {0} {1}  exit={2} compile={3}s run={4}s peakWS={5}MB{6}{7}" -f $line, $name, $exitValue, $compileSeconds,
                 $result.runSeconds, $result.peakWorkingSetMB, $depText, $(if ($passed) { '' } else { "  ($($failures -join '; '))" }))
             if (-not $passed) {

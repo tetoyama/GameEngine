@@ -16,6 +16,9 @@ namespace RHI {
 struct NativeWindowHandle {
 	void* window = nullptr;
 	void* display = nullptr;
+	// HtmlCanvas: window = NUL 終端の CSS Selector ("#canvas")。WebGPU Backend (Browser) が Surface を作る。
+	enum class Kind : uint8_t { PlatformDefault, Win32, SDL, HtmlCanvas };
+	Kind kind = Kind::PlatformDefault;
 };
 
 struct DeviceCreateDesc {
