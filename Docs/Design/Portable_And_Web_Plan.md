@@ -148,9 +148,83 @@ Vulkan と D3D12 の Capture 同士は最大 1/255 (StarterScene 1 画素, Mater
   スクリプトは常に `--clean-first` (約 1 分)。
 - **DXIL の署名**: Vulkan SDK の dxc には `dxil.dll` が無い。Windows SDK の dxc (`dxil.dll` 付き) を DXIL に使い、SPIR-V は Vulkan SDK の dxc。
 
-## 4. Web (Emscripten + WebGPU) への具体的な次の手
+- **CMake は作業ディレクトリが非 ASCII でも落ちる** (Web Build で確認): `Build-WebPlayer.ps1` は Junction の親 (ASCII) へ
+  `Push-Location` してから `emcmake cmake` を呼ぶ。
+- **MSIX 版アプリからの `%LOCALAPPDATA%` は仮想化される**: Claude Desktop (MSIX) 配下のプロセスが書いた
+  `%LOCALAPPDATA%\GameEngineVerify\toolchains\` は実体が `...\Packages\Claude_*\LocalCache\Local\...` にあり、
+  Store 版 Python (WindowsApps) からは見えない (`emcc.exe` が `can't open file ...em++.py` で落ちる)。
+  `EMSDK_PYTHON` を emsdk 同梱の Python (`python\3.13.3_64bit\python.exe`) に固定して回避する (スクリプトが設定する)。
+- **Windows の `tar.exe` は `C:\...` の `:` をホスト指定と解釈する**: 展開は相対パスで行う。
 
-順序は依存関係順。
+## 4. Web (Emscripten + WebGPU)
+
+### 4.0 現状 (ISSUE-038, 2026-12-06): W1〜W3 実装済み、Browser で描画・Capture 一致
+
+**動くもの**
+- `GameEnginePlayer` の Emscripten Build (Single-threaded, `-fwasm-exceptions`)。SDL3 は Emscripten の `sdl3` port
+  (Window / Input / Audio、`<canvas id="canvas">`)、描画は **RHI の WebGPU Backend**
+  (`Service/Graphics/RHI/WebGPU/WebGPUBackend.{h,cpp}`, `webgpu.h` / `--use-port=emdawnwebgpu`)。
+  SDL_GPU は Emscripten に Backend が無いので使わない。Windows 専用 Module (llama / AgentOS / Editor / XAudio2) は
+  Player の Module 登録に元から無い (ModuleRegistry が未登録として読み飛ばす)。Job System は Player では未使用。
+- WebGPU Backend: Device (非同期取得 `PollInitialization`)、Surface (canvas)、Buffer (Immutable / Default / Dynamic / Staging、
+  Uniform は CPU Shadow を Draw 時に 256 KiB Ring へ複製して Dynamic Offset で Bind)、Texture (Mip データ, `wgpuQueueWriteTexture`)、
+  Sampler、Graphics / Compute Pipeline (Bind Group Layout は Bind された資源から作り、組み合わせごとに Pipeline を Cache)、
+  Render Pass、Compute Dispatch、Fence (`wgpuQueueOnSubmittedWorkDone`)、非同期 Readback (`RequestReadTexture`)。
+  Browser は GPU を待てないので `DeviceCapabilities::supportsBlockingHostWait = false` (Fence Wait / `ReadTexture` はブロックしない)。
+  Compute は API 実装のみで、Player の Frame Graph はまだ使っていない (動作未検証)。
+- Player: `Start / Step / Finish` の Session に分割。Desktop は `while(Step())`、Web は `emscripten_set_main_loop_arg`
+  (requestAnimationFrame)。Capture は `BeginCapture / PollCapture` (SDL_GPU では同期完了)。Web では Capture 後も描画を続ける。
+- Shader: HLSL → (DXC `-spirv -D GE_WEBGPU=1`) → SPIR-V → (Tint `--format wgsl`) → WGSL。
+  `GE_WEBGPU` では Texture (binding 2n) と Sampler (2n+1) を分ける。Binding 規約は `WebGPUBackend.h` の先頭。
+  `row_major` は DXC が SPIR-V の ColMajor に変換するのでそのまま WGSL に通る (CPU 側の転置不要)。WGSL は `.gepak` の
+  `Engine/Shader/Portable/<name>.wgsl` に入る。
+- `.gepak` は `index.html` が `fetch` (進捗表示付き) して MEMFS に置き、`callMain(['--pack', ...])`。Player は Open 後に
+  MEMFS の複製を消す (メモリ二重持ち回避)。WebGPU 非対応 (`navigator.gpu` 無し / Adapter 無し) なら wasm を読まずに案内を出す。
+
+**ツールチェーン (固定版、リポジトリ外 `%LOCALAPPDATA%\GameEngineVerify\toolchains\`、`Build-WebPlayer.ps1` が無ければ取得)**
+
+| 物 | 版 | 出所 / 検証 |
+|---|---|---|
+| emsdk | 7.0.3 (git tag, commit `6f5f24bb9f054458008a460357f4c012f5808513`) | github.com/emscripten-core/emsdk。同梱 node 24.19.0 / python 3.13.3 |
+| emdawnwebgpu | v20261105.214757 | Emscripten 7.0.3 内蔵 port (`--use-port=emdawnwebgpu`) |
+| SDL3 (Web) | 3.4.2 | Emscripten 内蔵 port (`--use-port=sdl3`)。Native は 3.4.18 |
+| Tint | Dawn v20261105.214757 | `Dawn-dfc836b2dea35488fd0488302b27cd47f0ffcec1-windows-latest-Release.tar.gz` (github.com/google/dawn releases), SHA-256 `de26b4ec845662e1e2d2d6053e570f2442eb8b1cbcb0ac4ac35c6a44f366dec5` |
+| Ninja | 1.13.2 | `ninja-win.zip`, SHA-256 `07fc8261b42b20e71d1720b39068c2e14ffcee6396b76fb7a795fb460b78dc65` |
+| DXC (SPIR-V) | Vulkan SDK 1.4.350.0 | 既存 (`VULKAN_SDK`) |
+
+Debug wasm は `-O1 -g2` (`-O0` は CPU 側が数倍遅いため。関数名は残る) + `-sASSERTIONS=1`。Release は作っていない。
+
+**サイズ (Debug, 2026-12-06)**
+
+| Template | .wasm | .js | .gepak | 合計 |
+|---|---|---|---|---|
+| StarterScene | 4.39 MB | 0.46 MB | 32.8 MB | 36.7 MB |
+| MaterialGallery | 4.39 MB | 0.46 MB | 25.3 MB | 29.5 MB |
+
+Pack の大半は `sky.fbx` (22 MB) と `grass.jpg` (7.6 MB) → W4 で縮む。
+
+**検証 (headless Chrome 158 `--headless=new`, WebGPU = NVIDIA Lovelace, 1280x720, Frame 60 の Output Readback)**
+
+| Template | vs Portable Player (SDL_GPU Vulkan) | vs D3D11 Baseline | 起動〜Capture |
+|---|---|---|---|
+| StarterScene | **0% (最大 1/255, PSNR 112.6 dB)** | 0.69% (Portable と同じ既知差) | 2.8 s |
+| MaterialGallery | **0% (最大 1/255, PSNR 97.8 dB)** | 3.86% (同上) | 2.7 s |
+
+Present された Canvas の Screenshot (`<Template>_canvas.png`) も目視で同じ絵。
+`powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Web/Invoke-WebCheck.ps1 -Template StarterScene,MaterialGallery`
+(出力 `%LOCALAPPDATA%\GameEngineVerify\web\captures\<ts>\`)。
+
+**残り**
+- ISSUE-039 (GitHub Pages): W6 の Actions、Release Build (`-O3`/`-Oz`, `-sASSERTIONS=0`, wasm-opt) とサイズ計測、
+  W4 (Mesh / Texture の Packer 変換、Pack 圧縮)、IDBFS (`UserDataDirectory`)。Linux Runner では Tint / dxc の入手方法を決める。
+- ISSUE-041 (Effekseer on WebGPU): Web では Effect を無効 (Player に Effekseer は未統合のまま)。Effekseer Shader の WGSL 化と
+  RHI 版 Renderer の WebGPU 検証。
+- その他: W5 (pthreads + coi-serviceworker)、Browser の Resize (今は起動時サイズ固定)、Audio は SDL の ScriptProcessorNode
+  (Chrome が非推奨警告を出す)、Compute 経路の実地検証、Desktop Dawn で WebGPU Backend を動かす経路 (W2-4) は未着手。
+- 既存の問題 (Web 固有ではない): 非 Windows 分岐でも `#include <Assimp/...>` が大文字小文字無視で `Backends/Assimp` の
+  Windows 用ヘッダを拾う (clang の `-Wnonportable-include-path`)。Linux / macOS ではここで止まる。
+
+以下は着手前に立てた計画 (順序は依存関係順)。
 
 ### W1. Toolchain と最小起動
 1. CMake に `EMSCRIPTEN` 分岐を足す。`emcmake cmake -S . -B build-web -DCMAKE_BUILD_TYPE=Debug`。
@@ -245,3 +319,6 @@ jobs:
   A/B: `Invoke-RenderRegression.ps1 -RepositoryRoot <hub-integration> -Template ClusteredLightsStress -Case gpu -PerfRetries 0`
 - 未検証: 窓あり起動 (Swapchain Present 経路)。検証規則で窓を出せないため hidden (Offscreen) のみ確認。codex 版では Metal の窓表示を確認済み。
 - 未検証: macOS / Linux。CMake の非 Windows 分岐 (Assimp FetchContent) は codex 版から移したがこの Branch では未実行。
+- Web Build: `powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Web/Build-WebPlayer.ps1 -Template StarterScene`
+  (初回は Assimp を含めて数分、以後 Ninja の差分 Build)。出力 `%LOCALAPPDATA%\GameEngineVerify\web\<worktree>-<hash>\site\<Template>\`。
+- Web Check: `Tools/Web/Invoke-WebCheck.ps1` (§4.0)。
