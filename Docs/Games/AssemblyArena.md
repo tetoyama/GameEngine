@@ -88,7 +88,7 @@ Garage (Build)  ── Tab ──▶  Test Drive (Play)  ── Tab ──▶  G
 標準破壊パイプライン（Roadmap 5.3）の順で、毎固定ステップ `AssemblyArenaGame::OnFixedUpdate` が実行する:
 
 ```text
-入力 / Autopilot → 武器（弾の前進・SphereCast） → 命中収集（直撃 + Overlap 飛散 + レーザー + 衝突）
+入力 / Autopilot → 武器（弾の前進・SphereCast） → 命中収集（直撃 + 飛散 + レーザーゲート + 床カッター）
 → ダメージ適用 → 部品破壊 → 接続グラフ再計算（コックピットから BFS） → 分裂（デブリ Construct 生成）
 → 質量・重心・慣性の再計算 → 能力（Capabilities）再計算 → 物理表現の更新（複合 Shape / 質量）
 → 描画・エフェクト・ログ
@@ -100,8 +100,9 @@ Garage (Build)  ── Tab ──▶  Test Drive (Play)  ── Tab ──▶  G
   生成され、元の速度（並進 + 角速度 × r）を引き継ぐ。
 - コックピットが壊れたら Construct 全体が操縦不能（車輪は懸架をやめ、ただの球体コライダーになる）。
 - デブリも部品 HP を持ち、撃てばさらに砕ける。一定時間（20 秒）後に消える。
-- 衝突ダメージ: 接触インパルスが大きいとき（`|J| / 質量 > 6 m/s`）だけ、接触した部品に入る。
-- 原因の表示: すべてのダメージは `DamageEvent {cause: projectile|splash|laser|impact, source, target part}` として
+- 飛散: 命中点から 0.8 m 以内の同じ Construct の部品に、距離で線形に減衰するダメージ（最大 12）。
+- 衝突ダメージはこのスライスでは入れていない（壁接触で自走ルートが不安定になるため。今後の課題）。
+- 原因の表示: すべてのダメージは `DamageEvent {cause: pulse cannon | pulse cannon splash | laser gate | ground cutter, target part}` として
   戦闘ログ・命中マーカー・`[arena]` ログ行に流れる。
 
 能力（Capabilities）は残った部品だけから毎回計算する:
@@ -146,9 +147,8 @@ Garage (Build)  ── Tab ──▶  Test Drive (Play)  ── Tab ──▶  G
 |---|---|
 | 機体全体が 1 つの剛体 | PhysX 複合 Shape（ColliderComponent の Shape 群）、部品データから計算した質量・重心・慣性 |
 | 車輪・浮上 | Physics Query: Raycast（自 Construct を `Ignore`）、`addForceAtPos` |
-| 弾・飛散 | Physics Query: SphereCast、Overlap（Trigger を Include、`shapeIndex` で部品特定） |
-| 衝突ダメージ | 接触イベント（`GetLastStepContactEvents`、インパルス） |
-| 分裂 | 実行時の Entity 生成（EntityCommandBuffer、Prefab）、新しい動的 Actor |
+| 弾・レーザー | Physics Query: SphereCast / Raycast（Trigger を Include、`shapeIndex` で部品特定、自機を `Ignore`） |
+| 分裂 | Scene に用意した剛体プールへの割り当て（実行時に構造変更・リソース読み込みをしない）、新しい動的 Actor、速度の引き継ぎ |
 | 夜のアリーナ | Clustered Lighting（数百の点光源）、CSM、TAA、SSAO / SSR / ブルーム / 霧のポストグラフ |
 | 観客席 | GPU カリング（StaticBatch、数千の静的インスタンス） |
 | 発砲・命中・爆発・レーザー | Effekseer（`Asset/Effect/` の既存エフェクト） |
@@ -170,14 +170,16 @@ Source/GameApplication/Game/AssemblyArena/
 │  ├─ BuildEditor.h        配置検証（理由付き）、対称、Undo / Redo コマンド
 │  └─ BlueprintYaml.h      Blueprint の YAML 入出力
 └─ Runtime/     エンジン Adapter（Game Layer）
-   ├─ AssemblyArenaGame.h          Scene に置く CustomScriptComponent。固定ステップのパイプライン
-   ├─ ConstructPhysicsBridge.h     正本 → 複合 Shape・質量。PhysX 操作はここに閉じる
-   ├─ ConstructRenderBridge.h      正本 → 部品の描画 Entity（Prefab）
-   ├─ VehicleDynamics.h            車輪・浮上・推進・姿勢安定
-   ├─ ArenaCombat.h                弾・飛散・レーザーゲート・衝突ダメージ
-   ├─ ArenaPresentation.h          エフェクト / ライトのプール、カメラ
-   ├─ ArenaHud.h                   ランタイム UI
-   └─ ArenaAutopilot.h             検証用の走行 / Build 操作スクリプト
+   ├─ AssemblyArenaGame.h   Scene に置く CustomScriptComponent。固定ステップのパイプライン、ガレージ操作、カメラ
+   ├─ ArenaSceneAccess.h    エンジン境界: ログ、名前付き Entity プール、四元数、PhysX 変換
+   ├─ ArenaConstruct.h      1 台分の実行時状態 + ConstructPhysicsBridge（正本 → 複合 Shape・質量。PhysX 操作はここに閉じる）
+   │                        + ConstructRenderBridge（正本 → 部品ごとの描画ピース）
+   ├─ ArenaWorld.h          Construct 群、エフェクト / ライトフラッシュのプール
+   ├─ VehicleDynamics.h     車輪・浮上・推進・空気抵抗・姿勢安定
+   ├─ ArenaCombat.h         発砲・弾・飛散 → ダメージキュー → 破壊・分裂・能力再計算
+   ├─ ArenaCourse.h         チェックポイント・ゴール・レーザーゲート・床カッター
+   ├─ ArenaHud.h            ランタイム UI
+   └─ ArenaAutopilot.h      検証用の走行 / Build 操作スクリプト
 ```
 
 不変条件: Construct（Core のデータ）だけが正本。Shape・質量・描画 Entity はいつでも捨てて正本から作り直せる。
