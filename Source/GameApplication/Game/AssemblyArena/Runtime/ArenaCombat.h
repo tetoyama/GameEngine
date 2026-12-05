@@ -89,7 +89,7 @@ public:
 		shooter.cannonCooldown = VehicleTuning::CannonCooldown / static_cast<float>(cannons.size());
 		SpawnProjectile(muzzle, direction * VehicleTuning::ProjectileSpeed +
 			ConstructPhysicsBridge::LinearVelocity(m_context, shooter), shooter.handle);
-		world.muzzleEffects.Play(m_context, muzzle, 0.6f);
+		world.muzzleEffects.Play(m_context, muzzle, 0.1f);
 		world.flashes.Flash(muzzle, Rgb{1.0f, 0.3f, 0.35f}, 6.0f, 5.0f, 0.12f);
 		++m_shotsFired;
 		char line[160];
@@ -205,7 +205,7 @@ public:
 				Log(m_context, line);
 				Notify(target->name + ": " + std::string(part->Definition().displayName) + " destroyed by " + entry.cause,
 					target->role == ConstructRole::Player);
-				world.explosionEffects.Play(m_context, at, 0.7f);
+				world.explosionEffects.Play(m_context, at, 0.55f);
 				world.flashes.Flash(at, Rgb{1.0f, 0.55f, 0.2f}, 9.0f, 7.0f, 0.45f);
 				AddMarker(at, true);
 				ids.push_back(entry.partId);
@@ -298,7 +298,7 @@ private:
 	}
 
 	void OnProjectileHit(ArenaWorld& world, const Projectile& projectile, const PhysicsQueryHit& hit, const Vector3& point) {
-		world.hitEffects.Play(m_context, point, 0.5f);
+		world.hitEffects.Play(m_context, point, 0.28f);
 		world.flashes.Flash(point, Rgb{1.0f, 0.25f, 0.3f}, 5.0f, 4.0f, 0.18f);
 		ArenaConstruct* target = world.FindByRoot(hit.entity.GetEntityID());
 		if(!target || target->handle == projectile.owner) return;

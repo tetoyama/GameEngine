@@ -22,7 +22,7 @@ struct CourseLayout {
 	float courseHalfWidth = 8.0f;
 	// Laser gate
 	float gateZ = 98.0f;
-	float gateHeight = 1.0f;
+	float gateHeight = 1.0f;            // centre of cell row y=2 (cannons, thrusters on a deck at y=1)
 	float gateHalfWidth = 6.2f;
 	float gateDamage = 120.0f;
 	float hazardRecharge = 1.5f;
@@ -100,7 +100,7 @@ public:
 			const uint32_t partId = ConstructPhysicsBridge::PartFromShape(*target, hit.collider.shapeIndex);
 			if(partId == 0) continue;
 			combat.QueueDamage(target->handle, partId, m_layout.gateDamage, "laser gate");
-			world.hitEffects.Play(m_context, hit.point, 0.6f);
+			world.hitEffects.Play(m_context, hit.point, 0.3f);
 			world.flashes.Flash(hit.point, Rgb{1.0f, 0.1f, 0.2f}, 8.0f, 5.0f, 0.3f);
 			m_recharge[side] = m_layout.hazardRecharge;
 		}
@@ -117,7 +117,7 @@ public:
 					if(contact.x < m_layout.cutterMinX || contact.x > m_layout.cutterMaxX ||
 						contact.z < m_layout.cutterMinZ || contact.z > m_layout.cutterMaxZ) continue;
 					combat.QueueDamage(construct->handle, part.id, m_layout.cutterDamage, "ground cutter");
-					world.hitEffects.Play(m_context, contact, 0.6f);
+					world.hitEffects.Play(m_context, contact, 0.3f);
 					world.flashes.Flash(contact + Vector3(0.0f, 0.2f, 0.0f), Rgb{1.0f, 0.45f, 0.1f}, 8.0f, 5.0f, 0.3f);
 					m_recharge[2] = m_layout.hazardRecharge;
 					break;

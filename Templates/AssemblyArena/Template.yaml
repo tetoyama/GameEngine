@@ -28,7 +28,7 @@ Verification:
     Scene: Asset/Scene/Drive.scene
     GeneratorArguments: [--variant, Drive]
     CaptureView: player
-    CaptureFrame: 2300
+    CaptureFrame: 1680
     Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
     PerfFrames: 0
     PixelTolerance: 3
@@ -41,7 +41,7 @@ Verification:
     Scene: Asset/Scene/Drive.scene
     GeneratorArguments: [--variant, Drive]
     CaptureView: player
-    CaptureFrame: 760
+    CaptureFrame: 752
     Arguments: [--play, --player-view-realtime, 1280x720, --taa, on]
     PerfFrames: 0
     PixelTolerance: 4

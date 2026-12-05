@@ -158,6 +158,8 @@ public:
 			}
 		}
 
+		if(!m_ops.empty() && m_mode == Mode::Play) LogTelemetry(dt, input);
+
 		// 3. Weapons.
 		m_blockedCooldown = (std::max)(0.0f, m_blockedCooldown - dt);
 		m_blockedFlash = (std::max)(0.0f, m_blockedFlash - dt);
@@ -575,6 +577,30 @@ private:
 
 	// ------------------------------------------------------------------ autopilot
 
+	// Once a second while the verification autopilot drives: where the player
+	// is and what its wheels see, so a run that stalls can be read from the log.
+	void LogTelemetry(float dt, const AssemblyArena::Runtime::DriveInput& input) {
+		namespace R = AssemblyArena::Runtime;
+		m_telemetryTimer -= dt;
+		if(m_telemetryTimer > 0.0f) return;
+		m_telemetryTimer = 1.0f;
+		ArenaConstruct* player = Player();
+		if(!player) return;
+		SceneContext* ctx = m_ref.GetScene();
+		const auto* transform = R::Get<TransformComponent>(ctx, player->root);
+		if(!transform) return;
+		int grounded = 0;
+		for(const auto& [id, wheel] : player->wheels) grounded += wheel.grounded ? 1 : 0;
+		const Vector3 velocity = R::ConstructPhysicsBridge::LinearVelocity(ctx, *player);
+		char line[256];
+		std::snprintf(line, sizeof(line),
+			"[telemetry] t=%.1f op=%zu pos=(%.2f %.2f %.2f) vel=(%.2f %.2f %.2f) grounded=%d sim=%d throttle=%.2f steer=%.2f",
+			m_fixedTime, m_opIndex, transform->position.x, transform->position.y, transform->position.z,
+			velocity.x, velocity.y, velocity.z, grounded,
+			R::ConstructPhysicsBridge::IsSimulated(ctx, *player) ? 1 : 0, input.throttle, input.steer);
+		R::Log(ctx, line);
+	}
+
 	void StepAutopilot(float dt, AssemblyArena::Runtime::DriveInput& input, bool& fire, Vector3& aim, bool& hasAim) {
 		namespace R = AssemblyArena::Runtime;
 		SceneContext* ctx = m_ref.GetScene();
@@ -896,6 +922,7 @@ private:
 	YAML::Node m_autopilotNode;
 	std::vector<AssemblyArena::Runtime::AutopilotOp> m_ops;
 	size_t m_opIndex = 0;
+	float m_telemetryTimer = 0.0f;
 	float m_opTime = 0.0f;
 
 	float m_time = 0.0f;

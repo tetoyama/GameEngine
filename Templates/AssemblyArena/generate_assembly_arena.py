@@ -195,7 +195,7 @@ EFFECTS = {
     "AOBlur": ("Blur", (1.5, 0, 0, 0), 0.5, 1),
     "AOComposite": ("SSAOComposite", (0, 0, 0, 0), 1.0, 2),
     "SSR": ("SSR", (32, 0.25, 0.6, 0), 1.0, 1),
-    "BrightPass": ("BrightPass", (0.85, 0.5, 0, 0), 0.25, 1),
+    "BrightPass": ("BrightPass", (1.0, 0.5, 0, 0), 0.25, 1),
     "BloomBlur": ("Blur", (2.4, 0, 0, 0), 0.25, 1),
     "Bloom": ("CompositeBloom", (0.32, 0, 0, 0), 1.0, 2),
     "Fog": ("DepthFog", (35, 190, 0.7, 1.2), 1.0, 1),
@@ -275,13 +275,13 @@ def environment(scene):
     scene.add("Moon (CSM)", (0, 40, 0), look_rotation(*moon_dir), components=(
         light(4, color=(0.32, 0.38, 0.55), ambient=(0.045, 0.05, 0.075), direction=moon_dir, range_=500,
               bias=0.002, csm={"CascadeCount": 4}),))
-    # Floor: dark, glossy (SSR picks up the neon).
-    solid(scene, "Floor", (0, -0.5, 60), (80, 1, 200), DARK, metallic=0.55, roughness=0.22)
+    # Floor: dark, semi-gloss (SSR picks up the neon; glossier floors turn point-light highlights into white blobs).
+    solid(scene, "Floor", (0, -0.5, 60), (80, 1, 200), DARK, metallic=0.2, roughness=0.5)
 
 
 def course(scene):
     # Lane markings: thin emissive strips on the floor (no colliders).
-    for z in range(int(COURSE_START) + 4, int(COURSE_END), 4):
+    for z in range(int(COURSE_START) + 4, int(COURSE_END), 8):
         deco(scene, f"Lane Tick {z} L", (-COURSE_HALF_WIDTH + 0.6, 0.006, z), (0.8, 0.012, 0.08), DARK,
              emissive=CYAN, intensity=1.2)
         deco(scene, f"Lane Tick {z} R", (COURSE_HALF_WIDTH - 0.6, 0.006, z), (0.8, 0.012, 0.08), DARK,
@@ -302,7 +302,7 @@ def course(scene):
 
 
 def garage(scene):
-    deco(scene, "Garage Lift", (0, 0.004, 0), (6.5, 0.008, 6.5), (0.06, 0.07, 0.09), metallic=0.8, roughness=0.3)
+    deco(scene, "Garage Lift", (0, 0.004, 0), (6.5, 0.008, 6.5), (0.06, 0.07, 0.09), metallic=0.5, roughness=0.45)
     for i, (x, z, w, d) in enumerate(((0, 3.3, 6.6, 0.08), (0, -3.3, 6.6, 0.08), (3.3, 0, 0.08, 6.6),
                                       (-3.3, 0, 0.08, 6.6))):
         deco(scene, f"Garage Lift Edge {i}", (x, 0.012, z), (w, 0.02, d), DARK, emissive=CYAN, intensity=3.0)
@@ -318,11 +318,11 @@ def garage(scene):
              roughness=0.3)
         deco(scene, f"Garage Pillar Neon {side}", (side * 3.93, 2.6, -3.6), (0.04, 4.8, 0.08), DARK,
              emissive=CYAN, intensity=4.0)
-        point_light(scene, f"Garage Light {side}", (side * 3.0, 4.2, -1.5), (0.55, 0.85, 1.0), 2.2, 10)
+        point_light(scene, f"Garage Light {side}", (side * 3.0, 4.2, -1.5), (0.55, 0.85, 1.0), 1.4, 10)
     deco(scene, "Garage Beam", (0, 5.3, -3.6), (8.9, 0.4, 0.5), STEEL, metallic=0.7, roughness=0.3)
     deco(scene, "Garage Beam Neon", (0, 5.06, -3.6), (8.2, 0.06, 0.08), DARK, emissive=CYAN, intensity=4.0)
-    point_light(scene, "Garage Light Top", (0, 5.0, 2.0), (0.9, 0.95, 1.0), 2.4, 11)
-    point_light(scene, "Garage Light Front", (0, 2.2, 5.0), (0.6, 0.8, 1.0), 1.4, 8)
+    point_light(scene, "Garage Light Top", (0, 5.0, 2.0), (0.9, 0.95, 1.0), 1.5, 11)
+    point_light(scene, "Garage Light Front", (0, 2.2, 5.0), (0.6, 0.8, 1.0), 0.9, 8)
 
 
 def gate(scene, name, z, color):
@@ -340,7 +340,7 @@ def slalom(scene):
     gate(scene, "Checkpoint 1", 20, CYAN)
     gate(scene, "Checkpoint 2", 40, CYAN)
     # Bollards the route weaves around (the autopilot passes x = 3 at z = 20 and x = -3 at z = 30).
-    for i, (x, z) in enumerate(((-1.2, 20), (1.2, 30), (-5.5, 25), (5.5, 35), (-0.6, 12.5))):
+    for i, (x, z) in enumerate(((-1.2, 20), (1.2, 30), (-5.5, 25), (5.5, 35), (-3.4, 13.0))):
         solid(scene, f"Bollard {i}", (x, 0.5, z), (0.6, 1.0, 0.6), STEEL, metallic=0.6, roughness=0.35)
         deco(scene, f"Bollard Cap {i}", (x, 1.04, z), (0.62, 0.08, 0.62), DARK, emissive=AMBER, intensity=4.0)
         point_light(scene, f"Bollard Light {i}", (x, 1.6, z), AMBER, 1.6, 5)
@@ -352,15 +352,17 @@ def firing_range(scene):
     for i, (x, z, w, d) in enumerate(((0, 72, 6.1, 0.06), (0, 68, 6.1, 0.06), (3.03, 70, 0.06, 4.0),
                                       (-3.03, 70, 0.06, 4.0))):
         deco(scene, f"Range Pad Edge {i}", (x, 0.012, z), (w, 0.02, d), DARK, emissive=RED, intensity=2.5)
-    deco(scene, "Firing Line", (0, 0.008, 54), (10, 0.012, 0.1), DARK, emissive=AMBER, intensity=2.5)
-    # Backstop with concentric target rings.
-    solid(scene, "Backstop", (0, 3.0, 86), (16, 6, 1), STEEL, metallic=0.5, roughness=0.4)
-    for i, size in enumerate((4.8, 3.4, 2.0, 0.7)):
+    deco(scene, "Firing Line", (0, 0.008, 54), (10, 0.012, 0.1), DARK, emissive=AMBER, intensity=1.3)
+    # Target board raised on two posts: vehicles drive underneath (clearance 2.5 m).
+    solid(scene, "Target Board", (0, 4.25, 86), (7, 3.5, 0.6), STEEL, metallic=0.5, roughness=0.4)
+    for side in (-1, 1):
+        solid(scene, f"Target Post {side}", (side * 3.7, 3.0, 86), (0.4, 6.0, 0.4), STEEL, metallic=0.7, roughness=0.3)
+    for i, size in enumerate((3.0, 2.2, 1.4, 0.55)):
         color = RED if i % 2 == 0 else WHITE
-        deco(scene, f"Backstop Ring {i}", (0, 2.6, 85.45 - i * 0.02), (size, size, 0.04), DARK, emissive=color,
-             intensity=1.6 + i * 0.6)
+        deco(scene, f"Target Ring {i}", (0, 4.25, 85.68 - i * 0.02), (size, size, 0.04), DARK, emissive=color,
+             intensity=0.7 + i * 0.25)
     for x in (-6, -3, 3, 6):
-        point_light(scene, f"Range Light {x}", (x, 3.8, 66), (1.0, 0.8, 0.7), 2.0, 10)
+        point_light(scene, f"Range Light {x}", (x, 3.8, 66), (1.0, 0.8, 0.7), 1.3, 10)
 
 
 def laser_gate(scene):
@@ -393,8 +395,8 @@ def finish(scene):
     for i in range(16):
         color = WHITE if i % 2 == 0 else MAGENTA
         deco(scene, f"Finish Check {i}", (-7.0 + i * 0.94, 5.2, 125), (0.9, 0.45, 0.3), DARK, emissive=color,
-             intensity=3.0)
-    deco(scene, "Finish Line", (0, 0.008, 125), (16, 0.012, 0.3), DARK, emissive=WHITE, intensity=2.5)
+             intensity=1.3)
+    deco(scene, "Finish Line", (0, 0.008, 125), (16, 0.012, 0.3), DARK, emissive=WHITE, intensity=1.2)
     point_light(scene, "Finish Light", (0, 4.4, 124), (1.0, 0.85, 1.0), 2.6, 12)
 
 
@@ -409,11 +411,12 @@ def stands(scene):
             y = 0.35 + tier * 0.75
             deco(scene, f"Stand {tag} Tier {tier}", (x, y * 0.5, 62), (1.5, y, 150), (0.07, 0.075, 0.09),
                  metallic=0.4, roughness=0.6)
-            # Seats: individual blocks so the GPU culling has real work.
-            for row in range(130):
-                z = -2.0 + row * 1.0
-                shade = 0.12 + 0.05 * ((row + tier) % 3)
-                deco(scene, f"Seat {tag} {tier} {row}", (x, y + 0.16, z), (1.1, 0.32, 0.7),
+            # Seat blocks (6 m sections with aisles). Every entity costs editor/scene time in Debug
+            # (~0.15 ms each), so sections rather than single seats keep the arena near 1000 entities.
+            for block in range(22):
+                z = 1.0 + block * 6.0
+                shade = 0.12 + 0.05 * ((block + tier) % 3)
+                deco(scene, f"Seats {tag} {tier} {block}", (x, y + 0.16, z), (1.1, 0.32, 5.4),
                      (shade, shade * 1.05, shade * 1.25), metallic=0.3, roughness=0.55)
             deco(scene, f"Stand Neon {tag} {tier}", (x - side * 0.76, y - 0.02, 62), (0.03, 0.05, 150), DARK,
                  emissive=accent, intensity=1.6)
@@ -422,18 +425,18 @@ def stands(scene):
             mx = side * 9.6
             deco(scene, f"Mast {tag} {i}", (mx, 3.5, z), (0.22, 7.0, 0.22), STEEL, metallic=0.7, roughness=0.3)
             deco(scene, f"Mast Lamp {tag} {i}", (mx - side * 0.35, 6.9, z), (0.8, 0.12, 0.35), DARK,
-                 emissive=WHITE, intensity=3.5)
-            point_light(scene, f"Mast Light {tag} {i}", (mx - side * 1.2, 6.2, z), (0.75, 0.85, 1.0), 2.4, 13)
+                 emissive=WHITE, intensity=2.0)
+            point_light(scene, f"Mast Light {tag} {i}", (mx - side * 1.2, 6.2, z), (0.75, 0.85, 1.0), 1.3, 13)
             lights += 1
-        for i, z in enumerate(range(-6, 132, 4)):
+        for i, z in enumerate(range(-6, 132, 8)):
             point_light(scene, f"Stand Light {tag} {i}", (side * 10.4, 0.6, z), accent, 1.5, 4.5)
             lights += 1
         # Upper stand glow: rows of small lights along the back of the stands.
-        for i, z in enumerate(range(-4, 130, 3)):
+        for i, z in enumerate(range(-4, 130, 6)):
             point_light(scene, f"Crowd Light {tag} {i}", (side * 17.2, 4.4, z), VIOLET if i % 2 else accent, 1.2, 4)
             lights += 1
         # Floor lane lights near the barriers.
-        for i, z in enumerate(range(-2, 130, 5)):
+        for i, z in enumerate(range(-2, 130, 10)):
             point_light(scene, f"Lane Light {tag} {i}", (side * 7.2, 0.25, z), accent, 1.1, 3.5)
             lights += 1
     # Skyline panels beyond the stands: big abstract light boards.
@@ -455,7 +458,7 @@ def pools(scene):
     for i in range(14):
         scene.add(f"AA.Body.{i}", (i * 2.0, -420, 0), components=(
             "      - Component: ColliderComponent\n        isDynamic: false\n        autoMass: true\n        Mass: 1",))
-    for i in range(340):
+    for i in range(240):
         scene.add(f"AA.Cube.{i}", ((i % 32) * 2.0, -400, 128 + (i // 32) * 2.0), (0, 0, 0, 1), (0.5, 0.5, 0.5),
                   components=(material(PBR, (0.3, 0.32, 0.36), 0.6, 0.4), texture(), model(CUBE)))
     for i in range(40):
@@ -500,15 +503,18 @@ DRIVE_SCRIPT = [
     "{Op: drive, X: -3, Z: 30, Speed: 9}",
     "{Op: drive, X: 0, Z: 40, Speed: 10}",
     "{Op: stop, X: 0, Z: 56, Speed: 8}",
+    "{Op: camera, X: 5.0, Y: 3.6, Z: 49.5, TX: -1.0, TY: 1.0, TZ: 64.0}",
     "{Op: attack, Target: Bulwark, Cells: [[0, 2, 0], [-1, 2, 0], [1, 2, 0]], Timeout: 12}",
     "{Op: wait, Seconds: 1.0}",
+    "{Op: chase}",
     "{Op: drive, X: 5, Z: 62, Speed: 6}",
-    "{Op: drive, X: 5, Z: 78, Speed: 9}",
-    "{Op: drive, X: 0, Z: 90, Speed: 9}",
+    "{Op: drive, X: 5, Z: 76, Speed: 9}",
+    "{Op: drive, X: 0, Z: 86, Speed: 8}",
     "{Op: drive, X: 0, Z: 101, Speed: 9}",
     "{Op: drive, X: -2.5, Z: 107, Speed: 9}",
     "{Op: drive, X: -2.5, Z: 118, Speed: 9}",
     "{Op: stop, X: -1, Z: 127, Speed: 8}",
+    "{Op: camera, X: -5.6, Y: 2.0, Z: 130.4, TX: -1.2, TY: 0.7, TZ: 126.0}",
     "{Op: fire, Seconds: 0.6}",
     "{Op: done}",
 ]

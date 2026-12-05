@@ -113,7 +113,8 @@ private:
 
 struct ArenaWorld {
 	SceneContext* context = nullptr;
-	std::vector<std::unique_ptr<ArenaConstruct>> constructs;
+	// shared_ptr: scene component storage copies scripts; OnStart rebuilds the world, so copies never run together.
+	std::vector<std::shared_ptr<ArenaConstruct>> constructs;
 	EntityPool bodies;
 	VisualPools visuals;
 	EffectPool muzzleEffects;
@@ -150,7 +151,7 @@ struct ArenaWorld {
 		const DirectX::XMFLOAT4& rotation) {
 		const Entity body = bodies.Acquire();
 		if(!body) return nullptr;
-		auto construct = std::make_unique<ArenaConstruct>();
+		auto construct = std::make_shared<ArenaConstruct>();
 		construct->handle = nextHandle++;
 		construct->name = std::move(name);
 		construct->role = role;
@@ -178,7 +179,7 @@ struct ArenaWorld {
 	// Drop despawned entries (called outside iteration).
 	void Compact() {
 		constructs.erase(std::remove_if(constructs.begin(), constructs.end(),
-			[](const std::unique_ptr<ArenaConstruct>& construct){ return !construct || !construct->alive; }),
+			[](const std::shared_ptr<ArenaConstruct>& construct){ return !construct || !construct->alive; }),
 			constructs.end());
 	}
 
