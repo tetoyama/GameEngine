@@ -115,6 +115,9 @@ struct PlayerRenderer::Impl {
 	}
 
 	void WaitFrame(){
+		// WebGPU (Browser) は Main Thread で GPU 完了を待てない。Uniform は Backend が Draw ごとに複製し、
+		// Queue の順序で前 Frame の後に実行されるので待たなくても正しい。
+		if(!device.GetCapabilities().supportsBlockingHostWait) return;
 		if(submitted) Require(fence->Wait(submitted, 10'000'000'000ull), "GPU frame completion timed out");
 	}
 
@@ -129,6 +132,7 @@ struct PlayerRenderer::Impl {
 		case BackendType::Direct3D12: extension = ".dxil"; desc.codeFormat = ShaderDesc::CodeFormat::DXIL; desc.entryPoint = "main"; break;
 		case BackendType::Vulkan: extension = ".spv"; desc.codeFormat = ShaderDesc::CodeFormat::SPIRV; desc.entryPoint = "main"; break;
 		case BackendType::Metal: extension = ".msl"; desc.codeFormat = ShaderDesc::CodeFormat::MetalSource; desc.entryPoint = "main0"; break;
+		case BackendType::WebGPU: extension = ".wgsl"; desc.codeFormat = ShaderDesc::CodeFormat::WGSL; desc.entryPoint = "main"; break;
 		default: throw std::runtime_error("Portable shaders do not support the selected backend");
 		}
 		auto bytes = shaderSource(std::string(name) + extension);
@@ -555,10 +559,27 @@ struct PlayerRenderer::Impl {
 		Require(ok, "Present pass failed");
 	}
 
-	bool Capture(ImageData& image){
+	std::shared_ptr<TextureReadbackRequest> pendingCapture;
+
+	void BeginCapture(){
 		WaitFrame();
-		TextureReadback readback;
-		if(!device.ReadTexture(output.texture, readback, 10'000'000'000ull)) return false;
+		pendingCapture = device.RequestReadTexture(output.texture);
+	}
+
+	bool PollCapture(ImageData& image, bool& ok){
+		if(!pendingCapture || !pendingCapture->complete) return false;
+		const auto request = std::move(pendingCapture);
+		ok = request->succeeded && Convert(request->result, image);
+		return true;
+	}
+
+	bool Capture(ImageData& image){
+		BeginCapture();
+		bool ok = false;
+		return PollCapture(image, ok) && ok;   // ブロックできる Backend では RequestReadTexture が同期完了する
+	}
+
+	static bool Convert(const TextureReadback& readback, ImageData& image){
 		if(readback.format != Format::RGBA8_UNorm) return false;
 		image.width = readback.width;
 		image.height = readback.height;
@@ -578,6 +599,8 @@ TextureId PlayerRenderer::CreateTexture(const ImageData& image){ return m_impl->
 void PlayerRenderer::Resize(uint32_t width, uint32_t height){ m_impl->Resize(width, height); }
 void PlayerRenderer::Render(const FrameView& view, bool present, bool verticalSync){ m_impl->Render(view, present, verticalSync); }
 bool PlayerRenderer::Capture(ImageData& image){ return m_impl->Capture(image); }
+void PlayerRenderer::BeginCapture(){ m_impl->BeginCapture(); }
+bool PlayerRenderer::PollCapture(ImageData& image, bool& ok){ return m_impl->PollCapture(image, ok); }
 const RendererStats& PlayerRenderer::Stats() const { return m_impl->stats; }
 
 } // namespace player
