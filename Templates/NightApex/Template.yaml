@@ -1,0 +1,31 @@
+FormatVersion: 1
+DisplayName: Night Apex (Racing)
+Description: 夜のサーキットを走るアーケードレース。PhysX のレイキャスト車輪サスペンションとドリフト、チェックポイントと周回、ベストラップのゴースト、AI ライバル 3 台、TAA とスピード感のある追従カメラ、約 150 灯のコース照明 (Clustered Lighting)。
+Category: Sample
+Tags: [game, racing, physics, vehicle, taa, clustered-lighting, gpu-culling, play-mode]
+Thumbnail: thumbnail.png
+Order: 300
+
+# The autopilot scene lets the AI drive the player car (generated with --autopilot).
+# ExpectLog regexes are kept free of commas and brackets so they stay a plain flow list.
+Verification:
+  - Name: autopilot
+    Scene: Asset/Scene/Autopilot.scene
+    GeneratorArguments: [--autopilot, --laps, 2]
+    CaptureView: player
+    CaptureFrame: 4200
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 1500
+    ExpectLog: ['.racer. go', '.racer. checkpoint car=0 cp=4', '.racer. lap 1 time=[0-9.]+', '.racer. ghost armed best=[0-9.]+', '.racer. ghost playing lap=2', '.racer. finish pos=[1-4] total=[0-9.]+']
+  - Name: race
+    Scene: Asset/Scene/Autopilot.scene
+    GeneratorArguments: [--autopilot, --laps, 2]
+    CaptureView: player
+    CaptureFrame: 900
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 900
+    ExpectLog: ['.racer. start cars=4']
