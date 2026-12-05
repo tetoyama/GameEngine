@@ -30,11 +30,16 @@
 #else
 #include "Graphics/RHI/SDL/SDLGPUBackend.h"
 #endif
+#include "Player/PlayerEffects.h"
 #include "Player/PlayerRenderer.h"
 #include "Player/PlayerServices.h"
 
 namespace player {
-void PlayerGraphicsService::Shutdown(){ renderer.reset(); }
+void PlayerGraphicsService::Shutdown(){
+	if(renderer) renderer->SetOverlay(nullptr);
+	effects.reset();
+	renderer.reset();
+}
 }
 
 namespace module {

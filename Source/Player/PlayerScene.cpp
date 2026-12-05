@@ -71,7 +71,9 @@ struct EntityData {
 	Matrix local;
 	Float3 position;
 	Float4 rotation{ 0, 0, 0, 1 };
+	Float3 scale{ 1, 1, 1 };
 	std::optional<SceneObject> object;
+	std::optional<SceneEffect> effect;
 	std::optional<SceneCamera> camera;
 	std::optional<SceneDirectionalLight> light;
 };
@@ -108,6 +110,7 @@ std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::strin
 					entity.position = V3(component, "Position", {});
 					entity.rotation = V4(component, "Rotation", { 0, 0, 0, 1 });
 					const Float3 scale = V3(component, "Scale", { 1, 1, 1 });
+					entity.scale = scale;
 					entity.parent = I(component, "Parent", 0);
 					entity.local = Multiply(Multiply(Scaling(scale),
 						RotationQuaternion(entity.rotation.x, entity.rotation.y, entity.rotation.z, entity.rotation.w)),
@@ -158,12 +161,23 @@ std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::strin
 					hasModel = !object.modelPath.empty();
 				} else if(type == "EnvironmentMapComponent"){
 					hasEnvironment = B(component, "enabled", true);
+				} else if(type == "EffectComponent"){
+					SceneEffect effect;
+					effect.filePath = S(component, "FilePath");
+					effect.loop = B(component, "Loop", false);
+					effect.playOnStart = B(component, "PlayOnStart", false);
+					effect.timeScale = F(component, "TimeScale", 1.0f);
+					effect.maxPlayTime = F(component, "MaxPlayTime", 0.0f);
+					effect.cullRadius = F(component, "CullRadius", 10.0f);
+					effect.pauseWhenOffscreen = B(component, "PauseWhenOffscreen", true);
+					if(!effect.filePath.empty()) entity.effect = std::move(effect);
 				} else if(!type.empty()){
 					++scene.unsupportedComponents[type];
 				}
 			}
 		}
 		object.name = name;
+		if(entity.effect) entity.effect->name = name;
 		object.isEnvironment = hasEnvironment;
 		if(hasEnvironment && !object.texturePath.empty()) scene.environmentTexture = object.texturePath;
 		if(hasModel) entity.object = std::move(object);
@@ -203,6 +217,12 @@ std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::strin
 			scene.camera = camera;
 		}
 		if(entity.light && !scene.light) scene.light = entity.light;
+		if(entity.effect){
+			entity.effect->world = matrix;
+			entity.effect->position = entity.position;
+			entity.effect->maxScale = std::max({ std::fabs(entity.scale.x), std::fabs(entity.scale.y), std::fabs(entity.scale.z) });
+			scene.effects.push_back(std::move(*entity.effect));
+		}
 	}
 	return scene;
 }

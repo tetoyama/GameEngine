@@ -19,6 +19,7 @@
 namespace player {
 
 class PlayerRenderer;
+class PlayerEffects;
 
 // engine.core.platform — SDL3 Window / Input / Audio / File / Time。最後に終了する。
 class PlatformService final : public IService {
@@ -44,6 +45,7 @@ public:
 class PlayerGraphicsService final : public IService {
 public:
 	std::unique_ptr<PlayerRenderer> renderer;
+	std::unique_ptr<PlayerEffects> effects;   // Effekseer (Renderer の Overlay。Renderer より先に破棄する)
 	void Shutdown() override;
 };
 
