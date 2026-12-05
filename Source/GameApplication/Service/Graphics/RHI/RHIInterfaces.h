@@ -107,6 +107,14 @@ public:
 	virtual void WaitIdle() = 0;
 	// Diagnostic capture; supported formats and row pitch are returned explicitly.
 	virtual bool ReadTexture(TextureHandle, TextureReadback&, uint64_t) { return false; }
+	// 非同期版 (WebGPU は Map の完了を待てない)。complete になるまで Frame ごとに見る。
+	// 既定は同期 ReadTexture を呼んで完了済みの Request を返す。
+	virtual std::shared_ptr<TextureReadbackRequest> RequestReadTexture(TextureHandle texture){
+		auto request = std::make_shared<TextureReadbackRequest>();
+		request->succeeded = ReadTexture(texture, request->result, 10'000'000'000ull);
+		request->complete = true;
+		return request;
+	}
 
 	// Runtime StorageはこのTokenを弱参照し、Device破棄後に保存済みの
 	// 生Pointerを逆参照せずAbandonへ切り替える。

@@ -28,9 +28,30 @@ endif()
 set(GE_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/Source")
 set(GE_APP "${GE_SOURCE}/GameApplication")
 
+# ---------------------------------------------------------------- Web (Emscripten + WebGPU)
+# emcmake cmake ... (Tools/Web/Build-WebPlayer.ps1)。Single-threaded、Browser の WebGPU (emdawnwebgpu port)。
+# SDL3 は Emscripten の sdl3 port (Window / Input / Audio)。描画は SDL_GPU ではなく RHI の WebGPU Backend。
+# C++ 例外は wasm 例外 (-fwasm-exceptions)。Assimp を含む全 Target で揃える。
+if(EMSCRIPTEN)
+  add_compile_options(-fwasm-exceptions)
+  add_link_options(-fwasm-exceptions)
+  # Debug でも -O1 (-O0 の wasm は数倍遅く Lighting の Shader 呼び出し以前に CPU 側が重い)。関数名は -g2 で残す。
+  set(CMAKE_CXX_FLAGS_DEBUG "-O1 -g2" CACHE STRING "" FORCE)
+  set(CMAKE_C_FLAGS_DEBUG "-O1 -g2" CACHE STRING "" FORCE)
+  add_library(ge_sdl3 INTERFACE)
+  target_compile_options(ge_sdl3 INTERFACE --use-port=sdl3)
+  target_link_options(ge_sdl3 INTERFACE --use-port=sdl3)
+  add_library(SDL3::SDL3 ALIAS ge_sdl3)
+  add_library(ge_webgpu INTERFACE)
+  target_compile_options(ge_webgpu INTERFACE --use-port=emdawnwebgpu)
+  target_link_options(ge_webgpu INTERFACE --use-port=emdawnwebgpu)
+endif()
+
 # ---------------------------------------------------------------- SDL3
-find_package(SDL3 3.2 CONFIG QUIET)
-if(NOT SDL3_FOUND)
+if(NOT EMSCRIPTEN)
+  find_package(SDL3 3.2 CONFIG QUIET)
+endif()
+if(NOT EMSCRIPTEN AND NOT SDL3_FOUND)
   enable_language(C)
   include(FetchContent)
   set(SDL_TESTS OFF CACHE BOOL "" FORCE)
@@ -73,6 +94,15 @@ else()
   set(ASSIMP_NO_EXPORT ON CACHE BOOL "" FORCE)
   set(ASSIMP_INSTALL OFF CACHE BOOL "" FORCE)
   set(ASSIMP_BUILD_ZLIB ON CACHE BOOL "" FORCE)
+  set(ASSIMP_WARNINGS_AS_ERRORS OFF CACHE BOOL "" FORCE)
+  if(EMSCRIPTEN)
+    # wasm サイズと Build 時間を抑える: Template が使う OBJ / FBX と glTF だけ。
+    # 本命は Packer で Mesh を独自形式に変換して Runtime から Assimp を外すこと (Portable_And_Web_Plan W4)。
+    set(ASSIMP_BUILD_ALL_IMPORTERS_BY_DEFAULT OFF CACHE BOOL "" FORCE)
+    set(ASSIMP_BUILD_OBJ_IMPORTER ON CACHE BOOL "" FORCE)
+    set(ASSIMP_BUILD_FBX_IMPORTER ON CACHE BOOL "" FORCE)
+    set(ASSIMP_BUILD_GLTF_IMPORTER ON CACHE BOOL "" FORCE)
+  endif()
   set(CMAKE_POLICY_DEFAULT_CMP0175 OLD)
   FetchContent_Declare(assimp
     URL https://codeload.github.com/assimp/assimp/tar.gz/refs/tags/v5.2.0
@@ -80,6 +110,8 @@ else()
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
   FetchContent_MakeAvailable(assimp)
   target_compile_options(assimp PRIVATE -include stddef.h -Wno-error)
+  # Assimp 5.2.0 は std::exception_ptr を <exception> 無しで使う (新しい libc++ / Emscripten 7 で不完全型)。
+  target_compile_options(assimp PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:SHELL:-include exception>")
   add_library(ge_assimp INTERFACE)
   target_link_libraries(ge_assimp INTERFACE assimp)
 endif()
@@ -124,9 +156,19 @@ add_executable(GameEnginePlayer
   "${GE_APP}/Engine/Module/ModuleRegistry.cpp"
   "${GE_APP}/Service/Project/ProjectPaths.cpp"
   "${GE_APP}/Service/Platform/Abstraction/StdFileSystem.cpp"
-  "${GE_APP}/Service/Platform/SDL3/SDLPlatform.cpp"
-  "${GE_APP}/Service/Graphics/RHI/SDL/SDLGPUBackend.cpp")
+  "${GE_APP}/Service/Platform/SDL3/SDLPlatform.cpp")
 target_link_libraries(GameEnginePlayer PRIVATE ge_assets ge_assimp SDL3::SDL3)
+if(EMSCRIPTEN)
+  target_sources(GameEnginePlayer PRIVATE "${GE_APP}/Service/Graphics/RHI/WebGPU/WebGPUBackend.cpp")
+  target_link_libraries(GameEnginePlayer PRIVATE ge_webgpu)
+  # index.html (Tools/Web/index.html) が .gepak を fetch して MEMFS に置いてから callMain する。
+  target_link_options(GameEnginePlayer PRIVATE
+    -sMODULARIZE=1 -sEXPORT_NAME=createGameEnginePlayer -sENVIRONMENT=web
+    -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=128MB -sSTACK_SIZE=1MB
+    -sASSERTIONS=1 "-sEXPORTED_RUNTIME_METHODS=callMain,FS")
+else()
+  target_sources(GameEnginePlayer PRIVATE "${GE_APP}/Service/Graphics/RHI/SDL/SDLGPUBackend.cpp")
+endif()
 if(WIN32)
   # UTF-8 argv (activeCodePage) instead of wWinMain / CommandLineToArgvW.
   target_sources(GameEnginePlayer PRIVATE "${GE_SOURCE}/Player/GameEnginePlayer.manifest")
@@ -158,6 +200,36 @@ if(GE_TOOL_dxc)
 else()
   find_program(GE_DXC_SPIRV dxc REQUIRED)
 endif()
+file(GLOB GE_SHADER_INCLUDES "${GE_SHADER_SOURCE}/*.hlsli")
+set(GE_SHADER_FILES)
+if(EMSCRIPTEN)
+  # WebGPU: HLSL -(DXC, -D GE_WEBGPU)-> SPIR-V -(Tint)-> WGSL。Tint は Dawn Release の tint.exe
+  # (Tools/Web/Build-WebPlayer.ps1 が固定版を用意して -DGE_TINT=... で渡す)。
+  set(GE_TINT "" CACHE FILEPATH "tint (SPIR-V -> WGSL)")
+  if(NOT GE_TINT)
+    message(FATAL_ERROR "GE_TINT is required for the web build (Tools/Web/Build-WebPlayer.ps1 sets it)")
+  endif()
+  foreach(shader IN LISTS GE_SHADERS)
+    if(shader MATCHES "\\.vert$")
+      set(profile vs_6_0)
+    else()
+      set(profile ps_6_0)
+    endif()
+    set(src "${GE_SHADER_SOURCE}/${shader}.hlsl")
+    set(spv "${GE_SHADER_OUTPUT}/${shader}.webgpu.spv")
+    set(wgsl "${GE_SHADER_OUTPUT}/${shader}.wgsl")
+    add_custom_command(OUTPUT "${wgsl}"
+      COMMAND "${CMAKE_COMMAND}" -E make_directory "${GE_SHADER_OUTPUT}"
+      COMMAND "${GE_DXC_SPIRV}" -nologo -spirv -fspv-target-env=vulkan1.0 -fvk-use-dx-layout -D GE_WEBGPU=1 -T ${profile} -E main -Fo "${spv}" "${src}"
+      COMMAND "${GE_TINT}" --format wgsl -o "${wgsl}" "${spv}"
+      COMMAND "${CMAKE_COMMAND}" -E remove "${spv}"
+      DEPENDS "${src}" ${GE_SHADER_INCLUDES} COMMENT "WGSL ${shader}" VERBATIM)
+    list(APPEND GE_SHADER_FILES "${wgsl}")
+  endforeach()
+  add_custom_target(GameEnginePortableShaders DEPENDS ${GE_SHADER_FILES})
+  add_dependencies(GameEnginePlayer GameEnginePortableShaders)
+  return()
+endif()
 set(GE_DXC_DXIL "${GE_DXC_DXIL_DEFAULT}" CACHE FILEPATH "dxc used for DXIL (needs dxil.dll for signing)")
 if(NOT GE_DXC_DXIL)
   set(GE_DXC_DXIL "${GE_DXC_SPIRV}")
@@ -167,8 +239,6 @@ if(GE_TOOL_spirv_cross)
 else()
   find_program(GE_SPIRV_CROSS spirv-cross REQUIRED)
 endif()
-file(GLOB GE_SHADER_INCLUDES "${GE_SHADER_SOURCE}/*.hlsli")
-set(GE_SHADER_FILES)
 foreach(shader IN LISTS GE_SHADERS)
   if(shader MATCHES "\\.vert$")
     set(profile vs_6_0)

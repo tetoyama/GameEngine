@@ -81,6 +81,9 @@ public:
 	void Render(const FrameView& view, bool present, bool verticalSync);
 	// 直近 Frame の Output (RGBA8, 行間詰め) を読む。
 	bool Capture(ImageData& image);
+	// 非同期版 (WebGPU は Map を待てない)。BeginCapture 後、PollCapture が true を返したら完了で ok に成否。
+	void BeginCapture();
+	bool PollCapture(ImageData& image, bool& ok);
 	const RendererStats& Stats() const;
 
 private:

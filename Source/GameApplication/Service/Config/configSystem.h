@@ -68,6 +68,7 @@ inline std::string_view ToEngineConfigBackendName(
 		case RHI::BackendType::Direct3D12: return "Direct3D12";
 		case RHI::BackendType::Vulkan: return "Vulkan";
 		case RHI::BackendType::Metal: return "Metal";
+		case RHI::BackendType::WebGPU: return "WebGPU";
 	}
 	return "Direct3D11";
 }

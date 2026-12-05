@@ -10,7 +10,7 @@
 //   engine.core.platform   SDL3 Window / Input / Time / File  (Windows: Win32 + XInput)
 //   engine.audio.sdl3      SDL3 Audio                          (Windows: engine.audio.xaudio2)
 //   engine.core.resource   Asset Access Layer (ディレクトリ / .gepak)
-//   engine.core.graphics   RHI + SDL_GPU (D3D12 / Vulkan / Metal) + Portable Frame Graph
+//   engine.core.graphics   RHI + SDL_GPU (D3D12 / Vulkan / Metal) または WebGPU (Web) + Portable Frame Graph
 //   engine.core.scene      Scene 描画スナップショット
 //
 // Windows 専用 Module (engine.audio.xaudio2, engine.core.imgui, engine.editor,
@@ -25,7 +25,11 @@
 
 #include "engineContext.h"
 #include "Graphics/RHI/RHIService.h"
+#if defined(__EMSCRIPTEN__)
+#include "Graphics/RHI/WebGPU/WebGPUBackend.h"
+#else
 #include "Graphics/RHI/SDL/SDLGPUBackend.h"
+#endif
 #include "Player/PlayerRenderer.h"
 #include "Player/PlayerServices.h"
 
@@ -95,7 +99,12 @@ void RegisterBuiltinModules(ModuleRegistry& registry){
 			{ "engine.core.platform" }, { "graphics", "rhi.sdlgpu", "renderer" }),
 		[](EngineContext& context){
 			auto rhi = std::make_unique<RHI::RenderHardwareInterfaceService>();
+#if defined(__EMSCRIPTEN__)
+			// Web: Browser の WebGPU だけ (SDL_GPU は Emscripten に Backend が無い)。
+			RHI::RegisterWebGPUBackend(rhi->GetRegistry());
+#else
 			RHI::RegisterSDLGPUBackends(rhi->GetRegistry());
+#endif
 			// RHI を先に登録し、逆順 Shutdown で Renderer → Device の順に解放する。
 			return context.Register<RHI::RenderHardwareInterfaceService>(std::move(rhi)) != nullptr
 				&& Add<player::PlayerGraphicsService>(context);

@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<!--
+  GameEngine Web Player (Tools/Web/Build-WebPlayer.ps1 が __GE_*__ を置き換えてサイトへコピーする)。
+  1. WebGPU が使えるか確かめる (無ければ案内を出して止める)
+  2. .gepak を fetch して MEMFS に置き、GameEnginePlayer の main を --pack 付きで呼ぶ
+  URL Query (自動検証 Tools/Web/Invoke-WebCheck.ps1 用):
+    ?capture=60        60 Frame 目の Output を /capture.png に書き、window.geResult に Data URL を置く
+    &size=1280x720     描画サイズ
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>__GE_TITLE__ - GameEngine Web Player</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #111; color: #ddd; font: 14px/1.5 system-ui, sans-serif; }
+  #stage { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100%; gap: 12px; }
+  canvas { display: block; background: #000; max-width: 100vw; outline: none; }
+  #status { min-height: 1.5em; text-align: center; }
+  #status.error { color: #f88; max-width: 40em; }
+  progress { width: 320px; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="canvas" width="1280" height="720" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+  <progress id="progress" max="1" value="0" hidden></progress>
+  <div id="status">Loading...</div>
+</div>
+<script>
+'use strict';
+(() => {
+  const PACK = '__GE_PACK__';
+  const query = new URLSearchParams(location.search);
+  const statusElement = document.getElementById('status');
+  const progressElement = document.getElementById('progress');
+  // 自動検証が読む状態。status: running | captured | exited | unsupported | error
+  window.geLogs = [];
+  window.geResult = { status: 'running' };
+
+  function setStatus(text, isError) {
+    statusElement.textContent = text;
+    statusElement.className = isError ? 'error' : '';
+  }
+  function fail(status, message) {
+    window.geResult = { status, message };
+    setStatus(message, true);
+    console.error(message);
+  }
+
+  async function checkWebGPU() {
+    if (!('gpu' in navigator)) return 'This browser does not support WebGPU. Use a recent Chrome, Edge or Safari (or Firefox with WebGPU enabled).';
+    try {
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) return 'WebGPU is available but no GPU adapter was found (it may be disabled or blocklisted on this device).';
+    } catch (error) {
+      return 'WebGPU adapter request failed: ' + error;
+    }
+    return '';
+  }
+
+  async function fetchPack(url) {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error('Failed to download ' + url + ' (' + response.status + ')');
+    const total = Number(response.headers.get('Content-Length')) || 0;
+    if (!response.body || !total) return new Uint8Array(await response.arrayBuffer());
+    progressElement.hidden = false;
+    const bytes = new Uint8Array(total);
+    const reader = response.body.getReader();
+    let offset = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      bytes.set(value, offset);
+      offset += value.length;
+      progressElement.value = offset / total;
+      setStatus('Downloading ' + PACK + ' ' + (offset / 1048576).toFixed(1) + ' / ' + (total / 1048576).toFixed(1) + ' MB');
+    }
+    progressElement.hidden = true;
+    return bytes;
+  }
+
+  function toDataUrl(bytes) {
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+    return 'data:image/png;base64,' + btoa(binary);
+  }
+
+  async function main() {
+    const unsupported = await checkWebGPU();
+    if (unsupported) { fail('unsupported', unsupported); return; }
+
+    const capture = query.get('capture');
+    const size = query.get('size');
+    const args = ['--pack', '/' + PACK];
+    if (size && /^\d+x\d+$/.test(size)) args.push('--player-view-realtime', size);
+    if (capture && /^\d+$/.test(capture)) args.push('--capture-frame', capture, '--capture-path', '/capture.png');
+
+    const log = (text) => { window.geLogs.push(text); console.log(text); };
+    const moduleConfig = {
+      canvas: document.getElementById('canvas'),
+      print: log,
+      printErr: log,
+      geOnCapture(path) {
+        const bytes = module.FS.readFile(path);
+        window.geResult = { status: 'captured', path, dataUrl: toDataUrl(bytes) };
+      },
+      geOnExit(code) {
+        if (window.geResult.status === 'running') window.geResult = { status: code === 0 ? 'exited' : 'error', code, message: 'Player exited with code ' + code };
+        else window.geResult.exitCode = code;
+        if (code !== 0) setStatus('The player stopped (exit code ' + code + '). See the browser console for details.', true);
+      },
+    };
+
+    setStatus('Loading engine...');
+    const [module, pack] = await Promise.all([createGameEnginePlayer(moduleConfig), fetchPack(PACK)]);
+    module.FS.writeFile('/' + PACK, pack);
+    setStatus('');
+    module.callMain(args);
+  }
+
+  window.addEventListener('error', (event) => fail('error', 'Error: ' + (event.message || event.error)));
+  window.addEventListener('unhandledrejection', (event) => fail('error', 'Error: ' + event.reason));
+  const script = document.createElement('script');
+  script.src = 'GameEnginePlayer.js';
+  script.onload = () => main().catch((error) => fail('error', 'Error: ' + (error && error.message || error)));
+  script.onerror = () => fail('error', 'Failed to load GameEnginePlayer.js');
+  document.body.appendChild(script);
+})();
+</script>
+</body>
+</html>

@@ -24,7 +24,9 @@ enum class BackendType : uint8_t {
 	Direct3D11,
 	Direct3D12,
 	Vulkan,
-	Metal
+	Metal,
+	// 末尾に追加 (既存値を変えない)。Browser の WebGPU (Emscripten + emdawnwebgpu)。
+	WebGPU
 };
 
 enum class CommandQueueType : uint8_t {
@@ -344,7 +346,8 @@ struct ShaderDesc {
 	std::string entryPoint;
 	std::string debugName;
 	// Explicit shader metadata makes creation independent of D3D reflection.
-	enum class CodeFormat : uint8_t { BackendNative, DXBC, DXIL, SPIRV, MetalSource, MetalLibrary };
+	// WGSL は末尾に追加 (既存値を変えない)。WebGPU の Shader Text (NUL 終端なし)。
+	enum class CodeFormat : uint8_t { BackendNative, DXBC, DXIL, SPIRV, MetalSource, MetalLibrary, WGSL };
 	CodeFormat codeFormat = CodeFormat::BackendNative;
 	uint32_t sampledTextures = 0;
 	uint32_t storageTextures = 0;
@@ -429,6 +432,13 @@ struct TextureReadback {
 	uint32_t rowPitch = 0;
 	Format format = Format::Unknown;
 	std::vector<std::byte> pixels;
+};
+
+// IRHIDevice::RequestReadTexture の結果。complete == true になった後だけ succeeded / result を読む。
+struct TextureReadbackRequest {
+	bool complete = false;
+	bool succeeded = false;
+	TextureReadback result;
 };
 
 struct SwapChainDesc {
