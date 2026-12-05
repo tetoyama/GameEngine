@@ -11,6 +11,7 @@
 #include <stdexcept>
 #include <thread>
 #include <utility>
+#include <vector>
 
 namespace RHI {
 namespace {
@@ -188,7 +189,7 @@ public:
     bool SetBufferView(ShaderStage, uint32_t, BufferViewHandle) override;
     bool SetTextureView(ShaderStage, uint32_t, TextureViewHandle) override;
     bool SetSampler(ShaderStage, uint32_t, SamplerHandle) override;
-    bool UpdateBuffer(BufferHandle, std::span<const std::byte>, uint32_t) override;
+    bool UpdateBuffer(BufferHandle, std::span<const std::byte>, uint32_t, BufferUpdateMode) override;
     void Draw(uint32_t, uint32_t) override;
     void DrawIndexed(uint32_t, uint32_t, int32_t) override;
     bool DrawIndexedInstanced(uint32_t, uint32_t, uint32_t, int32_t, uint32_t) override;
@@ -336,7 +337,8 @@ public:
     bool ReadTexture(TextureHandle, TextureReadback&, uint64_t) override;
     bool WaitFence(FenceHandle, uint64_t, uint64_t);
     uint64_t Completed(FenceHandle);
-    bool Upload(Buffer& buffer, std::span<const std::byte> data, uint32_t offset, SDL_GPUCommandBuffer* command);
+    bool Upload(Buffer& buffer, std::span<const std::byte> data, uint32_t offset, SDL_GPUCommandBuffer* command,
+        BufferUpdateMode mode = BufferUpdateMode::NoOverwrite);
     bool Upload(Texture& texture, std::span<const std::byte> data, uint32_t rowPitch);
     std::shared_ptr<SDL_GPUFence> Submit(SDL_GPUCommandBuffer* command) {
         SDL_GPUFence* native = SDL_SubmitGPUCommandBufferAndAcquireFence(command);
@@ -395,7 +397,7 @@ BufferHandle GPUDevice::CreateBuffer(const BufferDesc& desc, std::span<const std
     }
     return buffers.Create(std::move(result));
 }
-bool GPUDevice::Upload(Buffer& buffer, std::span<const std::byte> data, uint32_t offset, SDL_GPUCommandBuffer* command) {
+bool GPUDevice::Upload(Buffer& buffer, std::span<const std::byte> data, uint32_t offset, SDL_GPUCommandBuffer* command, BufferUpdateMode mode) {
     if (!buffer.native || data.empty() || data.size() > buffer.desc.byteSize || offset > buffer.desc.byteSize - data.size()) return false;
     SDL_GPUTransferBufferCreateInfo info{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, static_cast<uint32_t>(data.size()), 0};
     auto* transfer = SDL_CreateGPUTransferBuffer(gpu, &info);
@@ -407,8 +409,14 @@ bool GPUDevice::Upload(Buffer& buffer, std::span<const std::byte> data, uint32_t
     if (!copy) { SDL_ReleaseGPUTransferBuffer(gpu, transfer); return false; }
     SDL_GPUTransferBufferLocation src{transfer, 0};
     SDL_GPUBufferRegion dst{buffer.native.get(), offset, static_cast<uint32_t>(data.size())};
-    // Preserve untouched bytes for partial updates. SDL cycle would discard them.
-    SDL_UploadToGPUBuffer(copy, &src, &dst, offset == 0 && data.size() == buffer.desc.byteSize);
+    // SDL "cycle" = a fresh buffer version; earlier bytes are not carried over.
+    //   Discard     : D3D11 MAP_WRITE_DISCARD semantics. A Dynamic buffer may lose the rest; others
+    //                 cycle only on a full overwrite so untouched bytes survive.
+    //   NoOverwrite : write into the current version (ring buffer); the caller guarantees no overlap
+    //                 with ranges read by already-recorded draws.
+    const bool full = offset == 0 && data.size() == buffer.desc.byteSize;
+    const bool cycle = mode == BufferUpdateMode::Discard && (full || buffer.desc.usage == ResourceUsage::Dynamic);
+    SDL_UploadToGPUBuffer(copy, &src, &dst, cycle);
     SDL_EndGPUCopyPass(copy); SDL_ReleaseGPUTransferBuffer(gpu, transfer);
     return true;
 }
@@ -433,13 +441,27 @@ TextureHandle GPUDevice::CreateTexture(const TextureDesc& desc, std::span<const 
     if (!initial.empty() && !Upload(result, initial, rowPitch)) return {};
     return textures.Create(std::move(result));
 }
+// Initial data covers every mip level packed in order, same contract as the D3D11 backend:
+// level 0 uses rowPitch, level n is tightly packed (max(1, width >> n) * bytes per pixel).
 bool GPUDevice::Upload(Texture& texture, std::span<const std::byte> data, uint32_t rowPitch) {
     const auto& desc = texture.desc;
     uint32_t size = FormatSize(desc.format);
-    if (!size || desc.arraySize != 1 || desc.mipLevels != 1 || desc.width > UINT32_MAX / size) return false;
+    if (!size || desc.arraySize != 1 || desc.width > UINT32_MAX / size) return false;
     if (!rowPitch) rowPitch = desc.width * size;
-    const uint64_t bytes = uint64_t(rowPitch) * desc.height;
-    if (rowPitch < desc.width * size || rowPitch % size || bytes > UINT32_MAX || data.size() < bytes) return false;
+    if (rowPitch < desc.width * size || rowPitch % size) return false;
+    struct Level { uint64_t offset, pitch; uint32_t width, height; };
+    std::vector<Level> levels;
+    uint64_t total = 0;
+    for (uint32_t level = 0; level < desc.mipLevels; ++level) {
+        const uint32_t width = std::max(1u, desc.width >> level), height = std::max(1u, desc.height >> level);
+        const uint64_t pitch = level == 0 ? rowPitch : uint64_t(width) * size;
+        levels.push_back({total, pitch, width, height});
+        total += pitch * height;
+    }
+    // Only level 0 may be supplied for a mipmapped texture (the rest stays undefined, as before).
+    if (data.size() < levels[0].pitch * levels[0].height || total > UINT32_MAX) return false;
+    const size_t supplied = data.size() >= total ? levels.size() : 1;
+    const uint64_t bytes = supplied == levels.size() ? total : levels[0].pitch * levels[0].height;
     SDL_GPUTransferBufferCreateInfo info{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD, static_cast<uint32_t>(bytes), 0};
     auto* transfer = SDL_CreateGPUTransferBuffer(gpu, &info);
     if (!transfer) return false;
@@ -449,9 +471,14 @@ bool GPUDevice::Upload(Texture& texture, std::span<const std::byte> data, uint32
     auto* command = SDL_AcquireGPUCommandBuffer(gpu);
     if (!command) { SDL_ReleaseGPUTransferBuffer(gpu, transfer); return false; }
     auto* copy = SDL_BeginGPUCopyPass(command);
-    SDL_GPUTextureTransferInfo src{transfer, 0, rowPitch / size, desc.height};
-    SDL_GPUTextureRegion dst{}; dst.texture = texture.Get(); dst.w = desc.width; dst.h = desc.height; dst.d = 1;
-    SDL_UploadToGPUTexture(copy, &src, &dst, false); SDL_EndGPUCopyPass(copy);
+    for (size_t level = 0; level < supplied; ++level) {
+        const auto& l = levels[level];
+        SDL_GPUTextureTransferInfo src{transfer, static_cast<uint32_t>(l.offset), static_cast<uint32_t>(l.pitch / size), l.height};
+        SDL_GPUTextureRegion dst{}; dst.texture = texture.Get(); dst.mip_level = static_cast<uint32_t>(level);
+        dst.w = l.width; dst.h = l.height; dst.d = 1;
+        SDL_UploadToGPUTexture(copy, &src, &dst, false);
+    }
+    SDL_EndGPUCopyPass(copy);
     auto fence = Submit(command); SDL_ReleaseGPUTransferBuffer(gpu, transfer);
     return static_cast<bool>(fence);
 }
@@ -742,7 +769,7 @@ bool CommandList::SetSampler(ShaderStage stage, uint32_t slot, SamplerHandle h) 
     if (!Ready() || slot >= 16 || static_cast<size_t>(stage) >= 3 || !m_device.samplers.TryGet(h)) return false;
     m_samplers[static_cast<size_t>(stage)][slot] = h; return true;
 }
-bool CommandList::UpdateBuffer(BufferHandle h, std::span<const std::byte> data, uint32_t offset) {
+bool CommandList::UpdateBuffer(BufferHandle h, std::span<const std::byte> data, uint32_t offset, BufferUpdateMode mode) {
     if (!Ready()) return false;
     auto* buffer = m_device.buffers.TryGet(h);
     if (!buffer || data.size() > buffer->desc.byteSize || offset > buffer->desc.byteSize - data.size()) return false;
@@ -750,7 +777,7 @@ bool CommandList::UpdateBuffer(BufferHandle h, std::span<const std::byte> data, 
         std::copy(data.begin(), data.end(), buffer->uniform.begin() + offset); return true;
     }
     if (m_pass || buffer->desc.usage == ResourceUsage::Immutable) return false;
-    return data.empty() || m_device.Upload(*buffer, data, offset, m_command);
+    return data.empty() || m_device.Upload(*buffer, data, offset, m_command, mode);
 }
 bool CommandList::BindResources(ShaderStage stage) {
     auto* pipeline = m_device.pipelines.TryGet(m_pipeline);

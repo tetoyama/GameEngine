@@ -285,6 +285,35 @@ Case defaults: `Scene` = the project's StartScene, `CaptureView` = `player`, `Ca
 (no perf), `PixelTolerance` = 2, `TimeoutSeconds` = the runner's `-TimeoutSeconds` (300). That is the engine-run
 timeout per case, and queue waiting doesn't count toward it. `-TemplatesRoot` and `-BaselineRoot` point the runner elsewhere (used for its self-test).
 
+## Portable Player check (`Tools/Portable/Invoke-PortableCheck.ps1`) — run after every merge
+
+The SDL_GPU backend and the portable player are built only by CMake, not by `GameEngine.sln`. An RHI interface change
+can pass the editor build and the render regression but still break the portable build. Example: an extra parameter on
+`IRHICommandList::UpdateBuffer` caused `error C3668` in `SDLGPUBackend.cpp`. **After merging into the integration
+branch, run this check in addition to the editor checks:**
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Portable/Invoke-PortableCheck.ps1
+```
+
+1. `Build-PortablePlayer.ps1`: Debug CMake build of `GameEnginePlayer` and `GameEngineAssetPacker`, always `--clean-first`.
+   - It configures through an ASCII junction under `%LOCALAPPDATA%\GameEngineVerify\portable\`, because CMake crashes on
+     the OneDrive `ドキュメント` path.
+   - It needs the Vulkan SDK (dxc, spirv-cross) and SDL3. SDL3 comes from `<main checkout>\build-portable-dependencies\SDL3-*`,
+     or CMake fetches it.
+2. `Invoke-PortableCapture.ps1 -Gate`:
+   - Packs `StarterScene` and `MaterialGallery` into `.gepak` files.
+   - Runs the player through `Invoke-EngineCheck.ps1 -Executable GameEnginePlayer.exe`, so the queue, job object and
+     window detector are the same as for the editor.
+   - Captures with Vulkan and D3D12, and compares with the D3D11 render-regression baselines.
+   - The portable renderer is a different implementation (single shadow map instead of CSM, and so on), so exact matches
+     are not expected. `-Gate` fails only when the differing-pixel share exceeds the known gap. As measured on 2026-11-30,
+     StarterScene differs by 0.69% (limit 1.0%) and MaterialGallery by 3.86% (limit 4.5%). Vulkan and D3D12 agree within 1/255.
+   - The limits live in `-GateLimits`. Revisit them when the D3D11 baselines are re-accepted.
+
+Exit 0 means pass. Exit 1 means a build failure, a player failure, a limit exceeded, or a missing baseline. The last line
+is `[portable-check] result: {json}`. It takes about 2–3 minutes.
+
 ## Smoke tests (`Invoke-SmokeTest.ps1`)
 
 Use this instead of building and running `Tests/*.exe` by hand. A Debug CRT `abort()` / `assert` dialog from a test is a
