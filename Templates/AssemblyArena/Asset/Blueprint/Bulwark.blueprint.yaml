@@ -1,0 +1,31 @@
+# Target dummy: wheeled base, a three-cell neck (y=2) and an armoured pod (y=3) held only by the neck.
+FormatVersion: 1
+Name: Bulwark
+Parts:
+  - {Type: cockpit, X: 0, Y: 1, Z: 1, Rot: 0}
+  - {Type: frame, X: -2, Y: 1, Z: 0, Rot: 0}
+  - {Type: frame, X: -1, Y: 1, Z: 0, Rot: 0}
+  - {Type: frame, X: 0, Y: 1, Z: 0, Rot: 0}
+  - {Type: frame, X: 1, Y: 1, Z: 0, Rot: 0}
+  - {Type: frame, X: 2, Y: 1, Z: 0, Rot: 0}
+  - {Type: frame, X: -2, Y: 1, Z: 1, Rot: 0}
+  - {Type: frame, X: -1, Y: 1, Z: 1, Rot: 0}
+  - {Type: frame, X: 1, Y: 1, Z: 1, Rot: 0}
+  - {Type: frame, X: 2, Y: 1, Z: 1, Rot: 0}
+  - {Type: wheel, X: -3, Y: 1, Z: 0, Rot: 3}
+  - {Type: wheel, X: 3, Y: 1, Z: 0, Rot: 1}
+  - {Type: wheel, X: -3, Y: 1, Z: 1, Rot: 3}
+  - {Type: wheel, X: 3, Y: 1, Z: 1, Rot: 1}
+  - {Type: frame, X: -1, Y: 2, Z: 0, Rot: 0}
+  - {Type: frame, X: 0, Y: 2, Z: 0, Rot: 0}
+  - {Type: frame, X: 1, Y: 2, Z: 0, Rot: 0}
+  - {Type: armor, X: -2, Y: 3, Z: 0, Rot: 0}
+  - {Type: armor, X: -1, Y: 3, Z: 0, Rot: 0}
+  - {Type: armor, X: 0, Y: 3, Z: 0, Rot: 0}
+  - {Type: armor, X: 1, Y: 3, Z: 0, Rot: 0}
+  - {Type: armor, X: 2, Y: 3, Z: 0, Rot: 0}
+  - {Type: armor, X: -2, Y: 3, Z: 1, Rot: 0}
+  - {Type: armor, X: -1, Y: 3, Z: 1, Rot: 0}
+  - {Type: armor, X: 0, Y: 3, Z: 1, Rot: 0}
+  - {Type: armor, X: 1, Y: 3, Z: 1, Rot: 0}
+  - {Type: armor, X: 2, Y: 3, Z: 1, Rot: 0}

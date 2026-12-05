@@ -75,6 +75,7 @@
 #include "Game/MiniGameCollection/Runtime/BackshotRouteRuntime.h"
 #include "Game/MiniGameCollection/Runtime/MiniGameBriefingOverlayRuntime.h"
 #include "Game/MiniGameCollection/Runtime/MiniGameEventTelegraphRuntime.h"
+#include "Game/AssemblyArena/Runtime/AssemblyArenaGame.h"
 #pragma pop_macro("max")
 #pragma pop_macro("min")
 
@@ -170,6 +171,7 @@ struct ComponentStoragePreference<TransformComponent> {
     X(PlatformerPlayerFeedback,COMPONENT_SPARSE)\
     X(PlatformerPlayerAmbientFeedback,COMPONENT_SPARSE)\
     X(PlatformerClearFeedback,COMPONENT_SPARSE)\
+    X(AssemblyArenaGame,COMPONENT_SPARSE)\
     X(MiniGameCollection::Runtime::MiniGameCollectionEntryRuntime,COMPONENT_SPARSE)\
     X(MiniGameCollection::Runtime::MiniGamePersistentRuntime,COMPONENT_SPARSE)\
     X(MiniGameCollection::Runtime::MiniGameResponsiveCameraRuntime,COMPONENT_SPARSE)\
