@@ -104,6 +104,7 @@
 #undef max
 #endif
 #include "Game/DemoGames/NightApex/NightApexRace.h"
+#include "Game/DemoGames/Shardfall/ShardfallGame.h"
 #pragma pop_macro("max")
 #pragma pop_macro("min")
 
@@ -197,6 +198,6 @@ struct ComponentStoragePreference<TransformComponent> {
     X(MiniGameCollection::Runtime::BackshotBriefingRuntime,COMPONENT_SPARSE)\
     X(MiniGameCollection::Runtime::ColorTerritoryEventTelegraphRuntime,COMPONENT_SPARSE)\
     X(MiniGameCollection::Runtime::SheepRoundupEventTelegraphRuntime,COMPONENT_SPARSE)\
-    X(NightApexCar,COMPONENT_SPARSE)    X(NightApexRace,COMPONENT_SPARSE)    X(PrefabComponent,COMPONENT_SPARSE)\
+    X(NightApexCar,COMPONENT_SPARSE)    X(NightApexRace,COMPONENT_SPARSE)    X(ShardfallGame,COMPONENT_SPARSE)    X(PrefabComponent,COMPONENT_SPARSE)\
     X(FollowComponent,COMPONENT_ARCHETYPE)\
     X(EnvironmentMapComponent,COMPONENT_ARCHETYPE)

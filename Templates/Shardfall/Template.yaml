@@ -1,0 +1,32 @@
+FormatVersion: 1
+DisplayName: Shardfall (Puzzle)
+Description: クリスタルのブロックを積む落ち物パズル。10x20 の盤面、7 種のピース (7-bag)、ホールド、NEXT 5、壁蹴り付き回転、DAS/ARR、ロック遅延、レベルと得点。消えた列は PhysX の破片になって飛び散り、Effekseer とブルームで光る。
+Category: Sample
+Tags: [game, puzzle, physics, effekseer, bloom, clustered-lighting, play-mode]
+Thumbnail: thumbnail.png
+Order: 310
+
+# The autopilot scene lets the built-in planner play a 40-line goal (generated with --autopilot --goal 40).
+# ExpectLog regexes are kept free of commas and brackets so they stay a plain flow list.
+Verification:
+  - Name: autopilot
+    Scene: Asset/Scene/Autopilot.scene
+    GeneratorArguments: [--autopilot, --goal, 40]
+    CaptureView: player
+    CaptureFrame: 4200
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 1200
+    ExpectLog: ['.shardfall. go seed=', '.shardfall. hold piece=[IOTSZJL]', '.shardfall. clear lines=[1-4] total=', '.shardfall. level 3 lines=', '.shardfall. goal reached lines=4[0-9]', '.shardfall. result cleared=1 score=[0-9]+ lines=4[0-9]']
+    RejectLog: ['.shardfall. gameover']
+  - Name: play
+    Scene: Asset/Scene/Autopilot.scene
+    GeneratorArguments: [--autopilot, --goal, 40]
+    CaptureView: player
+    CaptureFrame: 1500
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 600
+    ExpectLog: ['.shardfall. start cells=200 debris=48']
