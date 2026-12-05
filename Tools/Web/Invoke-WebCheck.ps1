@@ -14,11 +14,11 @@
   出力: %LOCALAPPDATA%\GameEngineVerify\web\captures\<yyyyMMdd-HHmmss>\<Template>_webgpu.png / _canvas.png / _diff*.png / .log
   最後の行は `[web-check] summary: {json}`。
 .EXAMPLE
-  powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Web/Invoke-WebCheck.ps1 -Template StarterScene,MaterialGallery
+  powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Web/Invoke-WebCheck.ps1 -Template StarterScene,MaterialGallery,EffectsShowcase
 #>
 [CmdletBinding()]
 param(
-    [string[]]$Template = @('StarterScene', 'MaterialGallery'),
+    [string[]]$Template = @('StarterScene', 'MaterialGallery', 'EffectsShowcase'),
     [int]$CaptureFrame = 60,
     [string]$Size = '1280x720',
     [string]$Browser = '',
@@ -75,12 +75,23 @@ foreach ($name in $Template) {
     $build = ($buildResult -replace '^\[web-build\] result: ', '') | ConvertFrom-Json
     $entry.siteBytes = $build.totalBytes
 
+    # Capture Frame と D3D11 Baseline の Case は Template.yaml の最初の Verification Case (Invoke-PortableCapture.ps1 と同じ)。
+    $templateCase = 'default'; $templateFrame = $CaptureFrame
+    $templateYaml = Join-Path $repo "Templates\$name\Template.yaml"
+    if (Test-Path $templateYaml) {
+        $verification = ((Get-Content $templateYaml -Raw -Encoding UTF8) -split '(?m)^Verification:')[1]
+        $first = if ($verification) { ($verification -split '(?m)^\s*-\s+Name:')[1] } else { $null }
+        if ($first) {
+            if ($first -match '^\s*(\S+)') { $templateCase = $Matches[1] }
+            if (-not $PSBoundParameters.ContainsKey('CaptureFrame') -and $first -match '(?m)^\s*CaptureFrame:\s*([0-9]+)') { $templateFrame = [int]$Matches[1] }
+        }
+    }
     $capture = Join-Path $out "${name}_webgpu.png"
     $canvas = Join-Path $out "${name}_canvas.png"
     $log = Join-Path $out "$name.log"
     $ErrorActionPreference = 'Continue'
     $checkLines = & $node (Join-Path $here 'web-check.mjs') --site $build.site --browser $Browser --capture $capture --canvas $canvas `
-        --log $log --capture-frame $CaptureFrame --size $Size --timeout $TimeoutSeconds 2>&1 | ForEach-Object { "$_" }
+        --log $log --capture-frame $templateFrame --size $Size --timeout $TimeoutSeconds 2>&1 | ForEach-Object { "$_" }
     $ErrorActionPreference = 'Stop'
     $checkLines | Where-Object { $_ -match 'error|warning|exception|RHI backend|capture|WebGPU' } | Select-Object -First 40 | ForEach-Object { Write-Host "  $_" }
     $checkResult = $checkLines | Where-Object { $_ -match '^\[web-check\] result: ' } | Select-Object -Last 1
@@ -103,7 +114,7 @@ foreach ($name in $Template) {
             $entry.portable = Compare-To $reference $capture (Join-Path $out "${name}_diff_portable.png")
             if (-not $entry.portable.ok) { $entry.status = 'over-limit' }
         } else { $entry.portable = 'no-reference' }
-        $baseline = Join-Path $env:LOCALAPPDATA "GameEngineVerify\baselines\$name\default\capture.png"
+        $baseline = Join-Path $env:LOCALAPPDATA "GameEngineVerify\baselines\$name\$templateCase\capture.png"
         if (Test-Path $baseline) {
             Write-Host "  vs D3D11 baseline: $baseline"
             $entry.d3d11 = Compare-To $baseline $capture (Join-Path $out "${name}_diff_d3d11.png")
