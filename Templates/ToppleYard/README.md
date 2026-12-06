@@ -29,6 +29,8 @@ Options: `--autopilot` (決まった照準計画で撃つ。検証用)、`--city
 - `ToppleYardGame` (シーンの "Yard Manager") が照準・弾道予測・弾のプール・採点・カメラ・HUD を持つ。
   `ToppleBall` (各弾) は PhysX の接触コールバックのインパルスを貯め、強さに応じて土煙 (Effekseer) と音を出す。
 - ブロックは個別の動的剛体 (autoMass)。弾は 40 kg の球。採点は毎ステップ全ブロックの姿勢を開始時と比べる。
+- ブロックは最初 kinematic (凍結) で、弾や動いているブロックが近づいた分だけ動的剛体に戻す。
+  ソルバーが毎ステップ 400 個を解かずに済み、高い塔が勝手にずれて崩れることもない。
 - **規模の上限**: 現在のエンジンは Debug でエンティティ 1 個あたり約 0.15 ms の CPU コストがある (ISSUE-030)。
   そのため塔は「1 層 2 本の大きな梁」、壁とピラミッドも大きめの石で組み、動的ブロックを約 400 個、シーン全体を
   約 1000 エンティティに抑えている。ブロックを数千個に増やす (`tower()` の段数を上げる等) と Debug では
@@ -46,5 +48,5 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-RenderRe
 ```
 
 `autopilot` ケースは `Target 00..11` の順に低い弾道を計算して撃ち、`ExpectLog` で発射・着弾・12 発目・
-250 個ごとの倒壊ログ・リザルト (100 個以上) を確認する。`yard` は 1 発目の直後のキャプチャ。
+250 個ごとの倒壊ログ・リザルト (10 個以上) を確認する (Debug で間に合うよう autopilot は 3 秒間隔で撃つ)。`yard` は 1 発目の直後のキャプチャ。
 ログは `[topple] ...` (`go`, `shot n=`, `impact shot=`, `toppled=`, `tick`, `result toppled=`)。
