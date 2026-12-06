@@ -216,18 +216,18 @@ public:
 	template<typename T>
 	T* GetComponent(Entity entity){
 		if(!m_entityManager || !m_entityManager->IsAlive(entity)) return nullptr;
-		auto iterator = m_storages.find(std::type_index(typeid(T)));
-		return iterator != m_storages.end()
-			? static_cast<T*>(iterator->second->GetRaw(entity))
+		IComponentStorage* storage = FindStorageByType<T>();
+		return storage
+			? static_cast<T*>(storage->GetRaw(entity))
 			: nullptr;
 	}
 
 	template<typename T>
 	const T* GetComponent(Entity entity) const {
 		if(!m_entityManager || !m_entityManager->IsAlive(entity)) return nullptr;
-		auto iterator = m_storages.find(std::type_index(typeid(T)));
-		return iterator != m_storages.end()
-			? static_cast<const T*>(iterator->second->GetRaw(entity))
+		const IComponentStorage* storage = FindStorageByType<T>();
+		return storage
+			? static_cast<const T*>(storage->GetRaw(entity))
 			: nullptr;
 	}
 
@@ -462,6 +462,9 @@ public:
 		if constexpr(ECSStorage::ExcludeFromDefaultQueriesV<T>){
 			return entities;
 		}
+		// 既定Queryから除外するComponent (Disabled等) を持つEntityが1つも無ければ、
+		// Entityごとのmask検索を省く (ISSUE-030)。結果は同じ。
+		if(!HasAnyDefaultQueryExcludedComponent()) return entities;
 		std::erase_if(
 			entities,
 			[this](Entity entity){
@@ -803,6 +806,29 @@ public:
 private:
 	using StorageAdder = std::function<bool(Entity, void*)>;
 
+	// 型IDで引くStorageの直接表 (ISSUE-030: 毎Frameの全Entity走査でtype_indexの
+	// hash検索を避ける)。StorageはRegisterComponentでだけ作られ削除されないため、
+	// 表の更新もそこだけで行う（Schedule実行中は登録禁止なのでWorkerからの読み取りと競合しない）。
+	bool HasAnyDefaultQueryExcludedComponent() const {
+		if(m_defaultQueryExcludedMask.none()) return false;
+		for(std::size_t typeID = 0; typeID < m_storageByTypeID.size(); ++typeID){
+			if(typeID >= m_defaultQueryExcludedMask.size()) break;
+			if(!m_defaultQueryExcludedMask.test(typeID)) continue;
+			const IComponentStorage* storage = m_storageByTypeID[typeID];
+			if(storage && storage->Size() > 0) return true;
+		}
+		// 表に無い型のStorageは存在しない (RegisterComponentでのみ作成)。
+		return false;
+	}
+
+	template<typename T>
+	IComponentStorage* FindStorageByType() const {
+		const std::size_t typeID = static_cast<std::size_t>(ComponentType::Get<T>());
+		return typeID < m_storageByTypeID.size()
+			? m_storageByTypeID[typeID]
+			: nullptr;
+	}
+
 	// 即時Component追加の内部実装（Review M-4 / H-4で内部専用化）。
 	// 戻り生ポインタは同型の後続追加によるStorage再確保 / rehashで無効化しうる。
 	// Registry内部（YAML Factory / Playback / Editor用Adder）だけが使用する。
@@ -920,11 +946,17 @@ private:
 
 		m_storageStrategies[typeIndex] = strategy;
 		m_storages[typeIndex] = std::move(storage);
+		const std::size_t typeID = static_cast<std::size_t>(ComponentType::Get<T>());
+		if(typeID >= m_storageByTypeID.size()){
+			m_storageByTypeID.resize(typeID + 1, nullptr);
+		}
+		m_storageByTypeID[typeID] = rawStorage;
 	}
 
 	SceneContext* m_context = nullptr;
 	EntityRegistry* m_entityManager = nullptr;
 	std::unordered_map<std::type_index, std::unique_ptr<IComponentStorage>> m_storages;
+	std::vector<IComponentStorage*> m_storageByTypeID;
 	std::unordered_map<std::type_index, StorageAdder> m_storageAdders;
 	std::unordered_map<std::type_index, ECSStorage::ComponentStorageStrategy>
 		m_storageStrategies;

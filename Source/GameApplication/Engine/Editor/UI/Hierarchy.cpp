@@ -456,10 +456,13 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 				if(match || childMatch) visibleRoots.push_back(entity);
 			}
 
-			m_visibleRowIndex = 0;
+			// 展開済みの行だけを平坦な一覧にし、画面に見えている行だけを描く
+			// (ISSUE-030)。開閉状態は従来と同じ ImGuiStorage の ID を使う。
+			m_rows.clear();
+			m_rows.reserve(roots.size());
 			const std::vector<bool> noAncestorContinuations;
 			for(std::size_t index = 0; index < visibleRoots.size(); ++index){
-				DrawHierarchyNode(
+				CollectHierarchyRows(
 					visibleRoots[index],
 					context,
 					children,
@@ -469,6 +472,48 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 					noAncestorContinuations
 				);
 			}
+
+			int pinnedRow = -1;
+			for(std::size_t index = 0; index < m_rows.size(); ++index){
+				if(m_rows[index].entity == selectedEntity &&
+				   sceneContext == context){
+					pinnedRow = static_cast<int>(index);
+					break;
+				}
+			}
+
+			ImGuiListClipper clipper;
+			clipper.Begin(static_cast<int>(m_rows.size()));
+			// 名前変更中の行は画面外でも入力欄を維持する。
+			if(pinnedRow >= 0 && pendingRenameEntity != 0){
+				clipper.IncludeItemByIndex(pinnedRow);
+			}
+			// 削除された行の子孫は従来どおりそのFrameでは描かない。
+			int skipDeeperThan = -1;
+			while(clipper.Step()){
+				for(int rowIndex = clipper.DisplayStart;
+					rowIndex < clipper.DisplayEnd;
+					++rowIndex){
+					const HierarchyRow& row =
+						m_rows[static_cast<std::size_t>(rowIndex)];
+					if(skipDeeperThan >= 0){
+						if(row.depth > skipDeeperThan){
+							ImGui::Dummy(ImVec2(0.0f, modernTheme.compactHeight));
+							continue;
+						}
+						skipDeeperThan = -1;
+					}
+					if(!DrawHierarchyRow(
+						row,
+						static_cast<std::size_t>(rowIndex),
+						context,
+						children
+					)){
+						skipDeeperThan = row.depth;
+					}
+				}
+			}
+			clipper.End();
 		}
 
 		ImGui::PopID();
@@ -478,7 +523,22 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 	ImGui::End();
 }
 
-void Hierarchy::DrawHierarchyNode(
+std::uint32_t Hierarchy::HierarchyOpenStateID(
+	SceneContext* context,
+	Entity entity
+) const {
+	// PushID(context) / PushID(entity) / GetID("HierarchyOpenState") と同じ値を
+	// IDスタックを触らずに求める（全行で呼ぶため）。
+	const ImGuiWindow* window = ImGui::GetCurrentWindowRead();
+	const ImGuiID seed = window->IDStack.back();
+	const void* contextPtr = context;
+	const ImGuiID contextID = ImHashData(&contextPtr, sizeof(void*), seed);
+	const void* entityPtr = (void*)(intptr_t)entity;
+	const ImGuiID entityID = ImHashData(&entityPtr, sizeof(void*), contextID);
+	return ImHashStr("HierarchyOpenState", 0, entityID);
+}
+
+void Hierarchy::CollectHierarchyRows(
 	Entity entity,
 	SceneContext* context,
 	const ChildMap& children,
@@ -487,12 +547,73 @@ void Hierarchy::DrawHierarchyNode(
 	bool isLastChild,
 	const std::vector<bool>& ancestorContinuations
 ){
-	ComponentRegistry* registry = context->component;
-	auto* name = registry->GetComponent<NameComponent>(entity);
-	const std::string displayName = name ? name->name : "Entity";
 	const auto childIterator = children.find(entity);
 	const bool hasChildren =
 		childIterator != children.end() && !childIterator->second.empty();
+
+	ImGuiStorage* storage = ImGui::GetStateStorage();
+	bool opened = storage->GetBool(HierarchyOpenStateID(context, entity), true);
+	if(!lowerSearch.empty() &&
+	   HasMatchingChild(entity, context, children, lowerSearch)){
+		opened = true;
+	}
+
+	HierarchyRow row;
+	row.entity = entity;
+	row.depth = depth;
+	row.isLastChild = isLastChild;
+	row.hasChildren = hasChildren;
+	row.opened = opened;
+	row.ancestorContinuations = ancestorContinuations;
+	m_rows.push_back(std::move(row));
+
+	if(!opened || !hasChildren) return;
+
+	std::vector<Entity> visibleChildren;
+	visibleChildren.reserve(childIterator->second.size());
+	for(Entity child : childIterator->second){
+		const bool match =
+			EntityMatchesSearch(child, context, lowerSearch);
+		const bool childMatch = !lowerSearch.empty() &&
+			HasMatchingChild(child, context, children, lowerSearch);
+		if(match || childMatch) visibleChildren.push_back(child);
+	}
+
+	std::vector<bool> childContinuations = ancestorContinuations;
+	if(depth > 0){
+		childContinuations.push_back(!isLastChild);
+	}
+
+	for(std::size_t index = 0; index < visibleChildren.size(); ++index){
+		CollectHierarchyRows(
+			visibleChildren[index],
+			context,
+			children,
+			lowerSearch,
+			depth + 1,
+			index + 1 == visibleChildren.size(),
+			childContinuations
+		);
+	}
+}
+
+bool Hierarchy::DrawHierarchyRow(
+	const HierarchyRow& hierarchyRow,
+	std::size_t rowIndex,
+	SceneContext* context,
+	const ChildMap& children
+){
+	(void)children;
+	const Entity entity = hierarchyRow.entity;
+	const int depth = hierarchyRow.depth;
+	const bool isLastChild = hierarchyRow.isLastChild;
+	const bool hasChildren = hierarchyRow.hasChildren;
+	const std::vector<bool>& ancestorContinuations =
+		hierarchyRow.ancestorContinuations;
+
+	ComponentRegistry* registry = context->component;
+	auto* name = registry->GetComponent<NameComponent>(entity);
+	const std::string displayName = name ? name->name : "Entity";
 	const bool selected =
 		selectedEntity == entity && sceneContext == context;
 	const bool inRenameMode = pendingRenameEntity != 0 && selected;
@@ -506,19 +627,14 @@ void Hierarchy::DrawHierarchyNode(
 
 	ImGuiStorage* storage = ImGui::GetStateStorage();
 	const ImGuiID openStateID = ImGui::GetID("HierarchyOpenState");
-	bool opened = storage->GetBool(openStateID, true);
-	if(!lowerSearch.empty() &&
-	   HasMatchingChild(entity, context, children, lowerSearch)){
-		opened = true;
-	}
+	bool opened = hierarchyRow.opened;
 
 	const std::vector<MImGui::HierarchyAccessoryGlyph> glyphs =
 		m_showComponentGlyphs
 			? BuildHierarchyGlyphs(m_editor, registry, entity)
 			: std::vector<MImGui::HierarchyAccessoryGlyph>{};
 	const bool alternate = m_alternateRows &&
-		((m_visibleRowIndex & 1u) != 0u);
-	++m_visibleRowIndex;
+		((rowIndex & 1u) != 0u);
 
 	const MImGui::DecoratedHierarchyRowResult row =
 		MImGui::DecoratedHierarchyRow(
@@ -733,7 +849,7 @@ void Hierarchy::DrawHierarchyNode(
 			ImGui::EndPopup();
 			ImGui::PopID();
 			ImGui::PopID();
-			return;
+			return false;
 		}
 		ImGui::EndPopup();
 	}
@@ -785,35 +901,7 @@ void Hierarchy::DrawHierarchyNode(
 		ImGui::SetCursorPos(cursorAfterRow);
 	}
 
-	if(opened && hasChildren){
-		std::vector<Entity> visibleChildren;
-		visibleChildren.reserve(childIterator->second.size());
-		for(Entity child : childIterator->second){
-			const bool match =
-				EntityMatchesSearch(child, context, lowerSearch);
-			const bool childMatch = !lowerSearch.empty() &&
-				HasMatchingChild(child, context, children, lowerSearch);
-			if(match || childMatch) visibleChildren.push_back(child);
-		}
-
-		std::vector<bool> childContinuations = ancestorContinuations;
-		if(depth > 0){
-			childContinuations.push_back(!isLastChild);
-		}
-
-		for(std::size_t index = 0; index < visibleChildren.size(); ++index){
-			DrawHierarchyNode(
-				visibleChildren[index],
-				context,
-				children,
-				lowerSearch,
-				depth + 1,
-				index + 1 == visibleChildren.size(),
-				childContinuations
-			);
-		}
-	}
-
 	ImGui::PopID();
 	ImGui::PopID();
+	return true;
 }
