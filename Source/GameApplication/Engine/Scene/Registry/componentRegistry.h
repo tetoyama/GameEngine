@@ -462,6 +462,9 @@ public:
 		if constexpr(ECSStorage::ExcludeFromDefaultQueriesV<T>){
 			return entities;
 		}
+		// 既定Queryから除外するComponent (Disabled等) を持つEntityが1つも無ければ、
+		// Entityごとのmask検索を省く (ISSUE-030)。結果は同じ。
+		if(!HasAnyDefaultQueryExcludedComponent()) return entities;
 		std::erase_if(
 			entities,
 			[this](Entity entity){
@@ -806,6 +809,18 @@ private:
 	// 型IDで引くStorageの直接表 (ISSUE-030: 毎Frameの全Entity走査でtype_indexの
 	// hash検索を避ける)。StorageはRegisterComponentでだけ作られ削除されないため、
 	// 表の更新もそこだけで行う（Schedule実行中は登録禁止なのでWorkerからの読み取りと競合しない）。
+	bool HasAnyDefaultQueryExcludedComponent() const {
+		if(m_defaultQueryExcludedMask.none()) return false;
+		for(std::size_t typeID = 0; typeID < m_storageByTypeID.size(); ++typeID){
+			if(typeID >= m_defaultQueryExcludedMask.size()) break;
+			if(!m_defaultQueryExcludedMask.test(typeID)) continue;
+			const IComponentStorage* storage = m_storageByTypeID[typeID];
+			if(storage && storage->Size() > 0) return true;
+		}
+		// 表に無い型のStorageは存在しない (RegisterComponentでのみ作成)。
+		return false;
+	}
+
 	template<typename T>
 	IComponentStorage* FindStorageByType() const {
 		const std::size_t typeID = static_cast<std::size_t>(ComponentType::Get<T>());
