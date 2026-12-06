@@ -13,6 +13,63 @@
 #include "Registry/systemRegistry.h"
 #include <System/Physic/physicSystem.h>
 
+#include <cmath>
+
+namespace {
+
+// Editor View の地面グリッド (ISSUE-055)。y = 0 の XZ 平面、カメラ付近 (半径 halfLines 本分) だけ。
+void AppendEditorGrid(
+	const RenderPassContext& ctx,
+	float spacing,
+	std::vector<VERTEX_3D>& vertices
+){
+	if(!(spacing > 0.0f)) return;
+	constexpr int halfLines = 50;
+	constexpr int majorEvery = 10;
+	// グリッドの中心を major 間隔に合わせて動かす (カメラが動いても線が揺れない)。
+	const float majorSpacing = spacing * majorEvery;
+	const float centerX = std::floor(ctx.CameraPosition.x / majorSpacing) * majorSpacing;
+	const float centerZ = std::floor(ctx.CameraPosition.z / majorSpacing) * majorSpacing;
+	const float extent = spacing * halfLines;
+
+	const DirectX::XMFLOAT4 minorColor(0.30f, 0.30f, 0.32f, 1.0f);
+	const DirectX::XMFLOAT4 majorColor(0.45f, 0.45f, 0.48f, 1.0f);
+	const DirectX::XMFLOAT4 axisXColor(0.75f, 0.28f, 0.28f, 1.0f); // X 軸 (z = 0)
+	const DirectX::XMFLOAT4 axisZColor(0.28f, 0.42f, 0.80f, 1.0f); // Z 軸 (x = 0)
+
+	auto addLine = [&vertices](const DirectX::XMFLOAT3& from, const DirectX::XMFLOAT3& to, const DirectX::XMFLOAT4& color){
+		VERTEX_3D v0{};
+		v0.Position = from;
+		v0.Diffuse = color;
+		VERTEX_3D v1{};
+		v1.Position = to;
+		v1.Diffuse = color;
+		vertices.push_back(v0);
+		vertices.push_back(v1);
+	};
+
+	vertices.reserve(vertices.size() + static_cast<size_t>(halfLines * 2 + 1) * 4);
+	for(int index = -halfLines; index <= halfLines; ++index){
+		const float offset = static_cast<float>(index) * spacing;
+		const float x = centerX + offset;
+		const float z = centerZ + offset;
+		const long long lineX = std::llround(x / spacing);
+		const long long lineZ = std::llround(z / spacing);
+
+		const DirectX::XMFLOAT4& colorAlongZ = lineX == 0
+			? axisZColor
+			: (lineX % majorEvery == 0 ? majorColor : minorColor);
+		addLine({ x, 0.0f, centerZ - extent }, { x, 0.0f, centerZ + extent }, colorAlongZ);
+
+		const DirectX::XMFLOAT4& colorAlongX = lineZ == 0
+			? axisXColor
+			: (lineZ % majorEvery == 0 ? majorColor : minorColor);
+		addLine({ centerX - extent, 0.0f, z }, { centerX + extent, 0.0f, z }, colorAlongX);
+	}
+}
+
+} // namespace
+
 void PhysXDebugPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* context){
 
 	m_context = context;
@@ -47,6 +104,11 @@ void PhysXDebugPass::Execute(const RenderPassContext& ctx){
 	auto graphicsContext = m_context->graphics;
 	//graphicsContext->SetDepthMode(DepthMode::Disable);
 
+	std::vector<VERTEX_3D> vertices;
+	if(showEditorGrid){
+		AppendEditorGrid(ctx, editorGridSpacing, vertices);
+	}
+
 	if(ctx.renderLayerVisibility[(int)RenderLayer::Debug]){
 
 		//return;
@@ -63,7 +125,6 @@ void PhysXDebugPass::Execute(const RenderPassContext& ctx){
 			return DirectX::XMFLOAT4(r, g, b, a);
 		};
 
-		std::vector<VERTEX_3D> vertices;
 		for (physx::PxU32 i = 0; i < rb.getNbLines(); i++) {
 			const physx::PxDebugLine& line = rb.getLines()[i];
 
@@ -78,8 +139,10 @@ void PhysXDebugPass::Execute(const RenderPassContext& ctx){
 			vertices.push_back(v0);
 			vertices.push_back(v1);
 		}
+	}
 
-		if (vertices.empty() || vertices.size() >= maxLineCount) return;
+	if (vertices.empty() || vertices.size() >= static_cast<size_t>(maxLineCount)) return;
+	{
 
 		ID3D11Device* device = graphicsContext->GetDevice();
 		ID3D11DeviceContext* deviceContext = graphicsContext->GetDeviceContext();

@@ -28,4 +28,9 @@ public:
 	ID3D11ShaderResourceView* result = nullptr;
 
 	int maxLineCount = 999999;
+
+	// Editor View の地面グリッド (ISSUE-055)。ViewWindow が毎 Frame 設定する。
+	// y = 0 の XZ 平面に、カメラの近くだけ描く。10 本ごとに少し明るい線。
+	bool showEditorGrid = false;
+	float editorGridSpacing = 1.0f;
 };

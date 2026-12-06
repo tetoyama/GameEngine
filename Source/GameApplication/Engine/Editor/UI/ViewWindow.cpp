@@ -27,6 +27,14 @@
 #include "Editor/Command/TransformChangeCommand.h"
 #include <System/Render/RenderSystem/RenderTarget/renderTarget.h>
 #include "System/Render/RenderSystem/RenderPass/GBuffer/GBufferPass.h"
+#include "System/Render/RenderSystem/RenderPass/PhysXDebug/PhysXDebugPass.h"
+#include "Scene/Component/CullingComponent.h"
+#include "Scene/Component/2DspriteRendererComponent.h"
+#include "Editor/UI/SceneViewTools.h"
+
+#include <algorithm>
+
+using namespace DirectX;
 
 void ViewWindow::Initialize(EditorService* editor) {
 	ResourceService* resourceService = editor->resourceService;
@@ -76,6 +84,8 @@ void ViewWindow::EditorView(const EditorDrawContext ctx){
 		ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoScrollWithMouse
 	)){
 		DrawRenderLayerToggleUI();
+		ImGui::SameLine();
+		DrawSceneToolsToolbar();
 
 		char cameraLabel[64]{};
 		std::snprintf(cameraLabel, sizeof(cameraLabel), "Camera  %.2f", cameraMoveSpeed);
@@ -95,8 +105,6 @@ void ViewWindow::EditorView(const EditorDrawContext ctx){
 	ImGui::Dummy(ImVec2(0.0f, 2.0f));
 
 	ImVec2 avail = ImGui::GetContentRegionAvail(); // ウィンドウ内の利用可能サイズ
-	float availAspect = avail.x / avail.y;
-	(void)availAspect;
 
 	m_editor->sceneManager->GetContext()->EditorScreenSize = Vector2(avail.x, avail.y);
 
@@ -114,11 +122,13 @@ void ViewWindow::EditorView(const EditorDrawContext ctx){
 	// レンダーターゲットの表示
 	ImGui::Image((ImTextureRef)renderSystem->m_EditorPass->result, avail);
 
-	// --- 修正ポイント：クリック判定の情報を一時保存（ギズモ干渉防止のため） ---
-	bool isImageClicked = ImGui::IsItemHovered() && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
-	ImVec2 clickedMousePos = ImGui::GetMousePos();
-	ImVec2 imagePos = ImGui::GetItemRectMin();
-	ImVec2 imageSize = ImGui::GetItemRectSize();
+	// クリック判定の情報を一時保存（ギズモ操作が確定した後に Pick するため）
+	m_viewportHovered = ImGui::IsItemHovered();
+	const bool imagePressed = m_viewportHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+	const ImVec2 imagePos = ImGui::GetItemRectMin();
+	const ImVec2 imageSize = ImGui::GetItemRectSize();
+	m_viewportDrawList = ImGui::GetWindowDrawList();
+	m_viewportFocused = ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows);
 
 	// ImGuiIO を取得
 	ImGuiIO& io = ImGui::GetIO();
@@ -207,144 +217,449 @@ void ViewWindow::EditorView(const EditorDrawContext ctx){
 		}
 	}
 
+	// グリッドは Editor View の Debug Line (PhysXDebugPass) で描く。
+	if(PhysXDebugPass* debugPass = renderSystem->m_EditorPass->physXDebugPass){
+		debugPass->showEditorGrid = sceneView.showGrid;
+		debugPass->editorGridSpacing = sceneView.gridSpacing;
+	}
+
+	HandleSceneViewShortcuts();
+
 	// --- ギズモおよび選択オブジェクトの更新 ---
-	auto hierarchy = m_editor->GetUI<Hierarchy>();
-	if(hierarchy){
-		Entity selectedEntity = hierarchy->selectedEntity;
+	UpdateGizmo(avail);
+	DrawSelectionOverlay(imagePos, imageSize);
 
-		if(hierarchy->sceneContext && selectedEntity != 0){
-			ComponentRegistry* registry = hierarchy->sceneContext->component;
-			TransformComponent* transform = registry->GetComponent<TransformComponent>(selectedEntity);
+	// --- ギズモ操作が確定した後に最終的な Pick / 矩形選択を行う ---
+	UpdatePicking(imagePressed, imagePos, imageSize);
+}
 
-			if(transform && m_editor->GetUI<MenuBar>()->showEditorView){
-				DirectX::XMMATRIX World = transform->CalculateWorldMatrix(transform, registry);
-				DirectX::XMMATRIX modelMatrix;
+bool ViewWindow::FrameSelected(){
+	Vector3 center;
+	float radius = 0.0f;
+	if(!SceneViewTools::ComputeSelectionBounds(m_editor, &center, &radius)) return false;
 
-				auto* sprite = registry->GetComponent<SpriteRendererComponent>(selectedEntity);
-				if(sprite){
-					const Vector2 editorViewport(avail.x, avail.y);
-					TransformComponent rectTransform =
-						transform->CalculateRectTransform(editorViewport, *sprite, *transform);
-					World = rectTransform.CalculateWorldMatrix(&rectTransform, registry);
-					modelMatrix = m_editor->sceneManager->GetContext()->imgui->RenderGizmo2D(
-						World,
-						DirectX::XMFLOAT2(editorViewport.x, editorViewport.y)
-					);
-				} else{
-					modelMatrix = m_editor->sceneManager->GetContext()->imgui->RenderGizmo(World);
+	TransformComponent camera;
+	camera.position = m_EditorCameraPosition;
+	camera.SetRotationEuler(m_editorCameraRotation);
+	const Vector2 screen = m_editor->sceneManager->GetContext()->EditorScreenSize;
+	const float aspect = screen.y > 0.0f ? screen.x / screen.y : 1.0f;
+	m_EditorCameraPosition = SceneViewTools::FramePosition(
+		center,
+		radius,
+		camera.front(),
+		SceneViewTools::kEditorCameraFov,
+		aspect
+	);
+	return true;
+}
 
-					// 3D Transformのみ親Worldを除去してローカルへ戻す。
-					Entity Parent = transform->parent;
-					while(Parent != 0){
-						auto* ParentTransform = registry->GetComponent<TransformComponent>(Parent);
-						if(ParentTransform){
-							DirectX::XMMATRIX ParentWorld = ParentTransform->CalculateWorldMatrix(ParentTransform, registry);
-							modelMatrix = modelMatrix * DirectX::XMMatrixInverse(nullptr, ParentWorld);
-							Parent = ParentTransform->parent;
-						} else{
-							Parent = 0;
-						}
-					}
-				}
+void ViewWindow::DrawSceneToolsToolbar(){
+	using namespace SceneViewTools;
+	const MImGui::Theme& theme = MImGui::GetTheme();
+	const float height = theme.compactHeight;
 
-				bool isUsingNow = ImGuizmo::IsUsing();
+	struct OperationButton {
+		const char* label;
+		const char* tooltip;
+		GizmoOperation operation;
+	};
+	static const OperationButton operations[] = {
+		{ "Move##GizmoOp", "Move (W)", GizmoOperation::Translate },
+		{ "Rotate##GizmoOp", "Rotate (E)", GizmoOperation::Rotate },
+		{ "Scale##GizmoOp", "Scale (R)", GizmoOperation::Scale },
+		{ "All##GizmoOp", "Move / Rotate / Scale (Y)", GizmoOperation::Universal },
+	};
+	for(const OperationButton& button : operations){
+		const bool selected = sceneView.operation == button.operation;
+		if(MImGui::Button(button.label, ImVec2(0.0f, height), selected ? MImGui::ButtonKind::Primary : MImGui::ButtonKind::Secondary)){
+			sceneView.operation = button.operation;
+		}
+		if(ImGui::IsItemHovered()) ImGui::SetTooltip("%s", button.tooltip);
+		ImGui::SameLine(0.0f, 3.0f);
+	}
 
-				if(isUsingNow && !m_wasUsingGizmo){
-					m_gizmoEntity = selectedEntity;
-					m_gizmoStartPos = transform->position;
-					m_gizmoStartRot = transform->GetRotation();
-					m_gizmoStartScale = transform->scale;
-					m_gizmoStartState = m_editor->sceneManager->State;
-				}
+	ImGui::SameLine(0.0f, 8.0f);
+	if(MImGui::Button(sceneView.pivot == GizmoPivot::Pivot ? "Pivot##GizmoPivot" : "Center##GizmoPivot", ImVec2(0.0f, height), MImGui::ButtonKind::Secondary)){
+		sceneView.pivot = sceneView.pivot == GizmoPivot::Pivot ? GizmoPivot::Center : GizmoPivot::Pivot;
+	}
+	if(ImGui::IsItemHovered()) ImGui::SetTooltip("Pivot: each object turns around its own origin\nCenter: the selection turns around its center (Z)");
+	ImGui::SameLine(0.0f, 3.0f);
+	if(MImGui::Button(sceneView.space == GizmoSpace::Local ? "Local##GizmoSpace" : "Global##GizmoSpace", ImVec2(0.0f, height), MImGui::ButtonKind::Secondary)){
+		sceneView.space = sceneView.space == GizmoSpace::Local ? GizmoSpace::Global : GizmoSpace::Local;
+	}
+	if(ImGui::IsItemHovered()) ImGui::SetTooltip("Gizmo axes: Local / Global (X)");
 
-				if(isUsingNow){
-					DirectX::XMVECTOR scale, rotationQuat, translation;
-					DirectX::XMMatrixDecompose(&scale, &rotationQuat, &translation, modelMatrix);
+	ImGui::SameLine(0.0f, 8.0f);
+	if(MImGui::Button("Snap##SceneSnap", ImVec2(0.0f, height), sceneView.snapEnabled ? MImGui::ButtonKind::Primary : MImGui::ButtonKind::Secondary)){
+		ImGui::OpenPopup("SceneSnapPopup");
+	}
+	if(ImGui::IsItemHovered()) ImGui::SetTooltip("Snap settings. Hold Ctrl while dragging to snap temporarily.");
+	if(ImGui::BeginPopup("SceneSnapPopup")){
+		ImGui::TextUnformatted("Snap");
+		ImGui::TextDisabled("Hold Ctrl while dragging to snap temporarily.");
+		ImGui::Separator();
+		MImGui::Toggle("Always snap", &sceneView.snapEnabled);
+		ImGui::SetNextItemWidth(120.0f);
+		ImGui::DragFloat("Move", &sceneView.translateSnap, 0.01f, 0.001f, 1000.0f, "%.3f");
+		ImGui::SetNextItemWidth(120.0f);
+		ImGui::DragFloat("Rotate (deg)", &sceneView.rotateSnap, 0.5f, 0.1f, 180.0f, "%.1f");
+		ImGui::SetNextItemWidth(120.0f);
+		ImGui::DragFloat("Scale", &sceneView.scaleSnap, 0.01f, 0.001f, 100.0f, "%.3f");
+		ImGui::Separator();
+		MImGui::Toggle("Grid", &sceneView.showGrid);
+		ImGui::SetNextItemWidth(120.0f);
+		ImGui::DragFloat("Grid size", &sceneView.gridSpacing, 0.05f, 0.01f, 1000.0f, "%.2f");
+		ImGui::EndPopup();
+	}
+	ImGui::SameLine(0.0f, 3.0f);
+	if(MImGui::Button("Grid##SceneGrid", ImVec2(0.0f, height), sceneView.showGrid ? MImGui::ButtonKind::Primary : MImGui::ButtonKind::Secondary)){
+		sceneView.showGrid = !sceneView.showGrid;
+	}
+	if(ImGui::IsItemHovered()) ImGui::SetTooltip("Show the ground grid");
+}
 
-					DirectX::XMFLOAT3 scale3, translation3;
-					DirectX::XMStoreFloat3(&scale3, scale);
-					DirectX::XMStoreFloat3(&translation3, translation);
-					DirectX::XMFLOAT4 quat;
-					DirectX::XMStoreFloat4(&quat, rotationQuat);
+void ViewWindow::HandleSceneViewShortcuts(){
+	using namespace SceneViewTools;
+	// 右ドラッグ中は WASD / Q / E がカメラ移動。入力欄の編集中も効かない。
+	if(!(m_viewportFocused || m_viewportHovered)) return;
+	if(ImGui::IsMouseDown(ImGuiMouseButton_Right) || ImGui::IsAnyItemActive()) return;
+	if(m_drag.active) return;
+	const ImGuiIO& io = ImGui::GetIO();
+	if(io.KeyCtrl || io.KeyAlt){
+		if(m_viewportFocused) Hierarchy::HandleSelectionShortcuts(m_editor);
+		return;
+	}
+	if(ImGui::IsKeyPressed(ImGuiKey_W, false)) sceneView.operation = GizmoOperation::Translate;
+	if(ImGui::IsKeyPressed(ImGuiKey_E, false)) sceneView.operation = GizmoOperation::Rotate;
+	if(ImGui::IsKeyPressed(ImGuiKey_R, false)) sceneView.operation = GizmoOperation::Scale;
+	if(ImGui::IsKeyPressed(ImGuiKey_Y, false)) sceneView.operation = GizmoOperation::Universal;
+	if(ImGui::IsKeyPressed(ImGuiKey_X, false)){
+		sceneView.space = sceneView.space == GizmoSpace::Local ? GizmoSpace::Global : GizmoSpace::Local;
+	}
+	if(ImGui::IsKeyPressed(ImGuiKey_Z, false)){
+		sceneView.pivot = sceneView.pivot == GizmoPivot::Pivot ? GizmoPivot::Center : GizmoPivot::Pivot;
+	}
+	// F / Delete / Ctrl+D
+	if(m_viewportFocused || m_viewportHovered) Hierarchy::HandleSelectionShortcuts(m_editor);
+}
 
-					if(sprite){
-						TransformComponent edited;
-						edited.position = translation3;
-						edited.SetRotation(quat);
-						edited.scale = scale3;
-						edited = transform->ReverseCalculateRectTransform(Vector2(avail.x, avail.y), *sprite, edited);
-						transform->position = edited.position;
-						transform->SetRotation(edited.GetRotation());
-						transform->scale = edited.scale;
-					} else{
-						transform->position = translation3;
-						transform->SetRotation(quat);
-						transform->scale = scale3;
-					}
-				}
+void ViewWindow::UpdateGizmo(const ImVec2& viewportSize){
+	using namespace SceneViewTools;
+	EditorSelection& selection = m_editor->selection;
+	SceneContext* context = selection.Context();
+	const bool show = m_editor->GetUI<MenuBar>()->showEditorView;
 
-				if(!isUsingNow && m_wasUsingGizmo && m_gizmoEntity != 0){
-					if(m_gizmoStartState == SceneManagerState::Stopped && m_editor->sceneManager->State == SceneManagerState::Stopped){
-						auto cmd = std::make_unique<TransformChangeCommand>(
-							hierarchy->sceneContext, m_gizmoEntity,
-							m_gizmoStartPos, m_gizmoStartRot, m_gizmoStartScale,
-							transform->position, transform->GetRotation(), transform->scale);
-						m_editor->commandManager.Push(std::move(cmd));
-					}
-					m_gizmoEntity = 0;
-				}
-				m_wasUsingGizmo = isUsingNow;
-			}
+	if(selection.Empty() || !context || !show){
+		if(m_drag.active) EndDrag(m_editor, &m_drag);
+		return;
+	}
+
+	ComponentRegistry* registry = context->component;
+	const Entity active = selection.Active();
+	if(!selection.IsMulti() && registry->GetComponent<SpriteRendererComponent>(active)){
+		if(m_drag.active) EndDrag(m_editor, &m_drag);
+		UpdateSpriteGizmo(viewportSize);
+		return;
+	}
+
+	if(!m_drag.active){
+		XMFLOAT4X4 gizmo;
+		if(!ComputeGizmoMatrix(m_editor, sceneView, &gizmo)) return;
+		m_gizmoMatrix = gizmo;
+	}
+
+	const float aspect = viewportSize.y > 0.0f ? viewportSize.x / viewportSize.y : 1.0f;
+	XMFLOAT4X4 view, projection;
+	XMStoreFloat4x4(&view, EditorViewMatrix(m_EditorCameraPosition, m_editorCameraRotation));
+	XMStoreFloat4x4(&projection, EditorProjectionMatrix(aspect));
+
+	ImGuizmo::OPERATION operationBits = ImGuizmo::TRANSLATE | ImGuizmo::ROTATE | ImGuizmo::SCALE;
+	switch(sceneView.operation){
+	case GizmoOperation::Translate: operationBits = ImGuizmo::TRANSLATE; break;
+	case GizmoOperation::Rotate: operationBits = ImGuizmo::ROTATE; break;
+	case GizmoOperation::Scale: operationBits = ImGuizmo::SCALE; break;
+	case GizmoOperation::Universal: break;
+	}
+
+	// スナップ: 設定で有効、または Ctrl を押している間だけ。
+	const bool snapActive = sceneView.snapEnabled || ImGui::GetIO().KeyCtrl;
+	const GizmoOperation snapOperation = m_drag.active
+		? m_drag.lockedOperation
+		: (sceneView.operation != GizmoOperation::Universal ? sceneView.operation : m_hoveredOperation);
+	float snapValues[3] = { 0.0f, 0.0f, 0.0f };
+	switch(snapOperation){
+	case GizmoOperation::Rotate:
+		snapValues[0] = snapValues[1] = snapValues[2] = sceneView.rotateSnap;
+		break;
+	case GizmoOperation::Scale:
+		snapValues[0] = snapValues[1] = snapValues[2] = sceneView.scaleSnap;
+		break;
+	default:
+		snapValues[0] = snapValues[1] = snapValues[2] = sceneView.translateSnap;
+		break;
+	}
+
+	const XMFLOAT4X4 beforeManipulate = m_gizmoMatrix;
+	ImGuizmo::SetOrthographic(false);
+	ImGuizmo::Manipulate(
+		&view.m[0][0],
+		&projection.m[0][0],
+		operationBits,
+		sceneView.space == GizmoSpace::Local ? ImGuizmo::LOCAL : ImGuizmo::WORLD,
+		&m_gizmoMatrix.m[0][0],
+		nullptr,
+		snapActive ? snapValues : nullptr
+	);
+
+	const bool usingNow = ImGuizmo::IsUsing();
+	if(!usingNow && !m_drag.active){
+		// Universal のときは、つかむ前に指している部分で操作を決める。
+		if(sceneView.operation != GizmoOperation::Universal){
+			m_hoveredOperation = sceneView.operation;
+		} else if(ImGuizmo::IsOver(ImGuizmo::TRANSLATE)){
+			m_hoveredOperation = GizmoOperation::Translate;
+		} else if(ImGuizmo::IsOver(ImGuizmo::ROTATE)){
+			m_hoveredOperation = GizmoOperation::Rotate;
+		} else if(ImGuizmo::IsOver(ImGuizmo::SCALE)){
+			m_hoveredOperation = GizmoOperation::Scale;
 		}
 	}
 
-	// --- ギズモ操作が確定した後に最終的な Pick 処理を行う ---
-	if(isImageClicked && !ImGuizmo::IsOver() && !ImGuizmo::IsUsing()){
+	if(usingNow && !m_drag.active){
+		const GizmoOperation operation = sceneView.operation != GizmoOperation::Universal
+			? sceneView.operation
+			: m_hoveredOperation;
+		BeginDrag(m_editor, sceneView, operation, beforeManipulate, &m_drag);
+	}
+	if(usingNow && m_drag.active){
+		ApplyDrag(m_editor, sceneView, m_drag, m_gizmoMatrix, snapActive);
+	}
+	if(!usingNow && m_drag.active){
+		EndDrag(m_editor, &m_drag);
+	}
+}
 
-		Vector2 uv;
-		uv.x = (clickedMousePos.x - imagePos.x) / imageSize.x;
-		uv.y = (clickedMousePos.y - imagePos.y) / imageSize.y;
+void ViewWindow::UpdateSpriteGizmo(const ImVec2& viewportSize){
+	EditorSelection& selection = m_editor->selection;
+	SceneContext* context = selection.Context();
+	const Entity selectedEntity = selection.Active();
+	ComponentRegistry* registry = context->component;
+	TransformComponent* transform = registry->GetComponent<TransformComponent>(selectedEntity);
+	auto* sprite = registry->GetComponent<SpriteRendererComponent>(selectedEntity);
+	if(!transform || !sprite) return;
 
-		auto gBufferPass = renderSystem->m_EditorPass->gBufferPass;
-		if(gBufferPass){
-			RenderTarget* paramTarget = gBufferPass->pRenderTargets[GBufferSlot_Param];
-			PickResult result = paramTarget->Pick(uv, graphicsContext);
+	const Vector2 editorViewport(viewportSize.x, viewportSize.y);
+	TransformComponent rectTransform =
+		transform->CalculateRectTransform(editorViewport, *sprite, *transform);
+	DirectX::XMMATRIX World = rectTransform.CalculateWorldMatrix(&rectTransform, registry);
+	DirectX::XMMATRIX modelMatrix = m_editor->sceneManager->GetContext()->imgui->RenderGizmo2D(
+		World,
+		DirectX::XMFLOAT2(editorViewport.x, editorViewport.y)
+	);
 
-			uint32_t sceneID_val = result.u[0];  // x : SceneID
-			uint32_t objectID_val = result.u[1]; // y : ObjectID
+	bool isUsingNow = ImGuizmo::IsUsing();
 
-			// [M-1修正] 背景（非描画）Pixelは無効ID sentinelでClearされている。
-			// ID 0の予約に依存せず明示的に弾く。
-			if(sceneID_val == GBufferParam_InvalidID ||
-				objectID_val == GBufferParam_InvalidID){
-				return;
-			}
+	if(isUsingNow && !m_wasUsingGizmo){
+		m_gizmoEntity = selectedEntity;
+		m_gizmoStartPos = transform->position;
+		m_gizmoStartRot = transform->GetRotation();
+		m_gizmoStartScale = transform->scale;
+		m_gizmoStartState = m_editor->sceneManager->State;
+	}
 
-			if(hierarchy){
-				// 管理テーブルから安全にコンテキストを復元
-				SceneContext* recoveredContext = m_editor->sceneManager->GetContextFromID(sceneID_val);
-				if(recoveredContext){
-					const Entity pickedEntity = recoveredContext->entity->Resolve(objectID_val);
-					if(!pickedEntity) return;
+	if(isUsingNow){
+		DirectX::XMVECTOR scale, rotationQuat, translation;
+		DirectX::XMMatrixDecompose(&scale, &rotationQuat, &translation, modelMatrix);
 
-					hierarchy->sceneContext = recoveredContext;
-					hierarchy->selectedEntity = pickedEntity;
+		DirectX::XMFLOAT3 scale3, translation3;
+		DirectX::XMStoreFloat3(&scale3, scale);
+		DirectX::XMStoreFloat3(&translation3, translation);
+		DirectX::XMFLOAT4 quat;
+		DirectX::XMStoreFloat4(&quat, rotationQuat);
 
-					// 選択した Entity にカメラを向ける
-					TransformComponent* transform = recoveredContext->component->GetComponent<TransformComponent>(hierarchy->selectedEntity);
-					if(transform && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)){
-						Vector3 targetPos = transform->position;
-						Vector3 direction = targetPos - m_EditorCameraPosition;
-						float distance = direction.length();
-						if(distance > 0.001f){
-							direction = direction.normalize();
-							m_editorCameraRotation.y = atan2f(direction.x, direction.z);
-							m_editorCameraRotation.x = asinf(-direction.y);
-						}
-					}
-				}
-			}
+		TransformComponent edited;
+		edited.position = translation3;
+		edited.SetRotation(quat);
+		edited.scale = scale3;
+		edited = transform->ReverseCalculateRectTransform(editorViewport, *sprite, edited);
+		transform->position = edited.position;
+		transform->SetRotation(edited.GetRotation());
+		transform->scale = edited.scale;
+	}
+
+	if(!isUsingNow && m_wasUsingGizmo && m_gizmoEntity != 0){
+		if(m_gizmoStartState == SceneManagerState::Stopped && m_editor->sceneManager->State == SceneManagerState::Stopped){
+			auto cmd = std::make_unique<TransformChangeCommand>(
+				context, m_gizmoEntity,
+				m_gizmoStartPos, m_gizmoStartRot, m_gizmoStartScale,
+				transform->position, transform->GetRotation(), transform->scale);
+			m_editor->commandManager.Push(std::move(cmd));
 		}
+		m_gizmoEntity = 0;
+	}
+	m_wasUsingGizmo = isUsingNow;
+}
+
+void ViewWindow::DrawSelectionOverlay(const ImVec2& imagePos, const ImVec2& imageSize){
+	EditorSelection& selection = m_editor->selection;
+	SceneContext* context = selection.Context();
+	if(!m_viewportDrawList || selection.Empty() || !context || imageSize.x <= 0.0f || imageSize.y <= 0.0f) return;
+	ComponentRegistry* registry = context->component;
+
+	const float aspect = imageSize.x / imageSize.y;
+	const XMMATRIX viewProjection =
+		SceneViewTools::EditorViewMatrix(m_EditorCameraPosition, m_editorCameraRotation) *
+		SceneViewTools::EditorProjectionMatrix(aspect);
+
+	auto project = [&](const Vector3& point, ImVec2* out){
+		const XMVECTOR clip = XMVector4Transform(XMVectorSet(point.x, point.y, point.z, 1.0f), viewProjection);
+		const float w = XMVectorGetW(clip);
+		if(w <= SceneViewTools::kEditorCameraNear) return false;
+		out->x = imagePos.x + (XMVectorGetX(clip) / w * 0.5f + 0.5f) * imageSize.x;
+		out->y = imagePos.y + (0.5f - XMVectorGetY(clip) / w * 0.5f) * imageSize.y;
+		return true;
+	};
+
+	m_viewportDrawList->PushClipRect(imagePos, ImVec2(imagePos.x + imageSize.x, imagePos.y + imageSize.y), true);
+	for(Entity entity : selection.Entities()){
+		const CullingComponent* culling = registry->GetComponent<CullingComponent>(entity);
+		if(!culling || !culling->boundsValid || !culling->worldBounds.IsValid()) continue;
+		const Vector3& minimum = culling->worldBounds.min;
+		const Vector3& maximum = culling->worldBounds.max;
+		ImVec2 corners[8];
+		bool visible = true;
+		for(int index = 0; index < 8 && visible; ++index){
+			const Vector3 corner(
+				(index & 1) ? maximum.x : minimum.x,
+				(index & 2) ? maximum.y : minimum.y,
+				(index & 4) ? maximum.z : minimum.z
+			);
+			visible = project(corner, &corners[index]);
+		}
+		if(!visible) continue;
+		const ImU32 color = entity == selection.Active()
+			? IM_COL32(255, 170, 40, 220)
+			: IM_COL32(90, 170, 255, 200);
+		static const int edges[12][2] = {
+			{0,1},{2,3},{4,5},{6,7},{0,2},{1,3},{4,6},{5,7},{0,4},{1,5},{2,6},{3,7}
+		};
+		for(const auto& edge : edges){
+			m_viewportDrawList->AddLine(corners[edge[0]], corners[edge[1]], color, 1.0f);
+		}
+	}
+	m_viewportDrawList->PopClipRect();
+}
+
+bool ViewWindow::PickAt(const ImVec2& mousePos, const ImVec2& imagePos, const ImVec2& imageSize, SceneContext** context, Entity* entity){
+	*context = nullptr;
+	*entity = {};
+	if(imageSize.x <= 0.0f || imageSize.y <= 0.0f) return false;
+	SystemRegistry* systems = m_editor->sceneManager->GetSystemRegistry();
+	RenderSystem* renderSystem = systems ? systems->GetSystem<RenderSystem>() : nullptr;
+	GraphicsContext* graphicsContext = m_editor->sceneManager->GetContext()->graphics;
+	if(!renderSystem || !renderSystem->m_EditorPass || !graphicsContext) return false;
+	auto gBufferPass = renderSystem->m_EditorPass->gBufferPass;
+	if(!gBufferPass) return false;
+
+	Vector2 uv;
+	uv.x = (mousePos.x - imagePos.x) / imageSize.x;
+	uv.y = (mousePos.y - imagePos.y) / imageSize.y;
+
+	RenderTarget* paramTarget = gBufferPass->pRenderTargets[GBufferSlot_Param];
+	PickResult result = paramTarget->Pick(uv, graphicsContext);
+
+	uint32_t sceneID_val = result.u[0];  // x : SceneID
+	uint32_t objectID_val = result.u[1]; // y : ObjectID
+
+	// [M-1修正] 背景（非描画）Pixelは無効ID sentinelでClearされている。
+	if(sceneID_val == GBufferParam_InvalidID || objectID_val == GBufferParam_InvalidID){
+		return true;
+	}
+
+	// 管理テーブルから安全にコンテキストを復元
+	SceneContext* recoveredContext = m_editor->sceneManager->GetContextFromID(sceneID_val);
+	if(!recoveredContext) return true;
+	const Entity pickedEntity = recoveredContext->entity->Resolve(objectID_val);
+	if(!pickedEntity) return true;
+	*context = recoveredContext;
+	*entity = pickedEntity;
+	return true;
+}
+
+void ViewWindow::UpdatePicking(bool imagePressed, const ImVec2& imagePos, const ImVec2& imageSize){
+	ImGuiIO& io = ImGui::GetIO();
+	if(imagePressed && !ImGuizmo::IsOver() && !ImGuizmo::IsUsing() && !m_drag.active){
+		m_pickPending = true;
+		m_rectDragging = false;
+		m_pickStart = io.MousePos;
+		m_pickDoubleClick = ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left);
+	}
+	if(!m_pickPending) return;
+
+	const ImVec2 current = io.MousePos;
+	const float dx = current.x - m_pickStart.x;
+	const float dy = current.y - m_pickStart.y;
+	if(!m_rectDragging && dx * dx + dy * dy > 16.0f){
+		m_rectDragging = true;
+	}
+
+	const ImVec2 rectMin((std::min)(m_pickStart.x, current.x), (std::min)(m_pickStart.y, current.y));
+	const ImVec2 rectMax((std::max)(m_pickStart.x, current.x), (std::max)(m_pickStart.y, current.y));
+	if(m_rectDragging && m_viewportDrawList){
+		m_viewportDrawList->PushClipRect(imagePos, ImVec2(imagePos.x + imageSize.x, imagePos.y + imageSize.y), true);
+		m_viewportDrawList->AddRectFilled(rectMin, rectMax, IM_COL32(90, 170, 255, 40));
+		m_viewportDrawList->AddRect(rectMin, rectMax, IM_COL32(90, 170, 255, 200));
+		m_viewportDrawList->PopClipRect();
+	}
+
+	if(ImGui::IsMouseDown(ImGuiMouseButton_Left)) return;
+
+	// 離したので確定する。
+	m_pickPending = false;
+	EditorSelection& selection = m_editor->selection;
+	const bool additive = io.KeyCtrl || io.KeyShift;
+
+	if(m_rectDragging){
+		m_rectDragging = false;
+		const float aspect = imageSize.y > 0.0f ? imageSize.x / imageSize.y : 1.0f;
+		const XMMATRIX viewProjection =
+			SceneViewTools::EditorViewMatrix(m_EditorCameraPosition, m_editorCameraRotation) *
+			SceneViewTools::EditorProjectionMatrix(aspect);
+		const SceneViewTools::RectSelectResult result = SceneViewTools::EntitiesInRect(
+			m_editor,
+			viewProjection,
+			Vector2(imageSize.x, imageSize.y),
+			Vector2(rectMin.x - imagePos.x, rectMin.y - imagePos.y),
+			Vector2(rectMax.x - imagePos.x, rectMax.y - imagePos.y)
+		);
+		if(result.context){
+			selection.SetMany(result.context, result.entities, additive);
+		} else if(!additive){
+			selection.Clear();
+		}
+		return;
+	}
+
+	SceneContext* pickedContext = nullptr;
+	Entity pickedEntity{};
+	if(!PickAt(m_pickStart, imagePos, imageSize, &pickedContext, &pickedEntity)) return;
+	if(!pickedContext){
+		// 何も無いところのクリックは選択解除 (Ctrl / Shift 中は維持)。
+		if(!additive) selection.Clear();
+		return;
+	}
+
+	if(io.KeyCtrl){
+		selection.Toggle(pickedContext, pickedEntity);
+	} else if(io.KeyShift){
+		selection.Add(pickedContext, pickedEntity);
+	} else{
+		selection.Select(pickedContext, pickedEntity);
+	}
+
+	// ダブルクリックで選択にカメラを合わせる。
+	if(m_pickDoubleClick){
+		FrameSelected();
 	}
 }
 

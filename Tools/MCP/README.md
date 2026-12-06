@@ -112,3 +112,16 @@ Generates the MaterialGallery and CharacterPhysics scenes into `%TEMP%`, starts 
 capture, load CharacterPhysics → play → query `Player` (it must move) → `entity_get` → capture → `log_tail` →
 `perf_snapshot` → `scene_load` while playing is refused → stop (the position is restored) → quit. The engine check must
 exit 0.
+
+```powershell
+python -I Tools/MCP/scene_view_selftest.py
+```
+
+Scene view tools (ISSUE-055) through the `editor.*` methods on `Asset/Scene/pointlightscene.scene`: multi-selection
+(replace / toggle / add), snapped move and rotation about the selection center, pivot rotation, bulk Transform and
+generic YAML edits, delete / duplicate / parent — each undone by one `editor.undo` — and Frame Selected (camera rotation
+kept, selection center straight ahead). Rectangle selection needs the mouse and is not covered.
+
+`editor.*` methods: `editor.selection.get/set/delete/duplicate/parent`, `editor.sceneView.get/set`,
+`editor.transformSelection`, `editor.frameSelected`, `editor.camera.get/set`, `editor.inspector.common/values/set`,
+`editor.undo/redo`.

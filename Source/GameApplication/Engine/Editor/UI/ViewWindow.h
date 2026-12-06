@@ -1,13 +1,14 @@
 // =======================================================================
-// 
+//
 // ViewWindow.h
-// 
+//
 // =======================================================================
 #pragma once
 #include "GameApplication.h"
 
 #include "Editor/editorService.h"
 #include "Editor/InterFace/IEditorUI.h"
+#include "Editor/UI/SceneViewTools.h"
 #include "Scene/sceneManager.h"
 
 #include <unordered_set>
@@ -17,6 +18,8 @@
 #include <Backends/myVector3.h>
 #include <memory>
 #include <DirectXMath.h>
+
+#include "Backends/ImGui/imgui.h"
 
 struct TextureData;
 struct SceneContext;
@@ -35,6 +38,13 @@ public:
 	bool mouseOnEditor = false;
 	float cameraMoveSpeed = 10.0f;
 
+	// シーンビューの操作設定 (ISSUE-055): 操作・空間・ピボット・スナップ・グリッド。
+	SceneViewTools::Settings sceneView;
+
+	// 選択範囲 (子孫を含む) が画面に収まるようにエディタカメラを動かす (F キー)。
+	// 選択が無ければ false。
+	bool FrameSelected();
+
 private:
 	EditorService* m_editor = nullptr;
 
@@ -45,16 +55,39 @@ private:
 	// method and textures remain temporarily until the CPP cleanup is isolated.
 	void ControlButton();
 	void DrawRenderLayerToggleUI();
+	void DrawSceneToolsToolbar();
+	void HandleSceneViewShortcuts();
+	void UpdateGizmo(const ImVec2& viewportSize);
+	void UpdateSpriteGizmo(const ImVec2& viewportSize);
+	void DrawSelectionOverlay(const ImVec2& imagePos, const ImVec2& imageSize);
+	void UpdatePicking(bool imagePressed, const ImVec2& imagePos, const ImVec2& imageSize);
+	// GBuffer の ID で 1 点を選ぶ。背景なら context は nullptr。
+	bool PickAt(const ImVec2& mousePos, const ImVec2& imagePos, const ImVec2& imageSize, SceneContext** context, Entity* entity);
 
 	float m_MouseWheel = 0.0f;
 
-	// ImGuizmo ドラッグ追跡（Undo/Redo 用）
+	// 複数選択ギズモのドラッグ (Undo 1 回分の開始状態)
+	SceneViewTools::DragState m_drag;
+	// ドラッグ中に ImGuizmo が書き換えるギズモ行列 (丸める前)
+	DirectX::XMFLOAT4X4 m_gizmoMatrix{};
+	SceneViewTools::GizmoOperation m_hoveredOperation = SceneViewTools::GizmoOperation::Translate;
+
+	// 2D (Sprite) の単一選択ギズモ (従来の経路)
 	bool               m_wasUsingGizmo = false;
 	Entity             m_gizmoEntity   = 0;
 	SceneManagerState  m_gizmoStartState = SceneManagerState::Stopped; // ドラッグ開始時のシーン状態
 	Vector3            m_gizmoStartPos;
 	DirectX::XMFLOAT4  m_gizmoStartRot{0.f, 0.f, 0.f, 1.f};
 	Vector3            m_gizmoStartScale{1.f, 1.f, 1.f};
+
+	// クリック選択 / 矩形選択
+	bool   m_pickPending = false;
+	bool   m_rectDragging = false;
+	bool   m_pickDoubleClick = false;
+	ImVec2 m_pickStart{};
+	ImDrawList* m_viewportDrawList = nullptr;
+	bool   m_viewportFocused = false;
+	bool   m_viewportHovered = false;
 
 	std::shared_ptr<TextureData> PlayButtonTexture;
 	std::shared_ptr<TextureData> PauseButtonTexture;

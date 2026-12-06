@@ -32,10 +32,14 @@ public:
 	void Finalize() override{}
 	void Draw(const EditorDrawContext ctx) override;
 
-	Entity selectedEntity = 0;
-	SceneContext* sceneContext = nullptr;
+	// 選択は EditorService::selection が持つ (ISSUE-055)。
+	// Delete / Ctrl+D / F。Hierarchy と Editor View がフォーカス中に呼ぶ。
+	static void HandleSelectionShortcuts(EditorService* editor);
 
 private:
+	// クリック: 単一選択、Ctrl: 追加・解除、Shift: アンカーからの範囲選択。
+	void HandleRowClick(SceneContext* context, Entity entity);
+
 	using ChildMap = std::unordered_map<Entity, std::vector<Entity>>;
 	struct HierarchyRow {
 		Entity entity = 0;
@@ -68,6 +72,10 @@ private:
 	EditorService* m_editor = nullptr;
 
 	Entity pendingRenameEntity = 0;
+	// Shift 範囲選択の起点 (最後に普通にクリックした行)。
+	Entity m_rangeAnchor{};
+	// 削除で他の行の Entity が消えたFrameは、残りの行を描かない。
+	bool m_abortRows = false;
 
 	char searchBuffer[256] = "";
 	char renameBuffer[256] = "";

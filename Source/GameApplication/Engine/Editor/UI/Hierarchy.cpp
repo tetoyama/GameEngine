@@ -22,6 +22,9 @@
 
 #include "Editor/editorService.h"
 #include "Editor/UI/MenuBar.h"
+#include "Editor/UI/ViewWindow.h"
+#include "Editor/Selection/SelectionOperations.h"
+#include <functional>
 #include "Editor/UI/ModernImGui/ModernImGui.h"
 #include "Editor/UI/ModernImGui/EditorIconWidgets.h"
 #include "Editor/UI/ModernImGui/HierarchyDecoratorWidgets.h"
@@ -206,6 +209,11 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 
 	const MImGui::Theme& modernTheme = MImGui::GetTheme();
 
+	// 名前変更中の Entity が選択から外れた (消えた・別の行を選んだ) ら名前変更をやめる。
+	if(pendingRenameEntity != 0 && m_editor->selection.Active() != pendingRenameEntity){
+		pendingRenameEntity = 0;
+	}
+
 	for(auto& scenePair : m_editor->sceneManager->GetActiveScenes()){
 		SceneContext* context = scenePair.second->GetSceneContext();
 		EntityRegistry* entityRegistry = context->entity;
@@ -237,21 +245,26 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 			}
 			if(ImGui::MenuItem("Delete Scene")){
 				scenePair.second->isDestroy = true;
-				selectedEntity = 0;
+				m_editor->selection.OnSceneDestroyed(context);
 			}
 			ImGui::EndPopup();
 		}
 
-		auto onPrefabUndone = [this]() {
-			if(sceneContext && !sceneContext->entity->IsAlive(selectedEntity)){
-				selectedEntity = 0;
-			}
-			if(sceneContext && !sceneContext->entity->IsAlive(pendingRenameEntity)){
-				pendingRenameEntity = 0;
-			}
-		};
+		// 消えた Entity は EditorSelection::Prune が毎 Frame 外す。
+		std::function<void()> onPrefabUndone;
 
 		if(ImGui::BeginDragDropTarget()){
+			// Scene の見出しに Entity を落とすと親を外す (複数選択ならまとめて)。
+			if(const ImGuiPayload* payload =
+				ImGui::AcceptDragDropPayload("ENTITY_DRAG_DROP")){
+				IM_ASSERT(payload->DataSize == sizeof(Entity));
+				const Entity draggedEntity =
+					*static_cast<const Entity*>(payload->Data);
+				if(!m_editor->selection.Contains(context, draggedEntity)){
+					m_editor->selection.Select(context, draggedEntity);
+				}
+				SelectionOperations::ParentSelection(m_editor, Entity());
+			}
 			if(const ImGuiPayload* payload =
 				ImGui::AcceptDragDropPayload("ASSET_PATH")){
 				if(payload->DataSize > 0 && context->prefab){
@@ -266,8 +279,7 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 							false,
 							[this](EntityRef reference){
 								if(reference){
-									selectedEntity = reference.GetEntityID();
-									sceneContext = reference.GetScene();
+									m_editor->selection.Select(reference.GetScene(), reference.GetEntityID());
 								}
 							},
 							onPrefabUndone
@@ -300,8 +312,7 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 						context,
 						0,
 						[this](Entity entity, SceneContext* createdContext){
-							selectedEntity = entity;
-							sceneContext = createdContext;
+							m_editor->selection.Select(createdContext, entity);
 						}
 					);
 					m_editor->commandManager.Execute(std::move(command));
@@ -336,8 +347,7 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 										true,
 										[this](EntityRef reference){
 											if(reference){
-												selectedEntity = reference.GetEntityID();
-												sceneContext = reference.GetScene();
+												m_editor->selection.Select(reference.GetScene(), reference.GetEntityID());
 											}
 										},
 										onPrefabUndone
@@ -371,8 +381,7 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 							false,
 							[this](EntityRef reference){
 								if(reference){
-									selectedEntity = reference.GetEntityID();
-									sceneContext = reference.GetScene();
+									m_editor->selection.Select(reference.GetScene(), reference.GetEntityID());
 								}
 							},
 							onPrefabUndone
@@ -475,8 +484,8 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 
 			int pinnedRow = -1;
 			for(std::size_t index = 0; index < m_rows.size(); ++index){
-				if(m_rows[index].entity == selectedEntity &&
-				   sceneContext == context){
+				if(m_rows[index].entity == m_editor->selection.Active() &&
+				   m_editor->selection.Context() == context){
 					pinnedRow = static_cast<int>(index);
 					break;
 				}
@@ -490,12 +499,17 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 			}
 			// 削除された行の子孫は従来どおりそのFrameでは描かない。
 			int skipDeeperThan = -1;
+			m_abortRows = false;
 			while(clipper.Step()){
 				for(int rowIndex = clipper.DisplayStart;
 					rowIndex < clipper.DisplayEnd;
 					++rowIndex){
 					const HierarchyRow& row =
 						m_rows[static_cast<std::size_t>(rowIndex)];
+					if(m_abortRows){
+						ImGui::Dummy(ImVec2(0.0f, modernTheme.compactHeight));
+						continue;
+					}
 					if(skipDeeperThan >= 0){
 						if(row.depth > skipDeeperThan){
 							ImGui::Dummy(ImVec2(0.0f, modernTheme.compactHeight));
@@ -520,7 +534,62 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 		ImGui::Dummy(ImVec2(0.0f, 5.0f));
 	}
 
+	// 選択のショートカット (入力欄の編集中は効かない)。
+	if(ImGui::IsWindowFocused(ImGuiFocusedFlags_RootAndChildWindows) &&
+	   !ImGui::IsAnyItemActive() && pendingRenameEntity == 0){
+		HandleSelectionShortcuts(m_editor);
+	}
+
 	ImGui::End();
+}
+
+void Hierarchy::HandleSelectionShortcuts(EditorService* editor){
+	if(!editor) return;
+	const ImGuiIO& io = ImGui::GetIO();
+	if(ImGui::IsKeyPressed(ImGuiKey_Delete, false)){
+		SelectionOperations::DeleteSelection(editor);
+	}
+	if(io.KeyCtrl && ImGui::IsKeyPressed(ImGuiKey_D, false)){
+		SelectionOperations::DuplicateSelection(editor);
+	}
+	if(!io.KeyCtrl && !io.KeyAlt && ImGui::IsKeyPressed(ImGuiKey_F, false)){
+		if(ViewWindow* view = editor->GetUI<ViewWindow>()){
+			view->FrameSelected();
+		}
+	}
+}
+
+void Hierarchy::HandleRowClick(SceneContext* context, Entity entity){
+	EditorSelection& selection = m_editor->selection;
+	const ImGuiIO& io = ImGui::GetIO();
+
+	if(io.KeyShift && m_rangeAnchor && selection.Context() == context){
+		// Shift: アンカーからこの行までの可視行をまとめて選ぶ (Ctrl も押していれば追加)。
+		int anchorIndex = -1;
+		int clickedIndex = -1;
+		for(std::size_t index = 0; index < m_rows.size(); ++index){
+			if(m_rows[index].entity == m_rangeAnchor) anchorIndex = static_cast<int>(index);
+			if(m_rows[index].entity == entity) clickedIndex = static_cast<int>(index);
+		}
+		if(anchorIndex >= 0 && clickedIndex >= 0){
+			const int first = (std::min)(anchorIndex, clickedIndex);
+			const int last = (std::max)(anchorIndex, clickedIndex);
+			std::vector<Entity> range;
+			range.reserve(static_cast<std::size_t>(last - first + 1));
+			for(int index = first; index <= last; ++index){
+				range.push_back(m_rows[static_cast<std::size_t>(index)].entity);
+			}
+			selection.SetMany(context, range, io.KeyCtrl, entity);
+			return;
+		}
+	}
+
+	if(io.KeyCtrl){
+		selection.Toggle(context, entity);
+	} else{
+		selection.Select(context, entity);
+	}
+	m_rangeAnchor = entity;
 }
 
 std::uint32_t Hierarchy::HierarchyOpenStateID(
@@ -614,9 +683,10 @@ bool Hierarchy::DrawHierarchyRow(
 	ComponentRegistry* registry = context->component;
 	auto* name = registry->GetComponent<NameComponent>(entity);
 	const std::string displayName = name ? name->name : "Entity";
-	const bool selected =
-		selectedEntity == entity && sceneContext == context;
-	const bool inRenameMode = pendingRenameEntity != 0 && selected;
+	EditorSelection& selection = m_editor->selection;
+	const bool selected = selection.Contains(context, entity);
+	const bool inRenameMode = pendingRenameEntity != 0 &&
+		pendingRenameEntity == entity && selection.Active() == entity && selected;
 	const bool isPrefab =
 		registry->GetComponent<PrefabComponent>(entity) != nullptr;
 	const bool active =
@@ -666,8 +736,13 @@ bool Hierarchy::DrawHierarchyRow(
 		SetHierarchyEntityActive(m_editor, context, entity, !active);
 	}
 	if(row.activated){
-		selectedEntity = entity;
-		sceneContext = context;
+		HandleRowClick(context, entity);
+	}
+	// 右クリックした行が選択外なら、その行だけを選択してからメニューを出す。
+	if(!row.accessoryHovered && ImGui::IsItemClicked(ImGuiMouseButton_Right) &&
+	   !selection.Contains(context, entity)){
+		selection.Select(context, entity);
+		m_rangeAnchor = entity;
 	}
 
 	if(!row.accessoryHovered && ImGui::BeginDragDropSource()){
@@ -676,7 +751,11 @@ bool Hierarchy::DrawHierarchyRow(
 			&entity,
 			sizeof(Entity)
 		);
-		ImGui::Text("Move %s", displayName.c_str());
+		if(selection.Contains(context, entity) && selection.IsMulti()){
+			ImGui::Text("Move %zu objects", selection.Count());
+		} else{
+			ImGui::Text("Move %s", displayName.c_str());
+		}
 		ImGui::EndDragDropSource();
 	}
 	if(ImGui::BeginDragDropTarget()){
@@ -685,7 +764,11 @@ bool Hierarchy::DrawHierarchyRow(
 			IM_ASSERT(payload->DataSize == sizeof(Entity));
 			const Entity draggedEntity =
 				*static_cast<const Entity*>(payload->Data);
-			if(draggedEntity != entity){
+			if(selection.Contains(context, draggedEntity) && selection.IsMulti()){
+				// 複数選択をまとめて子にする (1 回の Undo で戻る)。
+				SelectionOperations::ParentSelection(m_editor, entity);
+			} else if(draggedEntity != entity &&
+				!SelectionOperations::IsDescendantOf(context, entity, draggedEntity)){
 				auto* draggedTransform =
 					registry->GetComponent<TransformComponent>(draggedEntity);
 				const Entity oldParent = draggedTransform
@@ -706,8 +789,7 @@ bool Hierarchy::DrawHierarchyRow(
 	if(ImGui::BeginPopupContextItem("##NodeContext")){
 		if(ImGui::MenuItem("名前変更")){
 			pendingRenameEntity = entity;
-			selectedEntity = entity;
-			sceneContext = context;
+			m_editor->selection.Select(context, entity);
 			if(name){
 				std::strncpy(renameBuffer, name->name.c_str(), sizeof(renameBuffer));
 				renameBuffer[sizeof(renameBuffer) - 1] = '\0';
@@ -720,19 +802,9 @@ bool Hierarchy::DrawHierarchyRow(
 					context,
 					entity,
 					[this, context](Entity createdEntity, SceneContext*){
-						selectedEntity = createdEntity;
-						sceneContext = context;
+						m_editor->selection.Select(context, createdEntity);
 					},
-					[this](){
-						if(sceneContext &&
-						   !sceneContext->entity->IsAlive(selectedEntity)){
-							selectedEntity = 0;
-						}
-						if(sceneContext &&
-						   !sceneContext->entity->IsAlive(pendingRenameEntity)){
-							pendingRenameEntity = 0;
-						}
-					}
+					nullptr
 				);
 				m_editor->commandManager.Execute(std::move(command));
 			}
@@ -741,8 +813,7 @@ bool Hierarchy::DrawHierarchyRow(
 					context,
 					entity,
 					[this, context](Entity createdEntity, SceneContext*){
-						selectedEntity = createdEntity;
-						sceneContext = context;
+						m_editor->selection.Select(context, createdEntity);
 					}
 				);
 				m_editor->commandManager.Execute(std::move(command));
@@ -750,26 +821,11 @@ bool Hierarchy::DrawHierarchyRow(
 			ImGui::EndMenu();
 		}
 
-		if(ImGui::MenuItem("複製")){
-			auto command = std::make_unique<EntityDuplicateCommand>(
-				context,
-				entity,
-				[this, context](Entity duplicatedEntity, SceneContext*){
-					selectedEntity = duplicatedEntity;
-					sceneContext = context;
-				},
-				[this](){
-					if(sceneContext &&
-					   !sceneContext->entity->IsAlive(selectedEntity)){
-						selectedEntity = 0;
-					}
-					if(sceneContext &&
-					   !sceneContext->entity->IsAlive(pendingRenameEntity)){
-						pendingRenameEntity = 0;
-					}
-				}
-			);
-			m_editor->commandManager.Execute(std::move(command));
+		if(ImGui::MenuItem(selection.IsMulti() ? "選択を複製" : "複製", "Ctrl+D")){
+			SelectionOperations::DuplicateSelection(m_editor);
+		}
+		if(selection.IsMulti() && ImGui::MenuItem("選択の親を外す")){
+			SelectionOperations::ParentSelection(m_editor, Entity());
 		}
 
 		if(ImGui::BeginMenu("Prefab")){
@@ -825,26 +881,10 @@ bool Hierarchy::DrawHierarchyRow(
 			ImGui::EndMenu();
 		}
 
-		if(ImGui::MenuItem("削除")){
-			auto command = std::make_unique<EntityDeleteCommand>(
-				context,
-				entity,
-				[this](){
-					if(sceneContext &&
-					   !sceneContext->entity->IsAlive(selectedEntity)){
-						selectedEntity = 0;
-					}
-					if(sceneContext &&
-					   !sceneContext->entity->IsAlive(pendingRenameEntity)){
-						pendingRenameEntity = 0;
-					}
-				},
-				[this](Entity restoredEntity, SceneContext* restoredContext){
-					selectedEntity = restoredEntity;
-					sceneContext = restoredContext;
-				}
-			);
-			m_editor->commandManager.Execute(std::move(command));
+		if(ImGui::MenuItem(selection.IsMulti() ? "選択を削除" : "削除", "Delete")){
+			SelectionOperations::DeleteSelection(m_editor);
+			// 他の行の Entity も消えたかもしれないので、このFrameの残りの行は描かない。
+			m_abortRows = true;
 
 			ImGui::EndPopup();
 			ImGui::PopID();

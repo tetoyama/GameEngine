@@ -27,5 +27,11 @@ public:
 	void Draw(const EditorDrawContext ctx) override;
 
 private:
+	// 複数選択時 (ISSUE-055、InspectorMulti.cpp)。共通コンポーネントの共通プロパティを一括編集する。
+	void DrawMulti();
+	void DrawMultiEntityStateToggles();
+	void DrawMultiTransform();
+	void DrawMultiComponent(const std::string& componentName);
+
 	EditorService* m_editor = nullptr;
 };
