@@ -145,10 +145,16 @@ public:
 				snapshot.position[0] = transform->position.x;
 				snapshot.position[1] = transform->position.y;
 				snapshot.position[2] = transform->position.z;
-				const Vector3 worldPosition = transform->GetWorldPosition(components);
-				snapshot.worldPosition[0] = worldPosition.x;
-				snapshot.worldPosition[1] = worldPosition.y;
-				snapshot.worldPosition[2] = worldPosition.z;
+				// World行列は1回だけ求め、World位置もそこから取る (GetWorldPositionと同値。ISSUE-030)。
+				const DirectX::XMMATRIX worldMatrix =
+					transform->CalculateWorldMatrix(transform, components);
+				{
+					DirectX::XMFLOAT4X4 world{};
+					DirectX::XMStoreFloat4x4(&world, worldMatrix);
+					snapshot.worldPosition[0] = world._41;
+					snapshot.worldPosition[1] = world._42;
+					snapshot.worldPosition[2] = world._43;
+				}
 				const DirectX::XMFLOAT4& rotation = transform->GetRotation();
 				snapshot.rotation[0] = rotation.x;
 				snapshot.rotation[1] = rotation.y;
@@ -157,10 +163,7 @@ public:
 				snapshot.scale[0] = transform->scale.x;
 				snapshot.scale[1] = transform->scale.y;
 				snapshot.scale[2] = transform->scale.z;
-				StoreRenderPacketMatrix(
-					snapshot.worldMatrix,
-					transform->CalculateWorldMatrix(transform, components)
-				);
+				StoreRenderPacketMatrix(snapshot.worldMatrix, worldMatrix);
 				snapshot.hasPreviousWorld = renderWorld.ExchangePreviousWorld(
 					sceneEntry.contextID,
 					entity.GetPackedValue(),
