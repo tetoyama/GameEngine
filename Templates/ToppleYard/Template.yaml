@@ -1,0 +1,31 @@
+FormatVersion: 1
+DisplayName: Topple Yard (Physics)
+Description: 夕暮れの採石場に約 2100 個の動的剛体ブロックで組んだ塔・壁・ピラミッド。砲台から 12 発の重い弾を撃ち、倒れたブロック数を競う物理崩し。周囲の街並みは数千の静的インスタンス (GPU カリング)、SSAO とブルーム、接触インパルスで土煙と音。
+Category: Sample
+Tags: [game, physics, gpu-culling, ssao, bloom, effekseer, play-mode]
+Thumbnail: thumbnail.png
+Order: 330
+
+# The autopilot scene fires a fixed aiming plan (generated with --autopilot).
+# ExpectLog regexes are kept free of commas and brackets so they stay a plain flow list.
+Verification:
+  - Name: autopilot
+    Scene: Asset/Scene/Autopilot.scene
+    GeneratorArguments: [--autopilot]
+    CaptureView: player
+    CaptureFrame: 3000
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 3000
+    ExpectLog: ['.topple. start blocks=402 balls=12 targets=12', '.topple. go blocks=402', '.topple. shot n=1 ', '.topple. impact shot=1 ', '.topple. shot n=12 ', '.topple. toppled=[0-9]+ t=', '.topple. result toppled=[1-9][0-9]+ of=402']
+  - Name: yard
+    Scene: Asset/Scene/Autopilot.scene
+    GeneratorArguments: [--autopilot]
+    CaptureView: player
+    CaptureFrame: 760
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 1200
+    ExpectLog: ['.topple. shot n=1 ']

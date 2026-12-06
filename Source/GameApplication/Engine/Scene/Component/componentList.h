@@ -95,6 +95,22 @@
 #include "Game/Platformer/PlatformerPlayerAmbientFeedback.h"
 #include "Game/Platformer/PlatformerClearFeedback.h"
 
+// ISSUE-049 demo games (Docs/Games/DemoGames.md). Same min/max guard as MiniGameCollection.
+#pragma push_macro("min")
+#pragma push_macro("max")
+#ifdef min
+#undef min
+#endif
+#ifdef max
+#undef max
+#endif
+#include "Game/DemoGames/NightApex/NightApexRace.h"
+#include "Game/DemoGames/Shardfall/ShardfallGame.h"
+#include "Game/DemoGames/PrismRun/PrismRunGame.h"
+#include "Game/DemoGames/ToppleYard/ToppleYardGame.h"
+#pragma pop_macro("max")
+#pragma pop_macro("min")
+
 inline constexpr auto COMPONENT_SPARSE = ECSStorage::ComponentStorageStrategy::SparseStable;
 inline constexpr auto COMPONENT_DENSE = ECSStorage::ComponentStorageStrategy::Dense;
 inline constexpr auto COMPONENT_DIRECT_PAGED = ECSStorage::ComponentStorageStrategy::DirectPaged;
@@ -186,6 +202,6 @@ struct ComponentStoragePreference<TransformComponent> {
     X(MiniGameCollection::Runtime::BackshotBriefingRuntime,COMPONENT_SPARSE)\
     X(MiniGameCollection::Runtime::ColorTerritoryEventTelegraphRuntime,COMPONENT_SPARSE)\
     X(MiniGameCollection::Runtime::SheepRoundupEventTelegraphRuntime,COMPONENT_SPARSE)\
-    X(PrefabComponent,COMPONENT_SPARSE)\
+    X(NightApexCar,COMPONENT_SPARSE)    X(NightApexRace,COMPONENT_SPARSE)    X(ShardfallGame,COMPONENT_SPARSE)    X(PrismRunner,COMPONENT_SPARSE)    X(PrismRunGame,COMPONENT_SPARSE)    X(ToppleBall,COMPONENT_SPARSE)    X(ToppleYardGame,COMPONENT_SPARSE)    X(PrefabComponent,COMPONENT_SPARSE)\
     X(FollowComponent,COMPONENT_ARCHETYPE)\
     X(EnvironmentMapComponent,COMPONENT_ARCHETYPE)
