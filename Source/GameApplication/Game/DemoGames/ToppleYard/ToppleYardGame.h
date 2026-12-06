@@ -102,8 +102,8 @@ public:
 			StepAim(dt);
 			if(m_session.phaseTime - m_lastTick >= 5.0f) {
 				m_lastTick = m_session.phaseTime;
-				DemoLog(Scene(), "[topple] tick t=%.1f fired=%d toppled=%d awake=%d", m_session.phaseTime, m_fired, m_toppled,
-					m_awake);
+				DemoLog(Scene(), "[topple] tick t=%.1f fired=%d toppled=%d awake=%d thawed=%d", m_session.phaseTime, m_fired,
+					m_toppled, m_awake, m_thawed);
 			}
 			// the round ends once every ball is spent and the yard has (mostly) settled
 			if(m_fired >= shots && m_sinceShot > 4.0f && (m_awake < 12 || m_sinceShot > 10.0f)) Finish();
@@ -126,6 +126,11 @@ private:
 
 	struct Block {
 		DemoGames::DemoVisual visual;
+		DemoGames::DemoBody body;
+		// Blocks stay kinematic ("frozen") until a ball or a moving block comes close: a 400-body yard
+		// would otherwise keep the solver busy every step and tall stacks creep apart on their own.
+		bool frozen = true;
+		bool frozenApplied = false;
 		Vector3 rest;
 		DirectX::XMFLOAT4 restRotation{0, 0, 0, 1};
 		float3 color{1, 1, 1};
@@ -159,6 +164,7 @@ private:
 		for(const EntityRef& ref : DemoScene::FindByPrefix(context, "Block ")) {
 			Block b;
 			b.visual = DemoVisual::From(ref);
+			b.body = DemoBody::From(ref);
 			if(MaterialComponent* m = b.visual.M()) b.color = float3(m->Material.BaseColor.x, m->Material.BaseColor.y, m->Material.BaseColor.z);
 			m_blocks.push_back(b);
 		}
@@ -226,7 +232,9 @@ private:
 	// Puts every brick back on its settled pose and starts a new round.
 	void Rebuild() {
 		for(Block& b : m_blocks) {
-			DemoGames::DemoBody::From(b.visual.entity).Teleport(b.rest, b.restRotation);
+			b.body.Teleport(b.rest, b.restRotation);
+			b.frozen = true;
+			b.frozenApplied = false;
 			b.toppled = false;
 			b.flash = 0.0f;
 			b.visual.SetEmissive(0.0f, 0.0f, 0.0f, 0.0f);
@@ -314,7 +322,7 @@ private:
 		m_yaw = MoveTowards(m_yaw, wantYaw, 0.8f * dt);
 		m_pitch = MoveTowards(m_pitch, wantPitch, 0.5f * dt);
 		const bool aimed = std::fabs(m_yaw - wantYaw) < 0.002f && std::fabs(m_pitch - wantPitch) < 0.002f;
-		fire = aimed && (m_fired == 0 ? m_session.phaseTime > 1.0f : m_sinceShot > 4.5f);
+		fire = aimed && (m_fired == 0 ? m_session.phaseTime > 1.0f : m_sinceShot > (autopilot ? 3.0f : 4.5f));
 	}
 
 	void Fire() {
@@ -370,8 +378,52 @@ private:
 	}
 
 	// ------------------------------------------------------------------ scoring
+	// Thaws frozen blocks near anything that moves: live balls (with a look-ahead so a fast ball never meets a
+	// kinematic wall) and thawed blocks that are still moving. Thawed blocks stay dynamic until the next rebuild.
+	void WakeBlocks(float dt) {
+		using namespace DemoGames;
+		m_movers.clear();
+		for(const Ball& ball : m_balls) {
+			if(!ball.live) continue;
+			TransformComponent* t = ball.body.T();
+			if(!t) continue;
+			const float speed = ball.body.Velocity().length();
+			m_movers.push_back({t->position, 2.4f + speed * dt * 3.0f});
+		}
+		for(Block& b : m_blocks) {
+			if(b.frozen) {
+				if(!b.frozenApplied && b.body.Dynamic()) {
+					b.body.SetKinematic(true);
+					b.frozenApplied = true;
+				}
+				continue;
+			}
+			if(b.body.Velocity().length() > 0.25f) {
+				if(TransformComponent* t = b.visual.T()) m_movers.push_back({t->position, 2.0f});
+			}
+		}
+		m_thawed = 0;
+		for(Block& b : m_blocks) {
+			if(!b.frozen) {
+				++m_thawed;
+				continue;
+			}
+			TransformComponent* t = b.visual.T();
+			if(!t || !b.frozenApplied) continue;
+			for(const Mover& m : m_movers) {
+				if((t->position - m.position).length() < m.radius) {
+					b.frozen = false;
+					b.body.SetKinematic(false);
+					++m_thawed;
+					break;
+				}
+			}
+		}
+	}
+
 	void ScanBlocks(float dt) {
 		using namespace DemoGames;
+		WakeBlocks(dt);
 		int awake = 0;
 		int newly = 0;
 		Vector3 burstAt;
@@ -381,7 +433,7 @@ private:
 			if(!t) continue;
 			if(!m_restCaptured) continue;
 			const Vector3 delta = t->position - b.rest;
-			if(delta.length() > 0.05f) ++awake;
+			if(!b.frozen && b.body.Velocity().length() > 0.3f) ++awake; // still moving
 			if(b.toppled || !m_session.Is(DemoPhase::Playing)) continue;
 			// toppled = dropped, slid or tipped clearly away from the settled pose
 			DirectX::XMFLOAT4 q;
@@ -464,16 +516,17 @@ private:
 			wantPos = Vector3(std::sin(a) * 70.0f, 30.0f, 48.0f - std::cos(a) * 70.0f);
 			wantLook = Vector3(0.0f, 6.0f, 48.0f);
 			wantFov = 0.85f;
-		} else if(m_followBall >= 0 && m_followTime < 3.2f && m_balls[static_cast<size_t>(m_followBall)].live) {
-			const TransformComponent* b = m_balls[static_cast<size_t>(m_followBall)].body.T();
-			if(b) {
+		} else if(m_followBall >= 0 && m_followTime < 2.6f && m_balls[static_cast<size_t>(m_followBall)].live) {
+			// chase the ball from behind and above along the firing line (not its velocity, which flips on a
+			// bounce and would put the camera inside the rubble); let go once it has slowed down in the yard
+			const Ball& ball = m_balls[static_cast<size_t>(m_followBall)];
+			const TransformComponent* b = ball.body.T();
+			if(b && (m_followTime < 0.4f || ball.body.Velocity().length() > 8.0f)) {
 				following = true;
-				const Vector3 vel = m_balls[static_cast<size_t>(m_followBall)].body.Velocity();
-				Vector3 back = Flat(vel);
-				back = back.length() > 1.0f ? back.normalize() : dir;
-				wantPos = b->position - back * 9.0f + Vector3(0.0f, 3.5f, 0.0f);
-				wantLook = b->position + back * 6.0f;
-				wantFov = 1.05f;
+				wantPos = b->position - dir * 15.0f + Vector3(0.0f, 7.5f, 0.0f);
+				wantPos.y = (std::max)(wantPos.y, 6.0f);
+				wantLook = b->position + dir * 8.0f;
+				wantFov = 1.0f;
 			}
 		}
 		if(!following && !(m_session.Is(DemoPhase::Title) || m_session.Is(DemoPhase::Result))) {
@@ -594,6 +647,12 @@ private:
 	int m_toppled = 0;
 	int m_score = 0;
 	int m_awake = 0;
+	struct Mover {
+		Vector3 position;
+		float radius = 0.0f;
+	};
+	std::vector<Mover> m_movers;
+	int m_thawed = 0;
 	int m_bestShot = 0;
 	int m_shotStartToppled = 0;
 	int m_lastMilestone = 0;
