@@ -22,6 +22,7 @@
 #include "AgentOS/UI/AgentOSPanel.h"
 
 #include "Analysis/AnalyzerManager.h"
+#include "Diagnostics/PerfCounters.h"
 
 #include <chrono>
 
@@ -81,6 +82,8 @@ void EditorService::Draw(EditorDrawContext ctx) {
 		const double seconds =
 			std::chrono::duration<double>(end - begin).count();
 		m_CurrentPanelTimings.push_back({panel.name, seconds});
+		// perf report の counters に "editor.<Panel>Ms" として出る (ISSUE-030)。
+		diagnostics::SetPerfCounter(std::string("editor.") + panel.name + "Ms", seconds * 1000.0);
 	}
 
 	Hierarchy* hierarchy = GetUI<Hierarchy>();

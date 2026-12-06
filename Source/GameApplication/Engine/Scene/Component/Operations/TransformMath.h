@@ -7,7 +7,9 @@
 // =======================================================================
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <unordered_set>
 
 #include <DirectXMath.h>
@@ -43,12 +45,32 @@ inline DirectX::XMMATRIX CalculateWorldMatrix(
 	}
 
 	Entity parent = transform.parent;
-	std::unordered_set<uint64_t> visitedParents;
+	if(!parent){
+		return world;
+	}
+
+	// 自己参照・複数Entityによる循環の両方を停止する。
+	// 通常の浅い階層ではHeap確保なしの固定配列で訪問済みを判定する (ISSUE-030)。
+	constexpr std::size_t inlineVisitedCapacity = 32;
+	uint64_t inlineVisited[inlineVisitedCapacity];
+	std::size_t inlineVisitedCount = 0;
+	std::optional<std::unordered_set<uint64_t>> visitedParents;
 
 	while(parent){
-		// 自己参照・複数Entityによる循環の両方を停止する。
-		if(!visitedParents.insert(parent.GetPackedValue()).second){
-			break;
+		const uint64_t packed = parent.GetPackedValue();
+		bool seen = false;
+		for(std::size_t index = 0; index < inlineVisitedCount; ++index){
+			if(inlineVisited[index] == packed){
+				seen = true;
+				break;
+			}
+		}
+		if(seen) break;
+		if(inlineVisitedCount < inlineVisitedCapacity){
+			inlineVisited[inlineVisitedCount++] = packed;
+		} else{
+			if(!visitedParents) visitedParents.emplace();
+			if(!visitedParents->insert(packed).second) break;
 		}
 
 		const TransformComponent* parentTransform =
