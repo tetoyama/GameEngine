@@ -58,6 +58,8 @@ public:
 	virtual std::string Describe() const = 0;
 	virtual bool Exists(std::string_view path) const = 0;
 	virtual std::optional<AssetBlob> Read(std::string_view path) const = 0;
+	// この Source が持つ `.meta` の論理パス ("Asset/Model/cube.obj.meta")。GUID → パス表を作るのに使う。
+	virtual std::vector<std::string> ListMetaFiles() const { return {}; }
 };
 
 class DirectoryAssetSource final : public IAssetSource {
@@ -66,6 +68,8 @@ public:
 	std::string Describe() const override;
 	bool Exists(std::string_view path) const override;
 	std::optional<AssetBlob> Read(std::string_view path) const override;
+	// <Root>/Asset 以下を再帰的に走査する。
+	std::vector<std::string> ListMetaFiles() const override;
 	// 実ファイルのパス (大文字小文字が違っても見つける)。無ければ nullopt。
 	std::optional<std::filesystem::path> Locate(std::string_view path) const;
 	const std::filesystem::path& Root() const { return m_root; }
@@ -80,6 +84,7 @@ public:
 	std::string Describe() const override { return "pack:" + m_name; }
 	bool Exists(std::string_view path) const override { return m_reader.Find(path) != nullptr; }
 	std::optional<AssetBlob> Read(std::string_view path) const override;
+	std::vector<std::string> ListMetaFiles() const override;
 	const AssetPackReader& Reader() const { return m_reader; }
 private:
 	AssetPackReader m_reader;

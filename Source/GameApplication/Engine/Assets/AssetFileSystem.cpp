@@ -96,6 +96,21 @@ std::optional<AssetBlob> DirectoryAssetSource::Read(std::string_view path) const
 	return AssetBlob(std::move(*bytes));
 }
 
+std::vector<std::string> DirectoryAssetSource::ListMetaFiles() const {
+	std::vector<std::string> result;
+	std::error_code ec;
+	const std::filesystem::path assetRoot = m_root / "Asset";
+	if(!std::filesystem::is_directory(assetRoot, ec)) return result;
+	for(std::filesystem::recursive_directory_iterator it(assetRoot, std::filesystem::directory_options::skip_permission_denied, ec), end;
+		!ec && it != end; it.increment(ec)){
+		if(!it->is_regular_file(ec)) continue;
+		const std::u8string relative = it->path().lexically_relative(m_root).generic_u8string();
+		std::string path(relative.begin(), relative.end());
+		if(AssetExtension(path) == ".meta") result.push_back(std::move(path));
+	}
+	return result;
+}
+
 // ---------------------------------------------------------------- Pack
 
 std::unique_ptr<PackAssetSource> PackAssetSource::Open(const std::filesystem::path& file, std::string* error){
@@ -117,6 +132,14 @@ std::optional<AssetBlob> PackAssetSource::Read(std::string_view path) const {
 	auto view = m_reader.View(path);
 	if(!view) return std::nullopt;
 	return AssetBlob(*view);
+}
+
+std::vector<std::string> PackAssetSource::ListMetaFiles() const {
+	std::vector<std::string> result;
+	for(const auto& entry : m_reader.Entries()){
+		if(AssetExtension(entry.path) == ".meta") result.push_back(entry.path);
+	}
+	return result;
 }
 
 // ---------------------------------------------------------------- FileSystem
