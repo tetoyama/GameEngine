@@ -360,6 +360,10 @@ struct LaunchDiagnostics::Impl {
 	// Frame GraphのPass別（"View/Pass"）とFeatureのカウンタ（PerfCounters.h）。
 	std::map<std::string, Series> gpuNamedMs;
 	std::map<std::string, Series> featureCounters;
+	// CPU内訳 (ISSUE-030): Draw区間 ("cpu.<section>") とSchedule Task ("task.<domain>.<name>")。
+	std::map<std::string, Series> cpuSectionMs;
+	std::array<std::uint64_t, 4> lastScheduleCapture{};
+	bool scheduleProfilerEnabled = false;
 	std::uint64_t gpuFramesResolved = 0;
 	std::uint64_t gpuFramesDropped = 0;
 	Series iaPrimitives, vsInvocations, psInvocations, cPrimitives;
@@ -442,6 +446,12 @@ void LaunchDiagnostics::BeforePresent(
 
 	// ---- perf ----
 	if(!s.perfRequested || s.perfDone) return;
+	if(!s.scheduleProfilerEnabled){
+		if(SystemRegistry* registry = scenes ? scenes->GetSystemRegistry() : nullptr){
+			registry->GetScheduleProfiler().SetEnabled(true);
+			s.scheduleProfilerEnabled = true;
+		}
+	}
 	if(s.width == 0){
 		if(IDXGISwapChain* swapChain = graphics.GetSwapChain()){
 			DXGI_SWAP_CHAIN_DESC desc{};
@@ -480,6 +490,32 @@ void LaunchDiagnostics::BeforePresent(
 	}
 	for(const auto& [name, value] : diagnostics::ReadPerfCounters()){
 		s.featureCounters[name].Add(value);
+	}
+	if(frameIndex > windowStart){
+		const DrawTimingBreakdown& t = previousFrameTiming;
+		s.cpuSectionMs["cpu.update"].Add(t.update * 1000.0);
+		s.cpuSectionMs["cpu.frameSetup"].Add(t.frameSetup * 1000.0);
+		s.cpuSectionMs["cpu.imguiBegin"].Add(t.imguiBegin * 1000.0);
+		s.cpuSectionMs["cpu.renderSchedule"].Add(t.renderSchedule * 1000.0);
+		s.cpuSectionMs["cpu.debugDraw"].Add(t.debugDraw * 1000.0);
+		s.cpuSectionMs["cpu.editorUIBuild"].Add(t.editorUIBuild * 1000.0);
+		s.cpuSectionMs["cpu.imguiRender"].Add(t.imguiRender * 1000.0);
+	}
+	if(SystemRegistry* registry = scenes ? scenes->GetSystemRegistry() : nullptr){
+		static const char* const kDomainNames[] = {"fixed", "frame", "editor", "render"};
+		for(std::size_t domain = 0; domain < s.lastScheduleCapture.size(); ++domain){
+			const auto snapshot = registry->GetScheduleProfiler().GetLatestSnapshot(static_cast<SystemTaskDomain>(domain));
+			if(!snapshot || snapshot->samples.empty() || snapshot->captureIndex == s.lastScheduleCapture[domain]) continue;
+			s.lastScheduleCapture[domain] = snapshot->captureIndex;
+			std::map<std::string, double> perTask;
+			for(const SystemTaskProfileSample& sample : snapshot->samples){
+				perTask[sample.taskName] += sample.durationMilliseconds;
+			}
+			for(const auto& [name, ms] : perTask){
+				s.cpuSectionMs[std::string("task.") + kDomainNames[domain] + "." + name].Add(ms);
+			}
+			s.cpuSectionMs[std::string("schedule.") + kDomainNames[domain]].Add(snapshot->totalMilliseconds);
+		}
 	}
 
 	s.SamplePipelineStats(device, context, frameIndex);
@@ -668,6 +704,15 @@ void LaunchDiagnostics::Impl::WritePerf(GraphicsContext*) {
 	{
 		bool first = true;
 		for(const auto& [name, series] : featureCounters){
+			o << (first ? "\n" : ",\n") << "    \"" << JsonEscape(name) << "\": " << SeriesJson(series);
+			first = false;
+		}
+		o << (first ? "},\n" : "\n  },\n");
+	}
+	o << "  \"cpuSectionsMs\": {";
+	{
+		bool first = true;
+		for(const auto& [name, series] : cpuSectionMs){
 			o << (first ? "\n" : ",\n") << "    \"" << JsonEscape(name) << "\": " << SeriesJson(series);
 			first = false;
 		}
