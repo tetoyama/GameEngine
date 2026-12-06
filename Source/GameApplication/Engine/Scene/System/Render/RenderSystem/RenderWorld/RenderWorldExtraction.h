@@ -104,32 +104,45 @@ public:
 					components->GetComponent<TransformComponent>(entity);
 				if(!transform) continue;
 
+				// Entityのmaskを1回だけ引き、持っているComponentだけをStorageから取る
+				// (ISSUE-030: 既定のSparseStable Storageは1回ごとにhash検索になるため)。
+				const auto& entityMasks = components->GetEntityMasks();
+				const auto maskIterator = entityMasks.find(entity);
+				const ComponentMask* entityMask =
+					maskIterator != entityMasks.end() ? &maskIterator->second : nullptr;
+				auto findComponent = [&]<typename T>() -> T* {
+					if(entityMask &&
+					   !TestComponentMaskBit(*entityMask, ComponentType::Get<T>())){
+						return nullptr;
+					}
+					return components->GetComponent<T>(entity);
+				};
 				const RenderLayerComponent* layerComponent =
-					components->GetComponent<RenderLayerComponent>(entity);
+					findComponent.template operator()<RenderLayerComponent>();
 				const OrderInLayerComponent* orderComponent =
-					components->GetComponent<OrderInLayerComponent>(entity);
+					findComponent.template operator()<OrderInLayerComponent>();
 				MaterialComponent* materialComponent =
-					components->GetComponent<MaterialComponent>(entity);
+					findComponent.template operator()<MaterialComponent>();
 				TextureComponent* textureComponent =
-					components->GetComponent<TextureComponent>(entity);
+					findComponent.template operator()<TextureComponent>();
 				ModelRendererComponent* modelRenderer =
-					components->GetComponent<ModelRendererComponent>(entity);
+					findComponent.template operator()<ModelRendererComponent>();
 				MeshRendererComponent* meshRenderer =
-					components->GetComponent<MeshRendererComponent>(entity);
+					findComponent.template operator()<MeshRendererComponent>();
 				SpriteRendererComponent* spriteRenderer =
-					components->GetComponent<SpriteRendererComponent>(entity);
+					findComponent.template operator()<SpriteRendererComponent>();
 				BillBoardRendererComponent* billboardRenderer =
-					components->GetComponent<BillBoardRendererComponent>(entity);
+					findComponent.template operator()<BillBoardRendererComponent>();
 				ParticleComponent* particle =
-					components->GetComponent<ParticleComponent>(entity);
+					findComponent.template operator()<ParticleComponent>();
 				TerrainComponent* terrain =
-					components->GetComponent<TerrainComponent>(entity);
+					findComponent.template operator()<TerrainComponent>();
 				WaveComponent* wave =
-					components->GetComponent<WaveComponent>(entity);
+					findComponent.template operator()<WaveComponent>();
 				EffectComponent* effect =
-					components->GetComponent<EffectComponent>(entity);
+					findComponent.template operator()<EffectComponent>();
 				const bool isEnvironmentMap =
-					components->GetComponent<EnvironmentMapComponent>(entity) != nullptr;
+					findComponent.template operator()<EnvironmentMapComponent>() != nullptr;
 
 				const RenderLayer layer = layerComponent
 					? layerComponent->layer
