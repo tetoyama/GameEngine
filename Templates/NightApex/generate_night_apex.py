@@ -210,7 +210,8 @@ def ball(scene, name, position, scale, color, parent=0, emissive=(0, 0, 0), emis
 def audio_channel(scene, name, path="", loop=False, volume=1.0):
     return scene.add(name, components=(
         "      - Component: AudioComponent\n"
-        f"        FilePath: {path}\n        Loop: {str(loop).lower()}\n        Volume: {fmt(volume)}\n"
+        # An empty value would be YAML null, which yaml-cpp reads back as the string "null" (ISSUE-100 validator).
+        f"        FilePath: {path or chr(34) * 2}\n        Loop: {str(loop).lower()}\n        Volume: {fmt(volume)}\n"
         "        Pitch: 1\n        PlayOnStart: false",))
 
 

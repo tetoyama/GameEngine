@@ -785,6 +785,11 @@ std::vector<std::filesystem::path> CollectSceneFiles(const std::filesystem::path
 	}
 	for(auto it = std::filesystem::recursive_directory_iterator(fileOrDirectory, ec);
 		!ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)){
+		// Asset/Temp は Play 開始時の一時保存 (Temp_*.yaml) なので検査しない。
+		if(it->is_directory(ec) && it->path().filename() == "Temp" && it->path().parent_path().filename() == "Asset"){
+			it.disable_recursion_pending();
+			continue;
+		}
 		if(!it->is_regular_file(ec)) continue;
 		const std::filesystem::path& path = it->path();
 		std::string extension = path.extension().string();
