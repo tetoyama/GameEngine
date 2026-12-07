@@ -14,6 +14,8 @@ Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "GameEngineHub", "Hub\GameEn
 EndProject
 Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "Effekseer", "Source\GameApplication\Backends\Effekseer\Effekseer.vcxproj", "{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}"
 EndProject
+Project("{8BC9CEB8-8B4A-11D0-8D11-00A0C91BC942}") = "HelloModule", "Modules\Hello\HelloModule.vcxproj", "{3D6A9B52-1E4C-4F7A-9C2B-7A51E0D4C104}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|x64 = Debug|x64
@@ -36,6 +38,10 @@ Global
 		{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}.Debug|x64.Build.0 = Debug|x64
 		{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}.Release|x64.ActiveCfg = Release|x64
 		{7E1F3C2A-6B4D-4E8F-9A1C-EF5E0C0D1808}.Release|x64.Build.0 = Release|x64
+		{3D6A9B52-1E4C-4F7A-9C2B-7A51E0D4C104}.Debug|x64.ActiveCfg = Debug|x64
+		{3D6A9B52-1E4C-4F7A-9C2B-7A51E0D4C104}.Debug|x64.Build.0 = Debug|x64
+		{3D6A9B52-1E4C-4F7A-9C2B-7A51E0D4C104}.Release|x64.ActiveCfg = Release|x64
+		{3D6A9B52-1E4C-4F7A-9C2B-7A51E0D4C104}.Release|x64.Build.0 = Release|x64
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

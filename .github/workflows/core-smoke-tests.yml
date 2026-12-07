@@ -29,6 +29,9 @@ on:
       - "Tests/AnimatorLayerPoseSmokeTest.cpp"
       - "Tests/AudioSmokeTest.cpp"
       - "Source/GameApplication/Service/Audio/**"
+      - "Tests/OptInModuleSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Module/**"
+      - "Modules/**"
       - ".github/workflows/core-smoke-tests.yml"
   pull_request:
     branches: [develop]
@@ -58,6 +61,9 @@ on:
       - "Tests/AnimatorLayerPoseSmokeTest.cpp"
       - "Tests/AudioSmokeTest.cpp"
       - "Source/GameApplication/Service/Audio/**"
+      - "Tests/OptInModuleSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Module/**"
+      - "Modules/**"
       - ".github/workflows/core-smoke-tests.yml"
   workflow_dispatch:
 
@@ -107,7 +113,8 @@ jobs:
             "AnimatorStateMachineSmokeTest",
             "AnimatorLayerPoseSmokeTest",
             "TransformDirtyPropagationSmokeTest",
-            "AudioSmokeTest"
+            "AudioSmokeTest",
+            "OptInModuleSmokeTest"
           )
 
           foreach ($name in $tests) {

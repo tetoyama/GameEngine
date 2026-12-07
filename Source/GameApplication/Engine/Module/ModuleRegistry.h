@@ -83,6 +83,10 @@ public:
 	// Module catalog YAML (Docs/Design/Hub_Project_Module_Platform.md) を書き出す。
 	bool WriteCatalog(const std::filesystem::path& outputPath, std::string* error = nullptr) const;
 
+	// Registry 構築時 (External Module の走査など) の警告。Resolve() の warnings にも入る。
+	void AddLoadWarning(std::string warning){ m_loadWarnings.push_back(std::move(warning)); }
+	const std::vector<std::string>& LoadWarnings() const { return m_loadWarnings; }
+
 private:
 	struct Entry {
 		std::unique_ptr<IEngineModule> module;
@@ -90,10 +94,41 @@ private:
 	};
 	const Entry* FindEntry(std::string_view id) const;
 	std::vector<Entry> m_entries;
+	std::vector<std::string> m_loadWarnings;
 };
 
 // BuiltinModules.cpp
 void RegisterBuiltinModules(ModuleRegistry& registry);
+
+// 配布物 (Player / Portable) へ同梱する Module ファイル (ISSUE-104)。
+enum class DeployTarget { Player, Portable };
+const char* ToString(DeployTarget target);
+
+struct ModuleDeploymentFile {
+	std::filesystem::path source;       // 絶対パス
+	std::filesystem::path destination;  // 配布物のルートからの相対パス (例: Modules/sample.hello/HelloModule.dll)
+};
+
+struct ModuleDeploymentEntry {
+	std::string id;
+	bool included = false;
+	// included == false の理由 (disabled / not shippable / excluded by project / file missing)。
+	std::string reason;
+	std::vector<ModuleDeploymentFile> files;
+};
+
+struct ModuleDeployment {
+	DeployTarget target = DeployTarget::Player;
+	std::vector<ModuleDeploymentEntry> modules;
+	// 同梱対象なのにファイルが無いなど。1 つでもあれば配布物は不完全。
+	std::vector<std::string> errors;
+};
+
+// resolution で有効な External Module のうち、descriptor の Ship とProject の ModuleReference::ship が
+// 許すものの module.yaml / Library / NativeLibraries を集める。Builtin Module は Engine 本体に含まれるので対象外。
+ModuleDeployment CollectModuleDeployment(const ModuleRegistry& registry, const ModuleResolution& resolution,
+	const project::ProjectManifest& manifest, bool hasProject, DeployTarget target);
+bool WriteModuleDeployment(const ModuleDeployment& deployment, const std::filesystem::path& outputPath, std::string* error = nullptr);
 
 // 起動時 (EngineContextBuilder::Build) に使われた解決結果。Module Manager が表示に使う。
 const ModuleResolution& BootResolution();

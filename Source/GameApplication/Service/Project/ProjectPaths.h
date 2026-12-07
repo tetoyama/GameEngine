@@ -51,6 +51,13 @@ struct ProjectLaunchOptions {
 	// `--disable-module <id>` (複数可)。manifestの上から無効化する。必須Moduleを指定すると起動を中止する。
 	// 自動検証でLLM / AgentOS / Audioなど重いModuleを外してメモリを抑える用途。
 	std::vector<std::string> disabledModules;
+	// `--module-path <dir>` (複数可, ISSUE-104): <EngineRoot>/Modules に加えて External Module を探すディレクトリ
+	// (直下の */module.yaml、または <dir>/module.yaml)。解析時に絶対パスへ直す。開発中の Module や自動テスト用。
+	std::vector<std::filesystem::path> modulePaths;
+	// `--list-module-deployment <out.yaml> [--deploy-target player|portable]` (ISSUE-104):
+	// 有効な External Module のうち配布物へ同梱するファイルの一覧を書き出して終了する (Window / Device を作らない)。
+	std::filesystem::path moduleDeploymentPath;
+	std::string deployTarget = "player";
 
 	// `--scene <path>`: 開始Sceneを上書きする (Project manifest / ApplicationConfig より優先)。
 	std::string startScene;
@@ -79,6 +86,9 @@ ProjectLaunchOptions ParseLaunchOptions(int argc, char** argv);
 bool Initialize(const ProjectLaunchOptions& options, std::string* error = nullptr);
 
 const std::filesystem::path& EngineRoot();
+// Initialize() 後は EngineRoot()。前 (--dump-module-catalog など) は --engine-root か、
+// カレントディレクトリ / 実行ファイルの位置から推定した Engine Root。
+std::filesystem::path EngineRootForModules();
 const std::filesystem::path& ProjectRoot();
 const ProjectManifest& ActiveManifest();
 // Project modeでなければ空のmanifestを返す。

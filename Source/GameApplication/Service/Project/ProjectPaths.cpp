@@ -138,6 +138,22 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		if(auto value = next()) options.quitAfterSeconds = std::strtod(toNarrow(*value).c_str(), nullptr);
 	} else if(is("--disable-module")){
 		if(auto value = next()) options.disabledModules.push_back(toNarrow(*value));
+	} else if(is("--module-path")){
+		if(auto value = next()){
+			std::error_code ec;
+			std::filesystem::path path = toPath(*value);
+			std::filesystem::path absolute = std::filesystem::absolute(path, ec);
+			options.modulePaths.push_back(ec ? path : absolute.lexically_normal());
+		}
+	} else if(is("--list-module-deployment")){
+		if(auto value = next()){
+			std::error_code ec;
+			std::filesystem::path path = toPath(*value);
+			std::filesystem::path absolute = std::filesystem::absolute(path, ec);
+			options.moduleDeploymentPath = ec ? path : absolute;
+		}
+	} else if(is("--deploy-target")){
+		if(auto value = next()) options.deployTarget = toNarrow(*value);
 	} else if(is("--imgui-ini")){
 		if(auto value = next()) options.imguiIniPath = toPath(*value);
 	} else if(is("--play")){
@@ -249,6 +265,14 @@ bool Initialize(const ProjectLaunchOptions& options, std::string* error) {
 }
 
 const std::filesystem::path& EngineRoot() { return GetState().engineRoot; }
+
+std::filesystem::path EngineRootForModules() {
+	const State& state = GetState();
+	if(state.initialized && !state.engineRoot.empty()) return state.engineRoot;
+	const ProjectLaunchOptions& options = LaunchOptions();
+	if(!options.engineRoot.empty()) return Normalize(options.engineRoot);
+	return Normalize(DetectEngineRoot());
+}
 const std::filesystem::path& ProjectRoot() { return GetState().projectRoot; }
 const ProjectManifest& ActiveManifest() { return GetState().manifest; }
 bool HasProject() { return GetState().hasProject; }

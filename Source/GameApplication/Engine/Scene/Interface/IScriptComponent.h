@@ -470,6 +470,15 @@ protected:
 			: nullptr;
 	}
 
+	// オプトイン Module の API Table (ISSUE-104)。Module が無効 / 未登録 / 古い version なら nullptr。
+	// 戻り値は保持せず、使う度に引き直す (Module 終了後は nullptr になる)。
+	// 例: if(const HelloScriptAPI* hello = GetModuleTable<HelloScriptAPI>()) hello->add(1, 2);
+	template<typename Table>
+	const Table* GetModuleTable() const {
+		SceneContext* context = ref.GetScene();
+		return context ? FindScriptModuleTable<Table>(context->scriptModules) : nullptr;
+	}
+
 private:
 	struct UISubscription {
 		std::string widget;

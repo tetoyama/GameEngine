@@ -25,6 +25,8 @@
 
 #include "Platform/InputSystem/InputSystem.h"
 
+#include "Module/ScriptModuleTables.h"
+
 #include "Resources/resourceService.h"
 #include "Resources/Data/modelData.h"
 #include "Resources/Loader/modelLoader.h"
@@ -109,6 +111,8 @@ void Scene::Initialize(SceneManagerContext* set){
 	UISystem::InstallScriptAPI(&m_SceneContext);
 	// Audio (ISSUE-061): Source は Entity 名、Mixer Group は AudioSystem が持つ。
 	AudioSystem::InstallScriptAPI(&m_SceneContext);
+	// オプトイン Module の API Table (ISSUE-104)。Table は Module が Engine 共通の Registry に登録する。
+	m_SceneContext.scriptModules = { &m_SceneContext, &module::ScriptModuleTableRegistry::FindForScript };
 
 	// Scene固有のStorage設定は、Registry生成と最初のEntity生成より前に先読みする。
 	// 設定Nodeがない旧Sceneや解析失敗時は既定値を維持する。

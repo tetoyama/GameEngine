@@ -120,6 +120,17 @@ int RunSelfTest(const std::vector<std::wstring>& arguments) {
 		log.Info("Catalog unavailable (handled): " + catalogEntry->message);
 	}
 	const ModuleCatalog* catalog = catalogEntry->state == CatalogState::Ready ? &catalogEntry->catalog : nullptr;
+	if(catalog){
+		// オプトイン External Module (ISSUE-104): Engine Root の Modules/Hello が catalog に出ること。
+		if(const CatalogModule* hello = catalog->Find("sample.hello")){
+			log.Check(hello->external && !hello->enabledByDefault && hello->library == "HelloModule.dll" &&
+				hello->scriptTables.size() == 1 && hello->scriptTables[0] == "sample.hello@1" &&
+				hello->shipInPlayer && !hello->shipInPortable,
+				"Catalog describes the opt-in module sample.hello (" + hello->directory + ")");
+		} else {
+			log.Info("Catalog has no sample.hello (engine without Modules/Hello)");
+		}
+	}
 
 	// ---- create project
 	const std::filesystem::path projectsDirectory = workDirectory / L"Projects";

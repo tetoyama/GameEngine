@@ -205,6 +205,32 @@ void ModuleManagerPanel::Draw(const EditorDrawContext){
 				if(!dependents.empty()){
 					ImGui::Text("Required by: %s", Join(dependents).c_str());
 				}
+				// オプトイン External Module (ISSUE-104)。
+				if(descriptor->source == module::ModuleSource::External){
+					const std::u8string directory = descriptor->directory.u8string();
+					ImGui::TextDisabled("Opt-in module: %s", reinterpret_cast<const char*>(directory.c_str()));
+					ImGui::Text("Library: %s", descriptor->library.empty() ? "-" : descriptor->library.c_str());
+					ImGui::Text("Native libraries: %s", Join(descriptor->nativeLibraries).c_str());
+					std::vector<std::string> tables;
+					for(const module::ScriptTableDescriptor& table : descriptor->scriptTables){
+						tables.push_back(table.id + "@" + std::to_string(table.version));
+					}
+					ImGui::Text("Script API: %s", Join(tables).c_str());
+					const bool shippable = descriptor->shipInPlayer || descriptor->shipInPortable;
+					project::ModuleReference* reference = m_pending.FindModule(descriptor->id);
+					bool ship = reference ? reference->ship : true;
+					ImGui::BeginDisabled(!hasProject || !reference || !shippable);
+					if(ImGui::Checkbox("Include in Player / Portable builds", &ship) && reference){
+						reference->ship = ship;
+						m_dirty = true;
+						m_status.clear();
+					}
+					ImGui::EndDisabled();
+					ImGui::SameLine();
+					ImGui::TextDisabled("(module allows:%s%s%s)",
+						descriptor->shipInPlayer ? " Player" : "", descriptor->shipInPortable ? " Portable" : "",
+						shippable ? "" : " editor only");
+				}
 				ImGui::TreePop();
 			}
 

@@ -1,0 +1,20 @@
+# Sample opt-in module (ISSUE-104). Proves the external module path end to end:
+# module.yaml -> Hub / Module Manager toggle -> delayed DLL load -> script API table.
+# Build: GameEngine.sln builds Modules/Hello/HelloModule.vcxproj into this directory (HelloModule.dll).
+FormatVersion: 1
+Id: sample.hello
+DisplayName: Hello (sample module)
+Version: 1.0.0
+Category: Feature
+Description: Minimal opt-in module. Adds the 'sample.hello' script API table (greet / add). Template for networking, ML or LLM modules.
+EnabledByDefault: false
+Dependencies: [engine.core.platform]
+Capabilities: [sample]
+Library: HelloModule.dll
+NativeLibraries: []
+ScriptTables:
+  - Id: sample.hello
+    Version: 1
+Ship:
+  Player: true
+  Portable: false

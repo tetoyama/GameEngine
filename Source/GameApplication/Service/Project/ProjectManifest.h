@@ -33,6 +33,10 @@ struct ModuleReference {
 	// 空なら任意のバージョンを受け入れる。
 	std::string version;
 	bool enabled = true;
+	// 有効な External Module を Player / Portable の配布物へ同梱するか (ISSUE-104)。
+	// false なら Editor でだけ使う。Module 側の module.yaml Ship が false なら、こちらに関係なく同梱しない。
+	// manifest には false のときだけ `Ship: false` を書く。
+	bool ship = true;
 };
 
 struct ProjectManifest {

@@ -26,6 +26,7 @@
 // =======================================================================
 #include "buildSetting.h"
 #include "Module/ModuleRegistry.h"
+#include "Module/ExternalModules.h"
 
 #include <functional>
 
@@ -241,6 +242,10 @@ void RegisterBuiltinModules(ModuleRegistry& registry){
 			},
 			{ "engine.core.imgui", "engine.editor", "engine.llm.llama", "engine.agentos" });
 	}
+
+	// オプトイン External Module (ISSUE-104): <EngineRoot>/Modules/*/module.yaml と --module-path。
+	// 組み込みModuleの後に宣言するので、同順位なら最後に登録され最初に終了する。
+	RegisterExternalModules(registry, ExternalModuleRoots());
 }
 
 } // namespace module

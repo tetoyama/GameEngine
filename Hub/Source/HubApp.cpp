@@ -788,6 +788,28 @@ void HubApp::DrawModulesScreen() {
 					Badge(capability.c_str(), module.category == "Core" ? kBadgeCore : kBadgeCap);
 				}
 			}
+			// オプトイン External Module (ISSUE-104): DLL / スクリプトAPI / 配布物への同梱。
+			if(module.external){
+				DimText("Opt-in module:  " + (module.library.empty() ? std::string("(no DLL)") : module.library) +
+					(module.nativeLibraries.empty() ? "" : "  + " + Join(module.nativeLibraries)));
+				if(!module.directory.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", module.directory.c_str());
+				if(!module.scriptTables.empty()) DimText("Script API:  " + Join(module.scriptTables));
+				if(isEnabled){
+					project::ModuleReference* reference = modulesManifest_->FindModule(module.id);
+					bool ship = reference ? reference->ship : true;
+					const bool shippable = module.shipInPlayer || module.shipInPortable;
+					ImGui::BeginDisabled(!shippable || !reference);
+					if(ImGui::Checkbox("Include in Player / Portable builds", &ship) && reference){
+						reference->ship = ship;
+						SaveModulesManifest((ship ? "Include " : "Exclude ") + module.id + " in builds");
+					}
+					ImGui::EndDisabled();
+					ImGui::SameLine();
+					DimText(std::string("(module allows: ") + (module.shipInPlayer ? "Player" : "") +
+						(module.shipInPlayer && module.shipInPortable ? ", " : "") + (module.shipInPortable ? "Portable" : "") +
+						(shippable ? ")" : "editor only)"));
+				}
+			}
 			ImGui::Unindent(ImGui::GetFrameHeight() + ImGui::GetStyle().ItemInnerSpacing.x);
 			ImGui::Unindent(8.0f);
 			ImGui::Dummy(ImVec2(0, 6));
