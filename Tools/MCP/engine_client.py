@@ -36,11 +36,11 @@ class AutomationError(Exception):
 
 
 class AutomationClient:
-    def __init__(self, port: int, host: str = LOOPBACK, timeout: float = 60.0):
+    def __init__(self, port: int, host: str = LOOPBACK, timeout: float = 60.0, connect_timeout: Optional[float] = None):
         if host not in (LOOPBACK, "localhost"):
             raise ValueError("the automation server is localhost-only; refusing host " + host)
         self.port = port
-        self._sock = socket.create_connection((LOOPBACK, port), timeout=timeout)
+        self._sock = socket.create_connection((LOOPBACK, port), timeout=connect_timeout if connect_timeout is not None else timeout)
         self._sock.settimeout(timeout)
         self._buffer = b""
         self._next_id = 1

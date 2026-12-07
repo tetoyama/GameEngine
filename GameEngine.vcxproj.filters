@@ -51,6 +51,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationInternal.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationSchema.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2282,6 +2285,12 @@
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationMethods.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationRegistry.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationSchema.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -2538,6 +2547,9 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationPhysicsMethods.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationProfilerMethods.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Service\Graphics\renderEffectSystem.cpp">

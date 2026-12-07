@@ -28,6 +28,8 @@ on:
       - "Tests/AnimatorStateMachineSmokeTest.cpp"
       - "Tests/AnimatorLayerPoseSmokeTest.cpp"
       - "Tests/AudioSmokeTest.cpp"
+      - "Tests/AutomationSchemaSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Source/GameApplication/Service/Audio/**"
       - "Tests/ProfilerSmokeTest.cpp"
       - "Source/GameApplication/Engine/Diagnostics/Profiler/**"
@@ -59,6 +61,8 @@ on:
       - "Tests/AnimatorStateMachineSmokeTest.cpp"
       - "Tests/AnimatorLayerPoseSmokeTest.cpp"
       - "Tests/AudioSmokeTest.cpp"
+      - "Tests/AutomationSchemaSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Source/GameApplication/Service/Audio/**"
       - "Tests/ProfilerSmokeTest.cpp"
       - "Source/GameApplication/Engine/Diagnostics/Profiler/**"
@@ -112,7 +116,8 @@ jobs:
             "AnimatorLayerPoseSmokeTest",
             "TransformDirtyPropagationSmokeTest",
             "AudioSmokeTest",
-            "ProfilerSmokeTest"
+            "ProfilerSmokeTest",
+            "AutomationSchemaSmokeTest"
           )
 
           foreach ($name in $tests) {
