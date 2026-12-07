@@ -314,7 +314,17 @@ CPU参照実装と全3456 Clusterで一致（不一致0、最大107 Light / Clus
 - **Test**: `Tests/LodProbeBakeSmokeTest.cpp`（LOD 選択・ディザ・Runtime、SH 射影、half 変換、ファイル往復）、
   Template `Templates/LodProbes/`（lod / lod-off / lod-force2 / lod-static-gpu / lod-static-cpu / probes / probes-off / probes-bake）。
 
-<!-- ISSUE-064 PERF -->
+計測（2026-12-08、Debug x64、`Templates/LodProbes` の lod / lod-off / lod-static-gpu、`--perf-report` 300 Frame、1280x720、p50）:
+
+| Case | IA Primitive / Frame | GBuffer 通常 Draw | Player GBuffer GPU | Player Shadow GPU | GPU Frame | CPU Frame |
+|---|---|---|---|---|---|---|
+| lod-off（全 Group が LOD0） | 2,269,754 | 130 | 0.211 ms | 0.081 ms | 21.98 ms | 25.43 ms |
+| lod（LOD on、Fade 中 16 Draw） | **88,824（-96%）** | 118 | 0.192 ms | 0.012 ms | 22.78 ms | 26.61 ms |
+| lod-static-gpu（StaticBatch GPU Culling） | 81,152 | 2 | 2.10 ms | 5.43 ms | 36.34 ms | 43.50 ms |
+
+この Scene では Frame 時間は Debug の固定費（Lighting 約 4 ms と CPU 側）が大半で、三角形の削減は Frame 時間の差として現れない
+（GPU / CPU Frame の差はノイズの範囲）。Static 版は StaticBatch 構築と Shadow の Instance 描画の固定費が別にかかる。
+
 
 ## Post effect
 
