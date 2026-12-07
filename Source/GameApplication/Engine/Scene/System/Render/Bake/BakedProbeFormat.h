@@ -55,8 +55,8 @@ inline std::uint16_t FloatToHalf(float value) noexcept {
 		const std::uint32_t exponent = magnitude >> 23;
 		const std::uint32_t mantissa = (magnitude & 0x7fffffu) | 0x800000u;
 		const std::uint32_t shift = 126u - exponent;
-		std::uint32_t half = mantissa >> (shift + 1u);
-		if((mantissa >> shift) & 1u) ++half;
+		std::uint32_t half = mantissa >> shift;
+		if((mantissa >> (shift - 1u)) & 1u) ++half;
 		return static_cast<std::uint16_t>(sign | half);
 	}
 	magnitude += 0xc8000000u;  // 指数の再バイアス (127 → 15)
