@@ -1,10 +1,10 @@
-"""Compare a Profiler recording (--profile-record) with the perf report (--perf-report) of the same run.
+r"""Compare a Profiler recording (--profile-record) with the perf report (--perf-report) of the same run.
 
 ISSUE-073. Both files come from one engine run, for example:
 
-  powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-EngineCheck.ps1 ^
-      -Project Templates/RenderTest -PerfReport C:/tmp/prof/perf.json ^
-      -ExtraArguments --profile-record,C:/tmp/prof/recording.json
+  # from a PowerShell prompt (powershell -File would pass the -ExtraArguments array as one string)
+  & .\Tools\Verify\Invoke-EngineCheck.ps1 -Project Templates/RenderTest -PerfReport C:/tmp/prof/perf.json `
+      -ExtraArguments @('--profile-record', 'C:/tmp/prof/recording.json')
   python -I Tools/Verify/Compare-ProfilerRecording.py C:/tmp/prof/recording.json C:/tmp/prof/perf.json
 
 The perf report collects, at frame F of its window (warmup+1 .. warmup+perfFrames), the CPU timing of the

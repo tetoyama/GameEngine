@@ -81,9 +81,9 @@ same file the editor's Window > Profiler saves and loads). With `--perf-report` 
 window and ends with it, so the two can be compared exactly:
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-EngineCheck.ps1 -Label "profiler parity" -Project Templates/RenderTest -PerfReport C:\tmp\prof\perf.json -ExtraArguments --profile-record,C:\tmp\prof\recording.json
+# Run from a PowerShell prompt (not `powershell -File`, which turns the -ExtraArguments array into one string).
+& .\Tools\Verify\Invoke-EngineCheck.ps1 -Label "profiler parity" -Project Templates/RenderTest -PerfReport C:\tmp\prof\perf.json -ExtraArguments @('--profile-record', 'C:\tmp\prof\recording.json')
 python -I Tools/Verify/Compare-ProfilerRecording.py C:\tmp\prof\recording.json C:\tmp\prof\perf.json
-ecording.json C:	mp\prof\perf.json
 ```
 
 The recording stores each frame's CPU breakdown with the perf report's definitions (`cpuMs.frame` = update + draw
