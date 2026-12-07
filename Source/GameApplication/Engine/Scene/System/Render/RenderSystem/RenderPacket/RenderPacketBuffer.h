@@ -58,11 +58,80 @@ public:
 
 	void Reset() noexcept {
 		m_packets.clear();
+		m_staticBatchCandidatePacket.clear();
 		m_staticBatchCandidates.Reset();
 		m_staticBatchPacketCache.Reset();
 		m_staticBatchInstanceData.Reset();
 		m_lastMergeUsedSafetyGrowth = false;
 		m_ready = false;
+	}
+
+	// ISSUE-052: 前Frameに公開したPacket列をそのまま今Frameの結果として使う。
+	// Packetの集合・並び・Static Batch候補は前Frameと同じで、呼び出し側が
+	// Transformだけを書き換える (MutablePacket)。Merge済みでなければfalse。
+	bool BeginReusedFrame(uint64_t generation){
+		if(!m_ready) return false;
+		m_generation = generation;
+		m_lastMergeUsedSafetyGrowth = false;
+		return true;
+	}
+
+	RenderPacket& MutablePacket(size_t index){ return m_packets[index]; }
+
+	// BeginReusedFrameの後、MaterialComponent::Material の値だけが変わったEntityのPacket用。
+	// Legacy単一Material (materialsが空) はその値をDescriptorへ焼き込むので解決し直す。
+	// ShaderIDは変わらない前提 (呼び出し側の構造比較に含まれる) なのでSort Keyは不変。
+	void ReresolveLegacyMaterialOverride(size_t index){
+		RenderPacket& packet = m_packets[index];
+		if(packet.kind != RenderPacketKind::Model ||
+			packet.modelMaterial.source !=
+				ModelMaterialResolutionSource::LegacyMaterialOverride ||
+			!packet.modelResource){
+			return;
+		}
+		const ModelData& model = *packet.modelResource;
+		for(const ModelSubMeshDefinition& definition : model.SubMeshes){
+			if(definition.id != packet.subMeshID) continue;
+			ApplyResolvedMaterial(
+				packet,
+				ModelMaterialResolver::Resolve(
+					model,
+					&definition,
+					ModelMaterialResolver::FindRenderState(
+						packet.bindings.modelRenderer,
+						definition.id
+					),
+					packet.bindings.material
+				)
+			);
+			return;
+		}
+	}
+
+	// BeginReusedFrameの後始末。Transformを書き換えたPacketがStatic Batch候補に
+	// 含まれる場合だけ、Static Batch Cache (World行列のコピーを持つ) を作り直す。
+	void FinishReusedFrame(bool staticBatchTransformsChanged){
+		if(staticBatchTransformsChanged){
+			m_staticBatchPacketCache.Synchronize(
+				m_staticBatchCandidates,
+				m_packets,
+				m_generation,
+				m_lastAllowStaticBatchGrowth
+			);
+			m_staticBatchInstanceData.Synchronize(
+				m_staticBatchPacketCache,
+				m_lastAllowStaticBatchGrowth
+			);
+		} else {
+			m_staticBatchPacketCache.TouchGeneration(m_generation);
+			m_staticBatchInstanceData.TouchGeneration(m_staticBatchPacketCache.Generation());
+		}
+		m_ready = true;
+	}
+
+	bool IsStaticBatchCandidatePacket(size_t packetIndex) const noexcept {
+		return packetIndex < m_staticBatchCandidatePacket.size() &&
+			m_staticBatchCandidatePacket[packetIndex] != 0;
 	}
 
 	void Reserve(size_t count){ m_packets.reserve(count); }
@@ -149,6 +218,13 @@ public:
 
 		std::stable_sort(m_packets.begin(), m_packets.end(), RenderPacketLess);
 		CollectStaticBatchCandidates();
+		m_lastAllowStaticBatchGrowth = allowStaticBatchGrowth;
+		m_staticBatchCandidatePacket.assign(m_packets.size(), 0);
+		for(const StaticBatchCandidate& candidate : m_staticBatchCandidates.Candidates()){
+			if(candidate.packetIndex < m_staticBatchCandidatePacket.size()){
+				m_staticBatchCandidatePacket[candidate.packetIndex] = 1;
+			}
+		}
 		m_staticBatchPacketCache.Synchronize(
 			m_staticBatchCandidates,
 			m_packets,
@@ -409,6 +485,9 @@ private:
 	StaticBatchCandidateStorage m_staticBatchCandidates;
 	StaticBatchPacketCache m_staticBatchPacketCache;
 	StaticBatchInstanceDataBuffer m_staticBatchInstanceData;
+	// Packet indexごとのStatic Batch候補フラグ (ISSUE-052 FinishReusedFrame用)。
+	std::vector<std::uint8_t> m_staticBatchCandidatePacket;
+	bool m_lastAllowStaticBatchGrowth = true;
 	size_t m_peakSize = 0;
 	size_t m_growthEventCount = 0;
 	size_t m_safetyGrowthOverrideCount = 0;

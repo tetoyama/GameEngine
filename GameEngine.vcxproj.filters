@@ -2393,6 +2393,9 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchGpuCulling.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\ChangeTracking\ChangeTrackingSettings.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchGpuDrivenView.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>

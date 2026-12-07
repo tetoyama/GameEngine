@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <span>
 #include <unordered_map>
 
@@ -32,6 +33,19 @@ public:
 		m_packets.Merge(workerBuffers);
 	}
 
+	// ISSUE-052: 前Frameに公開したPacket列を今Frameの結果として使う
+	// (RenderWorldExtractionの差分更新)。公開済みPacketが無ければfalse。
+	bool BeginReusedFrame(std::uint64_t generation){
+		if(!m_packets.BeginReusedFrame(generation)) return false;
+		m_visibility.BeginFrame(generation);
+		return true;
+	}
+
+	// RenderWorldExtractionの差分更新状態 (型はExtraction側だけが知る)。
+	std::shared_ptr<void>& ExtractionStateSlot() noexcept {
+		return m_extractionState;
+	}
+
 	void Reset() noexcept {
 		m_cullingCandidates.Clear();
 		m_packets.BeginFrame(0);
@@ -39,6 +53,7 @@ public:
 		m_visibility.BeginFrame(0);
 		m_lastSubmittedGeneration = 0;
 		m_previousTransforms.clear();
+		m_extractionState.reset();
 	}
 
 	bool MarkSubmitted() noexcept {
@@ -144,6 +159,30 @@ public:
 		return found;
 	}
 
+	// ISSUE-052 差分更新Frame用 (Begin/EndPreviousTransformFrameの外で呼ぶ)。
+	// 動いたEntityの前Frame行列を今の値と入れ替える。Entryは次の全件Frameまで保持する。
+	bool AdvancePreviousWorld(
+		std::uint32_t sceneContextID,
+		std::uint64_t entityPackedValue,
+		const RenderPacketMatrix4x4& current,
+		RenderPacketMatrix4x4& previous
+	){
+		const std::uint64_t key =
+			(entityPackedValue * 0x9e3779b97f4a7c15ull) ^ sceneContextID;
+		PreviousTransformEntry& entry = m_previousTransforms[key];
+		const bool found = entry.generation != 0 &&
+			entry.sceneContextID == sceneContextID &&
+			entry.entityPackedValue == entityPackedValue;
+		previous = found ? entry.matrix : current;
+		entry.previous = previous;
+		entry.hadPrevious = found;
+		entry.matrix = current;
+		entry.sceneContextID = sceneContextID;
+		entry.entityPackedValue = entityPackedValue;
+		entry.generation = m_previousTransformGeneration;
+		return found;
+	}
+
 	void BeginPreviousTransformFrame() noexcept {
 		++m_previousTransformGeneration;
 		if(m_previousTransformGeneration == 0) m_previousTransformGeneration = 1;
@@ -180,4 +219,5 @@ private:
 	// Shadow Light / Cascade等の複数Viewで共有するFrame内Culling候補（PrepareView用）。
 	RenderPacketViewCulling::CullingCandidateCache m_cullingCandidates;
 	std::uint64_t m_lastSubmittedGeneration = 0;
+	std::shared_ptr<void> m_extractionState;
 };

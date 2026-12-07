@@ -704,6 +704,21 @@ void RenderSystem::SystemSetting() {
 	}
 	ImGui::Separator();
 
+	// ISSUE-052: Transform変更検知と描画Packet / Boundsの差分更新。
+	// 描画が古いまま残る (取りこぼし) と疑うときは Full rebuild に切り替えて比べる。
+	if(ImGui::TreeNode("Change Tracking")){
+		int mode = static_cast<int>(ChangeTracking::GetMode());
+		const char* modes[] = {"Incremental", "Full rebuild (every frame)", "Verify (compare both)"};
+		if(ImGui::Combo("Mode##ChangeTracking", &mode, modes, 3)){
+			ChangeTracking::SetMode(static_cast<ChangeTracking::Mode>(mode));
+		}
+		ImGui::Text("Verify mismatches: %llu",
+			static_cast<unsigned long long>(ChangeTracking::MismatchCount()));
+		ImGui::TextDisabled("Launch: --render-change-tracking on|off|verify");
+		ImGui::TreePop();
+	}
+	ImGui::Separator();
+
 	// Player View のアンチエイリアス (EngineConfig.yaml: Graphics.TemporalAA, Features/TemporalAA)。
 	if(m_context && m_context->config && ImGui::TreeNode("Anti-Aliasing")){
 		EngineTemporalAAConfig& taa = m_context->config->engineConfig.graphics.temporalAA;

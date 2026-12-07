@@ -11,6 +11,7 @@
 
 #include <DirectXMath.h>
 
+#include "CullingContentRevision.h"
 #include "CullingFrustumRuntime.h"
 #include "CullingVisibilityBuilder.h"
 #include "Scene/System/Render/RenderSystem/RenderPacket/RenderPacketBuffer.h"
@@ -70,15 +71,24 @@ struct CullingCandidateCache {
 		SceneContext& context,
 		std::uint64_t serial
 	){
+		// ISSUE-052: Boundsの内容と対象集合が前回と同じなら、候補一覧をFrameを跨いで使う。
+		const std::uint64_t contentRevision =
+			CullingContentRevision::Get(*context.component);
 		for(auto& [scene, list] : scenes){
 			if(scene != &context) continue;
-			if(!list.valid || list.serial != serial || list.registry != context.component){
+			const bool sameContent = contentRevision != 0 &&
+				list.contentRevision == contentRevision;
+			if(!list.valid || list.registry != context.component ||
+				(list.serial != serial && !sameContent)){
 				CullingVisibilityBuilder::BuildCandidates(list, *context.component, serial);
 			}
+			list.serial = serial;
+			list.contentRevision = contentRevision;
 			return list;
 		}
 		scenes.emplace_back(&context, CullingVisibilityBuilder::CullingCandidateList{});
 		CullingVisibilityBuilder::BuildCandidates(scenes.back().second, *context.component, serial);
+		scenes.back().second.contentRevision = contentRevision;
 		return scenes.back().second;
 	}
 

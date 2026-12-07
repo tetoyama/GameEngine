@@ -89,7 +89,8 @@ jobs:
             "PlayerViewRefreshPolicySmokeTest",
             "PhysicsQueryFilterSmokeTest",
             "TemporalJitterSmokeTest",
-            "AssemblyArenaCoreSmokeTest"
+            "AssemblyArenaCoreSmokeTest",
+            "TransformDirtyPropagationSmokeTest"
           )
 
           foreach ($name in $tests) {

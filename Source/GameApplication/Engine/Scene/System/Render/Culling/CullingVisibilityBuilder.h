@@ -65,6 +65,8 @@ struct CullingCandidate {
 struct CullingCandidateList {
 	const ComponentRegistry* registry = nullptr;
 	std::uint64_t serial = 0;
+	// CullingBoundsIncremental::ContentRevision (0 = 追跡なし。毎Frame作り直す)。
+	std::uint64_t contentRevision = 0;
 	bool valid = false;
 	std::vector<CullingCandidate> items;
 };

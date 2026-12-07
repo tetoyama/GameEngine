@@ -171,6 +171,10 @@ public:
 
 	std::uint64_t Generation() const noexcept { return m_generation; }
 	std::uint64_t SourceRevision() const noexcept { return m_sourceRevision; }
+	// 入力が前Frameと同じと分かっている時 (ISSUE-052 Packet再利用) にGenerationだけ進める。
+	void TouchGeneration(std::uint64_t generation) noexcept {
+		if(m_valid) m_generation = generation;
+	}
 	bool IsValid() const noexcept { return m_valid; }
 	bool IsOverflowed() const noexcept { return m_overflowed; }
 
