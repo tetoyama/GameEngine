@@ -43,6 +43,7 @@
 
 #include "Editor/editorService.h"
 #include "Project/ProjectPaths.h"
+#include "Diagnostics/StartupTimeline.h"
 #include <Editor/UI/Inspector.h>
 #include <Editor/UI/Hierarchy.h>
 
@@ -153,7 +154,11 @@ void SceneManager::Update(float deltaTime){
 
 			if (OldState == SceneManagerState::Stopped) {
 
-				TempSave(); // 一時保存
+				{
+					// 起動計測 (ISSUE-096): `--play` の最初の Frame の内訳。interactive 以降は記録されない。
+					diagnostics::startup::Scope scope("play.tempSave");
+					TempSave(); // 一時保存
+				}
 				// プレイ開始前のエディタ操作コマンドをクリア（プレイ中は Undo/Redo 無効）
 				if (m_SceneContext.editor) {
 					m_SceneContext.editor->commandManager.Clear();
@@ -162,7 +167,10 @@ void SceneManager::Update(float deltaTime){
 				if(m_SceneContext.debug){
 					m_SceneContext.debug->LOG_INFO("シーンを開始します");
 				}
-				m_systemRegistry->StartAll();
+				{
+					diagnostics::startup::Scope scope("play.startAll");
+					m_systemRegistry->StartAll();
+				}
 
 			} else {
 				if(m_SceneContext.debug){

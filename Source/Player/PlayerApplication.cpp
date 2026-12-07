@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <future>
 #include <map>
 #include <optional>
 #include <stdexcept>
@@ -122,28 +123,121 @@ PlayerOptions ParseOptions(int argc, char** argv){
 	return options;
 }
 
+// ISSUE-096: Scene の解析と、Scene が参照する Mesh / Texture の Decode (CPU だけの仕事) を
+// Platform / Device の初期化と並行して背景スレッドで進めた結果。SetupScene は GPU への転送だけを行う。
+// Log は従来と同じ順・同じ文面になるよう SceneResources (Main Thread) が出す。
+struct ScenePrefetch {
+	std::string error;                       // 空でなければ SetupScene が同じ文面で失敗する
+	std::optional<PlayerScene> scene;
+	size_t guidCount = 0;
+	assets::ReferenceStats references;
+	struct Mesh { bool found = false; std::optional<MeshData> data; std::string error; };
+	struct Image { bool found = false; std::optional<ImageData> data; std::string error; };
+	std::unordered_map<std::string, Mesh> meshes;      // key = SceneResources::MeshKey
+	std::unordered_map<std::string, Image> textures;   // key = AssetLookupKey(path)
+};
+
+std::string MeshKey(const std::string& path, bool isBlender){
+	return assets::AssetLookupKey(path) + (isBlender ? "#blender" : "");
+}
+
+ScenePrefetch PrefetchScene(const assets::AssetFileSystem& files, const std::string& scenePath){
+	ScenePrefetch result;
+	const double start = diagnostics::startup::NowMs();
+	try {
+		auto sceneText = files.Read(scenePath);
+		if(!sceneText){ result.error = "scene not found: " + scenePath; return result; }
+		std::string error;
+		// ISSUE-053: Scene は資産を GUID で参照する。.gepak / Project の .meta から GUID → パス表を作る。
+		assets::AssetGuidIndex guidIndex;
+		guidIndex.BuildFrom(files);
+		result.guidCount = guidIndex.Size();
+		result.scene = LoadPlayerScene(sceneText->Text(), &error, guidIndex.Resolver(), &result.references);
+		if(!result.scene){ result.error = "scene parse failed: " + scenePath + " (" + error + ")"; return result; }
+		diagnostics::startup::Record("scene.prefetch.parse", start, diagnostics::startup::NowMs());
+
+		// 参照される Mesh / Texture (SetupScene と同じ条件) を重複なく集めて並列に Decode する。
+		std::vector<std::pair<std::string, bool>> meshPaths;
+		std::vector<std::string> texturePaths;
+		auto addTexture = [&](const std::string& path){
+			if(path.empty()) return;
+			if(result.textures.emplace(assets::AssetLookupKey(path), ScenePrefetch::Image{}).second) texturePaths.push_back(path);
+		};
+		if(!result.scene->environmentTexture.empty()) addTexture(result.scene->environmentTexture);
+		for(const SceneObject& object : result.scene->objects){
+			if(result.meshes.emplace(MeshKey(object.modelPath, object.modelIsBlender), ScenePrefetch::Mesh{}).second)
+				meshPaths.emplace_back(object.modelPath, object.modelIsBlender);
+			if(object.isEnvironment || object.material.useDiffuseTexture) addTexture(object.texturePath);
+		}
+		auto decodeMesh = [&files](const std::string& path, bool isBlender){
+			ScenePrefetch::Mesh mesh;
+			auto blob = files.Read(path);
+			if(!blob) return mesh;
+			mesh.found = true;
+			mesh.data = DecodeModel(blob->Bytes(), assets::AssetExtension(path), isBlender, &mesh.error);
+			return mesh;
+		};
+		auto decodeImage = [&files](const std::string& path){
+			ScenePrefetch::Image image;
+			auto blob = files.Read(path);
+			if(!blob) return image;
+			image.found = true;
+			image.data = DecodeImage(blob->Bytes(), &image.error);
+			if(image.data) LimitImageSize(*image.data, 4096);
+			return image;
+		};
+#if defined(__EMSCRIPTEN__)
+		constexpr auto kPolicy = std::launch::deferred; // Web は pthread なし: 順に Decode する
+#else
+		constexpr auto kPolicy = std::launch::async;
+#endif
+		std::vector<std::future<ScenePrefetch::Mesh>> meshJobs;
+		std::vector<std::future<ScenePrefetch::Image>> imageJobs;
+		for(const auto& [path, isBlender] : meshPaths) meshJobs.push_back(std::async(kPolicy, decodeMesh, path, isBlender));
+		for(const std::string& path : texturePaths) imageJobs.push_back(std::async(kPolicy, decodeImage, path));
+		for(size_t i = 0; i < meshPaths.size(); ++i) result.meshes[MeshKey(meshPaths[i].first, meshPaths[i].second)] = meshJobs[i].get();
+		for(size_t i = 0; i < texturePaths.size(); ++i) result.textures[assets::AssetLookupKey(texturePaths[i])] = imageJobs[i].get();
+	} catch(const std::exception& exception){
+		result.error = exception.what();
+	}
+	diagnostics::startup::Record("scene.prefetch", start, diagnostics::startup::NowMs());
+	return result;
+}
+
 // Scene が参照する Mesh / Texture を Asset 層から読み、GPU へ載せる (同じパスは 1 回だけ)。
+// prefetch があれば Decode 済みの結果を使う。
 class SceneResources {
 public:
-	SceneResources(const assets::AssetFileSystem& files, PlayerRenderer& renderer) : m_files(files), m_renderer(renderer) {}
+	SceneResources(const assets::AssetFileSystem& files, PlayerRenderer& renderer, ScenePrefetch* prefetch = nullptr)
+		: m_files(files), m_renderer(renderer), m_prefetch(prefetch) {}
 
 	struct MeshInfo { MeshId id = 0; Float4 diffuse{ 1, 1, 1, 1 }; };
 	MeshInfo Mesh(const std::string& path, bool isBlender){
-		const std::string key = assets::AssetLookupKey(path) + (isBlender ? "#blender" : "");
+		const std::string key = MeshKey(path, isBlender);
 		if(auto found = m_meshes.find(key); found != m_meshes.end()) return found->second;
-		MeshInfo id;
-		auto blob = m_files.Read(path);
-		if(!blob){ Log("warning", "model not found: " + path); ++missing; }
-		else {
-			std::string error;
-			auto mesh = DecodeModel(blob->Bytes(), assets::AssetExtension(path), isBlender, &error);
-			if(!mesh) Log("warning", "model decode failed: " + path + " (" + error + ")");
-			else {
-				id.id = m_renderer.CreateMesh(*mesh);
-				id.diffuse = mesh->diffuseColor;
-				Log("info", "model " + path + " vertices=" + std::to_string(mesh->vertices.size()) +
-					" triangles=" + std::to_string(mesh->indices.size() / 3) + " from " + m_files.Where(path));
+		ScenePrefetch::Mesh decoded;
+		bool prefetched = false;
+		if(m_prefetch){
+			if(auto found = m_prefetch->meshes.find(key); found != m_prefetch->meshes.end()){
+				decoded = std::move(found->second);
+				prefetched = true;
 			}
+		}
+		if(!prefetched){
+			if(auto blob = m_files.Read(path)){
+				decoded.found = true;
+				decoded.data = DecodeModel(blob->Bytes(), assets::AssetExtension(path), isBlender, &decoded.error);
+			}
+		}
+		MeshInfo id;
+		if(!decoded.found){ Log("warning", "model not found: " + path); ++missing; }
+		else if(!decoded.data) Log("warning", "model decode failed: " + path + " (" + decoded.error + ")");
+		else {
+			const MeshData& mesh = *decoded.data;
+			id.id = m_renderer.CreateMesh(mesh);
+			id.diffuse = mesh.diffuseColor;
+			Log("info", "model " + path + " vertices=" + std::to_string(mesh.vertices.size()) +
+				" triangles=" + std::to_string(mesh.indices.size() / 3) + " from " + m_files.Where(path));
 		}
 		m_meshes.emplace(key, id);
 		return id;
@@ -153,18 +247,28 @@ public:
 		if(path.empty()) return 0;
 		const std::string key = assets::AssetLookupKey(path);
 		if(auto found = m_textures.find(key); found != m_textures.end()) return found->second;
-		TextureId id = 0;
-		auto blob = m_files.Read(path);
-		if(!blob){ Log("warning", "texture not found: " + path); ++missing; }
-		else {
-			std::string error;
-			auto image = DecodeImage(blob->Bytes(), &error);
-			if(!image) Log("warning", "texture decode failed: " + path + " (" + error + ")");
-			else {
-				LimitImageSize(*image, 4096);
-				id = m_renderer.CreateTexture(*image);
-				Log("info", "texture " + path + " " + std::to_string(image->width) + "x" + std::to_string(image->height) + " from " + m_files.Where(path));
+		ScenePrefetch::Image decoded;
+		bool prefetched = false;
+		if(m_prefetch){
+			if(auto found = m_prefetch->textures.find(key); found != m_prefetch->textures.end()){
+				decoded = std::move(found->second);
+				prefetched = true;
 			}
+		}
+		if(!prefetched){
+			if(auto blob = m_files.Read(path)){
+				decoded.found = true;
+				decoded.data = DecodeImage(blob->Bytes(), &decoded.error);
+				if(decoded.data) LimitImageSize(*decoded.data, 4096);
+			}
+		}
+		TextureId id = 0;
+		if(!decoded.found){ Log("warning", "texture not found: " + path); ++missing; }
+		else if(!decoded.data) Log("warning", "texture decode failed: " + path + " (" + decoded.error + ")");
+		else {
+			const ImageData& image = *decoded.data;
+			id = m_renderer.CreateTexture(image);
+			Log("info", "texture " + path + " " + std::to_string(image.width) + "x" + std::to_string(image.height) + " from " + m_files.Where(path));
 		}
 		m_textures.emplace(key, id);
 		return id;
@@ -175,6 +279,7 @@ public:
 private:
 	const assets::AssetFileSystem& m_files;
 	PlayerRenderer& m_renderer;
+	ScenePrefetch* m_prefetch = nullptr;
 	std::unordered_map<std::string, MeshInfo> m_meshes;
 	std::unordered_map<std::string, TextureId> m_textures;
 };
@@ -268,6 +373,8 @@ private:
 	// Scene Audio (ISSUE-061): Listener は Scene の Camera (静止)。
 	PlayerAudio m_audio;
 	audio::ListenerState m_listener;
+	// ISSUE-096: Scene の解析と Mesh / Texture の Decode (Device の作成と並行)。
+	std::future<ScenePrefetch> m_prefetch;
 };
 
 bool PlayerSession::Start(int argc, char** argv){
@@ -344,11 +451,33 @@ bool PlayerSession::Start(int argc, char** argv){
 	if(!m_platform || !m_assets || !m_rhi || !m_graphics){ Log("error", "required player services are missing"); m_exitCode = -1; return false; }
 	m_assets->files = std::move(files);
 
+	// ISSUE-096: Scene の解析と Mesh / Texture の Decode は CPU だけの仕事なので、ここから背景で始めて
+	// SDL / Device の初期化 (Debug で合わせて 0.6 s ほど) と重ねる。AssetFileSystem の Read は読み取りだけで並行して呼べる。
+	{
+		const std::string scenePath = !m_options.launch.startScene.empty() ? m_options.launch.startScene : m_manifest.startScene;
+		if(!scenePath.empty()){
+#if defined(__EMSCRIPTEN__)
+			constexpr auto kPolicy = std::launch::deferred;
+#else
+			constexpr auto kPolicy = std::launch::async;
+#endif
+			const assets::AssetFileSystem* assetFiles = &m_assets->files;
+			try {
+				m_prefetch = std::async(kPolicy, [assetFiles, scenePath](){ return PrefetchScene(*assetFiles, scenePath); });
+			} catch(const std::exception&){
+				// スレッドを作れなければ SetupScene で従来どおり読む。
+			}
+		}
+	}
+
 	try {
 		// ---- Platform -------------------------------------------------------
 		diagnostics::startup::Scope platformScope("player.platform");
 		platform::SDLPlatformDesc platformDesc;
 		platformDesc.enableAudio = modules.Contains("engine.audio.sdl3") && !m_hidden;
+		// ISSUE-096: Gamepad (HID の列挙) は最初の Frame を出した後に初期化する。接続済みの Gamepad は
+		// 初期化時の SDL_EVENT_GAMEPAD_ADDED で開かれる。
+		platformDesc.deferGamepad = true;
 		std::string error;
 		m_platform->platform = platform::CreateSDLPlatform(platformDesc, &error);
 		if(!m_platform->platform) throw std::runtime_error("platform: " + error);
@@ -428,19 +557,15 @@ void PlayerSession::SetupScene(){
 	if(scenePath.empty()) throw std::runtime_error("no start scene (manifest StartScene or --scene)");
 	diagnostics::startup::SetNote("scene", scenePath);
 	const double parseStart = diagnostics::startup::NowMs();
-	auto sceneText = assetFiles.Read(scenePath);
-	if(!sceneText) throw std::runtime_error("scene not found: " + scenePath);
-	std::string error;
-	// ISSUE-053: Scene は資産を GUID で参照する。.gepak / Project の .meta から GUID → パス表を作る。
-	assets::AssetGuidIndex guidIndex;
-	guidIndex.BuildFrom(assetFiles);
-	assets::ReferenceStats references;
-	auto scene = LoadPlayerScene(sceneText->Text(), &error, guidIndex.Resolver(), &references);
-	if(!scene) throw std::runtime_error("scene parse failed: " + scenePath + " (" + error + ")");
+	// ISSUE-096: Start() で始めた背景の解析 + Decode を待つ (区間 "scene.parse" は待ち時間)。無ければここで同じことをする。
+	ScenePrefetch prefetch = m_prefetch.valid() ? m_prefetch.get() : PrefetchScene(assetFiles, scenePath);
+	if(!prefetch.error.empty()) throw std::runtime_error(prefetch.error);
+	std::optional<PlayerScene>& scene = prefetch.scene;
+	const assets::ReferenceStats& references = prefetch.references;
 	diagnostics::startup::Record("scene.parse", parseStart, diagnostics::startup::NowMs(), 1);
 	diagnostics::startup::SetValue("scene.entities", static_cast<double>(scene->entityCount));
 	diagnostics::startup::SetValue("scene.renderables", static_cast<double>(scene->objects.size()));
-	Log("info", "asset GUIDs " + std::to_string(guidIndex.Size()) + ", scene references resolved=" + std::to_string(references.resolved) +
+	Log("info", "asset GUIDs " + std::to_string(prefetch.guidCount) + ", scene references resolved=" + std::to_string(references.resolved) +
 		" moved=" + std::to_string(references.moved) + " unresolved=" + std::to_string(references.unresolved));
 	for(const std::string& guid : references.unresolvedGuids) Log("warning", "asset GUID not found (using the saved path): " + guid);
 	Log("info", "scene " + scenePath + " entities=" + std::to_string(scene->entityCount) +
@@ -449,7 +574,7 @@ void PlayerSession::SetupScene(){
 		Log("info", "scene component not supported by the portable player: " + type + " x" + std::to_string(count));
 
 	const double resourcesStart = diagnostics::startup::NowMs();
-	SceneResources resources(assetFiles, renderer);
+	SceneResources resources(assetFiles, renderer, &prefetch);
 	FrameView& frame = m_frame;
 	frame.light = scene->light;
 	if(!scene->environmentTexture.empty()) frame.environment = resources.Texture(scene->environmentTexture);
@@ -668,6 +793,8 @@ int PlayerSession::Finish(){
 			" culledPasses=" + std::to_string(stats.culledPasses));
 		if(m_exitCode == 0 && !m_captured){ Log("error", "capture frame was not reached"); m_exitCode = 1; }
 	}
+	// 起動途中で終わった場合も、背景の Scene 読み込みが Asset を読み終わってから Service を止める。
+	if(m_prefetch.valid() && m_prefetch.wait_for(std::chrono::seconds(0)) != std::future_status::deferred) m_prefetch.wait();
 	if(m_context) m_context->Shutdown();
 	return m_exitCode;
 }

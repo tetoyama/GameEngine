@@ -19,7 +19,15 @@ AssetDatabaseService::AssetDatabaseService(DebugLogService* log) : m_log(log){
 	m_database.AddRoot(projectRoot.empty() ? std::filesystem::current_path() : projectRoot, true, "project");
 	if(!engineRoot.empty() && engineRoot != projectRoot) m_database.AddRoot(engineRoot, true, "engine");
 	assets::SetActiveAssetDatabase(&m_database);
-	Refresh();
+	// ISSUE-096: 起動時の走査は背景スレッドで行い、Window / D3D11 Device の作成などと重ねる。
+	// 完了するまで Database の検索・編集は待つ (AssetDatabase::RefreshInBackground) ので、結果は同期の Refresh と同じ。
+	// 起動計測では "assetDatabase.refresh" の区間 (背景スレッド) になる。
+	const double startMs = diagnostics::startup::NowMs();
+	const auto start = std::chrono::steady_clock::now();
+	m_database.RefreshInBackground(true, [this, startMs, start](const assets::AssetRefreshReport& report){
+		diagnostics::startup::Record("assetDatabase.refresh", startMs, diagnostics::startup::NowMs());
+		OnRefreshed(report, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+	});
 }
 
 AssetDatabaseService::~AssetDatabaseService(){
@@ -27,13 +35,19 @@ AssetDatabaseService::~AssetDatabaseService(){
 }
 
 void AssetDatabaseService::Shutdown(){
+	// 背景の走査がまだ this (Report) を使っているかもしれないので終わるまで待つ。
+	m_database.WaitBackgroundRefresh();
 	if(assets::ActiveAssetDatabase() == &m_database) assets::SetActiveAssetDatabase(nullptr);
 }
 
 assets::AssetRefreshReport AssetDatabaseService::Refresh(){
 	const auto start = std::chrono::steady_clock::now();
 	assets::AssetRefreshReport report = m_database.Refresh(true);
-	const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+	OnRefreshed(report, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
+	return report;
+}
+
+void AssetDatabaseService::OnRefreshed(assets::AssetRefreshReport report, double ms){
 	// 起動計測 (ISSUE-095): 起動時の走査規模と Cold 判定 (.meta 生成あり = 初回)。interactive 以降は無視される。
 	diagnostics::startup::AddValue("assetDatabase.refreshes", 1.0);
 	diagnostics::startup::SetValue("assetDatabase.assets", static_cast<double>(report.assets));
@@ -44,11 +58,10 @@ assets::AssetRefreshReport AssetDatabaseService::Refresh(){
 		std::to_string(report.guidConflictsFixed) + " GUID conflicts fixed, " + std::to_string(report.orphanMetas) + " orphan .meta, " +
 		std::to_string(static_cast<int>(ms)) + " ms");
 	Report(report);
-	return report;
 }
 
 void AssetDatabaseService::Report(const assets::AssetRefreshReport& report){
-	// 起動時の Refresh は Module 登録中 (Engine::Initialize が StderrLogSink を付ける前) に走る。
+	// 起動時の Refresh は Module 登録中 (Engine::Initialize が StderrLogSink を付ける前) に始まる。
 	// 非対話起動 (Tools/Verify) でも結果を見られるよう、最初の 1 回だけ同じ形式で stderr にも書く。
 	if(!m_reportedToStderr && !project::IsInteractiveLaunch()){
 		m_reportedToStderr = true;

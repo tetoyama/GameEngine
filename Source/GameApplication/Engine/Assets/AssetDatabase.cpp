@@ -14,6 +14,8 @@
 #include <mutex>
 #include <set>
 #include <system_error>
+#include <thread>
+#include <unordered_set>
 #include <yaml-cpp/yaml.h>
 
 namespace assets {
@@ -85,9 +87,95 @@ std::vector<AssetDatabase::Root> AssetDatabase::Roots() const {
 	return m_roots;
 }
 
+// ---- 背景の Refresh (ISSUE-096) ---------------------------------------------
+
+namespace {
+
+// count 個の仕事を最大 8 スレッドで分ける (fn は例外を投げないこと)。Web (pthread なし) は順に実行する。
+template<typename Fn>
+void ParallelFor(size_t count, Fn&& fn){
+#if !defined(__EMSCRIPTEN__)
+	const size_t hardware = (std::max)(1u, std::thread::hardware_concurrency());
+	const size_t workers = (std::min)({ count / 8, hardware, size_t{ 8 } });
+	if(workers >= 2){
+		std::atomic<size_t> next{ 0 };
+		auto run = [&](){
+			for(size_t index = next.fetch_add(1); index < count; index = next.fetch_add(1)) fn(index);
+		};
+		std::vector<std::thread> threads;
+		threads.reserve(workers - 1);
+		try {
+			for(size_t t = 1; t < workers; ++t) threads.emplace_back(run);
+		} catch(...){
+			// スレッドを作れなければ残りを呼び出し元で処理する。
+		}
+		run();
+		for(std::thread& thread : threads) thread.join();
+		return;
+	}
+#endif
+	for(size_t index = 0; index < count; ++index) fn(index);
+}
+
+} // namespace
+
+void AssetDatabase::AwaitBackground() const {
+	if(m_backgroundPending.load(std::memory_order_acquire)) m_background.wait();
+}
+
+std::shared_lock<std::shared_mutex> AssetDatabase::ReadLock() const {
+	AwaitBackground();
+	return std::shared_lock<std::shared_mutex>(m_mutex);
+}
+
+std::unique_lock<std::shared_mutex> AssetDatabase::WriteLock() const {
+	AwaitBackground();
+	return std::unique_lock<std::shared_mutex>(m_mutex);
+}
+
+void AssetDatabase::RefreshInBackground(bool createMissingMeta, std::function<void(const AssetRefreshReport&)> onComplete){
+	AwaitBackground();
+	auto work = [this, createMissingMeta, onComplete = std::move(onComplete)]() -> AssetRefreshReport {
+		AssetRefreshReport report = RefreshNow(createMissingMeta);
+		if(onComplete) onComplete(report);
+		return report;
+	};
+#if defined(__EMSCRIPTEN__)
+	std::promise<AssetRefreshReport> done;
+	done.set_value(work());
+	m_background = done.get_future().share();
+#else
+	try {
+		m_background = std::async(std::launch::async, work).share();
+	} catch(const std::exception&){
+		// スレッドを作れなければ同期で行う。
+		std::promise<AssetRefreshReport> done;
+		done.set_value(work());
+		m_background = done.get_future().share();
+	}
+#endif
+	m_backgroundPending.store(true, std::memory_order_release);
+}
+
+std::optional<AssetRefreshReport> AssetDatabase::WaitBackgroundRefresh(){
+	if(!m_backgroundPending.load(std::memory_order_acquire)) return std::nullopt;
+	try {
+		return m_background.get();
+	} catch(const std::exception& exception){
+		AssetRefreshReport report;
+		report.messages.push_back(std::string("asset refresh failed: ") + exception.what());
+		return report;
+	}
+}
+
 // ---- 走査 -----------------------------------------------------------------
 
 AssetRefreshReport AssetDatabase::Refresh(bool createMissingMeta){
+	AwaitBackground();
+	return RefreshNow(createMissingMeta);
+}
+
+AssetRefreshReport AssetDatabase::RefreshNow(bool createMissingMeta){
 	std::unique_lock lock(m_mutex);
 	AssetRefreshReport report;
 
@@ -105,40 +193,55 @@ AssetRefreshReport AssetDatabase::Refresh(bool createMissingMeta){
 		std::error_code ec;
 		if(!std::filesystem::is_directory(assetDirectory, ec)) continue;
 
+		// 走査で見つけたパス (小文字) を覚え、.meta の有無や孤立 .meta の判定でファイルを 1 つずつ問い合わせない。
+		// 一覧に無いときだけ (大文字小文字の違いなど) 従来どおりファイルシステムに聞く。
 		std::vector<std::string> files, metas;
+		std::unordered_set<std::string> existing;
 		for(std::filesystem::recursive_directory_iterator it(assetDirectory, std::filesystem::directory_options::skip_permission_denied, ec), end;
 			!ec && it != end; it.increment(ec)){
 			const std::string logical = Utf8(it->path().lexically_relative(rootDirectory));
 			if(it->is_directory(ec)){
+				existing.insert(Lower(logical));
 				// Asset/Temp (Play 用一時 Scene) は資産ではない。
 				if(Lower(logical) == "asset/temp") it.disable_recursion_pending();
 				continue;
 			}
 			if(!it->is_regular_file(ec)) continue;
+			existing.insert(Lower(logical));
 			if(IsMetaPath(logical)) metas.push_back(logical);
 			else if(IsImportableAsset(logical)) files.push_back(logical);
 		}
 		std::sort(files.begin(), files.end());
 
+		const size_t firstCandidate = candidates.size();
 		for(const std::string& logical : files){
 			if(!seen.insert(AssetLookupKey(logical)).second){
 				++report.shadowed;
 				continue;
 			}
-			Candidate candidate{ logical, rootIndex, std::nullopt };
-			const std::filesystem::path metaFile = rootDirectory / FromUtf8(MetaPathFor(logical));
-			if(std::filesystem::is_regular_file(metaFile, ec)){
-				if(auto text = ReadText(metaFile)){
-					std::string error;
-					candidate.meta = ParseMeta(*text, &error);
-					if(!candidate.meta) report.messages.push_back("broken meta " + MetaPathFor(logical) + ": " + error);
-				}
-			}
-			candidates.push_back(std::move(candidate));
+			candidates.push_back(Candidate{ logical, rootIndex, std::nullopt });
 		}
+
+		// .meta の読み込みと解析は並列に (Cold の OS ファイル Cache で 1 ファイルずつ待たないように)。結果は元の順で集める。
+		const size_t count = candidates.size() - firstCandidate;
+		std::vector<std::string> errors(count);
+		ParallelFor(count, [&](size_t index){
+			Candidate& candidate = candidates[firstCandidate + index];
+			const std::string metaLogical = MetaPathFor(candidate.logical);
+			const std::filesystem::path metaFile = rootDirectory / FromUtf8(metaLogical);
+			std::error_code statError;
+			if(!existing.contains(Lower(metaLogical)) && !std::filesystem::is_regular_file(metaFile, statError)) return;
+			if(auto text = ReadText(metaFile)){
+				std::string error;
+				candidate.meta = ParseMeta(*text, &error);
+				if(!candidate.meta) errors[index] = "broken meta " + metaLogical + ": " + error;
+			}
+		});
+		for(std::string& error : errors) if(!error.empty()) report.messages.push_back(std::move(error));
+
 		for(const std::string& meta : metas){
 			const std::string asset = meta.substr(0, meta.size() - kMetaExtension.size());
-			if(!std::filesystem::exists(rootDirectory / FromUtf8(asset), ec)) ++report.orphanMetas;
+			if(!existing.contains(Lower(asset)) && !std::filesystem::exists(rootDirectory / FromUtf8(asset), ec)) ++report.orphanMetas;
 		}
 	}
 
@@ -237,12 +340,12 @@ std::optional<std::string> AssetDatabase::ToLogicalPathUnlocked(std::string_view
 }
 
 std::optional<std::string> AssetDatabase::ToLogicalPath(std::string_view anyPath) const {
-	std::shared_lock lock(m_mutex);
+	auto lock = ReadLock();
 	return ToLogicalPathUnlocked(anyPath);
 }
 
 std::optional<AssetRecord> AssetDatabase::FindByGuid(const AssetGuid& guid) const {
-	std::shared_lock lock(m_mutex);
+	auto lock = ReadLock();
 	auto found = m_byGuid.find(guid);
 	if(found == m_byGuid.end()) return std::nullopt;
 	return found->second;
@@ -258,7 +361,7 @@ const AssetGuid* FindGuid(const Map& byPath, const Map& aliases, const std::stri
 } // namespace
 
 std::optional<AssetRecord> AssetDatabase::FindByPath(std::string_view path) const {
-	std::shared_lock lock(m_mutex);
+	auto lock = ReadLock();
 	const auto logical = ToLogicalPathUnlocked(path);
 	if(!logical) return std::nullopt;
 	const AssetGuid* guid = FindGuid(m_byPath, m_aliases, AssetLookupKey(*logical));
@@ -269,7 +372,7 @@ std::optional<AssetRecord> AssetDatabase::FindByPath(std::string_view path) cons
 }
 
 std::optional<AssetGuid> AssetDatabase::GuidForPath(std::string_view path) const {
-	std::shared_lock lock(m_mutex);
+	auto lock = ReadLock();
 	const auto logical = ToLogicalPathUnlocked(path);
 	if(!logical) return std::nullopt;
 	const AssetGuid* guid = FindGuid(m_byPath, m_aliases, AssetLookupKey(*logical));
@@ -278,14 +381,14 @@ std::optional<AssetGuid> AssetDatabase::GuidForPath(std::string_view path) const
 }
 
 std::optional<std::string> AssetDatabase::PathForGuid(const AssetGuid& guid) const {
-	std::shared_lock lock(m_mutex);
+	auto lock = ReadLock();
 	auto found = m_byGuid.find(guid);
 	if(found == m_byGuid.end()) return std::nullopt;
 	return found->second.path;
 }
 
 std::filesystem::path AssetDatabase::ToFileSystemPath(std::string_view logicalPath, size_t root) const {
-	std::shared_lock lock(m_mutex);
+	auto lock = ReadLock();
 	if(root >= m_roots.size()) return {};
 	return m_roots[root].directory / FromUtf8(logicalPath);
 }
@@ -295,7 +398,7 @@ std::filesystem::path AssetDatabase::ToFileSystemPath(const AssetRecord& record)
 }
 
 std::vector<AssetRecord> AssetDatabase::Search(const AssetSearchQuery& query) const {
-	std::shared_lock lock(m_mutex);
+	auto lock = ReadLock();
 	const std::string text = Lower(query.text);
 	const std::string folder = AssetLookupKey(query.folder);
 	std::vector<AssetRecord> result;
@@ -313,12 +416,12 @@ std::vector<AssetRecord> AssetDatabase::Search(const AssetSearchQuery& query) co
 std::vector<AssetRecord> AssetDatabase::All() const { return Search({}); }
 
 size_t AssetDatabase::Count() const {
-	std::shared_lock lock(m_mutex);
+	auto lock = ReadLock();
 	return m_byGuid.size();
 }
 
 uint64_t AssetDatabase::Revision() const {
-	std::shared_lock lock(m_mutex);
+	auto lock = ReadLock();
 	return m_revision;
 }
 
@@ -362,12 +465,12 @@ size_t AssetDatabase::MigrateLegacyDocumentsUnlocked(std::optional<size_t> root,
 }
 
 size_t AssetDatabase::MigrateLegacyDocuments(std::optional<size_t> root, std::vector<std::string>* changedFiles){
-	std::unique_lock lock(m_mutex);
+	auto lock = WriteLock();
 	return MigrateLegacyDocumentsUnlocked(root, changedFiles);
 }
 
 bool AssetDatabase::Move(std::string_view from, std::string_view to, std::string* error){
-	std::unique_lock lock(m_mutex);
+	auto lock = WriteLock();
 	auto fail = [&](std::string message){ if(error) *error = std::move(message); return false; };
 	const auto source = LocateUnlocked(from);
 	if(!source) return fail("not found: " + std::string(from));
@@ -422,7 +525,7 @@ bool AssetDatabase::Rename(std::string_view path, std::string_view newName, std:
 	}
 	std::string logical;
 	{
-		std::shared_lock lock(m_mutex);
+		auto lock = ReadLock();
 		const auto resolved = ToLogicalPathUnlocked(path);
 		if(!resolved){ if(error) *error = "invalid path"; return false; }
 		logical = *resolved;
@@ -432,7 +535,7 @@ bool AssetDatabase::Rename(std::string_view path, std::string_view newName, std:
 }
 
 bool AssetDatabase::Delete(std::string_view path, std::string* error){
-	std::unique_lock lock(m_mutex);
+	auto lock = WriteLock();
 	const auto source = LocateUnlocked(path);
 	if(!source){ if(error) *error = "not found: " + std::string(path); return false; }
 	if(!m_roots[source->root].writable){ if(error) *error = "read-only root"; return false; }
@@ -456,7 +559,7 @@ bool AssetDatabase::Delete(std::string_view path, std::string* error){
 }
 
 std::optional<std::string> AssetDatabase::Duplicate(std::string_view path, std::string* error){
-	std::unique_lock lock(m_mutex);
+	auto lock = WriteLock();
 	const auto source = LocateUnlocked(path);
 	if(!source){ if(error) *error = "not found: " + std::string(path); return std::nullopt; }
 	if(!m_roots[source->root].writable){ if(error) *error = "read-only root"; return std::nullopt; }
@@ -494,7 +597,7 @@ std::optional<std::string> AssetDatabase::Duplicate(std::string_view path, std::
 }
 
 bool AssetDatabase::SaveImportSettings(const AssetGuid& guid, const ImportSettings& settings, std::string* error){
-	std::unique_lock lock(m_mutex);
+	auto lock = WriteLock();
 	auto found = m_byGuid.find(guid);
 	if(found == m_byGuid.end()){ if(error) *error = "unknown GUID"; return false; }
 	AssetRecord& record = found->second;

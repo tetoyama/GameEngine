@@ -28,6 +28,7 @@ public:
 	assets::AssetRefreshReport Refresh();
 
 private:
+	void OnRefreshed(assets::AssetRefreshReport report, double ms);
 	void Report(const assets::AssetRefreshReport& report);
 
 	assets::AssetDatabase m_database;

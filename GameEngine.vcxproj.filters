@@ -1614,6 +1614,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\modelData.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Resources\Data\modelImportCache.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\textureData.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2505,6 +2508,9 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Resources\Data\modelData.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Resources\Data\modelImportCache.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\Registry\componentRegistry.cpp">
