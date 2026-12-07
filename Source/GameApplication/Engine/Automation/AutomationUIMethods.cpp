@@ -97,14 +97,106 @@ Json WidgetJson(const UISystem::WidgetInfo& widget, const std::string& scene){
 	};
 }
 
-} // namespace
+// ---------------------------------------------------------------------
+// ui.* の登録 (ISSUE-098)。Handler は下の DispatchUIMethod。
+// ---------------------------------------------------------------------
+constexpr const char* kUIDefs = R"json({
+	"widgetName": {"type": "string", "minLength": 1, "description": "Widget entity name (ui.widgets lists them)"},
+	"widget": {
+		"type": "object",
+		"properties": {
+			"name": {"type": "string"},
+			"scene": {"type": "string"},
+			"id": {"type": "integer", "description": "Entity id"},
+			"kind": {"type": "string", "description": "Button / Toggle / Slider / ScrollView / Image / Text / Rect"},
+			"rect": {"type": "array", "items": {"type": "number"}, "minItems": 4, "maxItems": 4,
+				"description": "[x, y, width, height] in player view pixels"},
+			"visible": {"type": "boolean"},
+			"interactable": {"type": "boolean"},
+			"selected": {"type": "boolean"},
+			"hovered": {"type": "boolean"},
+			"pressed": {"type": "boolean"},
+			"value": {"type": "number", "description": "Slider / Toggle (0 or 1) / ScrollView value"},
+			"text": {"type": "string"},
+			"drawOrder": {"type": "integer"}
+		},
+		"required": ["name", "scene", "id", "kind", "rect", "visible", "interactable", "selected", "hovered", "pressed", "value", "text", "drawOrder"]
+	}
+})json";
 
-const std::vector<std::string>& UIMethodNames(){
-	static const std::vector<std::string> names = {
-		"ui.widgets", "ui.click", "ui.focus", "ui.navigate", "ui.selected", "ui.value", "ui.events", "ui.pointer",
-	};
-	return names;
-}
+#define UI_UNAVAILABLE R"json({"code": -32000, "when": "the SceneManager or UISystem is unavailable"})json"
+#define UI_WIDGET_ERRORS "[" UI_UNAVAILABLE R"json(, {"code": -32000, "when": "widget not found, or not a visible interactable widget of the right kind"}])json"
+
+const MethodSpec kUIMethods[] = {
+	{ "ui.widgets", "Entities with a UIRect in draw order, with their kind, rect, state and value.",
+	  R"json({"properties": {
+		"scene": {"$ref": "#/$defs/sceneFilter"},
+		"visibleOnly": {"type": "boolean", "description": "Only visible widgets (default false)"}
+	  }})json",
+	  R"json({"type": "object", "properties": {
+		"widgets": {"type": "array", "items": {"$ref": "#/$defs/widget"}},
+		"frame": {"type": "integer", "description": "UI update frame"}
+	  }, "required": ["widgets", "frame"]})json",
+	  "[" UI_UNAVAILABLE "]" },
+	{ "ui.click", "Click a Button (or flip a Toggle) by name in the next UI update. UI updates run only while playing.",
+	  R"json({"properties": {"name": {"$ref": "#/$defs/widgetName"}, "scene": {"$ref": "#/$defs/sceneFilter"}}, "required": ["name"]})json",
+	  R"json({"type": "object", "properties": {"queued": {"type": "boolean"}, "scene": {"type": "string"}}, "required": ["queued", "scene"]})json",
+	  UI_WIDGET_ERRORS },
+	{ "ui.focus", "Move the UI selection (keyboard / gamepad focus) to a widget.",
+	  R"json({"properties": {"name": {"$ref": "#/$defs/widgetName"}, "scene": {"$ref": "#/$defs/sceneFilter"}}, "required": ["name"]})json",
+	  R"json({"type": "object", "properties": {"selected": {"type": "string"}, "scene": {"type": "string"}}, "required": ["selected", "scene"]})json",
+	  UI_WIDGET_ERRORS },
+	{ "ui.navigate", "Move the UI selection up / down / left / right from the selected widget in the next UI update.",
+	  R"json({"properties": {
+		"direction": {"type": "string", "enum": ["up", "down", "left", "right"]},
+		"scene": {"$ref": "#/$defs/sceneFilter"}
+	  }, "required": ["direction"]})json",
+	  R"json({"type": "object", "properties": {"queued": {"type": "integer", "description": "Scenes that queued the move"}}, "required": ["queued"]})json",
+	  "[" UI_UNAVAILABLE "]" },
+	{ "ui.selected", "The selected widget of each scene that has one.",
+	  R"json({"properties": {"scene": {"$ref": "#/$defs/sceneFilter"}}})json",
+	  R"json({"type": "object", "properties": {
+		"selected": {"type": "array", "items": {"type": "object", "properties": {
+			"scene": {"type": "string"}, "name": {"type": "string"}}, "required": ["scene", "name"]}}
+	  }, "required": ["selected"]})json",
+	  "[" UI_UNAVAILABLE "]" },
+	{ "ui.value", "Read the value of a Slider / Toggle / ScrollView, or write it when value is given (a bool sets 0 / 1).",
+	  R"json({"properties": {
+		"name": {"$ref": "#/$defs/widgetName"},
+		"scene": {"$ref": "#/$defs/sceneFilter"},
+		"value": {"type": ["number", "boolean"]}
+	  }, "required": ["name"]})json",
+	  R"json({"type": "object", "properties": {
+		"name": {"type": "string"}, "value": {"type": "number"}, "scene": {"type": "string"}
+	  }, "required": ["name", "value", "scene"]})json",
+	  UI_WIDGET_ERRORS },
+	{ "ui.events", "UI events raised by the last UI update (cleared by the next one).",
+	  nullptr,
+	  R"json({"type": "object", "properties": {
+		"events": {"type": "array", "items": {"type": "object", "properties": {
+			"kind": {"type": "string", "enum": ["PointerEnter", "PointerExit", "PointerDown", "PointerUp", "Click", "ValueChanged",
+				"Select", "Deselect", "Submit", "Cancel", "Scroll", "Unknown"]},
+			"widget": {"type": "string"},
+			"value": {"type": "number"},
+			"pointer": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+		}, "required": ["kind", "widget", "value", "pointer"]}},
+		"frame": {"type": "integer"}
+	  }, "required": ["events", "frame"]})json",
+	  "[" UI_UNAVAILABLE "]" },
+	{ "ui.pointer",
+	  "Drive the UI pointer instead of the mouse: {x, y, down?} in player view pixels, or {release: true} to give it back.",
+	  R"json({"properties": {
+		"x": {"type": "number"},
+		"y": {"type": "number"},
+		"down": {"type": "boolean", "description": "Button held (default false)"},
+		"release": {"type": "boolean", "description": "true = stop overriding the pointer"}
+	  }})json",
+	  R"json({"type": "object", "properties": {"override": {"type": "boolean"}}, "required": ["override"]})json",
+	  "[" UI_UNAVAILABLE R"json(, {"code": -32602, "when": "x and y are missing without release: true"}])json" },
+};
+
+#undef UI_WIDGET_ERRORS
+#undef UI_UNAVAILABLE
 
 std::optional<MethodResult> DispatchUIMethod(SceneManager* scenes, const std::string& method, const Json& params){
 	if(method.rfind("ui.", 0) != 0) return std::nullopt;
@@ -202,5 +294,13 @@ std::optional<MethodResult> DispatchUIMethod(SceneManager* scenes, const std::st
 
 	return MethodResult::Fail(-32601, "method not found: " + method);
 }
+
+std::optional<MethodResult> DispatchUIGroup(const AutomationContext& context, const std::string& method, const Json& params){
+	return DispatchUIMethod(context.scenes, method, params);
+}
+
+const MethodGroupRegistration kUIGroup({ "ui", 30, kUIMethods, &DispatchUIGroup, kUIDefs });
+
+} // namespace
 
 } // namespace automation

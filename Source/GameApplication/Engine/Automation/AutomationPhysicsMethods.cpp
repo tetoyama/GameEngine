@@ -61,12 +61,64 @@ bool ReadFilter(const Json& params, Filter& filter, std::string& error){
 
 constexpr float kRadToDeg = 57.29577951308232f;
 
-} // namespace
+// ---------------------------------------------------------------------
+// physics.* の登録 (ISSUE-098)。Handler は下の DispatchPhysicsMethod。
+// ---------------------------------------------------------------------
+constexpr const char* kPhysicsFilterParams = R"json({"properties": {
+	"scene": {"$ref": "#/$defs/sceneFilter"},
+	"id": {"$ref": "#/$defs/entityId", "description": "Only this entity"}
+}})json";
 
-const std::vector<std::string>& PhysicsMethodNames(){
-	static const std::vector<std::string> names = { "physics.joints", "physics.characters" };
-	return names;
-}
+const MethodSpec kPhysicsMethods[] = {
+	{ "physics.joints",
+	  "State of every PhysicsJointComponent: type, whether the PxJoint exists (playing with both bodies), break state, "
+	  "last constraint force / torque, world anchors and hinge angle. In edit mode the anchors come from the Transforms.",
+	  kPhysicsFilterParams,
+	  R"json({"type": "object", "properties": {
+		"joints": {"type": "array", "items": {"type": "object", "properties": {
+			"id": {"type": "integer"},
+			"index": {"type": "integer"},
+			"scene": {"type": "string"},
+			"name": {"type": "string"},
+			"type": {"type": "string", "enum": ["Fixed", "Hinge", "Distance", "Spherical", "D6", "Unknown"]},
+			"connected": {"type": "integer", "description": "Connected entity's scene index (0 = world)"},
+			"created": {"type": "boolean", "description": "A PxJoint exists"},
+			"broken": {"type": "boolean"},
+			"breakStep": {"type": "integer", "description": "Physics step of the break (0 = not broken)"},
+			"force": {"$ref": "#/$defs/vec3", "description": "Constraint force of the last step (N); frozen at the break"},
+			"forceMagnitude": {"type": "number"},
+			"torque": {"$ref": "#/$defs/vec3", "description": "Constraint torque of the last step (N*m)"},
+			"torqueMagnitude": {"type": "number"},
+			"anchor": {"$ref": "#/$defs/vec3", "description": "World anchor on this body"},
+			"connectedAnchor": {"$ref": "#/$defs/vec3", "description": "World anchor on the connected body / world"},
+			"distance": {"type": "number", "description": "Distance between the anchors"},
+			"hingeAngleDeg": {"type": "number"},
+			"hingeVelocityDeg": {"type": "number", "description": "Degrees per second"}
+		}, "required": ["id", "index", "scene", "name", "type", "connected", "created", "broken", "breakStep", "force",
+			"forceMagnitude", "torque", "torqueMagnitude", "anchor", "connectedAnchor", "distance", "hingeAngleDeg", "hingeVelocityDeg"]}}
+	  }, "required": ["joints"]})json",
+	  R"json([{"code": -32000, "when": "no PhysicSystem is available"}])json" },
+	{ "physics.characters",
+	  "State of every CharacterControllerComponent: ready (PxController exists), grounded, collision flags, position, velocity and push count.",
+	  kPhysicsFilterParams,
+	  R"json({"type": "object", "properties": {
+		"characters": {"type": "array", "items": {"type": "object", "properties": {
+			"id": {"type": "integer"},
+			"index": {"type": "integer"},
+			"scene": {"type": "string"},
+			"name": {"type": "string"},
+			"ready": {"type": "boolean"},
+			"grounded": {"type": "boolean"},
+			"flags": {"type": "object", "properties": {
+				"sides": {"type": "boolean"}, "above": {"type": "boolean"}, "below": {"type": "boolean"}
+			}, "required": ["sides", "above", "below"]},
+			"position": {"anyOf": [{"$ref": "#/$defs/vec3"}, {"type": "null"}], "description": "Local position (null without a Transform)"},
+			"velocity": {"$ref": "#/$defs/vec3"},
+			"pushCount": {"type": "integer"}
+		}, "required": ["id", "index", "scene", "name", "ready", "grounded", "flags", "position", "velocity", "pushCount"]}}
+	  }, "required": ["characters"]})json",
+	  R"json([{"code": -32000, "when": "the SceneManager is unavailable"}])json" },
+};
 
 std::optional<MethodResult> DispatchPhysicsMethod(SceneManager* scenes, const std::string& method, const Json& params){
 	if(method.rfind("physics.", 0) != 0) return std::nullopt;
@@ -156,5 +208,13 @@ std::optional<MethodResult> DispatchPhysicsMethod(SceneManager* scenes, const st
 
 	return MethodResult::Fail(-32601, "method not found: " + method);
 }
+
+std::optional<MethodResult> DispatchPhysicsGroup(const AutomationContext& context, const std::string& method, const Json& params){
+	return DispatchPhysicsMethod(context.scenes, method, params);
+}
+
+const MethodGroupRegistration kPhysicsGroup({ "physics", 40, kPhysicsMethods, &DispatchPhysicsGroup });
+
+} // namespace
 
 } // namespace automation

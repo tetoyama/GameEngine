@@ -40,35 +40,192 @@
 
 namespace automation {
 
-const std::vector<std::string>& MethodNames(){
-	static const std::vector<std::string> names = [](){
-		std::vector<std::string> list = {
-			"engine.info", "engine.quit", "rpc.discover",
-			"scene.list", "scene.load",
-			"play.start", "play.stop", "play.state",
-			"entity.query", "entity.get", "entity.setTransform",
-			"capture.view", "log.tail", "perf.snapshot",
-			// エディタのシーンビュー操作 (ISSUE-055)
-			"editor.selection.get", "editor.selection.set",
-			"editor.selection.delete", "editor.selection.duplicate", "editor.selection.parent",
-			"editor.sceneView.get", "editor.sceneView.set",
-			"editor.transformSelection", "editor.frameSelected",
-			"editor.camera.get", "editor.camera.set",
-			"editor.inspector.common", "editor.inspector.values", "editor.inspector.set",
-			"editor.undo", "editor.redo",
-		};
-		const std::vector<std::string>& inputNames = InputMethodNames();
-		list.insert(list.end(), inputNames.begin(), inputNames.end());
-		const std::vector<std::string>& uiNames = UIMethodNames();
-		list.insert(list.end(), uiNames.begin(), uiNames.end());
-		const std::vector<std::string>& physicsNames = PhysicsMethodNames();
-		list.insert(list.end(), physicsNames.begin(), physicsNames.end());
-		return list;
-	}();
-	return names;
-}
-
 namespace {
+
+// ---------------------------------------------------------------------
+// core メソッドの登録 (ISSUE-098)。Handler は下の AutomationService::Impl::Dispatch / Capture。
+// ---------------------------------------------------------------------
+const MethodSpec kCoreMethods[] = {
+	{ "engine.info",
+	  "Engine version, project, active modules, window mode, play state, frame number, automation port and the method names.",
+	  nullptr,
+	  R"json({"type": "object", "properties": {
+		"engineVersion": {"type": "string"},
+		"hasProject": {"type": "boolean", "description": "false in legacy repo-root mode"},
+		"projectName": {"type": "string"},
+		"projectRoot": {"type": "string"},
+		"engineRoot": {"type": "string"},
+		"modules": {"type": "array", "items": {"type": "string"}, "description": "Booted engine modules in boot order"},
+		"interactive": {"type": "boolean"},
+		"hidden": {"type": "boolean", "description": "true when launched hidden (automated checks)"},
+		"frame": {"type": "integer"},
+		"playState": {"type": "string", "enum": ["playing", "paused", "stopped", "step", "unknown", "unavailable"]},
+		"automationPort": {"type": "integer"},
+		"processId": {"type": "integer"},
+		"methods": {"type": "array", "items": {"type": "string"}}
+	  }, "required": ["engineVersion", "hasProject", "projectName", "projectRoot", "engineRoot", "modules",
+		"interactive", "hidden", "frame", "playState", "automationPort", "processId", "methods"]})json" },
+	{ "engine.quit",
+	  "Close the engine through the normal window-close path (the response is sent before it exits).",
+	  nullptr,
+	  R"json({"type": "object", "properties": {"quitting": {"type": "boolean", "const": true}}, "required": ["quitting"]})json",
+	  R"json([{"code": -32000, "when": "the main window is unavailable"}])json" },
+	{ "rpc.discover",
+	  "Describe the automation methods: names, descriptions, params / result JSON Schemas and error codes.",
+	  R"json({"properties": {
+		"method": {"type": "string", "description": "Return only this method's descriptor"}
+	  }})json",
+	  R"json({"type": "object", "properties": {
+		"formatVersion": {"type": "integer"},
+		"methods": {"type": "array", "items": {"type": "string"}, "description": "Method names (also in engine.info)"},
+		"descriptors": {"type": "array", "items": {"type": "object", "properties": {
+			"name": {"type": "string"},
+			"group": {"type": "string"},
+			"description": {"type": "string"},
+			"params": {"type": "object", "description": "JSON Schema of params (the engine validates requests against it)"},
+			"result": {"type": "object", "description": "JSON Schema of the result"},
+			"errors": {"type": "array", "items": {"type": "object", "properties": {
+				"code": {"type": "integer"}, "when": {"type": "string"}}, "required": ["code", "when"]}}
+		}, "required": ["name", "group", "description", "params", "result", "errors"]}},
+		"errorCodes": {"type": "object", "additionalProperties": {"type": "string"}},
+		"problems": {"type": "array", "items": {"type": "string"}, "description": "Schema registration problems; empty when healthy"}
+	  }, "required": ["formatVersion", "methods", "descriptors", "errorCodes", "problems"]})json" },
+	{ "scene.list",
+	  "List the active scenes with their file paths and entity counts, and the play state.",
+	  nullptr,
+	  R"json({"type": "object", "properties": {
+		"scenes": {"type": "array", "items": {"type": "object", "properties": {
+			"name": {"type": "string"}, "path": {"type": "string"}, "entityCount": {"type": "integer"}
+		}, "required": ["name", "path", "entityCount"]}},
+		"playState": {"$ref": "#/$defs/playState"}
+	  }, "required": ["scenes", "playState"]})json" },
+	{ "scene.load",
+	  "Load a scene file. Replaces the open scenes unless additive. Requires the stopped play state. "
+	  "Relative paths resolve against the project root, then the engine root.",
+	  R"json({"properties": {
+		"path": {"type": "string", "minLength": 1, "description": "Scene file path (absolute, or relative to the project / engine root)"},
+		"additive": {"type": "boolean", "description": "Add to the open scenes instead of replacing them (default false)"}
+	  }, "required": ["path"]})json",
+	  R"json({"type": "object", "properties": {
+		"name": {"type": "string"}, "path": {"type": "string"}, "entityCount": {"type": "integer"}
+	  }, "required": ["name", "path", "entityCount"]})json",
+	  R"json([{"code": -32000, "when": "not in the stopped state (call play.stop and wait for play.state 'stopped')"},
+		{"code": -32000, "when": "the scene file does not exist or fails to load"}])json" },
+	{ "play.start",
+	  "Enter play mode (scripts, physics and animation run). The transition happens in the next Update; poll play.state until 'playing'.",
+	  nullptr,
+	  R"json({"type": "object", "properties": {
+		"requested": {"type": "string", "enum": ["playing"]}, "changed": {"type": "boolean"}
+	  }, "required": ["requested", "changed"]})json",
+	  R"json([{"code": -32000, "when": "a play state transition is already pending"}])json" },
+	{ "play.stop",
+	  "Stop play mode; the scenes are restored to their pre-play state in the next Update. Poll play.state until 'stopped'.",
+	  nullptr,
+	  R"json({"type": "object", "properties": {
+		"requested": {"type": "string", "enum": ["stopped"]}, "changed": {"type": "boolean"}
+	  }, "required": ["requested", "changed"]})json",
+	  R"json([{"code": -32000, "when": "a play state transition is already pending"}])json" },
+	{ "play.state",
+	  "Current play state, whether a transition is pending, the frame number and the total time (seconds).",
+	  nullptr,
+	  R"json({"type": "object", "properties": {
+		"state": {"$ref": "#/$defs/playState"},
+		"transitioning": {"type": "boolean"},
+		"frame": {"type": "integer"},
+		"time": {"type": "number"}
+	  }, "required": ["state", "transitioning", "frame", "time"]})json" },
+	{ "entity.query",
+	  "Find entities by exact name (or substring with contains=true) and/or by component name as written in scene files "
+	  "(e.g. TransformComponent). Returns ids, scene, names and transforms, sorted by id within each scene.",
+	  R"json({"properties": {
+		"name": {"type": "string", "description": "Entity name to match"},
+		"contains": {"type": "boolean", "description": "Match name as a substring (default false = exact)"},
+		"component": {"type": "string", "description": "Only entities with this component (scene-file name)"},
+		"scene": {"$ref": "#/$defs/sceneFilter"},
+		"limit": {"type": "integer", "minimum": 1, "description": "Maximum results (default 200)"}
+	  }})json",
+	  R"json({"type": "object", "properties": {
+		"entities": {"type": "array", "items": {"$ref": "#/$defs/entitySummary"}},
+		"truncated": {"type": "boolean", "description": "true when limit cut the list"}
+	  }, "required": ["entities", "truncated"]})json",
+	  R"json([{"code": -32000, "when": "unknown component name"}])json" },
+	{ "entity.get",
+	  "All components of one entity, serialized the same way as the scene file, plus its summary.",
+	  R"json({"properties": {
+		"id": {"$ref": "#/$defs/entityId"},
+		"scene": {"$ref": "#/$defs/sceneFilter", "description": "Scene of the entity; needed when the id exists in several scenes"}
+	  }, "required": ["id"]})json",
+	  R"json({"$ref": "#/$defs/entitySummary", "properties": {
+		"components": {"type": "object", "description": "Component name -> fields as in the scene file", "additionalProperties": true}
+	  }, "required": ["components"]})json",
+	  R"json([{"code": -32000, "when": "the entity does not exist (destroyed, or the scene was reloaded) or the id is in several scenes"}])json" },
+	{ "entity.setTransform",
+	  "Set the local position / rotationEuler (radians) / scale of an entity. Not an undoable editor command. "
+	  "A physics body may overwrite it on its next step while playing.",
+	  R"json({"properties": {
+		"id": {"$ref": "#/$defs/entityId"},
+		"scene": {"$ref": "#/$defs/sceneFilter"},
+		"position": {"$ref": "#/$defs/vec3"},
+		"rotationEuler": {"$ref": "#/$defs/vec3", "description": "[x, y, z] in radians"},
+		"scale": {"$ref": "#/$defs/vec3"}
+	  }, "required": ["id"]})json",
+	  R"json({"$ref": "#/$defs/entitySummary"})json",
+	  R"json([{"code": -32000, "when": "the entity does not exist or has no Transform"},
+		{"code": -32602, "when": "a vector has a non-finite value"}])json" },
+	{ "capture.view",
+	  "Write a PNG of a view at the end of this frame: player (scene camera, after post effects), editor (editor camera) "
+	  "or final (whole window). In edit mode the player view refreshes about once per second; retry if it has no output yet.",
+	  R"json({"properties": {
+		"path": {"type": "string", "minLength": 1, "description": "Absolute output path ending with .png"},
+		"view": {"type": "string", "enum": ["player", "editor", "final"], "description": "Default player"}
+	  }, "required": ["path"]})json",
+	  R"json({"type": "object", "properties": {
+		"path": {"type": "string"}, "view": {"type": "string"},
+		"summary": {"type": "string", "description": "Size and format of the image"},
+		"frame": {"type": "integer"}
+	  }, "required": ["path", "view", "summary", "frame"]})json",
+	  R"json([{"code": -32602, "when": "path is not absolute or does not end with .png"},
+		{"code": -32000, "when": "the view has no output this frame, or the graphics device is unavailable"}])json" },
+	{ "log.tail",
+	  "Engine log entries after sequence number since (0 = from the start of the 4000-entry buffer). "
+	  "Pass the returned last as the next since.",
+	  R"json({"properties": {
+		"since": {"type": "integer", "minimum": 0, "description": "Return entries with seq > since (default 0)"},
+		"minLevel": {"type": "integer", "minimum": 0, "maximum": 5, "description": "0 trace, 1 debug, 2 info (default), 3 warning, 4 error, 5 critical"},
+		"limit": {"type": "integer", "minimum": 1, "description": "Newest entries to return at most (default 200)"}
+	  }})json",
+	  R"json({"type": "object", "properties": {
+		"entries": {"type": "array", "items": {"type": "object", "properties": {
+			"seq": {"type": "integer"},
+			"level": {"type": "string", "enum": ["trace", "debug", "info", "warning", "error", "critical"]},
+			"function": {"type": "string"},
+			"message": {"type": "string"},
+			"timeMs": {"type": "integer", "description": "Unix time in milliseconds"}
+		}, "required": ["seq", "level", "function", "message", "timeMs"]}},
+		"last": {"type": "integer", "description": "Newest sequence number in the buffer"}
+	  }, "required": ["entries", "last"]})json",
+	  R"json([{"code": -32000, "when": "the log sink is unavailable"}])json" },
+	{ "perf.snapshot",
+	  "FPS, CPU frame-time breakdown (ms) and process memory (MB).",
+	  nullptr,
+	  R"json({"type": "object", "properties": {
+		"frame": {"type": "integer"},
+		"fps": {"type": "number"},
+		"fixedUpdateFps": {"type": "number"},
+		"deltaTime": {"type": "number"},
+		"totalTime": {"type": "number"},
+		"cpuMs": {"type": "object", "properties": {
+			"update": {"type": "number"}, "framePacingWait": {"type": "number"}, "renderSchedule": {"type": "number"},
+			"editorUIBuild": {"type": "number"}, "imguiRender": {"type": "number"}, "present": {"type": "number"},
+			"total": {"type": "number"}
+		}, "required": ["update", "framePacingWait", "renderSchedule", "editorUIBuild", "imguiRender", "present", "total"]},
+		"memoryMB": {"type": "object", "properties": {
+			"workingSet": {"type": "number"}, "privateBytes": {"type": "number"}, "peakWorkingSet": {"type": "number"}
+		}, "required": ["workingSet", "privateBytes", "peakWorkingSet"]}
+	  }, "required": ["frame"]})json" },
+};
+
+const MethodGroupRegistration kCoreGroup({ "core", 0, kCoreMethods, nullptr });
 
 const char* StateName(SceneManagerState state){
 	switch(state){
@@ -346,6 +503,180 @@ std::string JsonToScalar(const Json& value){
 	return value.dump();
 }
 
+// ---------------------------------------------------------------------
+// editor.* の登録 (ISSUE-055 / ISSUE-098)。Handler は下の DispatchEditor。
+// ---------------------------------------------------------------------
+constexpr const char* kEditorDefs = R"json({
+	"selection": {
+		"type": "object",
+		"description": "The editor selection (it always belongs to one scene)",
+		"properties": {
+			"scene": {"type": "string", "description": "Scene of the selection; empty when nothing is selected"},
+			"count": {"type": "integer"},
+			"active": {"type": ["integer", "null"], "description": "Active (last clicked) entity id"},
+			"ids": {"type": "array", "items": {"type": "integer"}},
+			"entities": {"type": "array", "items": {"$ref": "#/$defs/entitySummary"}}
+		},
+		"required": ["scene", "count", "active", "ids", "entities"]
+	},
+	"sceneViewSettings": {
+		"type": "object",
+		"properties": {
+			"operation": {"type": "string", "enum": ["universal", "translate", "rotate", "scale"]},
+			"space": {"type": "string", "enum": ["local", "global"]},
+			"pivot": {"type": "string", "enum": ["pivot", "center"]},
+			"snapEnabled": {"type": "boolean"},
+			"translateSnap": {"type": "number", "description": "Move step (m)"},
+			"rotateSnap": {"type": "number", "description": "Rotation step (degrees)"},
+			"scaleSnap": {"type": "number", "description": "Scale step"},
+			"showGrid": {"type": "boolean"},
+			"gridSpacing": {"type": "number"}
+		},
+		"required": ["operation", "space", "pivot", "snapEnabled", "translateSnap", "rotateSnap", "scaleSnap", "showGrid", "gridSpacing"]
+	},
+	"editorCamera": {
+		"type": "object",
+		"properties": {
+			"position": {"$ref": "#/$defs/vec3"},
+			"rotationEuler": {"$ref": "#/$defs/vec3", "description": "[pitch, yaw, roll] in radians"}
+		},
+		"required": ["position", "rotationEuler"]
+	},
+	"positiveNumber": {"type": "number", "exclusiveMinimum": 0}
+})json";
+
+#define EDITOR_UNAVAILABLE_ERRORS R"json([{"code": -32000, "when": "the editor or its View window is unavailable (player builds)"}])json"
+
+const MethodSpec kEditorMethods[] = {
+	{ "editor.selection.get", "The current editor selection.",
+	  nullptr, R"json({"$ref": "#/$defs/selection"})json", EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.selection.set",
+	  "Change the editor selection. mode: replace (default), add, toggle, remove, or clear (ids ignored). "
+	  "All ids must belong to one scene.",
+	  R"json({"properties": {
+		"mode": {"type": "string", "enum": ["replace", "add", "toggle", "remove", "clear"]},
+		"ids": {"type": "array", "items": {"$ref": "#/$defs/entityId"}, "description": "Entity ids (default [])"},
+		"scene": {"$ref": "#/$defs/sceneFilter"},
+		"active": {"$ref": "#/$defs/entityId", "description": "Entity to make active (replace / add)"}
+	  }})json",
+	  R"json({"$ref": "#/$defs/selection"})json",
+	  R"json([{"code": -32602, "when": "an id is not found or the ids span several scenes"},
+		{"code": -32000, "when": "the editor is unavailable"}])json" },
+	{ "editor.selection.delete", "Delete the selected entities (and their children) as one undoable command.",
+	  nullptr,
+	  R"json({"$ref": "#/$defs/selection", "properties": {"deleted": {"type": "integer"}}, "required": ["deleted"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.selection.duplicate", "Duplicate the selected entities as one undoable command; the copies become the selection.",
+	  nullptr,
+	  R"json({"$ref": "#/$defs/selection", "properties": {"duplicated": {"type": "integer"}}, "required": ["duplicated"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.selection.parent",
+	  "Parent the selected top-level entities to parent (omit to move them to the scene root), as one undoable command. "
+	  "An entity is never parented under itself or its descendants.",
+	  R"json({"properties": {
+		"parent": {"$ref": "#/$defs/entityId", "description": "New parent in the selection's scene; omit for the root"}
+	  }})json",
+	  R"json({"$ref": "#/$defs/selection", "properties": {"changed": {"type": "integer"}}, "required": ["changed"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.sceneView.get", "Scene view gizmo and snap settings.",
+	  nullptr, R"json({"$ref": "#/$defs/sceneViewSettings"})json", EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.sceneView.set",
+	  "Change scene view gizmo and snap settings; omitted fields keep their values. Returns the new settings.",
+	  R"json({"properties": {
+		"operation": {"type": "string", "enum": ["universal", "translate", "move", "rotate", "scale"], "description": "move = translate"},
+		"space": {"type": "string", "enum": ["local", "global", "world"], "description": "world = global"},
+		"pivot": {"type": "string", "enum": ["pivot", "center"]},
+		"snapEnabled": {"type": "boolean"},
+		"translateSnap": {"$ref": "#/$defs/positiveNumber", "description": "Move step (m)"},
+		"rotateSnap": {"$ref": "#/$defs/positiveNumber", "description": "Rotation step (degrees)"},
+		"scaleSnap": {"$ref": "#/$defs/positiveNumber"},
+		"showGrid": {"type": "boolean"},
+		"gridSpacing": {"$ref": "#/$defs/positiveNumber"}
+	  }})json",
+	  R"json({"$ref": "#/$defs/sceneViewSettings"})json", EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.transformSelection",
+	  "Move / rotate / scale the selection like the gizmo (space and pivot from the scene view settings), as one undoable command.",
+	  R"json({"properties": {
+		"translation": {"$ref": "#/$defs/vec3", "description": "Move delta (default [0, 0, 0])"},
+		"rotationDegrees": {"$ref": "#/$defs/vec3", "description": "Rotation delta in degrees (default [0, 0, 0])"},
+		"scale": {"$ref": "#/$defs/vec3", "description": "Scale factor (default [1, 1, 1])"},
+		"snap": {"type": "boolean", "description": "Apply the snap steps (default: the snapEnabled setting, like holding Ctrl)"}
+	  }})json",
+	  R"json({"$ref": "#/$defs/selection", "properties": {
+		"snap": {"type": "boolean"},
+		"undo": {"type": "string", "description": "Undo description of the command"}
+	  }, "required": ["snap", "undo"]})json",
+	  R"json([{"code": -32000, "when": "nothing is selected, the selection has no Transform, or the editor is unavailable"}])json" },
+	{ "editor.frameSelected",
+	  "Move the editor camera so the selection fills the view (rotation kept), like the F key.",
+	  nullptr,
+	  R"json({"type": "object", "properties": {
+		"framed": {"type": "boolean"},
+		"camera": {"$ref": "#/$defs/editorCamera"},
+		"center": {"$ref": "#/$defs/vec3", "description": "Selection bounds center (when it has bounds)"},
+		"radius": {"type": "number"},
+		"distance": {"type": "number", "description": "Camera distance from center"}
+	  }, "required": ["framed", "camera"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.camera.get", "Editor camera position and rotation.",
+	  nullptr, R"json({"$ref": "#/$defs/editorCamera"})json", EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.camera.set", "Set the editor camera position and / or rotation (radians).",
+	  R"json({"properties": {
+		"position": {"$ref": "#/$defs/vec3"},
+		"rotationEuler": {"$ref": "#/$defs/vec3", "description": "[pitch, yaw, roll] in radians"}
+	  }})json",
+	  R"json({"$ref": "#/$defs/editorCamera"})json", EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.inspector.common", "Component names that every selected entity has (what the multi-object Inspector shows).",
+	  nullptr,
+	  R"json({"type": "object", "properties": {
+		"components": {"type": "array", "items": {"type": "string"}},
+		"count": {"type": "integer", "description": "Selected entity count"}
+	  }, "required": ["components", "count"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.inspector.values",
+	  "Read one field of a component on every selected entity, as scene-file scalars.",
+	  R"json({"properties": {
+		"component": {"type": "string", "minLength": 1, "description": "Component name, e.g. TransformComponent"},
+		"path": {"type": "string", "minLength": 1, "description": "Field path in the scene-file form, e.g. Position.x or colliders[0].radius"}
+	  }, "required": ["component", "path"]})json",
+	  R"json({"type": "object", "properties": {
+		"values": {"type": "array", "items": {"type": "string"}, "description": "One value per selected entity"},
+		"mixed": {"type": "boolean", "description": "true when the values differ"}
+	  }, "required": ["values", "mixed"]})json",
+	  R"json([{"code": -32602, "when": "path cannot be parsed"}, {"code": -32000, "when": "the editor is unavailable"}])json" },
+	{ "editor.inspector.set",
+	  "Set one field on every selected entity as one undoable command (the multi-object Inspector path). "
+	  "TransformComponent with field (Position / Rotation in degrees / Scale) and optional axis uses the Transform row; "
+	  "otherwise path addresses a scene-file field and value is written as its scalar.",
+	  R"json({"properties": {
+		"component": {"type": "string", "minLength": 1},
+		"value": {"type": ["number", "string", "boolean"], "description": "New value (a number for field)"},
+		"field": {"type": "string", "enum": ["Position", "Rotation", "Scale"], "description": "TransformComponent only"},
+		"axis": {"type": "integer", "minimum": -1, "maximum": 2, "description": "0 x, 1 y, 2 z, -1 all axes (default)"},
+		"path": {"type": "string", "description": "Field path when field is not used, e.g. Mass or colliders[0].radius"}
+	  }, "required": ["component", "value"]})json",
+	  R"json({"$ref": "#/$defs/selection", "properties": {
+		"changed": {"type": "integer", "description": "Entities changed"},
+		"undo": {"type": "string"}
+	  }, "required": ["changed", "undo"]})json",
+	  R"json([{"code": -32602, "when": "neither a valid field nor path is given, or field is used with a non-number value"},
+		{"code": -32000, "when": "the editor is unavailable"}])json" },
+	{ "editor.undo", "Undo the last editor command (if any).",
+	  nullptr,
+	  R"json({"$ref": "#/$defs/selection", "properties": {
+		"undone": {"type": "boolean"}, "description": {"type": "string", "description": "The command that was (or would be) undone"}
+	  }, "required": ["undone", "description"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.redo", "Redo the last undone editor command (if any).",
+	  nullptr,
+	  R"json({"$ref": "#/$defs/selection", "properties": {
+		"redone": {"type": "boolean"}, "description": {"type": "string"}
+	  }, "required": ["redone", "description"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
+};
+
+#undef EDITOR_UNAVAILABLE_ERRORS
+
 MethodResult DispatchEditor(SceneManager* scenes, const std::string& method, const Json& params){
 	SceneManagerContext* managerContext = scenes->GetContext();
 	EditorService* editor = managerContext ? managerContext->editor : nullptr;
@@ -556,25 +887,31 @@ MethodResult DispatchEditor(SceneManager* scenes, const std::string& method, con
 	return MethodResult::Fail(-32601, "method not found: " + method);
 }
 
+std::optional<MethodResult> DispatchEditorGroup(const AutomationContext& context, const std::string& method, const Json& params){
+	if(method.rfind("editor.", 0) != 0) return std::nullopt;
+	if(!context.scenes) return MethodResult::AppError("SceneManager is unavailable");
+	return DispatchEditor(context.scenes, method, params);
+}
+
+const MethodGroupRegistration kEditorGroup({ "editor", 10, kEditorMethods, &DispatchEditorGroup, kEditorDefs });
+
 } // namespace
 
 MethodResult AutomationService::Impl::Dispatch(const std::string& method, const Json& rawParams){
 	const Json params = rawParams.is_object() ? rawParams : Json::object();
 	SceneManager* scenes = context.scenes;
 
+	// 登録されたメソッドだけを受け付ける。core 以外は Group の Handler へ。
+	const MethodCatalog& catalog = MethodCatalog::Get();
+	const MethodDescriptor* descriptor = catalog.Find(method);
+	if(!descriptor) return MethodResult::Fail(-32601, "method not found: " + method + " (rpc.discover lists the methods)");
+	if(descriptor->dispatch){
+		if(std::optional<MethodResult> result = descriptor->dispatch(context, method, params)) return std::move(*result);
+		return MethodResult::Fail(-32601, "method not handled by its group: " + method);
+	}
+
 	if(method == "rpc.discover"){
-		return MethodResult::Ok(Json{ { "methods", MethodNames() } });
-	}
-
-	if(std::optional<MethodResult> inputResult = DispatchInputMethod(context.input, method, params)){
-		return std::move(*inputResult);
-	}
-	if(std::optional<MethodResult> physicsResult = DispatchPhysicsMethod(scenes, method, params)){
-		return std::move(*physicsResult);
-	}
-
-	if(std::optional<MethodResult> uiResult = DispatchUIMethod(scenes, method, params)){
-		return std::move(*uiResult);
+		return MethodResult::Ok(catalog.Discover(params.value("method", std::string{})));
 	}
 
 	if(method == "engine.info"){
@@ -594,7 +931,7 @@ MethodResult AutomationService::Impl::Dispatch(const std::string& method, const 
 			{ "playState", scenes ? StateName(scenes->State) : "unavailable" },
 			{ "automationPort", port },
 			{ "processId", static_cast<std::uint64_t>(GetCurrentProcessId()) },
-			{ "methods", MethodNames() },
+			{ "methods", catalog.Names() },
 		});
 	}
 
@@ -749,10 +1086,6 @@ MethodResult AutomationService::Impl::Dispatch(const std::string& method, const 
 		if(params.contains("rotationEuler")) transform->SetRotationEuler(euler);
 		// 注意: Playing中の RigidBody は物理側の姿勢が次の Step で上書きする場合がある。
 		return MethodResult::Ok(EntitySummary(*ref));
-	}
-
-	if(method.rfind("editor.", 0) == 0){
-		return DispatchEditor(scenes, method, params);
 	}
 
 	if(method == "log.tail"){
