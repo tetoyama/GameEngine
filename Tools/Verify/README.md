@@ -314,6 +314,71 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Portable/Invoke-Portab
 Exit 0 means pass. Exit 1 means a build failure, a player failure, a limit exceeded, or a missing baseline. The last line
 is `[portable-check] result: {json}`. It takes about 2–3 minutes.
 
+## Startup time (`Measure-Startup.ps1`) — optional
+
+Measures startup per stage and checks it against `Tools/Verify/startup-budgets.json` (ISSUE-095). Run it when you
+touch module registration, `Engine::Initialize`, system initialization, scene loading, shaders, or the asset database.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Measure-Startup.ps1                       # 4 scenarios x 5 runs (about 3 min when the queue is free)
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Measure-Startup.ps1 -Scenario editor-empty -Runs 3
+```
+
+- **Engine side:** `Source/GameApplication/Engine/Diagnostics/StartupTimeline.*`.
+  - Times are ms since **process creation** (`GetProcessTimes`), so they include DLL loading and static initialization before `WinMain`.
+  - Milestones: `main`, `modulesRegistered`, `engineInitialized`, `sceneLoaded`, `firstFrame`, `interactive`. The player
+    also has `deviceCreated`. "Interactive" is the first Present after the start scene is loaded and no scene load is
+    pending; with `--play`, it is also after play has started (`StartAll`).
+  - Nested stages: `modules.register` with one `module.<id>` per module; `engine.initialize` with `init.<stage>`;
+    `system.initialize.<System>` and `system.decode.<System>`; `render.materialShaders`; `scene.load`; and
+    `frameN.update/draw/present` until interactive.
+  - Cold/warm values:
+    - `shader.material.compiled`: 0 means the material shader cache was hit.
+    - `assetDatabase.assets` / `metasCreated` / `refreshMs`.
+    - `resource.<Type>.loads` / `.ms`.
+  - Recording stops at interactive. Later scene loads and hot reloads don't change the report.
+- **Outputs:**
+  - `--startup-report <json>` writes `{"formatVersion": 1, "startup": {...}}` and quits right after the interactive frame.
+  - `--perf-report` reports gain the same `startup` object.
+  - Every launch logs one line: `startup: interactive N ms (pre-main, modules, init, scene, first frame); top self: ...`.
+  - The portable player supports the same `--startup-report`. Under `--hidden` it has no swap chain, so its
+    interactive milestone is the first offscreen frame.
+- **Scenarios:**
+  - `editor-empty`: a copy of `Templates/BlankProject`.
+  - `editor-big`: the repo in legacy mode with `Asset/Scene/pointlightscene.scene`.
+  - `editor-play`: a copy of `Templates/CharacterPhysics` with `--play`.
+  - `player`: `GameEnginePlayer.exe` with D3D12 and a StarterScene `.gepak`. It is skipped if the player isn't built.
+  - `editor-dense`: opt-in, `Templates/RenderTest`.
+  - Each launch goes through `Invoke-EngineCheck.ps1`: hidden, queued, Debug only. The default `-Profile` is `Default`,
+    the project's own module set with audio off.
+- **Budgets:** `target` is the Godot-level goal; a miss is shown, and fails only with `-EnforceTargets`. `guard` is
+  about 2x the baseline median; exceeding it is exit 1. Metric names are milestones or `stage:<name>`, judged on the median.
+- **Output:** per-run JSON and `summary.json` under `%LOCALAPPDATA%\GameEngineVerify\startup\<stamp>\`. The last line is
+  `[startup] result: {json}`.
+
+Baseline (Debug x64, 2026-12-07, 5 runs, warm caches; ms since process start):
+
+| Scenario | main | modules | engine init | scene loaded | interactive median / p90 |
+|---|---|---|---|---|---|
+| editor-empty | 129 | 352 | 1010 | 1110 | **1206 / 1291** |
+| editor-big | 21 | 292 | 913 | 1795 | **1879 / 1930** |
+| editor-play | 145 | 386 | 1094 | 2001 | **2204 / 3854** |
+| player (D3D12) | 41 | 82 (device 779) | — | 1186 | **1189 / 1505** |
+
+Largest stages (median self time):
+- **Editor:**
+  - `scene.load`: 860–910 ms with real models. `resource.ModelData` is about 510–570 ms of that, all Assimp in Debug.
+  - `module.engine.core.resource`: about 240 ms. This is the asset database scan of 219 assets, project plus engine
+    root. With a cold OS file cache it measured **1.8 s**.
+  - `init.graphics`: about 225 ms (D3D11 device and swap chain).
+  - `render.materialShaders` (`system.decode.RenderSystem`): about 175 ms on a cache hit. It reads and hashes the
+    shader sources and creates 12 pixel shaders.
+  - `frame1.update` with `--play`: about 170 ms (`StartAll`).
+- **Player:** `scene.resources` about 390 ms, `player.device` about 350 ms, and `player.platform` (SDL init and window)
+  about 340 ms.
+- **Noise:** the shared machine makes p90 noisy, up to 1.7x the median in `editor-play`. Compare medians, and re-run
+  before acting on a single guard failure.
+
 ## Layering check (`Test-ServiceLayering.ps1`)
 
 `Source/GameApplication/Service` is the lowest layer (Service → Engine → Editor / AgentOS / Game). This script fails if

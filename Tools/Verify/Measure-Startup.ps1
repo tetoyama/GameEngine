@@ -75,14 +75,14 @@ function Copy-Template([string]$name, [string]$target) {
 }
 
 function Get-Percentile([double[]]$values, [double]$p) {
-    if (-not $values -or $values.Count -eq 0) { return $null }
+    if ($null -eq $values -or $values.Count -eq 0) { return $null }
     $sorted = @($values | Sort-Object)
     $index = [math]::Min($sorted.Count - 1, [math]::Max(0, [int][math]::Ceiling($p * $sorted.Count) - 1))
     return [math]::Round($sorted[$index], 1)
 }
 
 function Get-Median([double[]]$values) {
-    if (-not $values -or $values.Count -eq 0) { return $null }
+    if ($null -eq $values -or $values.Count -eq 0) { return $null }
     $sorted = @($values | Sort-Object)
     $n = $sorted.Count
     if ($n % 2 -eq 1) { return [math]::Round($sorted[($n - 1) / 2], 1) }
@@ -226,7 +226,7 @@ foreach ($name in $Scenario) {
     }
 
     # ---- budgets ----
-    $judged = New-Object System.Collections.Generic.List[object]
+    $judged = @() # PS 5.1 の ConvertTo-Json は List[object] 内の OrderedDictionary で失敗するので配列にする
     $budget = if ($budgetData -and $budgetData.scenarios) { $budgetData.scenarios.$name } else { $null }
     foreach ($kind in @('target', 'guard')) {
         if (-not $budget -or -not $budget.$kind) { continue }
@@ -235,7 +235,7 @@ foreach ($name in $Scenario) {
             $limit = [double]$entry.Value
             $measured = if ($stats.Contains($metric)) { $stats[$metric].median } else { $null }
             $over = ($null -ne $measured) -and ($measured -gt $limit)
-            $judged.Add([ordered]@{ kind = $kind; metric = $metric; limit = $limit; median = $measured; over = $over })
+            $judged += [pscustomobject]@{ kind = $kind; metric = $metric; limit = $limit; median = $measured; over = $over }
             $label = if (-not $over) { 'ok' } elseif ($kind -eq 'guard') { 'REGRESSION' } else { 'target miss' }
             Write-Host ("[startup]   {0,-6} {1,-40} median {2,9} / limit {3,9}  {4}" -f $kind, $metric, $(if ($null -ne $measured) { $measured } else { 'n/a' }), $limit, $label)
         }
@@ -248,7 +248,7 @@ foreach ($name in $Scenario) {
     $first = $runResults | Where-Object { $_.index -eq 1 } | Select-Object -First 1
     $summary.scenarios[$name] = [ordered]@{
         status = $status
-        failures = @($failures)
+        failures = [string[]]$failures.ToArray()
         completedRuns = $runResults.Count
         firstRunInteractive = $(if ($first) { $first.metrics['interactive'] } else { $null })
         stats = $stats
