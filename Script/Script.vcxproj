@@ -165,12 +165,14 @@
   <ItemGroup>
     <ClInclude Include="Script\Character.h" />
     <ClInclude Include="Script\HelloWorld.h" />
+    <ClInclude Include="Script\ReflectionShowcase.h" />
     <ClInclude Include="ScriptRegistry.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Script\Character.cpp" />
     <ClCompile Include="dllmain.cpp" />
     <ClCompile Include="Script\HelloWorld.cpp" />
+    <ClCompile Include="Script\ReflectionShowcase.cpp" />
   </ItemGroup>
   <ItemGroup>
     <Library Include="..\Source\GameApplication\Backends\yaml-cpp\yaml-cpp.lib">

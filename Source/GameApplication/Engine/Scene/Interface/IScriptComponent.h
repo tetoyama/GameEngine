@@ -22,17 +22,17 @@
 #include <System/Script/ScriptExecution.h>
 #include <System/Script/ScriptModuleAPI.h>
 
+#include "ScriptReflection.h"
+#include "ScriptReflectionYaml.h"
+#include "ScriptEditorExtension.h"
+
 // ================================
 // Param system
 // ================================
+// ScriptParam (フィールドの表) と型ごとの変換は ScriptReflection.h (ISSUE-069)。
+// ParamValue は従来の SetParam 用に残す。
 
 using ParamValue = std::variant<int, float, bool, std::string>;
-
-struct ScriptParam {
-	std::string name;
-	ParamValue value;
-	void* ptr;
-};
 
 // ================================
 // IScriptComponent
@@ -407,22 +407,39 @@ public:
 	// ----------------------------
 	// DLL内部のBridge実装だけが使用する。
 	std::vector<ScriptParam>& GetParams() { return params; }
+	const std::vector<ScriptParam>& GetParams() const { return params; }
 
-	void SetParam(const std::string& name, const ParamValue& value) {
+	// フィールドを Inspector / C ABI の表に束ねる (SCRIPT_INSPECTOR_FIELDS が呼ぶ)。
+	void BindParam(const char* name, void* field, const ScriptFieldDescriptor* descriptor) {
 		for(auto& p : params) {
 			if(p.name == name) {
-				p.value = value;
-
-				if(p.ptr) {
-					std::visit([&](auto&& v) {
-						using T = std::decay_t<decltype(v)>;
-						*reinterpret_cast<T*>(p.ptr) = v;
-					}, value);
-				}
+				p.ptr = field;
+				p.field = descriptor;
 				return;
 			}
 		}
+		params.push_back(ScriptParam{ name, field, descriptor });
 	}
+
+	// 従来の int / float / bool / string の設定 (型が一致するフィールドだけ)。
+	void SetParam(const std::string& name, const ParamValue& value) {
+		ScriptValue converted;
+		std::visit([&](auto&& v) {
+			using T = std::decay_t<decltype(v)>;
+			ScriptFieldTraits<T>::Get(v, converted);
+		}, value);
+		script_bridge::SetLegacy(params, name.c_str(), converted);
+	}
+
+	// ScriptEntityRef を同じ Scene の生きている Entity に解決する (無ければ無効な Entity)。
+	Entity ResolveEntity(const ScriptEntityRef& entity) const {
+		SceneContext* context = ref.GetScene();
+		if(!context || !context->entity || !entity.IsSet()) return Entity{};
+		return context->entity->Resolve(entity.index);
+	}
+
+	// Custom Inspector (ISSUE-069)。Script.dll の DrawScriptInspector export だけが呼ぶ。
+	bool DrawInspectorGUI(ScriptEditorGUI& gui) { return OnInspectorGUI(gui); }
 
 	EntityRef ref{};
 
@@ -433,6 +450,10 @@ protected:
 	virtual void OnFixedUpdate(float) {}
 	virtual void OnEditorUpdate(float) {}
 	virtual void OnDraw() {}
+	// ISSUE-069: Custom Inspector。描いたら true (Engine は既定の Inspector を描かない)。
+	// vtable の末尾に追加した仮想関数。呼ぶのは同じビルドの Script.dll の export だけなので、
+	// 旧 Script.dll (この枠を持たない) を Engine が呼ぶことは無い。仮想関数は必ずこの後ろに足す。
+	virtual bool OnInspectorGUI(ScriptEditorGUI&) { return false; }
 
 	const ScriptCommandAPI* GetCommandAPI() const {
 		SceneContext* context = ref.GetScene();
@@ -532,18 +553,30 @@ enum ScriptReflectFlags {
 	SCRIPT_REFLECT_DECODE
 };
 
+// フィールド 1 つの静的な情報 (Script.dll の中だけで使う)。
 struct ScriptFieldInfo {
 	const char* name;
 	size_t offset;
-	std::function<void(IScriptComponent*)> inspector;
-	std::function<void(YAML::Node&, IScriptComponent*)> encode;
-	std::function<void(const YAML::Node&, IScriptComponent*)> decode;
+	void* (*address)(IScriptComponent*);   // Script オブジェクトの中のフィールド
+	ScriptFieldDescriptor descriptor;
 	int flags;
 };
 
 // ================================
 // Macros
 // ================================
+//
+//   BEGIN_SCRIPT_REFLECT(Turret)
+//       SCRIPT_REFLECT_FIELD(float, range, 10.0f, ScriptRange(0, 50), ScriptTooltip("m"), ScriptHeader("Combat"))
+//       SCRIPT_REFLECT_FIELD(Vector3, offset, Vector3(0, 1, 0))
+//       SCRIPT_REFLECT_FIELD(ScriptColor, tint, ScriptColor(1, 0.5f, 0, 1))
+//       SCRIPT_REFLECT_FIELD(MoveMode, mode, MoveMode::Run)                 // SCRIPT_ENUM が必要
+//       SCRIPT_REFLECT_FIELD(ScriptEntityRef, target, {})
+//       SCRIPT_REFLECT_FIELD(ScriptAssetRef, icon, {}, ScriptAssetType("Texture"))
+//       SCRIPT_REFLECT_FIELD(std::vector<Vector3>, waypoints, {})
+//       SCRIPT_REFLECT_FIELD(int, secret, 3, ScriptHideInInspector())
+//
+// 属性は 4 番目以降に任意個。既定値にカンマを含めるときは Vector3(0, 1, 0) のように括弧で包む。
 
 #define BEGIN_SCRIPT_REFLECT(ClassName) \
 public: \
@@ -553,41 +586,18 @@ public: \
 		return fields; \
 	}
 
-#define SCRIPT_REFLECT_FIELD(Type, Name, DefaultValue) \
+#define SCRIPT_REFLECT_FIELD(Type, Name, DefaultValue, ...) \
 	Type Name = DefaultValue; \
 	struct AutoRegister_##Name { \
 		AutoRegister_##Name() { \
 			static bool registered = false; \
 			if(!registered) { \
-				ThisType::GetMetaStatic().push_back({ \
+				ThisType::GetMetaStatic().push_back(ScriptFieldInfo{ \
 					#Name, offsetof(ThisType, Name), \
-					[](IScriptComponent* c) { \
-						auto* self = static_cast<ThisType*>(c); \
-						auto* ptr = &self->Name; \
-						auto& params = c->GetParams(); \
-						bool found = false; \
-						for(auto& p : params) { \
-							if(p.name == #Name) { \
-								p.ptr = ptr; \
-								p.value = *ptr; \
-								found = true; \
-								break; \
-							} \
-						} \
-						if(!found) { \
-							params.push_back({#Name, *ptr, ptr}); \
-						} \
+					[](IScriptComponent* c) -> void* { \
+						return &static_cast<ThisType*>(c)->Name; \
 					}, \
-					[](YAML::Node& n, IScriptComponent* c) { \
-						auto* self = static_cast<ThisType*>(c); \
-						n[#Name] = self->Name; \
-					}, \
-					[](const YAML::Node& n, IScriptComponent* c) { \
-						if(!n[#Name]) return; \
-						auto* self = static_cast<ThisType*>(c); \
-						self->Name = n[#Name].as<Type>(); \
-						c->SetParam(#Name, self->Name); \
-					}, \
+					MakeScriptFieldDescriptor<Type>(#Name, ScriptMakeAttributes(__VA_ARGS__)), \
 					SCRIPT_REFLECT_ALL \
 				}); \
 				registered = true; \
@@ -595,17 +605,19 @@ public: \
 		} \
 	} _autoRegister_##Name;
 
+// コンストラクタで呼ぶ。フィールドを Inspector / C ABI の表 (GetParams) に束ねる。
 #define SCRIPT_INSPECTOR_FIELDS() \
 	for(auto& f : ThisType::GetMetaStatic()) \
 		if(f.flags & SCRIPT_REFLECT_INSPECTOR) \
-			f.inspector(this)
+			this->BindParam(f.name, f.address(this), &f.descriptor)
 
 #define SCRIPT_ENCODE_FIELDS(Node) \
 	for(auto& f : ThisType::GetMetaStatic()) \
 		if(f.flags & SCRIPT_REFLECT_ENCODE) \
-			f.encode(Node, this)
+			script_yaml::EncodeField(Node, f.descriptor, f.address(this))
 
+// 読めない値のフィールドは今の値のまま (他のフィールドは読む)。
 #define SCRIPT_DECODE_FIELDS(Node) \
 	for(auto& f : ThisType::GetMetaStatic()) \
 		if(f.flags & SCRIPT_REFLECT_DECODE) \
-			f.decode(Node, this)
+			script_yaml::DecodeField(Node, f.descriptor, f.address(this))

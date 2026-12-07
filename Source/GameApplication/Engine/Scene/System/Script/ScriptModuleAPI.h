@@ -21,11 +21,32 @@ enum class ScriptParameterType : uint8_t {
 	Integer,
 	Float,
 	Boolean,
-	String
+	String,
+	// ---- ISSUE-069 (末尾に追加。既存の値は変えない) ----
+	Vector2,    // vectorValue[0..1]
+	Vector3,    // vectorValue[0..2]
+	Vector4,    // vectorValue[0..3]
+	Color,      // vectorValue = r, g, b, a (0..1)
+	Enum,       // intValue = 値。enumNames に名前の一覧
+	Entity,     // entityValue = Scene の Entity index (0 = 無し。Transform Parent と同じ保存形式)
+	Asset,      // stringValue = 資産の論理パス ("Asset/Texture/a.png")。Scene 保存時に GUID 参照になる
+	Array,      // elementType / arrayCount。要素は GetScriptArrayElement で 1 件ずつ読む
+	Count
+};
+
+// ScriptParameterData::flags (ISSUE-069)。
+enum ScriptParameterFlagBits : uint32_t {
+	ScriptParameterFlag_None = 0,
+	ScriptParameterFlag_HideInInspector = 1u << 0,
+	ScriptParameterFlag_HasRange = 1u << 1,     // rangeMin / rangeMax が有効 (Slider で描く)
 };
 
 // DLLが所有するParameterを一時的に参照するPOD View。
 // name / stringValueは次のDLL API呼び出しまでにEngine側へコピーして使用する。
+//
+// ISSUE-069: 拡張は末尾にだけ追加する。stringSize までの配置 (x64 で 40 byte) は従来どおりで、
+// 旧 export GetScriptParameter はそこまでしか書かない。拡張部分は GetScriptParameterEx が
+// 呼び出し側の渡した大きさ (outSize) までだけ書く。
 struct ScriptParameterData {
 	const char* name = nullptr;
 	ScriptParameterType type = ScriptParameterType::Integer;
@@ -36,7 +57,26 @@ struct ScriptParameterData {
 
 	const char* stringValue = nullptr;
 	size_t stringSize = 0;
+
+	// ---- ISSUE-069 (ここから後ろが拡張) ----
+	float vectorValue[4] = { 0.0f, 0.0f, 0.0f, 0.0f };
+	uint32_t entityValue = 0;
+	ScriptParameterType elementType = ScriptParameterType::Integer;   // Array の要素型
+	uint32_t arrayCount = 0;
+	uint32_t flags = ScriptParameterFlag_None;
+	float rangeMin = 0.0f;
+	float rangeMax = 0.0f;
+	const char* tooltip = nullptr;      // NUL 終端。無ければ nullptr
+	const char* header = nullptr;       // このフィールドの前に出す見出し
+	// Enum の名前一覧。"A\0B\0C\0" の形 (enumNamesSize は最後の NUL を含む全体の byte 数)。
+	const char* enumNames = nullptr;
+	size_t enumNamesSize = 0;
+	const char* assetType = nullptr;    // Asset の Importer ("Texture" 等)。nullptr なら全種
 };
+
+// 旧 ScriptParameterData の大きさ (stringSize まで)。
+inline constexpr size_t kScriptParameterDataLegacySize =
+	offsetof(ScriptParameterData, stringSize) + sizeof(size_t);
 
 using ScriptDestroyFunction = void(*)(IScriptComponent*);
 using ScriptSerializeFunction = bool(*)(IScriptComponent*, char**, size_t*);
@@ -71,6 +111,57 @@ using ScriptSetStringParameterFunction = bool(*)(
 	size_t
 );
 
+// ---- ISSUE-069: 拡張 Parameter / Editor 拡張 (どれも任意の export。旧 DLL には無い) ----
+// outSize までだけ書く (呼び出し側は sizeof(ScriptParameterData) を渡す)。
+using ScriptGetParameterExFunction = bool(*)(
+	IScriptComponent*,
+	size_t,
+	ScriptParameterData*,
+	size_t
+);
+using ScriptGetArrayElementFunction = bool(*)(
+	IScriptComponent*,
+	size_t,          // parameter index
+	size_t,          // element index
+	ScriptParameterData*,
+	size_t
+);
+// element < 0 ならフィールドそのもの、0 以上なら配列の要素に value を設定する。
+// value->type は設定先の型 (配列なら要素型) と一致していること。
+using ScriptSetParameterValueFunction = bool(*)(
+	IScriptComponent*,
+	const char*,
+	int32_t,
+	const ScriptParameterData*,
+	size_t
+);
+using ScriptResizeArrayParameterFunction = bool(*)(
+	IScriptComponent*,
+	const char*,
+	size_t
+);
+
+struct ScriptEditorGUIAPI;
+struct SceneContext;
+
+// Script の Custom Inspector を描く。描いたら 1 (Engine は既定の Inspector を描かない)、無ければ 0。
+using ScriptDrawInspectorFunction = uint8_t(*)(IScriptComponent*, const ScriptEditorGUIAPI*);
+
+enum class ScriptEditorItemKind : uint8_t {
+	MenuItem = 0,   // "Scripts" メニューの項目。選ぶと 1 回呼ばれる
+	Window = 1,     // Editor ウィンドウ。開いている間、毎フレーム描画で呼ばれる
+};
+
+struct ScriptEditorItemData {
+	const char* path = nullptr;    // "Tools/Reset Score" ('/' で入れ子のメニュー)。Window はタイトル
+	ScriptEditorItemKind kind = ScriptEditorItemKind::MenuItem;
+};
+
+using ScriptEditorItemCountFunction = size_t(*)();
+using ScriptGetEditorItemFunction = bool(*)(size_t, ScriptEditorItemData*);
+// scene は Editor で選択中の Scene (無ければ最初の Scene。nullptr もあり得る)。
+using ScriptInvokeEditorItemFunction = bool(*)(size_t, const ScriptEditorGUIAPI*, SceneContext*);
+
 struct ScriptModuleAPI {
 	ScriptDestroyFunction destroy = nullptr;
 	ScriptSerializeFunction serialize = nullptr;
@@ -83,6 +174,23 @@ struct ScriptModuleAPI {
 	ScriptSetFloatParameterFunction setFloatParameter = nullptr;
 	ScriptSetBooleanParameterFunction setBooleanParameter = nullptr;
 	ScriptSetStringParameterFunction setStringParameter = nullptr;
+
+	// ISSUE-069 (任意。旧 DLL では nullptr のまま。IsValid には含めない)
+	ScriptGetParameterExFunction getParameterEx = nullptr;
+	ScriptGetArrayElementFunction getArrayElement = nullptr;
+	ScriptSetParameterValueFunction setParameterValue = nullptr;
+	ScriptResizeArrayParameterFunction resizeArrayParameter = nullptr;
+	ScriptDrawInspectorFunction drawInspector = nullptr;
+	ScriptEditorItemCountFunction editorItemCount = nullptr;
+	ScriptGetEditorItemFunction getEditorItem = nullptr;
+	ScriptInvokeEditorItemFunction invokeEditorItem = nullptr;
+
+	bool HasExtendedParameters() const {
+		return getParameterEx && getArrayElement && setParameterValue && resizeArrayParameter;
+	}
+	bool HasEditorItems() const {
+		return editorItemCount && getEditorItem && invokeEditorItem;
+	}
 
 	bool IsValid() const {
 		return destroy &&
@@ -351,8 +459,52 @@ struct ScriptAudioAPI {
 
 static_assert(std::is_trivially_copyable_v<ScriptAudioAPI>);
 
+// =======================================================================
+// Engine -> Script editor GUI API (ISSUE-069)
+// =======================================================================
+
+// Custom Inspector / Script の Editor ウィンドウが使う小さな即時モード GUI。
+// Engine (ImGui) が実装し、描画の呼び出しの間だけ有効なポインタとして Script に渡す
+// (SceneContext には置かない)。Script.dll は ImGui をリンクしない。
+// 戻り値の uint8_t は 0 / 1 (値が変わった / 押された)。新しい関数は末尾にだけ足す。
+struct ScriptEditorGUIAPI {
+	void* owner = nullptr;
+	void (*text)(void*, const char*) = nullptr;
+	void (*textDisabled)(void*, const char*) = nullptr;
+	void (*separator)(void*, const char* label) = nullptr;          // label が nullptr なら線だけ
+	void (*sameLine)(void*) = nullptr;
+	uint8_t (*button)(void*, const char*) = nullptr;
+	uint8_t (*checkbox)(void*, const char*, uint8_t* value) = nullptr;
+	// components は 1..4。min >= max なら範囲無し。
+	uint8_t (*dragFloat)(void*, const char*, float* value, int32_t components, float speed, float min, float max) = nullptr;
+	uint8_t (*dragInt)(void*, const char*, int32_t* value, float speed, int32_t min, int32_t max) = nullptr;
+	uint8_t (*colorEdit)(void*, const char*, float* rgba) = nullptr;
+	uint8_t (*inputText)(void*, const char*, char* buffer, size_t bufferSize) = nullptr;
+	uint8_t (*treeNode)(void*, const char*) = nullptr;
+	void (*treePop)(void*) = nullptr;
+	// Inspector の中だけ有効 (それ以外では何もしない / 0)。
+	void (*drawDefaultInspector)(void*) = nullptr;
+	uint8_t (*drawField)(void*, const char* name) = nullptr;
+	void (*log)(void*, const char*) = nullptr;
+	void (*tooltip)(void*, const char*) = nullptr;                  // 直前の項目に hover したとき
+
+	bool IsValid() const {
+		return text && textDisabled && separator && sameLine && button && checkbox &&
+			dragFloat && dragInt && colorEdit && inputText && treeNode && treePop &&
+			drawDefaultInspector && drawField && log && tooltip;
+	}
+};
+
+static_assert(std::is_trivially_copyable_v<ScriptEditorGUIAPI>);
+static_assert(std::is_trivially_copyable_v<ScriptEditorItemData>);
+
 static_assert(std::is_standard_layout_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptParameterData>);
+// 旧 ScriptParameterData の配置 (stringSize まで) を変えない。拡張は必ずその後ろ。
+static_assert(offsetof(ScriptParameterData, name) == 0);
+static_assert(offsetof(ScriptParameterData, stringValue) == 3 * sizeof(void*));
+static_assert(kScriptParameterDataLegacySize == 5 * sizeof(void*));
+static_assert(offsetof(ScriptParameterData, vectorValue) >= kScriptParameterDataLegacySize);
 static_assert(std::is_trivially_copyable_v<ScriptModuleAPI>);
 static_assert(std::is_standard_layout_v<CommandEntity>);
 static_assert(std::is_trivially_copyable_v<CommandEntity>);
