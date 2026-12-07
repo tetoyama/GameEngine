@@ -10,6 +10,8 @@
 //   assets.hotReload.set {enabled}
 //       有効/無効を切り替える。無効の間に溜まった変更は、有効にしたときに反映する。返り値は status と同じ。
 //
+// params の型は登録した Schema で Engine が検証済み (ISSUE-098)。
+//
 // =======================================================================
 #include <winsock2.h>
 
@@ -42,36 +44,72 @@ Json StatusJson(AssetHotReloadService& service, std::uint64_t since){
 	};
 }
 
-} // namespace
+// ---------------------------------------------------------------------
+// assets.* の登録 (ISSUE-098)。Handler は下の DispatchAssetMethod。
+// ---------------------------------------------------------------------
+constexpr const char* kAssetDefs = R"json({
+	"hotReloadStatus": {
+		"type": "object",
+		"properties": {
+			"available": {"type": "boolean", "description": "The hot reload service is initialized"},
+			"enabled": {"type": "boolean"},
+			"batches": {"type": "integer", "description": "Change batches processed"},
+			"reloads": {"type": "integer", "description": "Successful reloads"},
+			"failures": {"type": "integer", "description": "Reloads that failed (retries used up, or a compile error)"},
+			"pending": {"type": "integer", "description": "Changes queued while disabled"},
+			"lastSeq": {"type": "integer", "description": "Newest record sequence number; pass it as the next since"},
+			"roots": {"type": "array", "items": {"type": "string"}, "description": "Watched folders"},
+			"records": {"type": "array", "items": {"type": "object", "properties": {
+				"seq": {"type": "integer"},
+				"kind": {"type": "string", "description": "texture / model / material (.mtl) / model-texture / compiled-shader / material-shader / shader / database"},
+				"path": {"type": "string"},
+				"guid": {"type": "string"},
+				"ok": {"type": "boolean"},
+				"message": {"type": "string"},
+				"ms": {"type": "number", "description": "Reload time in milliseconds"}
+			}, "required": ["seq", "kind", "path", "guid", "ok", "message", "ms"]}}
+		},
+		"required": ["available", "enabled", "batches", "reloads", "failures", "pending", "lastSeq", "roots", "records"]
+	}
+})json";
 
-const std::vector<std::string>& AssetMethodNames(){
-	static const std::vector<std::string> names{ "assets.hotReload.status", "assets.hotReload.set" };
-	return names;
-}
+#define ASSET_UNAVAILABLE_ERRORS R"json([{"code": -32000, "when": "asset hot reload is not available (editor builds only)"}])json"
 
-std::optional<MethodResult> DispatchAssetMethod(const std::string& method, const Json& params){
+const MethodSpec kAssetMethods[] = {
+	{ "assets.hotReload.status",
+	  "Asset hot reload state and the reload records after since (texture, model, .mtl, shader and asset database changes).",
+	  R"json({"properties": {
+		"since": {"type": "integer", "minimum": 0, "description": "Return records with seq > since (default 0 = all kept records)"}
+	  }})json",
+	  R"json({"$ref": "#/$defs/hotReloadStatus"})json",
+	  ASSET_UNAVAILABLE_ERRORS },
+	{ "assets.hotReload.set",
+	  "Turn asset hot reload on or off. Changes made while it is off are applied when it is turned on. "
+	  "Hidden / background launches start with it off unless --hot-reload on. Returns the status (no records).",
+	  R"json({"properties": {"enabled": {"type": "boolean"}}, "required": ["enabled"]})json",
+	  R"json({"$ref": "#/$defs/hotReloadStatus"})json",
+	  ASSET_UNAVAILABLE_ERRORS },
+};
+
+#undef ASSET_UNAVAILABLE_ERRORS
+
+std::optional<MethodResult> DispatchAssetMethod(const AutomationContext&, const std::string& method, const Json& params){
 	if(method.rfind("assets.", 0) != 0) return std::nullopt;
 	AssetHotReloadService* service = AssetHotReloadService::Active();
 	if(!service) return MethodResult::AppError("asset hot reload is not available (editor build only)");
 
 	if(method == "assets.hotReload.status"){
-		std::uint64_t since = 0;
-		if(params.contains("since")){
-			if(!params["since"].is_number_unsigned() && !params["since"].is_number_integer()){
-				return MethodResult::InvalidParams("params.since must be a record sequence number");
-			}
-			since = params["since"].get<std::uint64_t>();
-		}
-		return MethodResult::Ok(StatusJson(*service, since));
+		return MethodResult::Ok(StatusJson(*service, params.value("since", static_cast<std::uint64_t>(0))));
 	}
 	if(method == "assets.hotReload.set"){
-		if(!params.contains("enabled") || !params["enabled"].is_boolean()){
-			return MethodResult::InvalidParams("params.enabled must be true or false");
-		}
 		service->SetEnabled(params["enabled"].get<bool>());
 		return MethodResult::Ok(StatusJson(*service, service->GetStatus().lastSeq));
 	}
-	return MethodResult::Fail(-32601, "unknown method: " + method);
+	return std::nullopt;
 }
+
+const MethodGroupRegistration kAssetGroup({ "assets", 50, kAssetMethods, &DispatchAssetMethod, kAssetDefs });
+
+} // namespace
 
 } // namespace automation

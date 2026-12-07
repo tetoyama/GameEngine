@@ -32,6 +32,8 @@ on:
       - "Source/GameApplication/Engine/Assets/FileWatchDebounce.h"
       - "Source/GameApplication/Engine/Assets/HotReloadRules.h"
       - "Tests/PrefabSmokeTest.cpp"
+      - "Tests/AutomationSchemaSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Source/GameApplication/Service/Audio/**"
       - ".github/workflows/core-smoke-tests.yml"
   pull_request:
@@ -65,6 +67,8 @@ on:
       - "Source/GameApplication/Engine/Assets/FileWatchDebounce.h"
       - "Source/GameApplication/Engine/Assets/HotReloadRules.h"
       - "Tests/PrefabSmokeTest.cpp"
+      - "Tests/AutomationSchemaSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Source/GameApplication/Service/Audio/**"
       - ".github/workflows/core-smoke-tests.yml"
   workflow_dispatch:
@@ -117,7 +121,8 @@ jobs:
             "TransformDirtyPropagationSmokeTest",
             "AudioSmokeTest",
             "FileWatchDebounceSmokeTest",
-            "PrefabSmokeTest"
+            "PrefabSmokeTest",
+            "AutomationSchemaSmokeTest"
           )
 
           # yaml-cpp を使うテストは、リポジトリの yaml-cppd.lib (/MDd) とリンクする。

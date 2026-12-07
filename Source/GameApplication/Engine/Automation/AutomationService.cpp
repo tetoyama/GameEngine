@@ -3,7 +3,7 @@
 // AutomationService.cpp
 //
 // ローカル専用 JSON-RPC 2.0 サーバー (受信スレッド) と、Main Thread での要求実行。
-// メソッド本体は AutomationMethods.cpp。
+// メソッドの登録と params 検証は AutomationRegistry.cpp、本体は AutomationMethods.cpp ほか。
 //
 // =======================================================================
 #include <winsock2.h>
@@ -176,7 +176,10 @@ void AutomationService::Initialize(const AutomationContext& context){
 	s.running = true;
 	s.thread = std::thread([&s](){ s.IoLoop(); });
 
-	s.Log(LogLevel::Info, "listening on 127.0.0.1:" + std::to_string(s.port) + " (JSON-RPC 2.0, newline-delimited)");
+	const MethodCatalog& catalog = MethodCatalog::Get();
+	for(const std::string& problem : catalog.Problems()) s.Log(LogLevel::Error, "method schema: " + problem);
+	s.Log(LogLevel::Info, "listening on 127.0.0.1:" + std::to_string(s.port) + " (JSON-RPC 2.0, newline-delimited, " +
+		std::to_string(catalog.Methods().size()) + " methods)");
 	// 起動を待つ外部ツール向けの機械可読行 (非対話起動では stderr が Invoke-EngineCheck のログに入る)。
 	std::fprintf(stderr, "[automation] listening 127.0.0.1:%d\n", s.port);
 	std::fflush(stderr);
@@ -340,8 +343,14 @@ void AutomationService::PumpFrameStart(std::uint64_t frameIndex){
 		std::lock_guard<std::mutex> lock(s.queueMutex);
 		requests.swap(s.queue);
 	}
+	const MethodCatalog& catalog = MethodCatalog::Get();
 	for(PendingRequest& request : requests){
 		if(request.connection->closed.load()) continue;
+		// params を登録された Schema で検証する (capture.view も遅らせる前に)。未知のメソッドは Dispatch が -32601。
+		if(std::optional<MethodResult> invalid = catalog.ValidateParams(request.method, request.params)){
+			s.Respond(request, *invalid);
+			continue;
+		}
 		if(request.method == "capture.view"){
 			// 描画結果が揃う Present 直前まで遅らせる。
 			s.pendingCaptures.push_back(std::move(request));
