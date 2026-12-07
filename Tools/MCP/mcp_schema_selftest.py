@@ -360,6 +360,18 @@ def exercise(s: Session, work: Path, scenes: dict[str, Path]) -> None:
         s.call("input_action_release", action=action)
         map_name = actions["maps"][0]["name"]
         s.call("input_map_enable", map=map_name, enabled=True)
+        s.call("input_map_switch", map=map_name)
+        # Rebind the first non-composite binding, save, reset, load it back.
+        simple = [(m["name"], a["name"], b["index"]) for m in actions["maps"] for a in m["actions"]
+                  for b in a["bindings"] if b["composite"] == "None"]
+        if simple:
+            m, a, b = simple[0]
+            rebound = s.call("input_binding_set", map=m, action=a, binding=b, path="<Keyboard>/k")
+            check(rebound["path"].lower() == "<keyboard>/k", f"input_binding_set {m}/{a} -> {rebound['path']}")
+            saved = s.call("input_bindings_save", path=str(work / "bindings.yaml"))
+            check(saved["overrides"] >= 1, "input_bindings_save")
+            s.call("input_binding_reset")
+            check(s.call("input_bindings_load", path=str(work / "bindings.yaml"))["overrides"] == saved["overrides"], "input_bindings_load")
     else:
         check(s.app_error("input_action_read", action="NoSuchAction") != "", "input_action_read refuses an unknown action")
     check(s.call("input_action_release") == {"released": "all"}, "input_action_release (all)")
