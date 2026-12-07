@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <mutex>
 #include <span>
 #include <string>
 #include <type_traits>
@@ -291,6 +292,21 @@ public:
 		return m_structureVersion;
 	}
 
+	// Entityの生成・破棄で進むVersion (EntityRegistry側)。
+	uint64_t GetEntityStructureVersion() const noexcept {
+		return m_entityManager ? m_entityManager->GetStructureVersion() : 0;
+	}
+
+	// ISSUE-052: Registryと寿命を共にする派生Cache (TransformWorldCache等) の置き場。
+	// Tは既定構築可能であること。初回呼び出しで作る (複数Workerから呼ばれてよい)。
+	template<typename T>
+	T& GetOrCreateAttachment(){
+		std::lock_guard<std::mutex> lock(AttachmentMutex());
+		std::shared_ptr<void>& slot = m_attachments[std::type_index(typeid(T))];
+		if(!slot) slot = std::make_shared<T>();
+		return *static_cast<T*>(slot.get());
+	}
+
 	template<typename T>
 	ECSStorage::ComponentStorageStrategy GetStorageStrategy() const {
 		auto iterator = m_storageStrategies.find(std::type_index(typeid(T)));
@@ -474,6 +490,30 @@ public:
 		return entities;
 	}
 
+	// 既定Query除外 (Disabled等) を問わず、DirectPaged Storageの全Componentを走査する。
+	// DirectPagedでないTはfalseを返し、何もしない。
+	template<typename T, typename Fn>
+	bool ForEachDirectPagedComponentUnfiltered(Fn&& function){
+		if constexpr(ECSStorage::IsTagComponentV<T>){
+			return false;
+		} else {
+			const std::type_index typeIndex(typeid(T));
+			auto strategyIterator = m_storageStrategies.find(typeIndex);
+			if(strategyIterator == m_storageStrategies.end() ||
+				strategyIterator->second !=
+					ECSStorage::ComponentStorageStrategy::DirectPaged){
+				return false;
+			}
+			auto storageIterator = m_storages.find(typeIndex);
+			if(storageIterator == m_storages.end()) return false;
+			auto* storage = static_cast<
+				ECSStorage::DirectPagedComponentStorage<T>*
+			>(storageIterator->second.get());
+			storage->ForEachOccupied(function);
+			return true;
+		}
+	}
+
 	template<typename T>
 	std::span<T> GetDenseComponentSpan(){
 		auto iterator = m_storages.find(std::type_index(typeid(T)));
@@ -537,7 +577,13 @@ public:
 			}
 			return true;
 		}
+		const size_t capacityBefore = storageIterator->second->Capacity();
 		storageIterator->second->Reserve(expectedCount);
+		// Dense等は再確保でComponentが移動する。Component pointerを保持する
+		// 派生Cache (ISSUE-052) が作り直すよう、構造変更として扱う。
+		if(storageIterator->second->Capacity() != capacityBefore){
+			++m_structureVersion;
+		}
 		return true;
 	}
 
@@ -979,6 +1025,13 @@ private:
 	std::vector<std::string> m_componentRegistrationOrder;
 	uint64_t m_structureVersion = 0;
 	bool m_allowRuntimeGrowth = true;
+	// GetOrCreateAttachment<T>の置き場 (ISSUE-052)。
+	std::unordered_map<std::type_index, std::shared_ptr<void>> m_attachments;
+
+	static std::mutex& AttachmentMutex(){
+		static std::mutex mutex;
+		return mutex;
+	}
 };
 
 // AddComponent / ReplaceComponent / SetComponentの戻り型定義。

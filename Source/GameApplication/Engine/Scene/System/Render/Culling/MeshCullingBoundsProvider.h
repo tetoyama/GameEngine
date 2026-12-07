@@ -72,47 +72,56 @@ struct UpdateResult {
 	size_t skippedHigherPrioritySource = 0;
 };
 
+// 1 Entity分 (ISSUE-052: CullingBoundsIncrementalが変化したEntityだけ呼ぶ)。
+inline void UpdateEntity(
+	ComponentRegistry& components,
+	Entity entity,
+	UpdateResult& result
+){
+	MeshRendererComponent* renderer =
+		components.GetComponent<MeshRendererComponent>(entity);
+	if(!renderer) return;
+	++result.visited;
+
+	if(ModelRendererComponent* model =
+		components.GetComponent<ModelRendererComponent>(entity)){
+		if(ModelCullingBoundsProvider::CanSupplyLocalBounds(*model)){
+			++result.skippedHigherPrioritySource;
+			return;
+		}
+	}
+
+	CullingComponent* culling =
+		components.GetComponent<CullingComponent>(entity);
+	if(!culling){
+		++result.unavailable;
+		return;
+	}
+
+	EntityAABB localBounds;
+	if(!TryBuildLocalBounds(*renderer, localBounds)){
+		if(!components.GetComponent<TerrainComponent>(entity) &&
+			!components.GetComponent<WaveComponent>(entity)){
+			culling->sourceRevision = 0;
+			culling->boundsValid = false;
+		}
+		++result.unavailable;
+		return;
+	}
+
+	const std::uint64_t revision = MakeSourceRevision(*renderer);
+	if(culling->sourceRevision == revision) return;
+	culling->localBounds = localBounds;
+	culling->sourceRevision = revision;
+	culling->boundsValid = false;
+	++result.updated;
+}
+
 inline UpdateResult UpdateScene(ComponentRegistry& components){
 	UpdateResult result;
 	const auto entities = components.FindEntitiesWithComponent<CullingComponent>();
 	for(Entity entity : entities){
-		MeshRendererComponent* renderer =
-			components.GetComponent<MeshRendererComponent>(entity);
-		if(!renderer) continue;
-		++result.visited;
-
-		if(ModelRendererComponent* model =
-			components.GetComponent<ModelRendererComponent>(entity)){
-			if(ModelCullingBoundsProvider::CanSupplyLocalBounds(*model)){
-				++result.skippedHigherPrioritySource;
-				continue;
-			}
-		}
-
-		CullingComponent* culling =
-			components.GetComponent<CullingComponent>(entity);
-		if(!culling){
-			++result.unavailable;
-			continue;
-		}
-
-		EntityAABB localBounds;
-		if(!TryBuildLocalBounds(*renderer, localBounds)){
-			if(!components.GetComponent<TerrainComponent>(entity) &&
-				!components.GetComponent<WaveComponent>(entity)){
-				culling->sourceRevision = 0;
-				culling->boundsValid = false;
-			}
-			++result.unavailable;
-			continue;
-		}
-
-		const std::uint64_t revision = MakeSourceRevision(*renderer);
-		if(culling->sourceRevision == revision) continue;
-		culling->localBounds = localBounds;
-		culling->sourceRevision = revision;
-		culling->boundsValid = false;
-		++result.updated;
+		UpdateEntity(components, entity, result);
 	}
 	return result;
 }

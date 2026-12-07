@@ -2899,6 +2899,7 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\EditorView\EditorPass.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\GBuffer\GBufferPass.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchGpuCulling.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\ChangeTracking\ChangeTrackingSettings.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchGpuDrivenView.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\GpuCulling\GpuCullingFeature.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\PlayerView\PlayerPass.cpp" />

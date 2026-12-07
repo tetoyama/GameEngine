@@ -153,51 +153,60 @@ struct UpdateResult {
 	size_t skippedSkinned = 0;
 };
 
+// 1 Entity分 (ISSUE-052: CullingBoundsIncrementalが変化したEntityだけ呼ぶ)。
+inline void UpdateEntity(
+	ComponentRegistry& components,
+	Entity entity,
+	UpdateResult& result
+){
+	ModelRendererComponent* renderer =
+		components.GetComponent<ModelRendererComponent>(entity);
+	if(!renderer) return;
+
+	++result.visited;
+	CullingComponent* culling =
+		components.GetComponent<CullingComponent>(entity);
+	if(!culling || !renderer->model || !renderer->model->AiScene){
+		if(culling){
+			culling->sourceRevision = 0;
+			culling->boundsValid = false;
+		}
+		++result.unavailable;
+		return;
+	}
+
+	const aiScene& scene = *renderer->model->AiScene;
+	if(HasSkinnedMesh(scene)){
+		culling->sourceRevision = 0;
+		culling->boundsValid = false;
+		++result.skippedSkinned;
+		return;
+	}
+
+	const std::uint64_t revision = MakeSourceRevision(*renderer);
+	if(culling->sourceRevision == revision) return;
+
+	EntityAABB localBounds;
+	if(!TryBuildLocalBounds(scene, renderer->isBlender, localBounds)){
+		culling->sourceRevision = 0;
+		culling->boundsValid = false;
+		++result.unavailable;
+		return;
+	}
+
+	culling->localBounds = localBounds;
+	culling->sourceRevision = revision;
+	culling->boundsValid = false;
+	++result.updated;
+}
+
 inline UpdateResult UpdateScene(ComponentRegistry& components){
 	UpdateResult result;
 	const auto entities =
 		components.FindEntitiesWithComponent<CullingComponent>();
 
 	for(Entity entity : entities){
-		ModelRendererComponent* renderer =
-			components.GetComponent<ModelRendererComponent>(entity);
-		if(!renderer) continue;
-
-		++result.visited;
-		CullingComponent* culling =
-			components.GetComponent<CullingComponent>(entity);
-		if(!culling || !renderer->model || !renderer->model->AiScene){
-			if(culling){
-				culling->sourceRevision = 0;
-				culling->boundsValid = false;
-			}
-			++result.unavailable;
-			continue;
-		}
-
-		const aiScene& scene = *renderer->model->AiScene;
-		if(HasSkinnedMesh(scene)){
-			culling->sourceRevision = 0;
-			culling->boundsValid = false;
-			++result.skippedSkinned;
-			continue;
-		}
-
-		const std::uint64_t revision = MakeSourceRevision(*renderer);
-		if(culling->sourceRevision == revision) continue;
-
-		EntityAABB localBounds;
-		if(!TryBuildLocalBounds(scene, renderer->isBlender, localBounds)){
-			culling->sourceRevision = 0;
-			culling->boundsValid = false;
-			++result.unavailable;
-			continue;
-		}
-
-		culling->localBounds = localBounds;
-		culling->sourceRevision = revision;
-		culling->boundsValid = false;
-		++result.updated;
+		UpdateEntity(components, entity, result);
 	}
 	return result;
 }

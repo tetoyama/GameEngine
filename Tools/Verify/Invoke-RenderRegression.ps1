@@ -48,6 +48,10 @@ param(
     [int]$PerfRetries = 1,
     # ケースに TimeoutSeconds が無い時の、ケースごとのエンジン実行タイムアウト (秒)。
     [int]$TimeoutSeconds = 300,
+    # 全ケースのエンジン引数の後ろに足す (例: --render-change-tracking,verify)。
+    [string[]]$ExtraArguments = @(),
+    # エンジンのログ全行 (stdout / stderr) のどれかに一致したら status=fail にする正規表現 (例: '\[change-tracking\] mismatch')。
+    [string[]]$RejectOutput = @(),
     [string]$Label = ''
 )
 
@@ -253,7 +257,8 @@ foreach ($c in $cases) {
         if ($capturePath) { $parts += @('-Capture', (Format-PsArg $capturePath), '-CaptureView', $c.CaptureView, '-CaptureFrame', $c.CaptureFrame) }
         if ($c.Scene) { $parts += @('-Scene', (Format-PsArg $c.Scene)) }
         if ($perfPath) { $parts += @('-PerfReport', (Format-PsArg $perfPath), '-PerfFrames', $c.PerfFrames) }
-        if ($c.Arguments.Count -gt 0) { $parts += @('-ExtraArguments', ('@(' + (($c.Arguments | ForEach-Object { Format-PsArg $_ }) -join ',') + ')')) }
+        $engineArguments = @($c.Arguments) + @($ExtraArguments)
+        if ($engineArguments.Count -gt 0) { $parts += @('-ExtraArguments', ('@(' + (($engineArguments | ForEach-Object { Format-PsArg $_ }) -join ',') + ')')) }
         if ($c.GeneratorArguments.Count -gt 0) { $parts += @('-GeneratorArguments', ('@(' + (($c.GeneratorArguments | ForEach-Object { Format-PsArg $_ }) -join ',') + ')')) }
         return ($parts -join ' ') + '; exit $LASTEXITCODE'
     }
@@ -311,6 +316,24 @@ foreach ($c in $cases) {
         foreach ($m in $logRejected) { $notes.Add("RejectLog $m") }
     } elseif ($logStatus -ne 'off') {
         $notes.Add('log assertions skipped: engine log not available')
+    }
+
+    # ---- -RejectOutput: エンジンのログ全行 (stdout / stderr) に対して ----
+    if ($RejectOutput.Count -gt 0) {
+        if ($check -and $check.logPath -and (Test-Path -LiteralPath $check.logPath)) {
+            $allLines = @([IO.File]::ReadAllLines($check.logPath, [Text.Encoding]::UTF8))
+            foreach ($pattern in $RejectOutput) {
+                $regex = [regex]::new($pattern)
+                $hits = @($allLines | Where-Object { $regex.IsMatch($_) })
+                if ($hits.Count -gt 0) { $logRejected += "'$pattern' matched $($hits.Count) line(s), first: $($hits[0])" }
+            }
+            if ($logRejected.Count -gt 0) {
+                $logStatus = 'fail'
+                $notes.Add("RejectOutput $($logRejected[-1])")
+            } elseif ($logStatus -eq 'off') { $logStatus = 'pass' }
+        } else {
+            $notes.Add('RejectOutput skipped: engine log not available')
+        }
     }
 
     $baseDir = Join-Path $BaselineRoot "$($c.Template)\$($c.Name)"

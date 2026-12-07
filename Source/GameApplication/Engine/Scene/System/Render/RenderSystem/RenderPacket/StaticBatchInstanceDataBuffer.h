@@ -52,6 +52,11 @@ public:
 		m_overflowed = false;
 	}
 
+	// 入力が前Frameと同じと分かっている時 (ISSUE-052 Packet再利用) にGenerationだけ進める。
+	void TouchGeneration(std::uint64_t generation) noexcept {
+		if(m_valid) m_generation = generation;
+	}
+
 	bool Synchronize(const StaticBatchPacketCache& cache, bool allowRuntimeGrowth){
 		if(!cache.IsValid() || cache.IsOverflowed()){
 			Invalidate(cache.IsOverflowed());

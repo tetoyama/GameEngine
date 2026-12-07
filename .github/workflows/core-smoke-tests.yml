@@ -101,7 +101,8 @@ jobs:
             "AssemblyArenaCoreSmokeTest",
             "RuntimeUISmokeTest",
             "AnimatorStateMachineSmokeTest",
-            "AnimatorLayerPoseSmokeTest"
+            "AnimatorLayerPoseSmokeTest",
+            "TransformDirtyPropagationSmokeTest"
           )
 
           foreach ($name in $tests) {
