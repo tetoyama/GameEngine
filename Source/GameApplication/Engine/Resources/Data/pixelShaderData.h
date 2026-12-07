@@ -22,4 +22,9 @@ public:
 
     std::string FilePath = "Asset\\Shader\\unlitUVTexturePS.cso";
 	Microsoft::WRL::ComPtr<ID3D11PixelShader> m_PixelShader;
+
+	// ISSUE-054 Hot Reload: 読み直した Shader を入れ替える (FilePath は保つ)。
+	void HotReloadSwap(PixelShaderData& fresh){
+		m_PixelShader.Swap(fresh.m_PixelShader);
+	}
 };

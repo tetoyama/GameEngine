@@ -86,6 +86,21 @@ public:
         }
     }
 
+    // ISSUE-054 Hot Reload: 型ごとの Loader (Cache の列挙・読み直し)。未登録なら nullptr。
+    template<typename T>
+    ResourceLoader<T>* GetLoader() {
+        auto it = m_Loaders.find(std::type_index(typeid(T)));
+        return it != m_Loaders.end() ? static_cast<ResourceLoader<T>*>(it->second.get()) : nullptr;
+    }
+
+    // Load と同じ key の要素を読み直す (HotReloadSwap を持つ型は中身を入れ替える)。
+    // Cache に無ければ Load と同じ。読み直しに失敗したら今の要素を返す。
+    template<typename T, typename... Args>
+    std::shared_ptr<T> Reload(const std::string& path, Args&&... args) {
+        ResourceLoader<T>* loader = GetLoader<T>();
+        return loader ? loader->Reload(path, std::forward<Args>(args)...) : nullptr;
+    }
+
     GraphicsContext* GetGraphicsContext() const {
         return m_Graphics;
     }

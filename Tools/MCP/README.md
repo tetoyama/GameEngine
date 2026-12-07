@@ -46,6 +46,8 @@ Present of that frame, so it reads that frame's output.
 | `log.tail` | `since?` (0), `minLevel?` (2 = info; 0 trace … 5 critical), `limit?` (200) | `entries: [{seq, level, function, message, timeMs}]`, `last`. Pass `last` as the next `since`. The buffer keeps the last 4000 entries |
 | `physics.joints` | `scene?`, `id?` | `joints: [{id, index, scene, name, type, connected, created, broken, breakStep, force, forceMagnitude, torque, torqueMagnitude, anchor, connectedAnchor, distance, hingeAngleDeg, hingeVelocityDeg}]`. `connected` is the connected entity's scene index (0 = world); `force` / `torque` are the constraint force / torque of the last step (`PxConstraint::getForce`), frozen at the break for a broken joint |
 | `physics.characters` | `scene?`, `id?` | `characters: [{id, index, scene, name, ready, grounded, flags, position, velocity, pushCount}]` for `CharacterControllerComponent` (`flags`: 1 sides, 2 above, 4 below) |
+| `assets.hotReload.status` | `since?` (0) | `{available, enabled, batches, reloads, failures, pending, lastSeq, roots, records: [{seq, kind, path, guid, ok, message, ms}]}` (ISSUE-054). `records` are the reloads with `seq > since`; `kind` is `texture`, `model`, `material` (.mtl), `model-texture`, `compiled-shader`, `material-shader`, `shader` or `database` |
+| `assets.hotReload.set` | `enabled` | Turns asset hot reload on / off (changes made while off are applied when it is turned on). Hidden / background launches start with it off unless `--hot-reload on` |
 | `perf.snapshot` | — | `fps`, `fixedUpdateFps`, `deltaTime`, `totalTime`, `cpuMs` (update, framePacingWait, renderSchedule, editorUIBuild, imguiRender, present, total), `memoryMB` |
 
 Component names are the names used in scene files, for example `TransformComponent`, `NameComponent`,
@@ -123,6 +125,17 @@ Scene view tools (ISSUE-055) through the `editor.*` methods on a scene generated
 (replace / toggle / add), snapped move and rotation about the selection center, pivot rotation, bulk Transform and
 generic YAML edits, delete / duplicate / parent — each undone by one `editor.undo` — and Frame Selected (camera rotation
 kept, selection center straight ahead). Rectangle selection needs the mouse and is not covered.
+
+```powershell
+python -I Tools/MCP/hot_reload_selftest.py
+```
+
+Asset hot reload (ISSUE-054): copies `Templates/BlankProject` to `%TEMP%` with a textured cube, an OBJ cube with a `.mtl`
+and a cube using a test material shader (`Source/Shader/Material/HotReloadProbe.hlsli`, removed afterwards; the generated
+shaders go to `Source/Shader/AutoGenHotReloadTest`, also removed), starts the editor hidden with `--hot-reload on`, then
+rewrites the texture (temp file + rename), the `.mtl` and the shader and checks `assets.hotReload.status` and the player
+view colour after each step. Finally it writes a shader with a compile error: the error must be in the log and the cube
+must keep the previous shader.
 
 `editor.*` methods: `editor.selection.get/set/delete/duplicate/parent`, `editor.sceneView.get/set`,
 `editor.transformSelection`, `editor.frameSelected`, `editor.camera.get/set`, `editor.inspector.common/values/set`,
