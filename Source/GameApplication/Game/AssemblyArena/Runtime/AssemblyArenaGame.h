@@ -963,4 +963,7 @@ inline void DescribeComponentSchema(schema::Tag<AssemblyArenaGame>, schema::Comp
 	namespace sc = schema;
 	desc.description = "Assembly Arena game controller (garage / arena flow).";
 	desc.Add(sc::Any("Autopilot", "Verification autopilot script (ArenaAutopilot ops).").Conditional());
+	desc.Annotate("playerBlueprint", "Blueprint (.blueprint.yaml) of the player machine.").AsAsset("blueprint");
+	desc.Annotate("dummyBlueprint", "Blueprint (.blueprint.yaml) of the training dummy.").AsAsset("blueprint");
+	desc.Annotate("customBlueprint", "Blueprint (.blueprint.yaml) saved from the garage.").AsAsset("blueprint");
 }

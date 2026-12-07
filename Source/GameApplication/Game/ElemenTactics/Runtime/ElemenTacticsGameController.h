@@ -1,6 +1,7 @@
 #pragma once
 
 #include "Component/CustomScriptComponent.h"
+#include "Scene/Schema/ComponentSchema.h"
 #include "Reference/EntityRef.h"
 #include "../AI/ElemenTacticsLlmFacade.h"
 #include "../Flow/MatchFlowModel.h"
@@ -290,5 +291,13 @@ private:
 	float m_cachedViewWidth = 1280.0f;
 	float m_cachedViewHeight = 720.0f;
 };
+
+// ---- Schema (ISSUE-100) ----
+// encode writes InitialScreen, but decode does not read it (the flow always starts at Title).
+inline void DescribeComponentSchema(schema::Tag<ElemenTacticsGameController>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "ElemenTactics match controller.";
+	desc.Add(sc::String("InitialScreen").Describe("Written as \"Title\" by encode; ignored by decode (the match flow always starts at Title)."));
+}
 
 } // namespace ElemenTactics

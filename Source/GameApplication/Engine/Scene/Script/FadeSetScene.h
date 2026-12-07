@@ -71,5 +71,5 @@ private:
 // (--export-schema の往復検査が記述漏れを検出する)。
 inline void DescribeComponentSchema(schema::Tag<FadeSetScene>, schema::ComponentDesc& desc){
 	namespace sc = schema;
-	desc.Add(sc::String("SceneName", "Scene to switch to after the fade."));
+	desc.Add(sc::AssetRef("SceneName", "scene", "Scene to switch to after the fade."));
 }

@@ -93,5 +93,6 @@ inline void DescribeComponentSchema(schema::Tag<OrderInLayerComponent>, schema::
 	desc.description = "Draw order inside the render layer.";
 	desc.Add({
 		sc::Int("order", "Lower draws first."),
+		sc::Int("layer", "Old name of 'order'; read only when 'order' is absent.").Legacy(),
 	});
 }

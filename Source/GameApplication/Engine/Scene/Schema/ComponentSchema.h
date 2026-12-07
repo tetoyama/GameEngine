@@ -97,6 +97,8 @@ struct FieldDesc {
 	FieldDesc& Length(int count){ dimension = count; return *this; }
 	FieldDesc& OpenFields(){ additionalFields = true; return *this; }
 	FieldDesc& Kind(std::string kind){ assetKind = std::move(kind); return *this; }
+	// REFLECT の std::string をアセット参照として記述し直す (FormatVersion 2 では {guid, path} で保存される)。
+	FieldDesc& AsAsset(std::string kind){ type = FieldType::AssetRef; assetKind = std::move(kind); return *this; }
 };
 
 // ---- フィールド生成ヘルパー ----

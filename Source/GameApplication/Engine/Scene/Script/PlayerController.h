@@ -404,4 +404,8 @@ private:
 inline void DescribeComponentSchema(schema::Tag<PlayerController>, schema::ComponentDesc& desc){
 	namespace sc = schema;
 	desc.Add(sc::UInt("SelfLayerBit", "Collision layer bit ignored by this controller's ground probes."));
+	desc.Annotate("idleAnimFile", "Animation clip (model file) for this state.").AsAsset("model");
+	desc.Annotate("runAnimFile", "Animation clip (model file) for this state.").AsAsset("model");
+	desc.Annotate("jumpUpAnimFile", "Animation clip (model file) for this state.").AsAsset("model");
+	desc.Annotate("jumpDownAnimFile", "Animation clip (model file) for this state.").AsAsset("model");
 }

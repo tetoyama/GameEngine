@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene/Schema/ComponentSchema.h"
 
 #include "Engine/Scene/Component/CustomScriptComponent.h"
 #include "Engine/Scene/Component/TransformComponent.h"
@@ -177,3 +178,11 @@ private:
 	uint32_t lastStompRevision = 0;
 	uint32_t lastDamageRevision = 0;
 };
+
+// ---- Schema (ISSUE-100) ----
+inline void DescribeComponentSchema(schema::Tag<PlatformerAnimationController>, schema::ComponentDesc& desc){
+	desc.Annotate("idleAnimation", "Animation clip (model file).").AsAsset("model");
+	desc.Annotate("runAnimation", "Animation clip (model file).").AsAsset("model");
+	desc.Annotate("jumpUpAnimation", "Animation clip (model file).").AsAsset("model");
+	desc.Annotate("fallAnimation", "Animation clip (model file).").AsAsset("model");
+}

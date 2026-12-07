@@ -1,4 +1,5 @@
 #pragma once
+#include "Scene/Schema/ComponentSchema.h"
 
 #include "Engine/Scene/Component/CustomScriptComponent.h"
 #include "Engine/Scene/Component/TransformComponent.h"
@@ -508,3 +509,8 @@ private:
 	uint32_t bossRevision = 0;
 	uint32_t stateRevision = 0;
 };
+
+// ---- Schema (ISSUE-100) ----
+inline void DescribeComponentSchema(schema::Tag<PlatformerGameManager>, schema::ComponentDesc& desc){
+	desc.Annotate("restartScenePath", "Scene loaded when the stage restarts.").AsAsset("scene");
+}
