@@ -10,6 +10,7 @@
 //
 // smoke: sources Source/GameApplication/Engine/Assets/AssetPack.cpp Source/GameApplication/Engine/Assets/AssetFileSystem.cpp
 // smoke: sources Source/GameApplication/Engine/Assets/AssetDependencies.cpp
+// smoke: sources Source/GameApplication/Engine/Assets/AssetReferences.cpp Source/GameApplication/Engine/Assets/AssetMeta.cpp
 //
 // =======================================================================
 #include "Assets/AssetDependencies.h"

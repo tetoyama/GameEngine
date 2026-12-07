@@ -2105,6 +2105,10 @@
     <ClInclude Include="Source\GameApplication\Engine\Assets\AssetPack.h" />
     <ClInclude Include="Source\GameApplication\Engine\Assets\AssetFileSystem.h" />
     <ClInclude Include="Source\GameApplication\Engine\Assets\AssetDependencies.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\AssetMeta.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\AssetReferences.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\AssetDatabase.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\AssetDatabaseService.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\PlatformInterfaces.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\WaveFile.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\DebugOutput.h" />
@@ -2844,6 +2848,10 @@
     <ClCompile Include="Source\GameApplication\Engine\Assets\AssetPack.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Assets\AssetFileSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Assets\AssetDependencies.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetMeta.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetReferences.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetDatabase.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetDatabaseService.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Platform\Abstraction\StdFileSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Platform\Windows\Win32Platform.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\ModuleRegistry.cpp" />

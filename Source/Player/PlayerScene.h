@@ -18,6 +18,8 @@
 #include <optional>
 #include <string>
 #include <string_view>
+
+#include "Assets/AssetReferences.h"
 #include <vector>
 
 #include "Player/PlayerMath.h"
@@ -87,7 +89,9 @@ struct PlayerScene {
 	size_t entityCount = 0;
 };
 
-// 失敗時は nullopt と error。
-std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::string* error = nullptr);
+// 失敗時は nullopt と error。GUID 参照 (ISSUE-053) は guids で今のパスへ解決する。
+// 解決できない GUID (と guids 無し) は保存時のパスで読む。
+std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::string* error = nullptr,
+	const assets::GuidToPath& guids = {}, assets::ReferenceStats* references = nullptr);
 
 } // namespace player

@@ -1,0 +1,59 @@
+// =======================================================================
+//
+// AssetDatabaseService.cpp
+//
+// =======================================================================
+#include "Assets/AssetDatabaseService.h"
+
+#include "DebugTools/DebugSystem.h"
+#include "Project/ProjectPaths.h"
+
+#include <chrono>
+#include <cstdio>
+#include <string>
+
+AssetDatabaseService::AssetDatabaseService(DebugLogService* log) : m_log(log){
+	const std::filesystem::path& projectRoot = project::ProjectRoot();
+	const std::filesystem::path& engineRoot = project::EngineRoot();
+	m_database.AddRoot(projectRoot.empty() ? std::filesystem::current_path() : projectRoot, true, "project");
+	if(!engineRoot.empty() && engineRoot != projectRoot) m_database.AddRoot(engineRoot, true, "engine");
+	assets::SetActiveAssetDatabase(&m_database);
+	Refresh();
+}
+
+AssetDatabaseService::~AssetDatabaseService(){
+	Shutdown();
+}
+
+void AssetDatabaseService::Shutdown(){
+	if(assets::ActiveAssetDatabase() == &m_database) assets::SetActiveAssetDatabase(nullptr);
+}
+
+assets::AssetRefreshReport AssetDatabaseService::Refresh(){
+	const auto start = std::chrono::steady_clock::now();
+	assets::AssetRefreshReport report = m_database.Refresh(true);
+	const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+	report.messages.insert(report.messages.begin(),
+		std::to_string(report.assets) + " assets, " + std::to_string(report.metasCreated) + " .meta created, " +
+		std::to_string(report.guidConflictsFixed) + " GUID conflicts fixed, " + std::to_string(report.orphanMetas) + " orphan .meta, " +
+		std::to_string(static_cast<int>(ms)) + " ms");
+	Report(report);
+	return report;
+}
+
+void AssetDatabaseService::Report(const assets::AssetRefreshReport& report){
+	// 起動時の Refresh は Module 登録中 (Engine::Initialize が StderrLogSink を付ける前) に走る。
+	// 非対話起動 (Tools/Verify) でも結果を見られるよう、最初の 1 回だけ同じ形式で stderr にも書く。
+	if(!m_reportedToStderr && !project::IsInteractiveLaunch()){
+		m_reportedToStderr = true;
+		for(size_t i = 0; i < report.messages.size(); ++i){
+			std::fprintf(stderr, "[log] %s AssetDatabase: %s\n", i == 0 ? "info" : "warning", report.messages[i].c_str());
+		}
+		std::fflush(stderr);
+	}
+	if(!m_log) return;
+	for(size_t i = 0; i < report.messages.size(); ++i){
+		if(i == 0) m_log->Info(report.messages[i], "AssetDatabase");
+		else m_log->Log(LogLevel::Warning, report.messages[i], "AssetDatabase", __FILE__, __LINE__);
+	}
+}

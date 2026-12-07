@@ -11,7 +11,7 @@
 //   engine.core.platform   DebugLog, Config, Window, Time, Input
 //   engine.audio.xaudio2   AudioContext
 //   engine.core.graphics   GraphicsContext, RHI (+D3D11 backend), MainRenderer
-//   engine.core.resource   ResourceService
+//   engine.core.resource   ResourceService, AssetDatabaseService (GUID / .meta)
 //   engine.core.scene      SceneManager
 //   engine.core.imgui      ImGuiService
 //   engine.editor          EditorService                 (_EDITOR)
@@ -42,6 +42,7 @@
 #include "Scene/sceneManager.h"
 #include "Graphics/mainRenderer.h"
 #include "Resources/resourceService.h"
+#include "Assets/AssetDatabaseService.h"
 #include "Audio/audioContext.h"
 #include "Config/ConfigSystem.h"
 #include "Project/ProjectPaths.h"
@@ -161,10 +162,11 @@ void RegisterBuiltinModules(ModuleRegistry& registry){
 
 	Add(registry,
 		Describe("engine.core.resource", "Resources", ModuleCategory::Core, true,
-			"Resource loading and caching (textures, models, shaders, audio clips, prefabs).",
+			"Resource loading and caching (textures, models, shaders, audio clips, prefabs), and the GUID asset database (.meta).",
 			{ "engine.core.graphics" }, { "resources" }),
 		[](EngineContext& context){
-			return Registered(context.Register<ResourceService>(std::make_unique<ResourceService>()));
+			if(!Registered(context.Register<ResourceService>(std::make_unique<ResourceService>()))) return false;
+			return Registered(context.Register<AssetDatabaseService>(std::make_unique<AssetDatabaseService>(DebugLog(context))));
 		},
 		{ "engine.audio.xaudio2" });
 

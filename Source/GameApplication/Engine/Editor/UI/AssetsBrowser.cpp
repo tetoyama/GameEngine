@@ -1,13 +1,14 @@
 // =======================================================================
-// 
+//
 // AssetsBrowser.cpp
-// 
+//
 // =======================================================================
 #include "AssetsBrowser.h"
 #include "buildSetting.h"
 #include "Project/ProjectAssetPaths.h"
 #include <filesystem>
 #include <algorithm>
+#include <array>
 #include <windows.h>
 
 #include "Inspector.h"
@@ -29,6 +30,35 @@
 #include "Resources/resourceService.h"
 #include "Resources/Loader/textureLoader.h"
 #include "Resources/Data/textureData.h"
+#include "Assets/AssetDatabase.h"
+
+namespace {
+
+// Asset Browser の種類フィルター (AssetMeta.h の Importer 名)。0 = すべて。
+constexpr std::array<const char*, 10> kImporterFilters{
+	"All", "Texture", "Model", "Material", "Audio", "Scene", "Prefab", "Effect", "Font", "Data"
+};
+constexpr std::array<const char*, 4> kCompressionModes{ "None", "BC1", "BC3", "BC7" };
+constexpr std::array<const char*, 3> kUpAxisModes{ "Auto", "Y", "Z" };
+
+// std::filesystem::path::string() は ANSI なので、AssetDatabase へは UTF-8 で渡す。
+std::string ToUtf8(const std::filesystem::path& path){
+	const std::u8string text = path.generic_u8string();
+	return std::string(text.begin(), text.end());
+}
+
+std::filesystem::path FromUtf8(const std::string& text){
+	return std::filesystem::path(std::u8string(text.begin(), text.end()));
+}
+
+int IndexOf(const char* value, const char* const* items, int count){
+	for(int i = 0; i < count; ++i){
+		if(std::string_view(items[i]) == value) return i;
+	}
+	return 0;
+}
+
+} // namespace
 
 void AssetsBrowser::Initialize(EditorService* editor){
 	resourceService = editor->resourceService;
@@ -78,6 +108,7 @@ void AssetsBrowser::Draw(const EditorDrawContext ctx){
 	if(m_fileSystemCacheInvalidationPending){
 		m_directoryCache.clear();
 		m_assetCache.clear();
+		m_searchRevision = UINT64_MAX;
 		m_fileSystemCacheInvalidationPending = false;
 	}
 
@@ -87,12 +118,24 @@ void AssetsBrowser::Draw(const EditorDrawContext ctx){
 		ImVec2(74.0f, modernTheme.compactHeight),
 		MImGui::ButtonKind::Secondary
 	)){
+		// 外部で追加・削除されたファイルを取り込み、.meta の無い資産には .meta を作る。
+		if(assets::AssetDatabase* database = assets::ActiveAssetDatabase()){
+			const assets::AssetRefreshReport report = database->Refresh(true);
+			AfterAssetOperation(true, std::to_string(report.assets) + " assets, " + std::to_string(report.metasCreated) + " .meta created");
+		}
 		InvalidateFileSystemCache();
 		ClearPreviewCache();
 	}
 	ImGui::SameLine();
-	ImGui::AlignTextToFramePadding();
-	ImGui::TextDisabled("Filesystem cache");
+	ImGui::SetNextItemWidth(110.0f);
+	ImGui::Combo("##AssetTypeFilter", &m_importerFilter, kImporterFilters.data(), static_cast<int>(kImporterFilters.size()));
+	if(ImGui::IsItemHovered()) ImGui::SetTooltip("種類で絞り込む (プロジェクト全体)");
+	if(!m_statusMessage.empty()){
+		ImGui::SameLine();
+		ImGui::AlignTextToFramePadding();
+		if(m_statusIsError) ImGui::TextColored(modernTheme.dangerHover, "%s", m_statusMessage.c_str());
+		else ImGui::TextDisabled("%s", m_statusMessage.c_str());
+	}
 
 	ImGui::Columns(2, "AssetColumns", true);
 	static bool firstFrame = true;
@@ -106,6 +149,7 @@ void AssetsBrowser::Draw(const EditorDrawContext ctx){
 	if(std::filesystem::exists(assetsRoot, ec) && std::filesystem::is_directory(assetsRoot, ec)){
 		ImGui::PushID("AssetsRoot");
 		if(ImGui::TreeNodeEx("Assets", ImGuiTreeNodeFlags_DefaultOpen)){
+			AcceptAssetDrop(assetsRoot);
 			if(ImGui::IsItemClicked() && m_selectedPath != assetsRoot.string()){
 				ClearPreviewCache();
 				m_selectedPath = assetsRoot.string();
@@ -137,6 +181,7 @@ void AssetsBrowser::Draw(const EditorDrawContext ctx){
 	ImGui::EndChild();
 
 	ImGui::Columns(1);
+	DrawOperationPopups();
 	ImGui::End();
 }
 
@@ -200,6 +245,8 @@ const AssetsBrowser::CachedEntryList& AssetsBrowser::GetCachedAssets(
 		const bool isDirectory = entry.is_directory(ec);
 		const bool isFile = !ec && entry.is_regular_file(ec);
 		if(!isDirectory && !isFile) continue;
+		// .meta は資産と一体で扱う (Unity と同じく表示しない)。
+		if(isFile && assets::IsMetaPath(ToUtf8(entry.path()))) continue;
 
 		CachedAssetEntry cached{};
 		cached.path = entry.path();
@@ -213,6 +260,31 @@ const AssetsBrowser::CachedEntryList& AssetsBrowser::GetCachedAssets(
 		return a.name < b.name;
 	});
 	return m_assetCache.emplace(key, std::move(entries)).first->second;
+}
+
+const AssetsBrowser::CachedEntryList& AssetsBrowser::GetSearchResults(
+	const std::string& text,
+	const std::string& importer
+){
+	assets::AssetDatabase* database = assets::ActiveAssetDatabase();
+	const uint64_t revision = database ? database->Revision() : 0;
+	const std::string key = text + "\n" + importer;
+	if(key == m_searchKey && revision == m_searchRevision){
+		return m_searchResults;
+	}
+	m_searchKey = key;
+	m_searchRevision = revision;
+	m_searchResults.clear();
+	if(!database) return m_searchResults;
+
+	for(const assets::AssetRecord& record : database->Search({ text, importer, "" })){
+		CachedAssetEntry cached{};
+		cached.path = database->ToFileSystemPath(record);
+		cached.name = cached.path.filename().string();
+		cached.isDirectory = false;
+		m_searchResults.push_back(std::move(cached));
+	}
+	return m_searchResults;
 }
 
 void AssetsBrowser::ClearPreviewCache(){
@@ -243,6 +315,15 @@ void AssetsBrowser::DrawDirectoryTree(const std::filesystem::path& directory, st
 		ImGui::PushID(path.string().c_str());
 		const bool opened = ImGui::TreeNodeEx(entry.name.c_str(), flags);
 
+		// ファイル / フォルダをこのフォルダへドロップすると移動 (.meta ごと、参照は GUID で保たれる)。
+		AcceptAssetDrop(path);
+		if(ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)){
+			const std::string fullPath = path.string();
+			ImGui::SetDragDropPayload("ASSET_FOLDER", fullPath.c_str(), fullPath.size() + 1);
+			ImGui::Text("Move: %s", entry.name.c_str());
+			ImGui::EndDragDropSource();
+		}
+
 		if(ImGui::BeginPopupContextItem()){
 			if(ImGui::MenuItem("新しいフォルダを作成")){
 				std::filesystem::path newFolder = path / "NewFolder";
@@ -253,12 +334,11 @@ void AssetsBrowser::DrawDirectoryTree(const std::filesystem::path& directory, st
 				std::filesystem::create_directory(newFolder);
 				InvalidateFileSystemCache();
 			}
+			if(ImGui::MenuItem("名前を変更")){
+				RequestRename(path);
+			}
 			if(ImGui::MenuItem("削除")){
-				std::error_code ec;
-				if(std::filesystem::is_empty(path, ec)){
-					std::filesystem::remove(path, ec);
-					InvalidateFileSystemCache();
-				}
+				RequestDelete(path);
 			}
 			if(ImGui::MenuItem("エクスプローラーで開く")){
 				ShellExecuteA(NULL, "open", path.string().c_str(), NULL, NULL, SW_SHOW);
@@ -271,30 +351,6 @@ void AssetsBrowser::DrawDirectoryTree(const std::filesystem::path& directory, st
 			ClearPreviewCache();
 		}
 
-		if(openRename){
-			ImGui::OpenPopup("名前を変更");
-			openRename = false;
-		}
-		if(ImGui::BeginPopupModal("名前を変更", nullptr, ImGuiWindowFlags_AlwaysAutoResize)){
-			MImGui::TextField(
-				"新しい名前",
-				newNameBuffer,
-				IM_ARRAYSIZE(newNameBuffer),
-				0,
-				260.0f
-			);
-			if(MImGui::PrimaryButton("OK")){
-				std::filesystem::path newPath = renameTarget.parent_path() / newNameBuffer;
-				std::error_code ec;
-				std::filesystem::rename(renameTarget, newPath, ec);
-				InvalidateFileSystemCache();
-				ImGui::CloseCurrentPopup();
-			}
-			ImGui::SameLine();
-			if(MImGui::Button("キャンセル")) ImGui::CloseCurrentPopup();
-			ImGui::EndPopup();
-		}
-
 		if(opened){
 			if(entry.hasSubDirectories) DrawDirectoryTree(path, selectedPath);
 			ImGui::TreePop();
@@ -305,24 +361,31 @@ void AssetsBrowser::DrawDirectoryTree(const std::filesystem::path& directory, st
 
 void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 	const std::filesystem::path path = selectedPath;
-	ImGui::AlignTextToFramePadding();
-	ImGui::TextDisabled("%s", selectedPath.c_str());
 
 	float searchWidth = 160.0f;
 	if(ImGui::GetContentRegionAvail().x * 0.34f > searchWidth){
 		searchWidth = ImGui::GetContentRegionAvail().x * 0.34f;
 	}
-	ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - searchWidth);
 	static char searchBuffer[256] = "";
+	const std::string importer = m_importerFilter > 0 ? kImporterFilters[m_importerFilter] : "";
+	const bool searching = searchBuffer[0] != '\0' || !importer.empty();
+
+	ImGui::AlignTextToFramePadding();
+	if(searching) ImGui::TextDisabled("Search: project (%s)", importer.empty() ? "All" : importer.c_str());
+	else ImGui::TextDisabled("%s", selectedPath.c_str());
+	ImGui::SameLine(ImGui::GetWindowContentRegionMax().x - searchWidth);
 	MImGui::SearchField(
 		"##AssetSearch",
-		"Search files...",
+		"Search assets...",
 		searchBuffer,
 		sizeof(searchBuffer),
 		searchWidth
 	);
 	ImGui::Dummy(ImVec2(0.0f, 3.0f));
-	ImGui::BeginChild("Child", ImVec2(0, 0), false, 0);
+
+	// 選択中の資産があれば下に Import 設定を出す。
+	const float settingsHeight = m_selectedAsset.empty() ? 0.0f : 150.0f;
+	ImGui::BeginChild("Child", ImVec2(0, -settingsHeight), false, 0);
 
 	const float itemSize = 70.0f;
 	const float panelWidth = ImGui::GetContentRegionAvail().x;
@@ -330,20 +393,10 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 	int columnsCount = static_cast<int>(panelWidth / (itemSize + padding));
 	if(columnsCount < 1) columnsCount = 1;
 
-	std::string searchStr = searchBuffer;
-	std::transform(searchStr.begin(), searchStr.end(), searchStr.begin(),
-		[](unsigned char c){ return static_cast<char>(std::tolower(c)); });
-
-	const CachedEntryList& entries = GetCachedAssets(path);
+	// 検索語・種類フィルターがあればプロジェクト全体 (AssetDatabase) から探す。
+	const CachedEntryList entries = searching ? GetSearchResults(searchBuffer, importer) : GetCachedAssets(path);
 	int index = 0;
 	for(const CachedAssetEntry& entry : entries){
-		if(!searchStr.empty()){
-			std::string lowerFilename = entry.name;
-			std::transform(lowerFilename.begin(), lowerFilename.end(), lowerFilename.begin(),
-				[](unsigned char c){ return static_cast<char>(std::tolower(c)); });
-			if(lowerFilename.find(searchStr) == std::string::npos) continue;
-		}
-
 		if(index % columnsCount != 0){
 			ImGui::SameLine(0.0f, (panelWidth - itemSize * columnsCount) / columnsCount);
 		}
@@ -361,12 +414,20 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 				ClearPreviewCache();
 				selectedPath = entry.path.string();
 			}
+			AcceptAssetDrop(entry.path);
+			if(ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)){
+				const std::string fullPath = entry.path.string();
+				ImGui::SetDragDropPayload("ASSET_FOLDER", fullPath.c_str(), fullPath.size() + 1);
+				ImGui::Text("Move: %s", entry.name.c_str());
+				ImGui::EndDragDropSource();
+			}
 		} else{
 			if(MImGui::Button(
 				"##ICON",
 				ImVec2(itemSize, itemSize),
 				MImGui::ButtonKind::Secondary
 			)){
+				m_selectedAsset = ToUtf8(entry.path);
 				if(InputActionsInspector::IsInputActionsFile(entry.path)){
 					InputActionsInspector::Inspect(entry.path);
 					m_editor->selection.Clear();
@@ -382,6 +443,10 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 				ImGui::Text("Drag: %s", entry.name.c_str());
 				ImGui::EndDragDropSource();
 			}
+		}
+		if(ImGui::BeginPopupContextItem("##AssetContext")){
+			DrawAssetContextMenu(entry);
+			ImGui::EndPopup();
 		}
 		const bool tileHovered = ImGui::IsItemHovered();
 		const bool tileActive = ImGui::IsItemActive();
@@ -432,13 +497,199 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 		}
 		ImGui::TextUnformatted(displayName.c_str());
 		if(ImGui::IsItemHovered()){
-			ImGui::SetTooltip("%s", entry.name.c_str());
+			ImGui::SetTooltip("%s", searching ? entry.path.string().c_str() : entry.name.c_str());
 		}
 		ImGui::EndGroup();
 		ImGui::PopID();
 		++index;
 	}
+	if(searching && entries.empty()) ImGui::TextDisabled("No assets match.");
 	ImGui::EndChild();
+
+	if(!m_selectedAsset.empty()) DrawImportSettings();
+}
+
+// ---- ISSUE-053: AssetDatabase 操作 ----------------------------------------
+
+void AssetsBrowser::DrawAssetContextMenu(const CachedAssetEntry& entry){
+	assets::AssetDatabase* database = assets::ActiveAssetDatabase();
+	if(ImGui::MenuItem("名前を変更")) RequestRename(entry.path);
+	if(!entry.isDirectory && ImGui::MenuItem("複製", nullptr, false, database != nullptr)){
+		std::string error;
+		const auto copy = database->Duplicate(ToUtf8(entry.path), &error);
+		AfterAssetOperation(copy.has_value(), copy ? "複製: " + *copy : "複製に失敗: " + error);
+	}
+	if(ImGui::MenuItem("削除")) RequestDelete(entry.path);
+	ImGui::Separator();
+	if(!entry.isDirectory){
+		const auto record = database ? database->FindByPath(ToUtf8(entry.path)) : std::nullopt;
+		if(ImGui::MenuItem("GUID をコピー", nullptr, false, record.has_value())){
+			ImGui::SetClipboardText(record->guid.ToString().c_str());
+		}
+		if(ImGui::MenuItem("Import 設定")) m_selectedAsset = ToUtf8(entry.path);
+	}
+	if(ImGui::MenuItem("エクスプローラーで表示")){
+		const std::wstring arguments = L"/select,\"" + std::filesystem::absolute(entry.path).wstring() + L"\"";
+		ShellExecuteW(NULL, L"open", L"explorer.exe", arguments.c_str(), NULL, SW_SHOW);
+	}
+}
+
+void AssetsBrowser::AcceptAssetDrop(const std::filesystem::path& targetDirectory){
+	if(!ImGui::BeginDragDropTarget()) return;
+	for(const char* type : { "ASSET_PATH", "ASSET_FOLDER" }){
+		if(const ImGuiPayload* payload = ImGui::AcceptDragDropPayload(type)){
+			const std::filesystem::path source = static_cast<const char*>(payload->Data);
+			MoveAsset(source, targetDirectory);
+		}
+	}
+	ImGui::EndDragDropTarget();
+}
+
+void AssetsBrowser::MoveAsset(const std::filesystem::path& source, const std::filesystem::path& targetDirectory){
+	assets::AssetDatabase* database = assets::ActiveAssetDatabase();
+	if(!database) return;
+	const std::filesystem::path destination = targetDirectory / source.filename();
+	if(source.lexically_normal() == destination.lexically_normal()) return;
+	std::string error;
+	const bool moved = database->Move(ToUtf8(source), ToUtf8(destination), &error);
+	if(moved && m_selectedAsset == ToUtf8(source)) m_selectedAsset = ToUtf8(destination);
+	AfterAssetOperation(moved, moved ? "移動: " + ToUtf8(destination) : "移動に失敗: " + error);
+}
+
+void AssetsBrowser::RequestRename(const std::filesystem::path& target){
+	renameTarget = target;
+	const std::string name = ToUtf8(target.filename());
+	strncpy_s(newNameBuffer, name.c_str(), _TRUNCATE);
+	openRename = true;
+}
+
+void AssetsBrowser::RequestDelete(const std::filesystem::path& target){
+	deleteTarget = target;
+	openDelete = true;
+}
+
+void AssetsBrowser::AfterAssetOperation(bool succeeded, const std::string& message){
+	m_statusMessage = message;
+	m_statusIsError = !succeeded;
+	if(m_editor && m_editor->debugLogSystem){
+		if(succeeded) m_editor->debugLogSystem->Info(message, "AssetsBrowser");
+		else m_editor->debugLogSystem->Error(message, "AssetsBrowser");
+	}
+	InvalidateFileSystemCache();
+	ClearPreviewCache();
+}
+
+void AssetsBrowser::DrawOperationPopups(){
+	assets::AssetDatabase* database = assets::ActiveAssetDatabase();
+	if(openRename){
+		ImGui::OpenPopup("名前を変更");
+		openRename = false;
+	}
+	if(ImGui::BeginPopupModal("名前を変更", nullptr, ImGuiWindowFlags_AlwaysAutoResize)){
+		ImGui::TextDisabled("%s", ToUtf8(renameTarget).c_str());
+		MImGui::TextField(
+			"新しい名前",
+			newNameBuffer,
+			IM_ARRAYSIZE(newNameBuffer),
+			0,
+			260.0f
+		);
+		if(MImGui::PrimaryButton("OK") && database){
+			std::string error;
+			const std::string source = ToUtf8(renameTarget);
+			const bool renamed = database->Rename(source, newNameBuffer, &error);
+			if(renamed && m_selectedAsset == source) m_selectedAsset = ToUtf8(renameTarget.parent_path() / FromUtf8(newNameBuffer));
+			if(renamed && m_selectedPath == renameTarget.string()) m_selectedPath = (renameTarget.parent_path() / FromUtf8(newNameBuffer)).string();
+			AfterAssetOperation(renamed, renamed ? std::string("名前を変更: ") + newNameBuffer : "名前の変更に失敗: " + error);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::SameLine();
+		if(MImGui::Button("キャンセル")) ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
+	}
+
+	if(openDelete){
+		ImGui::OpenPopup("削除の確認");
+		openDelete = false;
+	}
+	if(ImGui::BeginPopupModal("削除の確認", nullptr, ImGuiWindowFlags_AlwaysAutoResize)){
+		ImGui::Text("%s を削除します (.meta も削除)。元に戻せません。", ToUtf8(deleteTarget).c_str());
+		ImGui::TextDisabled("この資産を GUID で参照している Scene / Prefab は参照を失います。");
+		if(MImGui::Button("削除", ImVec2(0, 0), MImGui::ButtonKind::Danger) && database){
+			std::string error;
+			const bool deleted = database->Delete(ToUtf8(deleteTarget), &error);
+			if(deleted && m_selectedAsset == ToUtf8(deleteTarget)) m_selectedAsset.clear();
+			if(deleted && m_selectedPath == deleteTarget.string()) m_selectedPath = std::filesystem::path(ASSET_PATH).string();
+			AfterAssetOperation(deleted, deleted ? "削除: " + ToUtf8(deleteTarget) : "削除に失敗: " + error);
+			ImGui::CloseCurrentPopup();
+		}
+		ImGui::SameLine();
+		if(MImGui::Button("キャンセル")) ImGui::CloseCurrentPopup();
+		ImGui::EndPopup();
+	}
+}
+
+void AssetsBrowser::DrawImportSettings(){
+	assets::AssetDatabase* database = assets::ActiveAssetDatabase();
+	ImGui::Separator();
+	const auto record = database ? database->FindByPath(m_selectedAsset) : std::nullopt;
+	if(!record){
+		ImGui::TextDisabled("%s (AssetDatabase に未登録)", m_selectedAsset.c_str());
+		if(MImGui::Button("閉じる")) m_selectedAsset.clear();
+		return;
+	}
+	if(!(record->guid == m_editGuid)){
+		m_editGuid = record->guid;
+		m_editTexture = assets::TextureImportSettings::From(record->meta.settings);
+		m_editModel = assets::ModelImportSettings::From(record->meta.settings);
+	}
+
+	ImGui::Text("%s", record->path.c_str());
+	ImGui::TextDisabled("GUID %s  /  Importer %s", record->guid.ToString().c_str(), record->meta.importer.c_str());
+	ImGui::SameLine();
+	if(ImGui::SmallButton("Copy GUID")) ImGui::SetClipboardText(record->guid.ToString().c_str());
+
+	bool editable = false;
+	if(record->meta.importer == "Texture"){
+		editable = true;
+		ImGui::Checkbox("sRGB", &m_editTexture.sRGB);
+		ImGui::SameLine();
+		ImGui::Checkbox("Generate Mips", &m_editTexture.generateMips);
+		ImGui::SameLine();
+		int compression = IndexOf(m_editTexture.compression.c_str(), kCompressionModes.data(), static_cast<int>(kCompressionModes.size()));
+		ImGui::SetNextItemWidth(90.0f);
+		if(ImGui::Combo("Compression", &compression, kCompressionModes.data(), static_cast<int>(kCompressionModes.size()))){
+			m_editTexture.compression = kCompressionModes[compression];
+		}
+		if(ImGui::IsItemHovered()) ImGui::SetTooltip("BC 圧縮は予約 (現状は None として読み込む)");
+	} else if(record->meta.importer == "Model"){
+		editable = true;
+		ImGui::SetNextItemWidth(120.0f);
+		ImGui::DragFloat("Scale", &m_editModel.scale, 0.01f, 0.0001f, 10000.0f, "%.4f");
+		ImGui::SameLine();
+		int axis = IndexOf(m_editModel.upAxis.c_str(), kUpAxisModes.data(), static_cast<int>(kUpAxisModes.size()));
+		ImGui::SetNextItemWidth(80.0f);
+		if(ImGui::Combo("Up Axis", &axis, kUpAxisModes.data(), static_cast<int>(kUpAxisModes.size()))){
+			m_editModel.upAxis = kUpAxisModes[axis];
+		}
+		if(ImGui::IsItemHovered()) ImGui::SetTooltip("Auto: Component の isBlender に従う / Z: Z-up を Y-up へ変換");
+	} else {
+		ImGui::TextDisabled("この種類に Import 設定はありません。");
+	}
+
+	if(editable && MImGui::PrimaryButton("Apply")){
+		assets::ImportSettings settings = record->meta.settings;
+		if(record->meta.importer == "Texture") m_editTexture.WriteTo(settings);
+		else m_editModel.WriteTo(settings);
+		std::string error;
+		const bool saved = database->SaveImportSettings(record->guid, settings, &error);
+		AfterAssetOperation(saved, saved ? "Import 設定を保存 (次に読み込んだときに反映)" : "Import 設定の保存に失敗: " + error);
+	}
+	ImGui::SameLine();
+	if(MImGui::Button("閉じる")){
+		m_selectedAsset.clear();
+		m_editGuid = {};
+	}
 }
 
 TextureData* AssetsBrowser::GetIconTexture(std::string filepath){

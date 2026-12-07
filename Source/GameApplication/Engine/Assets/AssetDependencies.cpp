@@ -23,7 +23,20 @@ constexpr std::array<std::string_view, 27> kAssetExtensions{
 	".efk", ".efkefc", ".ttf", ".otf",
 };
 
-void Walk(const YAML::Node& node, std::vector<std::string>& out){
+void Walk(const YAML::Node& node, std::vector<std::string>& out, const GuidToPath& resolver, ReferenceStats& stats){
+	if(IsAssetReference(node)){
+		const auto guid = ReferenceGuid(node);
+		std::optional<std::string> path = guid && resolver ? resolver(*guid) : std::nullopt;
+		if(path){
+			++stats.resolved;
+		} else {
+			++stats.unresolved;
+			if(guid) stats.unresolvedGuids.push_back(guid->ToString());
+			path = ReferencePathHint(node);
+		}
+		if(!path->empty()) out.push_back(*path);
+		return;
+	}
 	switch(node.Type()){
 	case YAML::NodeType::Scalar: {
 		const std::string& value = node.Scalar();
@@ -33,10 +46,10 @@ void Walk(const YAML::Node& node, std::vector<std::string>& out){
 		return;
 	}
 	case YAML::NodeType::Sequence:
-		for(const auto& child : node) Walk(child, out);
+		for(const auto& child : node) Walk(child, out, resolver, stats);
 		return;
 	case YAML::NodeType::Map:
-		for(const auto& pair : node){ Walk(pair.first, out); Walk(pair.second, out); }
+		for(const auto& pair : node){ Walk(pair.first, out, resolver, stats); Walk(pair.second, out, resolver, stats); }
 		return;
 	default:
 		return;
@@ -60,15 +73,17 @@ bool IsYamlAssetExtension(std::string_view extension){
 	return extension == ".scene" || extension == ".prefab" || extension == ".yaml" || extension == ".mat";
 }
 
-std::vector<std::string> CollectYamlReferences(std::string_view yamlText, std::string* error){
+std::vector<std::string> CollectYamlReferences(std::string_view yamlText, std::string* error, const GuidToPath& resolver, ReferenceStats* stats){
 	std::vector<std::string> result;
+	ReferenceStats local;
 	try{
 		std::vector<YAML::Node> documents = YAML::LoadAll(std::string(yamlText));
-		for(const auto& document : documents) Walk(document, result);
+		for(const auto& document : documents) Walk(document, result, resolver, local);
 	} catch(const std::exception& exception){
 		if(error) *error = exception.what();
 		return {};
 	}
+	if(stats) *stats = std::move(local);
 	std::sort(result.begin(), result.end());
 	result.erase(std::unique(result.begin(), result.end()), result.end());
 	return result;

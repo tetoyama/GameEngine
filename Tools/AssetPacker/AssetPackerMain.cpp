@@ -7,14 +7,20 @@
 //   GameEngineAssetPacker --project <ProjectRoot> [--engine-root <dir>] --out <file.gepak>
 //                         [--scene <path>]... [--include <path>]... [--shaders <dir>]
 //                         [--list <file.txt>] [--strict]
+//   GameEngineAssetPacker --import --project <ProjectRoot> [--engine-root <dir>] [--migrate]
 //
-// 収集規則:
+// 収集規則 (pack):
 //   1. Project.geproject と StartScene (+ --scene, --include)
-//   2. Scene / Prefab / YAML の全スカラーのうち資産拡張子で終わるもの (再帰)
+//   2. Scene / Prefab / YAML の GUID 参照 {guid, path} を AssetDatabase で今のパスへ解決 (ISSUE-053)。
+//      旧形式 (パス文字列) は資産拡張子で終わるスカラーを参照とみなす (再帰)
 //   3. OBJ の mtllib と MTL の map_* (OBJ と同じディレクトリ基準)
 //   解決は Project Root → Engine Root の順 (Engine の ResolveAssetFsPath と同じ)。
-//   格納パスは Scene に書かれた論理パス ("Asset/Texture/grass.jpg") のまま。
+//   格納パスは解決した論理パス ("Asset/Texture/grass.jpg")。各資産の .meta も隣に入れる
+//   (Player が GUID → パス表を作る)。
 //   --shaders <dir> を付けると <dir> 直下の Shader を "Engine/Shader/Portable/<name>" へ入れる (Web 配布用)。
+//
+// --import: Project Root (と Engine Root) の資産に .meta を生成する (エディタ起動時と同じ)。
+//   --migrate を付けると Project Root の旧形式 Scene / Prefab を GUID 形式へ書き換える (書式は保つ)。
 //
 // Exit: 0 = 成功, 1 = 書き込み失敗 / --strict で参照欠落, 2 = 引数エラー
 //
@@ -29,6 +35,7 @@
 #include <string>
 #include <vector>
 
+#include "Assets/AssetDatabase.h"
 #include "Assets/AssetDependencies.h"
 #include "Assets/AssetFileSystem.h"
 #include "Assets/AssetPack.h"
@@ -42,8 +49,26 @@ std::string Utf8(const std::filesystem::path& path){ const auto t = path.u8strin
 int Usage(const char* message){
 	std::fprintf(stderr, "error: %s\n"
 		"usage: GameEngineAssetPacker --project <root> [--engine-root <dir>] --out <file.gepak>\n"
-		"       [--scene <path>]... [--include <path>]... [--shaders <dir>] [--list <file.txt>] [--strict]\n", message);
+		"       [--scene <path>]... [--include <path>]... [--shaders <dir>] [--list <file.txt>] [--strict]\n"
+		"       GameEngineAssetPacker --import --project <root> [--engine-root <dir>] [--migrate]\n", message);
 	return 2;
+}
+
+int Import(const std::filesystem::path& projectRoot, const std::filesystem::path& engineRoot, bool migrate){
+	assets::AssetDatabase database;
+	database.AddRoot(projectRoot, true, "project");
+	database.AddRoot(engineRoot, true, "engine");
+	const assets::AssetRefreshReport report = database.Refresh(true);
+	std::printf("[import] %s: %zu assets, %zu .meta created, %zu GUID conflicts fixed, %zu orphan .meta, %zu shadowed\n",
+		Utf8(projectRoot).c_str(), report.assets, report.metasCreated, report.guidConflictsFixed, report.orphanMetas, report.shadowed);
+	for(const auto& message : report.messages) std::fprintf(stderr, "[import] %s\n", message.c_str());
+	if(migrate){
+		std::vector<std::string> changed;
+		database.MigrateLegacyDocuments(size_t{ 0 }, &changed);
+		for(const auto& file : changed) std::printf("[import] migrated %s\n", file.c_str());
+		std::printf("[import] %zu scene/prefab files migrated to FormatVersion %d\n", changed.size(), assets::kSceneFormatVersion);
+	}
+	return 0;
 }
 
 } // namespace
@@ -51,7 +76,7 @@ int Usage(const char* message){
 int main(int argc, char** argv){
 	std::filesystem::path projectRoot, engineRoot, output, listPath, shaderDirectory;
 	std::vector<std::string> roots;
-	bool strict = false;
+	bool strict = false, import = false, migrate = false;
 	for(int i = 1; i < argc; ++i){
 		const std::string option = argv[i];
 		auto value = [&]() -> std::string { return i + 1 < argc ? std::string(argv[++i]) : std::string{}; };
@@ -62,16 +87,29 @@ int main(int argc, char** argv){
 		else if(option == "--list") listPath = FromUtf8(value());
 		else if(option == "--shaders") shaderDirectory = FromUtf8(value());
 		else if(option == "--strict") strict = true;
+		else if(option == "--import") import = true;
+		else if(option == "--migrate") migrate = true;
 		else return Usage(("unknown option " + option).c_str());
 	}
-	if(projectRoot.empty() || output.empty()) return Usage("--project and --out are required");
 	if(engineRoot.empty()) engineRoot = std::filesystem::current_path();
+	if(import){
+		if(projectRoot.empty()) return Usage("--import needs --project");
+		return Import(std::filesystem::absolute(projectRoot), std::filesystem::absolute(engineRoot), migrate);
+	}
+	if(projectRoot.empty() || output.empty()) return Usage("--project and --out are required");
 
 	std::string error;
 	auto manifest = project::LoadManifest(project::ManifestPathFor(projectRoot), &error);
 	if(!manifest) return Usage(error.c_str());
 
 	assets::DirectoryAssetSource projectSource(projectRoot), engineSource(engineRoot);
+	// GUID 参照の解決用 (.meta は書かない)。
+	assets::AssetDatabase database;
+	database.AddRoot(std::filesystem::absolute(projectRoot), false, "project");
+	database.AddRoot(std::filesystem::absolute(engineRoot), false, "engine");
+	database.Refresh(false);
+	const assets::GuidToPath resolveGuid = database.GuidLookup();
+	size_t guidReferences = 0, unresolvedGuids = 0;
 	assets::AssetPackWriter writer;
 	std::deque<std::string> queue;
 	std::set<std::string> seen, missing;
@@ -112,8 +150,12 @@ int main(int argc, char** argv){
 		std::vector<std::string> references;
 		if(assets::IsYamlAssetExtension(extension) || path == project::kManifestFileName){
 			std::string parseError;
-			references = assets::CollectYamlReferences(blob->Text(), &parseError);
+			assets::ReferenceStats stats;
+			references = assets::CollectYamlReferences(blob->Text(), &parseError, resolveGuid, &stats);
 			if(!parseError.empty()) std::fprintf(stderr, "[pack] warning: YAML parse failed (%s): %s\n", path.c_str(), parseError.c_str());
+			guidReferences += stats.resolved;
+			unresolvedGuids += stats.unresolved;
+			for(const auto& guid : stats.unresolvedGuids) std::fprintf(stderr, "[pack] warning: unknown asset GUID %s in %s (using the saved path)\n", guid.c_str(), path.c_str());
 		} else if(extension == ".obj" || extension == ".mtl"){
 			references = assets::CollectObjReferences(blob->Text(), path);
 		} else if(extension == ".efkefc"){
@@ -122,6 +164,16 @@ int main(int argc, char** argv){
 		for(const auto& reference : references) enqueue(reference);
 		writer.Add(path, std::vector<std::byte>(bytes.begin(), bytes.end()));
 		listing.push_back(assets::NormalizeAssetPath(path) + "\t" + std::to_string(bytes.size()) + "\t" + origin);
+		// 資産の .meta (GUID / Import 設定) も入れる。Player は .meta から GUID → パス表を作る。
+		if(!assets::IsMetaPath(path)){
+			const std::string metaPath = assets::MetaPathFor(assets::NormalizeAssetPath(path));
+			std::optional<assets::AssetBlob> meta = std::string(origin) == "project" ? projectSource.Read(metaPath) : engineSource.Read(metaPath);
+			if(meta && seen.insert(assets::AssetLookupKey(metaPath)).second){
+				const auto metaBytes = meta->Bytes();
+				writer.Add(metaPath, std::vector<std::byte>(metaBytes.begin(), metaBytes.end()));
+				listing.push_back(metaPath + "\t" + std::to_string(metaBytes.size()) + "\t" + origin);
+			}
+		}
 	}
 
 	// Engine Shader (Web では実行ファイル横のディレクトリが無いので Pack に入れる)。
@@ -154,9 +206,9 @@ int main(int argc, char** argv){
 		for(const auto& line : listing) list << line << "\n";
 	}
 	const uint64_t packSize = std::filesystem::file_size(output);
-	std::printf("[pack] %s: %zu entries, payload %llu bytes (project %llu, engine %llu), file %llu bytes, missing %zu\n",
+	std::printf("[pack] %s: %zu entries, payload %llu bytes (project %llu, engine %llu), file %llu bytes, missing %zu, GUID references %zu (unresolved %zu)\n",
 		Utf8(output).c_str(), writer.Count(), static_cast<unsigned long long>(writer.PayloadBytes()),
 		static_cast<unsigned long long>(fromProject), static_cast<unsigned long long>(fromEngine),
-		static_cast<unsigned long long>(packSize), missing.size());
+		static_cast<unsigned long long>(packSize), missing.size(), guidReferences, unresolvedGuids);
 	return strict && !missing.empty() ? 1 : 0;
 }

@@ -1,3 +1,4 @@
+FormatVersion: 2
 SceneSettings:
   Storage:
     ExpectedEntities: 16
@@ -20,6 +21,6 @@ Entities:
       - Component: MiniGameCollection::Runtime::MiniGameCollectionEntryRuntime
         ScriptName: MiniGameCollectionEntryRuntime
         AdditiveScenePaths:
-          - Asset/Game/MiniGameCollection/Scene/Persistent/MiniGamePersistent.scene
+          - {guid: 6e6c3e686b474b3f2fe5d75113ac5005, path: Asset/Game/MiniGameCollection/Scene/Persistent/MiniGamePersistent.scene}
         UnloadScenesOutsideComposition: true
         DestroyEntryAfterLoaded: true

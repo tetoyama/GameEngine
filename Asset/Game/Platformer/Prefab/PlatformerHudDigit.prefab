@@ -1,3 +1,4 @@
+FormatVersion: 2
 Entities:
   - LocalID: 0
     Components:
@@ -23,7 +24,7 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: false
       - Component: TextureComponent
-        FilePath: Asset\Texture\number.png
+        FilePath: {guid: edbd53068609dc25b5f9f5353e4ebb31, path: Asset\Texture\number.png}
         UV_Slice_X: 5
         UV_Slice_Y: 5
         AnimationNum: 0

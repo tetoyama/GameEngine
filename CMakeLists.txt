@@ -124,11 +124,14 @@ set(GE_INCLUDES
   "${GE_APP}" "${GE_SOURCE}" "${CMAKE_CURRENT_SOURCE_DIR}")
 set(GE_DEFINES GAMEENGINE_PORTABLE _CRT_SECURE_NO_WARNINGS $<$<PLATFORM_ID:Windows>:NOMINMAX>)
 
-# Asset access layer + project manifest (no OS, no graphics). Used by the packer and the player.
+# Asset access layer, GUID asset database (.meta) + project manifest (no OS, no graphics). Used by the packer and the player.
 add_library(ge_assets STATIC
   "${GE_APP}/Engine/Assets/AssetPack.cpp"
   "${GE_APP}/Engine/Assets/AssetFileSystem.cpp"
   "${GE_APP}/Engine/Assets/AssetDependencies.cpp"
+  "${GE_APP}/Engine/Assets/AssetMeta.cpp"
+  "${GE_APP}/Engine/Assets/AssetReferences.cpp"
+  "${GE_APP}/Engine/Assets/AssetDatabase.cpp"
   "${GE_APP}/Service/Project/ProjectManifest.cpp")
 target_include_directories(ge_assets PUBLIC ${GE_INCLUDES})
 target_compile_definitions(ge_assets PUBLIC ${GE_DEFINES})

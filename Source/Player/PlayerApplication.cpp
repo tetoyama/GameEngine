@@ -410,8 +410,15 @@ void PlayerSession::SetupScene(){
 	auto sceneText = assetFiles.Read(scenePath);
 	if(!sceneText) throw std::runtime_error("scene not found: " + scenePath);
 	std::string error;
-	auto scene = LoadPlayerScene(sceneText->Text(), &error);
+	// ISSUE-053: Scene は資産を GUID で参照する。.gepak / Project の .meta から GUID → パス表を作る。
+	assets::AssetGuidIndex guidIndex;
+	guidIndex.BuildFrom(assetFiles);
+	assets::ReferenceStats references;
+	auto scene = LoadPlayerScene(sceneText->Text(), &error, guidIndex.Resolver(), &references);
 	if(!scene) throw std::runtime_error("scene parse failed: " + scenePath + " (" + error + ")");
+	Log("info", "asset GUIDs " + std::to_string(guidIndex.Size()) + ", scene references resolved=" + std::to_string(references.resolved) +
+		" moved=" + std::to_string(references.moved) + " unresolved=" + std::to_string(references.unresolved));
+	for(const std::string& guid : references.unresolvedGuids) Log("warning", "asset GUID not found (using the saved path): " + guid);
 	Log("info", "scene " + scenePath + " entities=" + std::to_string(scene->entityCount) +
 		" renderables=" + std::to_string(scene->objects.size()) + " from " + assetFiles.Where(scenePath));
 	for(const auto& [type, count] : scene->unsupportedComponents)

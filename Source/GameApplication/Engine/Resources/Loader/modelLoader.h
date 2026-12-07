@@ -19,6 +19,8 @@
 #include "Backends/Assimp/cimport.h"
 #include "Backends/Assimp/postprocess.h"
 #include "Backends/Assimp/matrix4x4.h"
+#include "Backends/Assimp/config.h"
+#include "Assets/AssetDatabase.h"
 
 #pragma comment (lib, "assimp-vc143-mt.lib")
 
@@ -28,10 +30,26 @@ inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, boo
 
 	auto model = std::make_shared<ModelData>();
 
+	// ISSUE-053: .meta の Import 設定。既定 (Scale 1, UpAxis Auto) は従来と同じ経路。
+	assets::ModelImportSettings import;
+	if(const assets::AssetDatabase* database = assets::ActiveAssetDatabase()){
+		if(auto record = database->FindByPath(path)) import = assets::ModelImportSettings::From(record->meta.settings);
+	}
+	if(import.upAxis == "Z") isBlender = true;       // Z-up (Blender) → Y-up
+	else if(import.upAxis == "Y") isBlender = false;
+
 	model->FilePath = path;
 	model->SetTexture = false;
 	model->isBlender = isBlender;
-	model->AiScene = aiImportFile(path.c_str(), aiProcessPreset_TargetRealtime_MaxQuality | aiProcess_ConvertToLeftHanded /* | aiProcess_GenBoundingBoxes */);
+	constexpr unsigned int kImportFlags = aiProcessPreset_TargetRealtime_MaxQuality | aiProcess_ConvertToLeftHanded /* | aiProcess_GenBoundingBoxes */;
+	if(import.scale > 0.0f && import.scale != 1.0f){
+		aiPropertyStore* properties = aiCreatePropertyStore();
+		aiSetImportPropertyFloat(properties, AI_CONFIG_GLOBAL_SCALE_FACTOR_KEY, import.scale);
+		model->AiScene = aiImportFileExWithProperties(path.c_str(), kImportFlags | aiProcess_GlobalScale, nullptr, properties);
+		aiReleasePropertyStore(properties);
+	} else {
+		model->AiScene = aiImportFile(path.c_str(), kImportFlags);
+	}
 
 	if(!model->AiScene){
 		model.reset();

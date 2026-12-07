@@ -1,3 +1,4 @@
+FormatVersion: 2
 Entities:
   - LocalID: 0
     Components:
@@ -23,7 +24,7 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\tree.png
+        FilePath: {guid: c2317008735489f3fa5cbd73d70d576f, path: Asset\Texture\tree.png}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0

@@ -1,3 +1,4 @@
+FormatVersion: 2
 Entities:
   - LocalID: 0
     Components:
@@ -23,6 +24,6 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\bear.fbx
+        FilePath: {guid: 0d4f18ea3efe9069db3e93f6e1b3710e, path: Asset\Model\bear.fbx}
         isBlender: false
         AnimationTime: 0

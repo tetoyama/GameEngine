@@ -1,3 +1,4 @@
+FormatVersion: 2
 Entities:
   - LocalID: 0
     Components:
@@ -58,12 +59,12 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset/Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset/Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset/Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset/Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PrefabComponent

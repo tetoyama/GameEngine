@@ -80,7 +80,7 @@ struct EntityData {
 
 } // namespace
 
-std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::string* error){
+std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::string* error, const assets::GuidToPath& guids, assets::ReferenceStats* references){
 	YAML::Node root;
 	try { root = YAML::Load(std::string(yamlText)); }
 	catch(const std::exception& exception){
@@ -91,6 +91,10 @@ std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::strin
 	if(!entities || !entities.IsSequence()){
 		if(error) *error = "scene has no Entities list";
 		return std::nullopt;
+	}
+	{
+		assets::ReferenceStats stats = assets::ResolveAssetReferences(entities, guids);
+		if(references) *references = std::move(stats);
 	}
 	PlayerScene scene;
 	std::vector<EntityData> list;
