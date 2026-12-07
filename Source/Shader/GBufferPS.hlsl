@@ -16,9 +16,37 @@ Texture2D DiffuseTexture : register(t0);
 Texture2D NormalMap : register(t1);
 SamplerState LinearSampler : register(s0);
 
+// ISSUE-064: LOD Cross-fade。4x4 Bayer の Dither 値 n で、上位 Level は n < q、
+// 下位 Level は n >= q の Pixel だけ残す (同じ Pixel 座標で補集合 = 穴も重なりも出ない)。
+static const float LodBayer4x4[16] =
+{
+     0.0f / 16.0f,  8.0f / 16.0f,  2.0f / 16.0f, 10.0f / 16.0f,
+    12.0f / 16.0f,  4.0f / 16.0f, 14.0f / 16.0f,  6.0f / 16.0f,
+     3.0f / 16.0f, 11.0f / 16.0f,  1.0f / 16.0f,  9.0f / 16.0f,
+    15.0f / 16.0f,  7.0f / 16.0f, 13.0f / 16.0f,  5.0f / 16.0f
+};
+
+void ApplyLodFadeDither(float4 svPosition)
+{
+    if (LodFade == 0)
+    {
+        return;
+    }
+    uint2 pixel = uint2(svPosition.xy) & 3;
+    float n = LodBayer4x4[pixel.y * 4 + pixel.x] + 0.5f / 16.0f;
+    float q = (float)(LodFade & 0xff) / 255.0f;
+    bool keep = (LodFade & 0x100) != 0 ? (n < q) : (n >= q);
+    if (!keep)
+    {
+        discard;
+    }
+}
+
 GBUFFER_OUT main(PS_IN In)
 {
     GBUFFER_OUT Out;
+
+    ApplyLodFadeDither(In.Position);
 
     // -----------------------------
     // Albedo

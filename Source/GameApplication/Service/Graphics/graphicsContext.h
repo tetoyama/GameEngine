@@ -213,6 +213,11 @@ public:
 		m_CbPerObjectData.ShaderID = objectInfo.ShaderID;
 	}
 
+	// ISSUE-064: GBuffer の LOD Cross-fade Dither 符号を CPU ミラーへ置く (次の SetPerObjectConstants で転送)。
+	void StageLodFade(uint32_t code) noexcept {
+		m_CbPerObjectData.LodFade = code;
+	}
+
 	// M-5 Phase 1: 関連フィールドをCPUミラーへまとめて反映し、
 	// 定数バッファ全体のUploadを1回に集約する。
 	// 既存の個別Setterは即時Upload契約を維持する。

@@ -9,6 +9,7 @@
 #include "Scene/scene.h"
 #include "Scene/Component/transformComponent.h"
 #include "Scene/Component/followComponent.h"
+#include "Scene/Component/LODGroupComponent.h"
 
 #include <yaml-cpp/yaml.h>
 
@@ -169,6 +170,11 @@ inline EntityRestoreMap RestoreAll(
 		if(FollowComponent* follow =
 			context->component->GetComponent<FollowComponent>(restoredEntity)){
 			follow->targetEntity = remapReference(follow->targetEntity);
+		}
+
+		if(LODGroupComponent* lodGroup =
+			context->component->GetComponent<LODGroupComponent>(restoredEntity)){
+			LODGroupOperations::RemapReferences(*lodGroup, remapReference);
 		}
 	}
 

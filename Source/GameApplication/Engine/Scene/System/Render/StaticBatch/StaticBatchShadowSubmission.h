@@ -172,6 +172,8 @@ inline bool SubmitGpuCulled(
 	dispatch.mode = StaticBatchGpuCullMode::FrustumOnly;
 	dispatch.argsRegion = 0;
 	dispatch.countersUav = gpu.ShadowCounters().Uav();
+	// ISSUE-064: Shadow は主 View の LOD 選択に合わせる (cullingView.lod は主 View 由来)。
+	dispatch.lod = cullingView.lod;
 	gpu.ResetArgs(context);
 	gpu.Dispatch(context, dispatch);
 

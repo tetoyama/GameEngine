@@ -168,7 +168,8 @@ CBUFFER(CbPerObject, 2)
     uint SceneID;
     uint ObjectID;
     uint ShaderID;
-    uint _ObjPad;
+    // ISSUE-064: LOD Cross-fade の Dither 符号 (0 = Fade なし。LodSelection.h の LodFadeKeep*)。
+    uint LodFade;
 };
 
 // b3: Lighting診断用。値はDraw全体で均一であり、Material dispatchには使わない。

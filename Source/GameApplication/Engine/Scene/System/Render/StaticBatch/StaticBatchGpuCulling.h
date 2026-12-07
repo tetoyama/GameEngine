@@ -31,6 +31,8 @@
 #include <DirectXMath.h>
 #include <wrl/client.h>
 
+#include "System/Render/Lod/LodSelection.h"
+
 class ConfigService;
 class SceneManager;
 class RenderPacketFrameBuffer;
@@ -187,6 +189,8 @@ struct StaticBatchGpuCullDispatchDesc {
 	ID3D11UnorderedAccessView* visibilityUav = nullptr;
 	ID3D11UnorderedAccessView* countersUav = nullptr;
 	const StaticBatchHzb* hzb = nullptr;
+	// ISSUE-064: LOD 判定の視点 (Hard switch)。valid=false なら Level 0 / Preview Level。
+	LodViewParams lod{};
 };
 
 struct StaticBatchGpuCullingTelemetry {
@@ -305,8 +309,15 @@ private:
 		std::uint32_t groupIndex = 0;
 		DirectX::XMFLOAT3 boundsMax{};
 		std::uint32_t flags = 0;
+		// ISSUE-064: LOD Group Member の Hard switch 範囲 (StaticBatchCullCS.hlsl と同じ配置)。
+		DirectX::XMFLOAT3 lodCenter{};
+		float lodSize = 0.0f;
+		float lodMinHeight = -1.0f;
+		float lodMaxHeight = 3.0e38f;
+		std::uint32_t lodInfo = 0;   // levelMask | levelCount << 8。0 = LOD Group に属さない
+		std::uint32_t lodPad = 0;
 	};
-	static_assert(sizeof(InstanceCullData) == 32);
+	static_assert(sizeof(InstanceCullData) == 64);
 
 	Microsoft::WRL::ComPtr<ID3D11Device> m_device;
 	Microsoft::WRL::ComPtr<ID3D11ComputeShader> m_cullShader;
@@ -329,6 +340,7 @@ private:
 	std::vector<std::uint32_t> m_groupIndexCounts;
 	std::vector<std::uint32_t> m_groupFirstInstances;
 	std::uint64_t m_sourceRevision = 0;
+	std::uint64_t m_lodRevision = 0;
 	std::size_t m_instanceCount = 0;
 	std::size_t m_groupCount = 0;
 	std::size_t m_instanceCapacity = 0;

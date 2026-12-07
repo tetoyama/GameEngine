@@ -158,6 +158,8 @@ void StaticBatchGpuDrivenView::Begin(const RenderPassContext& passContext){
 		RenderPacketViewCulling::BuildFrustum(cullingView),
 		cullingView.viewProjection
 	);
+	// ISSUE-064: LOD は GPU でも Hard switch (CPU 経路の Dominant と同じ閾値)。
+	m_frame.dispatch.lod = LodRuntime::MakeView(passContext.CameraPosition, passContext.projectionMatrix);
 
 	m_frame.occlusion = settings.occlusionCulling &&
 		m_state.EnsureVisibility(device, gpu.SourceRevision(), gpu.InstanceCount());

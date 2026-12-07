@@ -678,6 +678,12 @@ void Scene::LoadSceneFromYAML(std::string path) {
 				"FollowComponent::targetEntity"
 			);
 		}
+
+		if(auto* lodGroup = m_componentRegistry->GetComponent<LODGroupComponent>(runtimeEntity)){
+			LODGroupOperations::RemapReferences(*lodGroup, [&](Entity reference){
+				return remapReference(reference, runtimeEntity, "LODGroupComponent::renderers");
+			});
+		}
 	}
 
 	RebuildTransformChildren();
