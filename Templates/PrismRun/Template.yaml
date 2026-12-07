@@ -18,7 +18,7 @@ Verification:
     PerfFrames: 0
     PixelTolerance: 2
     TimeoutSeconds: 1500
-    ExpectLog: ['.prism. go prisms=18', '.prism. dash n=1 ', '.prism. collect n=10 ', '.prism. finish collected=[1-9][0-9]+ score=']
+    ExpectLog: ['.prism. go prisms=18', '.prism. dash n=1 ', '.prism. collect n=10 ', '.prism. finish collected=[1-9][0-9]+ score=', '.prism. ui result panel=widgets', '.prism. ui result selected=Result Play Again']
   - Name: arena
     Scene: Asset/Scene/Autopilot.scene
     GeneratorArguments: [--autopilot]

@@ -45,6 +45,8 @@ const std::vector<std::string>& MethodNames(){
 		};
 		const std::vector<std::string>& inputNames = InputMethodNames();
 		list.insert(list.end(), inputNames.begin(), inputNames.end());
+		const std::vector<std::string>& uiNames = UIMethodNames();
+		list.insert(list.end(), uiNames.begin(), uiNames.end());
 		return list;
 	}();
 	return names;
@@ -204,6 +206,10 @@ MethodResult AutomationService::Impl::Dispatch(const std::string& method, const 
 
 	if(std::optional<MethodResult> inputResult = DispatchInputMethod(context.input, method, params)){
 		return std::move(*inputResult);
+	}
+
+	if(std::optional<MethodResult> uiResult = DispatchUIMethod(scenes, method, params)){
+		return std::move(*uiResult);
 	}
 
 	if(method == "engine.info"){

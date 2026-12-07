@@ -120,4 +120,8 @@ const std::vector<std::string>& MethodNames();
 const std::vector<std::string>& InputMethodNames();
 std::optional<MethodResult> DispatchInputMethod(InputService* service, const std::string& method, const Json& params);
 
+// AutomationUIMethods.cpp: ui.* (Runtime UI の Widget を名前で Click / Focus、ISSUE-059)。ui.* 以外は nullopt。
+const std::vector<std::string>& UIMethodNames();
+std::optional<MethodResult> DispatchUIMethod(SceneManager* scenes, const std::string& method, const Json& params);
+
 } // namespace automation

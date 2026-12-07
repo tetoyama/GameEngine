@@ -34,6 +34,7 @@
 #include "System/Render/Particle/particleSystem.h"
 
 #include "System/Script/CustomScriptSystem.h"
+#include "System/UI/UISystem.h"
 
 #include "System/Audio/audioSystem.h"
 
@@ -92,6 +93,7 @@ void SceneManager::Initialize(SceneManagerContext sceneContext){
 	m_systemRegistry->RegisterSystem(std::make_unique<TerrainSystem>(&m_SceneContext));
 	m_systemRegistry->RegisterSystem(std::make_unique<PhysicSystem>(&m_SceneContext));
 	m_systemRegistry->RegisterSystem(std::make_unique<CustomScriptSystem>(&m_SceneContext));
+	m_systemRegistry->RegisterSystem(std::make_unique<UISystem>(&m_SceneContext));
 	m_systemRegistry->RegisterSystem(std::make_unique<WaveSystem>(&m_SceneContext));
 
 	// システムの初期化

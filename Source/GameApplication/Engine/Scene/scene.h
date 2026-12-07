@@ -48,6 +48,9 @@ struct SceneContext{
 	// Script DLL 用の Input Action 窓口 (Scene::Initialize で InputService から設定する)。
 	ScriptInputAPI scriptInput{};
 	PrefabSystem* prefab = nullptr;
+	// Script DLL 用の Runtime UI 窓口 (ISSUE-059、Scene::Initialize で設定)。
+	// 既存の Script.dll とメンバ位置を変えないよう末尾に置く。
+	ScriptUIAPI scriptUI{};
 };
 
 // シーンの生成・読み込み・保存・破棄を行うクラス

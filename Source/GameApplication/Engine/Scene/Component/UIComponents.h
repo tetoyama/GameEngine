@@ -1,0 +1,567 @@
+// =======================================================================
+//
+// UIComponents.h
+//
+// Runtime UI (ISSUE-059) の Component。描画・入力・Layout は UISystem が行う。
+//
+//   UIRectComponent          Widget の RectTransform (anchorMin/Max, pivot, anchoredPosition, sizeDelta)。
+//                            親は TransformComponent::parent (親も UIRect を持つとき、その Rect が基準)。
+//   UIImageComponent         単色の矩形 (Runtime 2D Overlay へ描く)。Widget の状態色はここへ掛かる。
+//   UITextComponent          文字列 (Runtime 2D Overlay)。状態色はここへも掛かる。
+//   UIButtonComponent        Click。
+//   UIToggleComponent        Click で isOn を反転。checkmark (名前) の表示を isOn に合わせる。
+//   UISliderComponent        Drag / 左右キーで値。fill / handle (名前) の Rect を値に合わせる。
+//   UIScrollViewComponent    content (名前) をスクロールし、子を自 Rect で切り抜く。
+//   UILayoutGroupComponent   子を Horizontal / Vertical / Grid に並べる。
+//   UICanvasScalerComponent  Reference Resolution に対する scale (子孫の Reference Pixel → 物理ピクセル)。
+//
+// 他の Entity は名前で参照する (Widget の子孫を先に、無ければ Scene 全体から探す)。
+// 長さはすべて Reference Pixel。
+//
+// =======================================================================
+#pragma once
+
+#include "Interface/IComponent.h"
+#include "System/UI/UILayoutMath.h"
+
+#include <algorithm>
+#include <string>
+
+namespace UIComponentDetail {
+
+inline YAML::Node EncodeVec2(const ui::Vec2& value){
+	YAML::Node node(YAML::NodeType::Sequence);
+	node.SetStyle(YAML::EmitterStyle::Flow);
+	node.push_back(value.x);
+	node.push_back(value.y);
+	return node;
+}
+
+inline void DecodeVec2(const YAML::Node& node, ui::Vec2& value){
+	if(!node || !node.IsSequence() || node.size() < 2) return;
+	value.x = node[0].as<float>();
+	value.y = node[1].as<float>();
+}
+
+inline YAML::Node EncodeColor(const ui::Color& value){
+	YAML::Node node(YAML::NodeType::Sequence);
+	node.SetStyle(YAML::EmitterStyle::Flow);
+	node.push_back(value.r);
+	node.push_back(value.g);
+	node.push_back(value.b);
+	node.push_back(value.a);
+	return node;
+}
+
+inline void DecodeColor(const YAML::Node& node, ui::Color& value){
+	if(!node || !node.IsSequence() || node.size() < 3) return;
+	value.r = (std::clamp)(node[0].as<float>(), 0.0f, 1.0f);
+	value.g = (std::clamp)(node[1].as<float>(), 0.0f, 1.0f);
+	value.b = (std::clamp)(node[2].as<float>(), 0.0f, 1.0f);
+	value.a = node.size() >= 4 ? (std::clamp)(node[3].as<float>(), 0.0f, 1.0f) : 1.0f;
+}
+
+template<typename T>
+inline void Read(const YAML::Node& node, const char* key, T& value){
+	if(node[key]) value = node[key].as<T>();
+}
+
+template<typename Enum>
+inline void ReadEnum(const YAML::Node& node, const char* key, Enum& value, int maxValue){
+	if(node[key]) value = static_cast<Enum>((std::clamp)(node[key].as<int>(), 0, maxValue));
+}
+
+// enum を Combo で編集する (Undo 対象外。RenderLayerComponent と同じ扱い)。
+template<typename Enum>
+inline bool Combo(const char* label, Enum& value, const char* const* items, int count){
+	int current = static_cast<int>(value);
+	if(ImGui::Combo(label, &current, items, count)){
+		value = static_cast<Enum>((std::clamp)(current, 0, count - 1));
+		return true;
+	}
+	return false;
+}
+
+} // namespace UIComponentDetail
+
+// ---------------------------------------------------------------- RectTransform
+
+class UIRectComponent final : public IComponent {
+public:
+	ui::RectSpec rect;
+	bool visible = true;          // false なら自分と子孫を描かず、入力も受けない
+	bool raycastTarget = true;    // Image / Widget が Pointer を受け止めるか
+	bool ignoreLayout = false;    // 親の LayoutGroup に並べられない
+
+	YAML::Node encode() override{
+		using namespace UIComponentDetail;
+		YAML::Node node;
+		node["AnchorMin"] = EncodeVec2(rect.anchorMin);
+		node["AnchorMax"] = EncodeVec2(rect.anchorMax);
+		node["Pivot"] = EncodeVec2(rect.pivot);
+		node["AnchoredPosition"] = EncodeVec2(rect.anchoredPosition);
+		node["SizeDelta"] = EncodeVec2(rect.sizeDelta);
+		node["Visible"] = visible;
+		node["RaycastTarget"] = raycastTarget;
+		node["IgnoreLayout"] = ignoreLayout;
+		return node;
+	}
+
+	bool decode(SceneContext*, const YAML::Node& node) override{
+		using namespace UIComponentDetail;
+		if(!node.IsMap()) return false;
+		DecodeVec2(node["AnchorMin"], rect.anchorMin);
+		DecodeVec2(node["AnchorMax"], rect.anchorMax);
+		DecodeVec2(node["Pivot"], rect.pivot);
+		DecodeVec2(node["AnchoredPosition"], rect.anchoredPosition);
+		DecodeVec2(node["SizeDelta"], rect.sizeDelta);
+		Read(node, "Visible", visible);
+		Read(node, "RaycastTarget", raycastTarget);
+		Read(node, "IgnoreLayout", ignoreLayout);
+		return true;
+	}
+
+	void inspector(SceneContext*) override{
+		ImGui::TextDisabled("Rect Transform (reference pixels, origin top-left)");
+		ImGui::UndoDragFloat2("Anchor Min", &rect.anchorMin.x, 0.01f, 0.0f, 1.0f, "%.2f");
+		ImGui::UndoDragFloat2("Anchor Max", &rect.anchorMax.x, 0.01f, 0.0f, 1.0f, "%.2f");
+		ImGui::UndoDragFloat2("Pivot", &rect.pivot.x, 0.01f, 0.0f, 1.0f, "%.2f");
+		ImGui::UndoDragFloat2("Anchored Position", &rect.anchoredPosition.x, 1.0f);
+		ImGui::UndoDragFloat2("Size Delta", &rect.sizeDelta.x, 1.0f);
+		ImGui::UndoCheckbox("Visible", &visible);
+		ImGui::UndoCheckbox("Raycast Target", &raycastTarget);
+		ImGui::UndoCheckbox("Ignore Layout", &ignoreLayout);
+	}
+};
+
+// ---------------------------------------------------------------- Graphics
+
+class UIImageComponent final : public IComponent {
+public:
+	ui::Color color{ 1.0f, 1.0f, 1.0f, 1.0f };
+
+	YAML::Node encode() override{
+		YAML::Node node;
+		node["Color"] = UIComponentDetail::EncodeColor(color);
+		return node;
+	}
+
+	bool decode(SceneContext*, const YAML::Node& node) override{
+		if(!node.IsMap()) return false;
+		UIComponentDetail::DecodeColor(node["Color"], color);
+		return true;
+	}
+
+	void inspector(SceneContext*) override{
+		ImGui::UndoColorEdit4("Color", &color.r);
+	}
+};
+
+class UITextComponent final : public IComponent {
+public:
+	std::string text;
+	float fontSize = 24.0f;
+	ui::Color color{ 0.94f, 0.96f, 1.0f, 1.0f };
+	ui::TextAlignH alignH = ui::TextAlignH::Left;
+	ui::TextAlignV alignV = ui::TextAlignV::Top;
+	bool shadow = true;
+
+	YAML::Node encode() override{
+		YAML::Node node;
+		node["Text"] = text;
+		node["FontSize"] = fontSize;
+		node["Color"] = UIComponentDetail::EncodeColor(color);
+		node["AlignH"] = static_cast<int>(alignH);
+		node["AlignV"] = static_cast<int>(alignV);
+		node["Shadow"] = shadow;
+		return node;
+	}
+
+	bool decode(SceneContext*, const YAML::Node& node) override{
+		using namespace UIComponentDetail;
+		if(!node.IsMap()) return false;
+		Read(node, "Text", text);
+		Read(node, "FontSize", fontSize);
+		fontSize = (std::clamp)(fontSize, 4.0f, 256.0f);
+		DecodeColor(node["Color"], color);
+		ReadEnum(node, "AlignH", alignH, 2);
+		ReadEnum(node, "AlignV", alignV, 2);
+		Read(node, "Shadow", shadow);
+		return true;
+	}
+
+	void inspector(SceneContext*) override{
+		static const char* const horizontal[] = { "Left", "Center", "Right" };
+		static const char* const vertical[] = { "Top", "Middle", "Bottom" };
+		ImGui::UndoInputText("Text", &text);
+		ImGui::UndoDragFloat("Font Size", &fontSize, 0.5f, 4.0f, 256.0f);
+		ImGui::UndoColorEdit4("Color", &color.r);
+		UIComponentDetail::Combo("Align H", alignH, horizontal, 3);
+		UIComponentDetail::Combo("Align V", alignV, vertical, 3);
+		ImGui::UndoCheckbox("Shadow", &shadow);
+	}
+};
+
+// ---------------------------------------------------------------- Selectables
+
+// Button / Toggle / Slider 共通: 操作可否、状態ごとの色 (target の Image / Text の色に掛ける)、
+// フォーカス移動 (Navigation) と選択中の枠。
+struct UISelectableSettings {
+	enum class Navigation : int { Automatic = 0, Horizontal, Vertical, Explicit, None };
+
+	bool interactable = true;
+	std::string targetGraphic;    // 状態色を掛ける Entity の名前 (空 = 自分)
+	ui::Color normalColor{ 1.0f, 1.0f, 1.0f, 1.0f };
+	ui::Color highlightedColor{ 0.92f, 0.92f, 0.92f, 1.0f };
+	ui::Color pressedColor{ 0.78f, 0.78f, 0.78f, 1.0f };
+	ui::Color selectedColor{ 0.96f, 0.96f, 0.96f, 1.0f };
+	ui::Color disabledColor{ 0.78f, 0.78f, 0.78f, 0.5f };
+	Navigation navigation = Navigation::Automatic;
+	std::string navUp, navDown, navLeft, navRight;   // Explicit のときの移動先 (名前)
+	bool defaultSelected = false;   // 何も選ばれていない時に表示されたら選ぶ
+	bool showHighlight = true;      // 選択中に枠を描く
+	ui::Color highlightColor{ 0.2f, 0.95f, 1.0f, 1.0f };
+	float highlightThickness = 2.0f;
+
+	void Encode(YAML::Node& node) const{
+		using namespace UIComponentDetail;
+		node["Interactable"] = interactable;
+		node["TargetGraphic"] = targetGraphic;
+		node["NormalColor"] = EncodeColor(normalColor);
+		node["HighlightedColor"] = EncodeColor(highlightedColor);
+		node["PressedColor"] = EncodeColor(pressedColor);
+		node["SelectedColor"] = EncodeColor(selectedColor);
+		node["DisabledColor"] = EncodeColor(disabledColor);
+		node["Navigation"] = static_cast<int>(navigation);
+		node["NavUp"] = navUp;
+		node["NavDown"] = navDown;
+		node["NavLeft"] = navLeft;
+		node["NavRight"] = navRight;
+		node["DefaultSelected"] = defaultSelected;
+		node["ShowHighlight"] = showHighlight;
+		node["HighlightColor"] = EncodeColor(highlightColor);
+		node["HighlightThickness"] = highlightThickness;
+	}
+
+	void Decode(const YAML::Node& node){
+		using namespace UIComponentDetail;
+		Read(node, "Interactable", interactable);
+		Read(node, "TargetGraphic", targetGraphic);
+		DecodeColor(node["NormalColor"], normalColor);
+		DecodeColor(node["HighlightedColor"], highlightedColor);
+		DecodeColor(node["PressedColor"], pressedColor);
+		DecodeColor(node["SelectedColor"], selectedColor);
+		DecodeColor(node["DisabledColor"], disabledColor);
+		ReadEnum(node, "Navigation", navigation, 4);
+		Read(node, "NavUp", navUp);
+		Read(node, "NavDown", navDown);
+		Read(node, "NavLeft", navLeft);
+		Read(node, "NavRight", navRight);
+		Read(node, "DefaultSelected", defaultSelected);
+		Read(node, "ShowHighlight", showHighlight);
+		DecodeColor(node["HighlightColor"], highlightColor);
+		Read(node, "HighlightThickness", highlightThickness);
+		highlightThickness = (std::clamp)(highlightThickness, 0.0f, 32.0f);
+	}
+
+	void Inspector(){
+		static const char* const navigationItems[] = { "Automatic", "Horizontal", "Vertical", "Explicit", "None" };
+		ImGui::UndoCheckbox("Interactable", &interactable);
+		ImGui::UndoInputText("Target Graphic", &targetGraphic);
+		if(ImGui::TreeNode("Transition Colors")){
+			ImGui::UndoColorEdit4("Normal", &normalColor.r);
+			ImGui::UndoColorEdit4("Highlighted", &highlightedColor.r);
+			ImGui::UndoColorEdit4("Pressed", &pressedColor.r);
+			ImGui::UndoColorEdit4("Selected", &selectedColor.r);
+			ImGui::UndoColorEdit4("Disabled", &disabledColor.r);
+			ImGui::TreePop();
+		}
+		UIComponentDetail::Combo("Navigation", navigation, navigationItems, 5);
+		if(navigation == Navigation::Explicit){
+			ImGui::UndoInputText("Select On Up", &navUp);
+			ImGui::UndoInputText("Select On Down", &navDown);
+			ImGui::UndoInputText("Select On Left", &navLeft);
+			ImGui::UndoInputText("Select On Right", &navRight);
+		}
+		ImGui::UndoCheckbox("Default Selected", &defaultSelected);
+		ImGui::UndoCheckbox("Show Highlight", &showHighlight);
+		if(showHighlight){
+			ImGui::UndoColorEdit4("Highlight Color", &highlightColor.r);
+			ImGui::UndoDragFloat("Highlight Thickness", &highlightThickness, 0.1f, 0.0f, 32.0f);
+		}
+	}
+};
+
+class UIButtonComponent final : public IComponent {
+public:
+	UISelectableSettings selectable;
+
+	YAML::Node encode() override{
+		YAML::Node node;
+		selectable.Encode(node);
+		return node;
+	}
+
+	bool decode(SceneContext*, const YAML::Node& node) override{
+		if(!node.IsMap()) return false;
+		selectable.Decode(node);
+		return true;
+	}
+
+	void inspector(SceneContext*) override{
+		selectable.Inspector();
+	}
+};
+
+class UIToggleComponent final : public IComponent {
+public:
+	UISelectableSettings selectable;
+	bool isOn = false;
+	std::string checkmark;   // isOn の時だけ表示する Entity の名前
+
+	YAML::Node encode() override{
+		YAML::Node node;
+		selectable.Encode(node);
+		node["IsOn"] = isOn;
+		node["Checkmark"] = checkmark;
+		return node;
+	}
+
+	bool decode(SceneContext*, const YAML::Node& node) override{
+		if(!node.IsMap()) return false;
+		selectable.Decode(node);
+		UIComponentDetail::Read(node, "IsOn", isOn);
+		UIComponentDetail::Read(node, "Checkmark", checkmark);
+		return true;
+	}
+
+	void inspector(SceneContext*) override{
+		ImGui::UndoCheckbox("Is On", &isOn);
+		ImGui::UndoInputText("Checkmark", &checkmark);
+		selectable.Inspector();
+	}
+};
+
+class UISliderComponent final : public IComponent {
+public:
+	UISelectableSettings selectable;
+	float minValue = 0.0f;
+	float maxValue = 1.0f;
+	float value = 0.0f;
+	bool wholeNumbers = false;
+	ui::SliderDirection direction = ui::SliderDirection::LeftToRight;
+	float keyStep = 0.0f;    // 方向キー 1 回の変化量 (0 = 範囲の 1/10)
+	std::string fill;        // 値に合わせて伸ばす Entity の名前
+	std::string handle;      // 値の位置へ動かす Entity の名前
+
+	YAML::Node encode() override{
+		YAML::Node node;
+		selectable.Encode(node);
+		node["MinValue"] = minValue;
+		node["MaxValue"] = maxValue;
+		node["Value"] = value;
+		node["WholeNumbers"] = wholeNumbers;
+		node["Direction"] = static_cast<int>(direction);
+		node["KeyStep"] = keyStep;
+		node["Fill"] = fill;
+		node["Handle"] = handle;
+		return node;
+	}
+
+	bool decode(SceneContext*, const YAML::Node& node) override{
+		using namespace UIComponentDetail;
+		if(!node.IsMap()) return false;
+		selectable.Decode(node);
+		Read(node, "MinValue", minValue);
+		Read(node, "MaxValue", maxValue);
+		Read(node, "Value", value);
+		Read(node, "WholeNumbers", wholeNumbers);
+		ReadEnum(node, "Direction", direction, 3);
+		Read(node, "KeyStep", keyStep);
+		Read(node, "Fill", fill);
+		Read(node, "Handle", handle);
+		value = ui::SliderClampValue(value, minValue, maxValue, wholeNumbers);
+		return true;
+	}
+
+	void inspector(SceneContext*) override{
+		static const char* const directions[] = { "Left To Right", "Right To Left", "Bottom To Top", "Top To Bottom" };
+		ImGui::UndoDragFloat("Min Value", &minValue, 0.01f);
+		ImGui::UndoDragFloat("Max Value", &maxValue, 0.01f);
+		if(ImGui::UndoSliderFloat("Value", &value, (std::min)(minValue, maxValue), (std::max)(minValue, maxValue))){
+			value = ui::SliderClampValue(value, minValue, maxValue, wholeNumbers);
+		}
+		ImGui::UndoCheckbox("Whole Numbers", &wholeNumbers);
+		UIComponentDetail::Combo("Direction", direction, directions, 4);
+		ImGui::UndoDragFloat("Key Step", &keyStep, 0.01f, 0.0f, 1000.0f);
+		ImGui::UndoInputText("Fill", &fill);
+		ImGui::UndoInputText("Handle", &handle);
+		selectable.Inspector();
+	}
+};
+
+class UIScrollViewComponent final : public IComponent {
+public:
+	std::string content;           // スクロールする子 Entity の名前
+	bool horizontal = false;
+	bool vertical = true;
+	float scrollSensitivity = 40.0f;   // ホイール 1 ノッチの移動量
+	bool clip = true;               // 子孫を自 Rect で切り抜く
+	ui::Vec2 scrollOffset{};        // 現在のスクロール量 (Reference Pixel、下・右が +)
+
+	YAML::Node encode() override{
+		YAML::Node node;
+		node["Content"] = content;
+		node["Horizontal"] = horizontal;
+		node["Vertical"] = vertical;
+		node["ScrollSensitivity"] = scrollSensitivity;
+		node["Clip"] = clip;
+		node["ScrollOffset"] = UIComponentDetail::EncodeVec2(scrollOffset);
+		return node;
+	}
+
+	bool decode(SceneContext*, const YAML::Node& node) override{
+		using namespace UIComponentDetail;
+		if(!node.IsMap()) return false;
+		Read(node, "Content", content);
+		Read(node, "Horizontal", horizontal);
+		Read(node, "Vertical", vertical);
+		Read(node, "ScrollSensitivity", scrollSensitivity);
+		Read(node, "Clip", clip);
+		DecodeVec2(node["ScrollOffset"], scrollOffset);
+		return true;
+	}
+
+	void inspector(SceneContext*) override{
+		ImGui::UndoInputText("Content", &content);
+		ImGui::UndoCheckbox("Horizontal", &horizontal);
+		ImGui::UndoCheckbox("Vertical", &vertical);
+		ImGui::UndoDragFloat("Scroll Sensitivity", &scrollSensitivity, 1.0f, 0.0f, 1000.0f);
+		ImGui::UndoCheckbox("Clip", &clip);
+		ImGui::UndoDragFloat2("Scroll Offset", &scrollOffset.x, 1.0f);
+	}
+};
+
+// ---------------------------------------------------------------- Layout
+
+class UILayoutGroupComponent final : public IComponent {
+public:
+	ui::LayoutSettings layout;
+	bool fitToContent = false;   // Horizontal: 幅、Vertical / Grid: 高さを子に合わせる (pivot 基準)
+
+	YAML::Node encode() override{
+		using namespace UIComponentDetail;
+		YAML::Node node;
+		node["Kind"] = static_cast<int>(layout.kind);
+		YAML::Node padding(YAML::NodeType::Sequence);
+		padding.SetStyle(YAML::EmitterStyle::Flow);
+		padding.push_back(layout.padding.left);
+		padding.push_back(layout.padding.right);
+		padding.push_back(layout.padding.top);
+		padding.push_back(layout.padding.bottom);
+		node["Padding"] = padding;
+		node["Spacing"] = EncodeVec2(layout.spacing);
+		node["ChildAlignment"] = static_cast<int>(layout.alignment);
+		node["ControlChildWidth"] = layout.controlChildWidth;
+		node["ControlChildHeight"] = layout.controlChildHeight;
+		node["ForceExpandWidth"] = layout.forceExpandWidth;
+		node["ForceExpandHeight"] = layout.forceExpandHeight;
+		node["CellSize"] = EncodeVec2(layout.cellSize);
+		node["Constraint"] = static_cast<int>(layout.constraint);
+		node["ConstraintCount"] = layout.constraintCount;
+		node["FitToContent"] = fitToContent;
+		return node;
+	}
+
+	bool decode(SceneContext*, const YAML::Node& node) override{
+		using namespace UIComponentDetail;
+		if(!node.IsMap()) return false;
+		ReadEnum(node, "Kind", layout.kind, 2);
+		if(const YAML::Node padding = node["Padding"]; padding && padding.IsSequence() && padding.size() >= 4){
+			layout.padding.left = padding[0].as<float>();
+			layout.padding.right = padding[1].as<float>();
+			layout.padding.top = padding[2].as<float>();
+			layout.padding.bottom = padding[3].as<float>();
+		}
+		DecodeVec2(node["Spacing"], layout.spacing);
+		ReadEnum(node, "ChildAlignment", layout.alignment, 8);
+		Read(node, "ControlChildWidth", layout.controlChildWidth);
+		Read(node, "ControlChildHeight", layout.controlChildHeight);
+		Read(node, "ForceExpandWidth", layout.forceExpandWidth);
+		Read(node, "ForceExpandHeight", layout.forceExpandHeight);
+		DecodeVec2(node["CellSize"], layout.cellSize);
+		ReadEnum(node, "Constraint", layout.constraint, 2);
+		Read(node, "ConstraintCount", layout.constraintCount);
+		layout.constraintCount = (std::max)(1, layout.constraintCount);
+		Read(node, "FitToContent", fitToContent);
+		return true;
+	}
+
+	void inspector(SceneContext*) override{
+		static const char* const kinds[] = { "Horizontal", "Vertical", "Grid" };
+		static const char* const alignments[] = {
+			"Upper Left", "Upper Center", "Upper Right", "Middle Left", "Middle Center", "Middle Right",
+			"Lower Left", "Lower Center", "Lower Right" };
+		static const char* const constraints[] = { "Flexible", "Fixed Column Count", "Fixed Row Count" };
+		UIComponentDetail::Combo("Kind", layout.kind, kinds, 3);
+		ImGui::UndoDragFloat4("Padding L R T B", &layout.padding.left, 0.5f);
+		ImGui::UndoDragFloat2("Spacing", &layout.spacing.x, 0.5f);
+		UIComponentDetail::Combo("Child Alignment", layout.alignment, alignments, 9);
+		if(layout.kind == ui::LayoutKind::Grid){
+			ImGui::UndoDragFloat2("Cell Size", &layout.cellSize.x, 1.0f, 0.0f, 4096.0f);
+			UIComponentDetail::Combo("Constraint", layout.constraint, constraints, 3);
+			if(layout.constraint != ui::GridConstraint::Flexible){
+				ImGui::UndoDragInt("Constraint Count", &layout.constraintCount, 1.0f, 1, 256);
+			}
+		} else {
+			ImGui::UndoCheckbox("Control Child Width", &layout.controlChildWidth);
+			ImGui::UndoCheckbox("Control Child Height", &layout.controlChildHeight);
+			ImGui::UndoCheckbox("Force Expand Width", &layout.forceExpandWidth);
+			ImGui::UndoCheckbox("Force Expand Height", &layout.forceExpandHeight);
+		}
+		ImGui::UndoCheckbox("Fit To Content", &fitToContent);
+	}
+};
+
+class UICanvasScalerComponent final : public IComponent {
+public:
+	ui::ScalerSettings scaler;
+
+	YAML::Node encode() override{
+		YAML::Node node;
+		node["ScaleMode"] = static_cast<int>(scaler.mode);
+		node["ScaleFactor"] = scaler.constantScale;
+		node["ReferenceResolution"] = UIComponentDetail::EncodeVec2(scaler.referenceResolution);
+		node["ScreenMatchMode"] = static_cast<int>(scaler.matchMode);
+		node["Match"] = scaler.match;
+		return node;
+	}
+
+	bool decode(SceneContext*, const YAML::Node& node) override{
+		using namespace UIComponentDetail;
+		if(!node.IsMap()) return false;
+		ReadEnum(node, "ScaleMode", scaler.mode, 1);
+		Read(node, "ScaleFactor", scaler.constantScale);
+		DecodeVec2(node["ReferenceResolution"], scaler.referenceResolution);
+		ReadEnum(node, "ScreenMatchMode", scaler.matchMode, 2);
+		Read(node, "Match", scaler.match);
+		scaler.match = (std::clamp)(scaler.match, 0.0f, 1.0f);
+		return true;
+	}
+
+	void inspector(SceneContext*) override{
+		static const char* const modes[] = { "Constant Pixel Size", "Scale With Screen Size" };
+		static const char* const matchModes[] = { "Match Width Or Height", "Expand", "Shrink" };
+		ImGui::TextDisabled("The canvas fills the player view; descendants scale by this factor.");
+		UIComponentDetail::Combo("UI Scale Mode", scaler.mode, modes, 2);
+		if(scaler.mode == ui::ScaleMode::ConstantPixelSize){
+			ImGui::UndoDragFloat("Scale Factor", &scaler.constantScale, 0.01f, 0.05f, 16.0f);
+		} else {
+			ImGui::UndoDragFloat2("Reference Resolution", &scaler.referenceResolution.x, 1.0f, 1.0f, 16384.0f);
+			UIComponentDetail::Combo("Screen Match Mode", scaler.matchMode, matchModes, 3);
+			if(scaler.matchMode == ui::ScreenMatchMode::MatchWidthOrHeight){
+				ImGui::UndoSliderFloat("Match (Width - Height)", &scaler.match, 0.0f, 1.0f, "%.2f");
+			}
+		}
+	}
+};

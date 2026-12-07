@@ -2125,6 +2125,9 @@
     <ClInclude Include="Source\GameApplication\Service\Platform\Windows\Win32KeyMap.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\InputActionsInspector.h" />
     <ClInclude Include="Source\GameApplication\Game\DemoGames\Common\DemoInputActions.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\UI\UILayoutMath.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\UI\UISystem.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\UIComponents.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\NetWorkSystem\networkSystem.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\WindowSystem\IWindow.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\WindowSystem\mainWindow.h" />
@@ -2834,6 +2837,8 @@
     <ClCompile Include="Source\GameApplication\Service\Platform\InputSystem\InputActionsYaml.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationInputMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\InputActionsInspector.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\UI\UISystem.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationUIMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Platform\WindowSystem\mainWindow.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>

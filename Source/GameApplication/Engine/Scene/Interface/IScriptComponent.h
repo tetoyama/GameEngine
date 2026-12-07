@@ -5,8 +5,11 @@
 // =======================================================================
 #pragma once
 
+#include <algorithm>
 #include <vector>
 #include <string>
+#include <string_view>
+#include <unordered_map>
 #include <variant>
 #include <functional>
 #include <type_traits>
@@ -37,7 +40,7 @@ struct ScriptParam {
 
 class IScriptComponent {
 public:
-	virtual ~IScriptComponent() = default;
+	virtual ~IScriptComponent() { UISubscriptionTable().erase(this); }
 
 	virtual const char* GetScriptName() const = 0;
 
@@ -171,6 +174,86 @@ public:
 	}
 
 	// ----------------------------
+	// Runtime UI (ISSUE-059)
+	// ----------------------------
+	// Widget は Entity 名で指す。イベントは UISystem が Frame の先頭 (Script の Update より前) に出す。
+	//
+	//   SubscribeUI("Play Button", ScriptUIEventKind::Click, [this](const ScriptUIEvent&){ ... });
+	//
+	// 購読は Update の直前に配られる (OnUpdate より先)。widget が空文字なら全 Widget。
+	using UIEventCallback = std::function<void(const ScriptUIEvent&)>;
+
+	void SubscribeUI(const char* widget, ScriptUIEventKind kind, UIEventCallback callback) {
+		if(!callback) return;
+		UISubscriptionTable()[this].subscriptions.push_back(
+			UISubscription{ widget ? widget : "", kind, std::move(callback) });
+	}
+
+	// widget を省略すると、この Script の購読をすべて外す。
+	void UnsubscribeUI(const char* widget = nullptr) {
+		auto& table = UISubscriptionTable();
+		auto found = table.find(this);
+		if(found == table.end()) return;
+		if(!widget) { table.erase(found); return; }
+		auto& list = found->second.subscriptions;
+		list.erase(std::remove_if(list.begin(), list.end(),
+			[widget](const UISubscription& s) { return s.widget == widget; }), list.end());
+	}
+
+	// この Frame に widget で kind のイベントがあったか (購読しない読み方)。
+	bool UIEventHappened(const char* widget, ScriptUIEventKind kind) const {
+		const ScriptUIAPI* api = GetUIAPI();
+		if(!api || !widget) return false;
+		const uint32_t count = api->eventCount(api->owner, nullptr);
+		for(uint32_t i = 0; i < count; ++i) {
+			ScriptUIEvent event{};
+			if(api->getEvent(api->owner, i, &event) && event.kind == kind &&
+				std::string_view(event.widget) == widget) return true;
+		}
+		return false;
+	}
+
+	bool UIWasClicked(const char* widget) const { return UIEventHappened(widget, ScriptUIEventKind::Click); }
+
+	bool UISelect(const char* widget) const {
+		const ScriptUIAPI* api = GetUIAPI();
+		return api && widget && api->select(api->owner, widget) != 0;
+	}
+
+	bool UIClick(const char* widget) const {
+		const ScriptUIAPI* api = GetUIAPI();
+		return api && widget && api->click(api->owner, widget) != 0;
+	}
+
+	bool UISetInteractable(const char* widget, bool interactable) const {
+		const ScriptUIAPI* api = GetUIAPI();
+		return api && widget && api->setInteractable(api->owner, widget, interactable ? 1 : 0) != 0;
+	}
+
+	bool UISetVisible(const char* widget, bool visible) const {
+		const ScriptUIAPI* api = GetUIAPI();
+		return api && widget && api->setVisible(api->owner, widget, visible ? 1 : 0) != 0;
+	}
+
+	// Slider: 値、Toggle: 0 / 1。
+	float UIGetValue(const char* widget, float fallback = 0.0f) const {
+		const ScriptUIAPI* api = GetUIAPI();
+		float value = fallback;
+		if(api && widget && api->getValue(api->owner, widget, &value)) return value;
+		return fallback;
+	}
+
+	bool UISetValue(const char* widget, float value) const {
+		const ScriptUIAPI* api = GetUIAPI();
+		return api && widget && api->setValue(api->owner, widget, value) != 0;
+	}
+
+	bool UISetText(const char* widget, const char* text) const {
+		const ScriptUIAPI* api = GetUIAPI();
+		return api && widget && api->setText(api->owner, widget, text ? text : "") != 0;
+	}
+
+	// ----------------------------
 	// Life cycle
 	// ----------------------------
 	void Start() {
@@ -181,7 +264,9 @@ public:
 	}
 
 	void Update(float dt) {
-		if(isInitialized) OnUpdate(dt);
+		if(!isInitialized) return;
+		DispatchUIEvents();
+		OnUpdate(dt);
 	}
 
 	void FixedUpdate(float dt) {
@@ -255,6 +340,55 @@ protected:
 			: nullptr;
 	}
 
+	const ScriptUIAPI* GetUIAPI() const {
+		SceneContext* context = ref.GetScene();
+		return context && context->scriptUI.IsValid()
+			? &context->scriptUI
+			: nullptr;
+	}
+
+private:
+	struct UISubscription {
+		std::string widget;
+		ScriptUIEventKind kind = ScriptUIEventKind::Click;
+		UIEventCallback callback;
+	};
+	struct UISubscriptionList {
+		std::vector<UISubscription> subscriptions;
+		uint64_t lastFrame = ~0ull;
+	};
+
+	// 購読は Script 側 (DLL / EXE それぞれ) の表に置き、IScriptComponent のメモリ配置を変えない
+	// (既にビルドされた Script.dll と互換)。表は ~IScriptComponent で消す。
+	static std::unordered_map<const IScriptComponent*, UISubscriptionList>& UISubscriptionTable() {
+		static std::unordered_map<const IScriptComponent*, UISubscriptionList> table;
+		return table;
+	}
+
+	void DispatchUIEvents() {
+		auto& table = UISubscriptionTable();
+		auto found = table.find(this);
+		if(found == table.end() || found->second.subscriptions.empty()) return;
+		const ScriptUIAPI* api = GetUIAPI();
+		if(!api) return;
+		uint64_t frame = 0;
+		const uint32_t count = api->eventCount(api->owner, &frame);
+		if(found->second.lastFrame == frame) return;   // 1 UI Frame に 1 回だけ配る
+		found->second.lastFrame = frame;
+		// Callback の中で購読が変わってもよいように写してから配る。
+		const std::vector<UISubscription> subscriptions = found->second.subscriptions;
+		for(uint32_t i = 0; i < count; ++i) {
+			ScriptUIEvent event{};
+			if(!api->getEvent(api->owner, i, &event)) continue;
+			for(const UISubscription& subscription : subscriptions) {
+				if(subscription.kind != event.kind) continue;
+				if(!subscription.widget.empty() && subscription.widget != event.widget) continue;
+				subscription.callback(event);
+			}
+		}
+	}
+
+protected:
 	ScriptExecutionSettings executionSettings;
 	bool isInitialized = false;
 	std::vector<ScriptParam> params;

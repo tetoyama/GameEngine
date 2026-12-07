@@ -187,6 +187,76 @@ struct ScriptInputAPI {
 	}
 };
 
+// =======================================================================
+// Script -> Engine runtime UI API (ISSUE-059)
+// =======================================================================
+
+// UISystem がこの Frame に出した Widget のイベント。Widget は Entity 名で指す。
+enum class ScriptUIEventKind : uint8_t {
+	PointerEnter = 0,
+	PointerExit,
+	PointerDown,
+	PointerUp,
+	Click,          // Button / Toggle (Pointer の Click、Submit Action、ui.click)
+	ValueChanged,   // Toggle (value = 0 / 1)、Slider (value = 新しい値)
+	Select,
+	Deselect,
+	Submit,         // 選択中の Widget で Submit Action
+	Cancel,         // 選択中の Widget で Cancel Action
+	Scroll,         // ScrollView (value = 縦のスクロール量)
+	Count
+};
+
+inline constexpr size_t kScriptUIWidgetNameSize = 64;
+
+struct ScriptUIEvent {
+	ScriptUIEventKind kind = ScriptUIEventKind::Click;
+	Entity entity{};
+	float value = 0.0f;
+	float pointerX = 0.0f;   // Player View の物理ピクセル
+	float pointerY = 0.0f;
+	char widget[kScriptUIWidgetNameSize] = {};   // Entity 名 (NUL 終端。長い名前は切り詰め)
+};
+
+// owner は Script の SceneContext。イベントはその Scene のものだけが見える。
+using ScriptUIEventCountFunction = uint32_t(*)(void*, uint64_t* frame);
+using ScriptUIGetEventFunction = uint8_t(*)(void*, uint32_t, ScriptUIEvent*);
+using ScriptUIWidgetFunction = uint8_t(*)(void*, const char*);
+using ScriptUIWidgetFlagFunction = uint8_t(*)(void*, const char*, uint8_t);
+using ScriptUIGetValueFunction = uint8_t(*)(void*, const char*, float*);
+using ScriptUISetValueFunction = uint8_t(*)(void*, const char*, float);
+using ScriptUISetTextFunction = uint8_t(*)(void*, const char*, const char*);
+
+struct ScriptUIAPI {
+	void* owner = nullptr;
+	ScriptUIEventCountFunction eventCount = nullptr;     // この Frame のイベント数 (frame に UI Frame 番号)
+	ScriptUIGetEventFunction getEvent = nullptr;
+	ScriptUIWidgetFunction select = nullptr;            // フォーカスを移す
+	ScriptUIWidgetFunction click = nullptr;             // 次の UI 更新で Click させる
+	ScriptUIWidgetFlagFunction setInteractable = nullptr;
+	ScriptUIWidgetFlagFunction setVisible = nullptr;
+	ScriptUIGetValueFunction getValue = nullptr;        // Slider: 値、Toggle: 0 / 1
+	ScriptUISetValueFunction setValue = nullptr;
+	ScriptUISetTextFunction setText = nullptr;          // UITextComponent (自分か最初の子孫)
+
+	bool IsValid() const {
+		return owner &&
+			eventCount &&
+			getEvent &&
+			select &&
+			click &&
+			setInteractable &&
+			setVisible &&
+			getValue &&
+			setValue &&
+			setText;
+	}
+};
+
+static_assert(std::is_standard_layout_v<ScriptUIEvent>);
+static_assert(std::is_trivially_copyable_v<ScriptUIEvent>);
+static_assert(std::is_trivially_copyable_v<ScriptUIAPI>);
+
 static_assert(std::is_standard_layout_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptModuleAPI>);

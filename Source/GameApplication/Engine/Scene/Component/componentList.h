@@ -31,6 +31,7 @@
 #include "Component/PrefabComponent.h"
 #include "Component/followComponent.h"
 #include "Component/environmentMapComponent.h"
+#include "Component/UIComponents.h"
 
 #include "Config/SceneStorageConfig.h"
 #include "Storage/ComponentStorageStrategy.h"
@@ -204,4 +205,13 @@ struct ComponentStoragePreference<TransformComponent> {
     X(MiniGameCollection::Runtime::SheepRoundupEventTelegraphRuntime,COMPONENT_SPARSE)\
     X(NightApexCar,COMPONENT_SPARSE)    X(NightApexRace,COMPONENT_SPARSE)    X(ShardfallGame,COMPONENT_SPARSE)    X(PrismRunner,COMPONENT_SPARSE)    X(PrismRunGame,COMPONENT_SPARSE)    X(ToppleBall,COMPONENT_SPARSE)    X(ToppleYardGame,COMPONENT_SPARSE)    X(PrefabComponent,COMPONENT_SPARSE)\
     X(FollowComponent,COMPONENT_ARCHETYPE)\
-    X(EnvironmentMapComponent,COMPONENT_ARCHETYPE)
+    X(EnvironmentMapComponent,COMPONENT_ARCHETYPE)\
+    X(UIRectComponent,COMPONENT_SPARSE)\
+    X(UIImageComponent,COMPONENT_SPARSE)\
+    X(UITextComponent,COMPONENT_SPARSE)\
+    X(UIButtonComponent,COMPONENT_SPARSE)\
+    X(UIToggleComponent,COMPONENT_SPARSE)\
+    X(UISliderComponent,COMPONENT_SPARSE)\
+    X(UIScrollViewComponent,COMPONENT_SPARSE)\
+    X(UILayoutGroupComponent,COMPONENT_SPARSE)\
+    X(UICanvasScalerComponent,COMPONENT_SPARSE)

@@ -8,11 +8,14 @@ A dark 68 x 68 m neon arena:
     lighting) that PrismRunGame animates as waves,
   * the player sphere (dynamic, `PrismRunner` script) with its own light and an Effekseer ribbon,
   * 18 prisms (trigger volumes), 4 rotating laser bars and 6 sliding spike blocks (moving triggers),
-  * Effekseer pools, audio channels, the camera with bloom and the `PrismRunGame` manager.
+  * Effekseer pools, audio channels, the camera with bloom and the `PrismRunGame` manager,
+  * the result panel as runtime UI widgets ("Result UI": canvas scaler, images, texts, a vertical
+    layout for the rows and a horizontal layout with the PLAY AGAIN / TITLE buttons).
 `--autopilot` lets the built-in driver play (Verification). All placement is fixed.
 Standard library only; run as `python -I ... --out <path>`.
 """
 import argparse
+import json
 import math
 import os
 import random
@@ -176,6 +179,106 @@ def script(name, fields=None, raw=None):
     if raw:
         lines.append(raw)
     return "\n".join(lines)
+
+
+# ---------------------------------------------------------------- runtime UI (ISSUE-059)
+# Lengths are reference pixels (1280 x 720, CanvasScaler); origin top-left, y down.
+
+
+def pair(values):
+    return "[" + ", ".join(fmt(v) for v in values) + "]"
+
+
+def flag(value):
+    return "true" if value else "false"
+
+
+def ui_rect(anchor_min=(0.5, 0.5), anchor_max=None, pivot=(0.5, 0.5), pos=(0, 0), size=(100, 100),
+            visible=True, raycast=True, ignore_layout=False):
+    anchor_max = anchor_min if anchor_max is None else anchor_max
+    return ("      - Component: UIRectComponent\n"
+            f"        AnchorMin: {pair(anchor_min)}\n        AnchorMax: {pair(anchor_max)}\n"
+            f"        Pivot: {pair(pivot)}\n        AnchoredPosition: {pair(pos)}\n        SizeDelta: {pair(size)}\n"
+            f"        Visible: {flag(visible)}\n        RaycastTarget: {flag(raycast)}\n"
+            f"        IgnoreLayout: {flag(ignore_layout)}")
+
+
+def ui_image(color):
+    return f"      - Component: UIImageComponent\n        Color: {pair(color)}"
+
+
+# align: 0 left / top, 1 center / middle, 2 right / bottom
+def ui_text(text, size, color=(0.94, 0.96, 1.0, 1.0), align_h=0, align_v=0, shadow=True):
+    return ("      - Component: UITextComponent\n"
+            f"        Text: {json.dumps(text)}\n        FontSize: {fmt(size)}\n        Color: {pair(color)}\n"
+            f"        AlignH: {align_h}\n        AlignV: {align_v}\n        Shadow: {flag(shadow)}")
+
+
+def ui_button(colors, highlight, default_selected=False):
+    normal, highlighted, pressed, selected, disabled = colors
+    return ("      - Component: UIButtonComponent\n"
+            "        Interactable: true\n        TargetGraphic: \"\"\n"
+            f"        NormalColor: {pair(normal)}\n        HighlightedColor: {pair(highlighted)}\n"
+            f"        PressedColor: {pair(pressed)}\n        SelectedColor: {pair(selected)}\n"
+            f"        DisabledColor: {pair(disabled)}\n"
+            "        Navigation: 0\n        NavUp: \"\"\n        NavDown: \"\"\n        NavLeft: \"\"\n        NavRight: \"\"\n"
+            f"        DefaultSelected: {flag(default_selected)}\n        ShowHighlight: true\n"
+            f"        HighlightColor: {pair(highlight)}\n        HighlightThickness: 2")
+
+
+# kind: 0 Horizontal, 1 Vertical, 2 Grid. alignment: 0 UpperLeft .. 4 MiddleCenter .. 8 LowerRight.
+def ui_layout(kind, padding=(0, 0, 0, 0), spacing=(0, 0), alignment=0, control=(False, False), expand=(False, False),
+              fit=False):
+    return ("      - Component: UILayoutGroupComponent\n"
+            f"        Kind: {kind}\n        Padding: {pair(padding)}\n        Spacing: {pair(spacing)}\n"
+            f"        ChildAlignment: {alignment}\n"
+            f"        ControlChildWidth: {flag(control[0])}\n        ControlChildHeight: {flag(control[1])}\n"
+            f"        ForceExpandWidth: {flag(expand[0])}\n        ForceExpandHeight: {flag(expand[1])}\n"
+            "        CellSize: [100, 100]\n        Constraint: 0\n        ConstraintCount: 2\n"
+            f"        FitToContent: {flag(fit)}")
+
+
+# ScaleWithScreenSize + Expand: the uniform fit the DemoHud (rest of the HUD) uses.
+def ui_scaler(reference=(1280, 720), match_mode=1):
+    return ("      - Component: UICanvasScalerComponent\n"
+            "        ScaleMode: 1\n        ScaleFactor: 1\n"
+            f"        ReferenceResolution: {pair(reference)}\n        ScreenMatchMode: {match_mode}\n        Match: 0.5")
+
+
+def result_ui(scene):
+    """The TIME UP / SHIELDS DOWN card. PrismRunGame fills in tone and numbers and shows it."""
+    accent = (0.2, 0.95, 1.0, 1.0)
+    stretch = dict(anchor_min=(0, 0), anchor_max=(1, 1), size=(0, 0))
+    root = scene.add("Result UI", components=(ui_rect(visible=False, raycast=False, **stretch), ui_scaler()))
+    scene.add("Result Dim", parent=root, components=(ui_rect(**stretch), ui_image((0.0, 0.0, 0.02, 0.35))))
+    card = scene.add("Result Card", parent=root, components=(
+        ui_rect(size=(500, 300)), ui_image((0.015, 0.02, 0.045, 0.9))))
+    scene.add("Result Card Top", parent=card, components=(
+        ui_rect((0, 0), (1, 0), (0.5, 0), size=(0, 5), raycast=False), ui_image(accent)))
+    scene.add("Result Card Bottom", parent=card, components=(
+        ui_rect((0, 1), (1, 1), (0.5, 1), size=(0, 3), raycast=False), ui_image((0.2, 0.95, 1.0, 0.5))))
+    scene.add("Result Title", parent=card, components=(
+        ui_rect((0, 0), (1, 0), (0.5, 0), pos=(0, 24), size=(0, 56), raycast=False),
+        ui_text("TIME UP", 46, accent, align_h=1)))
+    rows = scene.add("Result Rows", parent=card, components=(
+        ui_rect((0, 0), (1, 0), (0.5, 0), pos=(0, 96), size=(-120, 144), raycast=False),
+        ui_layout(1, control=(True, False), expand=(True, False))))
+    for k, label in enumerate(("SCORE", "PRISMS", "BEST CHAIN", "HITS / DASHES")):
+        row = scene.add(f"Result Row {k}", parent=rows, components=(ui_rect(size=(0, 36), raycast=False),))
+        scene.add(f"Result Row {k} Label", parent=row, components=(
+            ui_rect((0, 0), (1, 0), (0, 0), pos=(0, 4), size=(0, 24), raycast=False),
+            ui_text(label, 18, (0.62, 0.7, 0.85, 1.0))))
+        scene.add(f"Result Row {k} Value", parent=row, components=(
+            ui_rect((0, 0), (1, 0), (0, 0), size=(0, 30), raycast=False), ui_text("0", 24, align_h=2)))
+    buttons = scene.add("Result Buttons", parent=card, components=(
+        ui_rect((0, 1), (1, 1), (0.5, 1), pos=(0, -18), size=(-120, 36), visible=False, raycast=False),
+        ui_layout(0, spacing=(16, 0), alignment=4)))
+    colors = ((1, 1, 1, 0.07), (1, 1, 1, 0.16), (0.2, 0.95, 1.0, 0.35), (0.2, 0.95, 1.0, 0.16), (1, 1, 1, 0.03))
+    for name, label, default in (("Result Play Again", "PLAY AGAIN", True), ("Result Title Button", "TITLE", False)):
+        button = scene.add(name, parent=buttons, components=(
+            ui_rect(size=(170, 34)), ui_image((1, 1, 1, 1)), ui_button(colors, accent, default)))
+        scene.add(f"{name} Label", parent=button, components=(
+            ui_rect(raycast=False, **stretch), ui_text(label, 17, (1, 1, 1, 0.9), align_h=1, align_v=1)))
 
 
 def box(scene, name, position, size, color=(0.8, 0.8, 0.8), rotation=(0, 0, 0, 1), metallic=0.0, roughness=0.8,
@@ -393,6 +496,7 @@ def build(args):
         audio_channel(scene, f"Sfx {k:02d}")
     audio_channel(scene, "Music", "Asset/Audio/BGM.wav")
 
+    result_ui(scene)
     scene.add("Run Manager", components=(script("PrismRunGame", {
         "Autopilot": str(args.autopilot).lower(), "RoundSeconds": fmt(args.seconds), "Shields": 3,
         "ArenaHalf": fmt(HALF), "Seed": 7741}),))

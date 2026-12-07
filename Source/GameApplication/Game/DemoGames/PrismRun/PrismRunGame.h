@@ -7,9 +7,14 @@
 // rotating laser bars and sliding spike blocks (moving triggers). Space dashes: a sphere cast clips
 // the dash at walls, and the dash phases through hazards. An Effekseer ribbon follows the sphere.
 // PrismRunGame owns the loop; PrismRunner (on the sphere) only queues the physics callbacks.
+// The result panel is runtime UI (ISSUE-059): the generated scene holds the widget entities
+// ("Result UI" ...), this class fills in the numbers and reacts to the PLAY AGAIN / TITLE buttons.
+// Scenes generated before the widgets existed fall back to the DemoHud drawing.
 
 #include "Game/DemoGames/Common/DemoGameKit.h"
 #include "Game/DemoGames/PrismRun/PrismRunner.h"
+#include "Engine/Scene/Component/UIComponents.h"
+#include "Engine/Scene/System/UI/UISystem.h"
 
 #include <algorithm>
 #include <array>
@@ -67,6 +72,7 @@ public:
 	void OnUpdate(float dt) override {
 		SampleActions();
 		if(!m_bound) return;
+		LatchUiEvents();
 		m_visualTime += dt;
 		UpdateLights();
 		UpdateVisuals(dt);
@@ -118,14 +124,22 @@ public:
 					m_score, m_collected, m_shields, p.x, p.z);
 			}
 			break;
-		case DemoPhase::Result:
+		case DemoPhase::Result: {
 			m_session.phaseTime += dt;
 			Brake(dt);
 			ClearEvents();
-			if(m_session.phaseTime > 1.0f && Pressed("PrismRun/Retry")) BeginCountdown();
+			// Enter is both "UI/Submit" (clicks the selected button) and "PrismRun/Retry": when the UI
+			// used the press, the button decides (PLAY AGAIN or TITLE).
+			const bool retryKey = Pressed("PrismRun/Retry") && !m_uiSubmitted;
+			if(m_session.phaseTime > 1.0f) {
+				if(m_uiRetry || retryKey) BeginCountdown();
+				else if(m_uiTitle) ReturnToTitle();
+			}
 			break;
 		}
+		}
 		ClearPresses();
+		m_uiRetry = m_uiTitle = m_uiSubmitted = false;
 	}
 
 	void OnDraw() override {
@@ -265,6 +279,7 @@ private:
 		}
 		if(EffectComponent* trail = m_trailEffect.TryGet()) trail->Play(context);
 
+		BindResultUi(context);
 		m_bound = true;
 		ResetRound();
 		DemoLog(context, "[prism] start prisms=%d lasers+spikes=%d lights=%d pillars=%d autopilot=%d",
@@ -299,6 +314,12 @@ private:
 		ResetRound();
 		m_session.Enter(DemoPhase::Countdown);
 		DemoGames::DemoLog(Scene(), "[prism] countdown begin round=%d", m_round);
+	}
+
+	void ReturnToTitle() {
+		ResetRound();
+		m_session.Enter(DemoPhase::Title);
+		DemoGames::DemoLog(Scene(), "[prism] title");
 	}
 
 	void Finish() {
@@ -717,6 +738,7 @@ private:
 		const D2D1::ColorF accent = Rgba(0.2f, 0.95f, 1.0f);
 		const D2D1::ColorF pink = Rgba(1.0f, 0.3f, 0.8f);
 		const D2D1::ColorF dim = Rgba(0.62f, 0.7f, 0.85f);
+		SyncResultUi(accent, pink);
 
 		if(m_session.Is(DemoPhase::Title)) {
 			const float w = 560.0f, h = 300.0f;
@@ -777,7 +799,7 @@ private:
 			hud.Countdown(0, m_session.phaseTime / 0.8f, accent);
 		}
 
-		if(m_session.Is(DemoPhase::Result)) {
+		if(m_session.Is(DemoPhase::Result) && !m_resultUi.bound) {
 			const float w = 500.0f, h = 300.0f;
 			const bool survived = m_shields > 0;
 			const D2D1::ColorF tone = survived ? accent : pink;
@@ -796,6 +818,87 @@ private:
 			}
 			if(m_session.phaseTime > 1.0f) hud.TextCenter("R / Enter  -  play again", 640.0f, y + h - 34.0f, 17.0f, Rgba(1, 1, 1, 0.8f));
 		}
+	}
+
+	// ------------------------------------------------------------------ result UI (widgets)
+	struct ResultUi {
+		bool bound = false;
+		ComponentRef<UIRectComponent> root;
+		ComponentRef<UIRectComponent> buttons;
+		ComponentRef<UIImageComponent> dim, top, bottom;
+		ComponentRef<UITextComponent> title;
+		std::array<ComponentRef<UITextComponent>, 4> values;
+	};
+
+	UISystem* Ui() const {
+		SceneContext* context = Scene();
+		return context && context->system ? context->system->GetSystem<UISystem>() : nullptr;
+	}
+
+	void BindResultUi(SceneContext* context) {
+		using namespace DemoGames;
+		m_resultUi = ResultUi{};
+		m_resultUi.root = ComponentRef<UIRectComponent>(DemoScene::FindByName(context, "Result UI"));
+		m_resultUi.buttons = ComponentRef<UIRectComponent>(DemoScene::FindByName(context, "Result Buttons"));
+		m_resultUi.dim = ComponentRef<UIImageComponent>(DemoScene::FindByName(context, "Result Dim"));
+		m_resultUi.top = ComponentRef<UIImageComponent>(DemoScene::FindByName(context, "Result Card Top"));
+		m_resultUi.bottom = ComponentRef<UIImageComponent>(DemoScene::FindByName(context, "Result Card Bottom"));
+		m_resultUi.title = ComponentRef<UITextComponent>(DemoScene::FindByName(context, "Result Title"));
+		bool complete = m_resultUi.root.TryGet() && m_resultUi.buttons.TryGet() && m_resultUi.dim.TryGet() &&
+			m_resultUi.top.TryGet() && m_resultUi.bottom.TryGet() && m_resultUi.title.TryGet();
+		for(size_t i = 0; i < m_resultUi.values.size(); ++i) {
+			m_resultUi.values[i] = ComponentRef<UITextComponent>(DemoScene::FindByName(context, Format("Result Row %d Value", static_cast<int>(i))));
+			complete = complete && m_resultUi.values[i].TryGet();
+		}
+		m_resultUi.bound = complete && Ui();
+		if(UIRectComponent* root = m_resultUi.root.TryGet()) root->visible = false;
+		DemoLog(context, "[prism] ui result panel=%s", m_resultUi.bound ? "widgets" : "hud");
+	}
+
+	// Frame side: button clicks and Submit are latched for FixedUpdate like the action presses.
+	void LatchUiEvents() {
+		UISystem* ui = m_resultUi.bound ? Ui() : nullptr;
+		if(!ui) return;
+		SceneContext* context = Scene();
+		if(ui->WasClicked(context, "Result Play Again")) m_uiRetry = true;
+		if(ui->WasClicked(context, "Result Title Button")) m_uiTitle = true;
+		if(ui->AnyEvent(context, ScriptUIEventKind::Submit)) m_uiSubmitted = true;
+		if(m_session.Is(DemoPhase::Result)) {
+			const std::string selected = ui->SelectedName(context);
+			if(!selected.empty() && selected != m_uiLoggedSelection) {
+				m_uiLoggedSelection = selected;
+				DemoGames::DemoLog(context, "[prism] ui result selected=%s t=%.2f", selected.c_str(), m_session.phaseTime);
+			}
+		} else {
+			m_uiLoggedSelection.clear();
+		}
+	}
+
+	// Render side: shows the panel in the result phase and fills it in (same look as the DemoHud card).
+	void SyncResultUi(const D2D1::ColorF& accent, const D2D1::ColorF& pink) {
+		using namespace DemoGames;
+		if(!m_resultUi.bound) return;
+		UIRectComponent* root = m_resultUi.root.TryGet();
+		if(!root) return;
+		const bool show = m_session.Is(DemoPhase::Result);
+		root->visible = show;
+		if(!show) return;
+		const bool survived = m_shields > 0;
+		const D2D1::ColorF tone = survived ? accent : pink;
+		const ui::Color toneColor{ tone.r, tone.g, tone.b, 1.0f };
+		if(UIImageComponent* dim = m_resultUi.dim.TryGet()) dim->color = { 0.0f, 0.0f, 0.02f, 0.35f * Clamp01(m_session.phaseTime * 2.0f) };
+		if(UIImageComponent* top = m_resultUi.top.TryGet()) top->color = toneColor;
+		if(UIImageComponent* bottom = m_resultUi.bottom.TryGet()) bottom->color = { tone.r, tone.g, tone.b, 0.5f };
+		if(UITextComponent* title = m_resultUi.title.TryGet()) {
+			title->text = survived ? "TIME UP" : "SHIELDS DOWN";
+			title->color = toneColor;
+		}
+		const std::string values[4] = { Format("%d", m_score), Format("%d", m_collected), Format("%d", m_bestCombo),
+			Format("%d / %d", m_hits, m_dashes) };
+		for(size_t i = 0; i < m_resultUi.values.size(); ++i) {
+			if(UITextComponent* text = m_resultUi.values[i].TryGet()) text->text = values[i];
+		}
+		if(UIRectComponent* buttons = m_resultUi.buttons.TryGet()) buttons->visible = m_session.phaseTime > 1.0f;
 	}
 
 	// ---- state
@@ -824,6 +927,11 @@ private:
 	std::string m_banner;
 	float m_bannerTime = 0.0f;
 	const Prism* m_autoTarget = nullptr;
+	ResultUi m_resultUi;
+	bool m_uiRetry = false;
+	bool m_uiTitle = false;
+	bool m_uiSubmitted = false;
+	std::string m_uiLoggedSelection;
 
 	DemoGames::DemoBody m_player;
 	DemoGames::DemoVisual m_playerVisual;

@@ -45,6 +45,7 @@
 #include "Config/SceneStoragePreloader.h"
 #include "Config/SceneStorageRuntime.h"
 #include "Config/SceneStorageYaml.h"
+#include "System/UI/UISystem.h"
 
 namespace {
 
@@ -100,6 +101,8 @@ void Scene::Initialize(SceneManagerContext* set){
 			&ScriptEnableMap
 		};
 	}
+	// Runtime UI (ISSUE-059): owner はこの SceneContext。UISystem は SystemRegistry から引く。
+	UISystem::InstallScriptAPI(&m_SceneContext);
 
 	// Scene固有のStorage設定は、Registry生成と最初のEntity生成より前に先読みする。
 	// 設定Nodeがない旧Sceneや解析失敗時は既定値を維持する。
