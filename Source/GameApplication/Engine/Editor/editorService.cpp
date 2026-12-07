@@ -16,6 +16,7 @@
 #include "UI/SceneStorageSettingsPanel.h"
 #include "UI/ModuleManagerPanel.h"
 #include "UI/AnimatorEditorPanel.h"
+#include "UI/AudioMixerPanel.h"
 #include "UI/BRAIN/BRAIN.h"
 #include "UI/CB41.h"
 #include "UI/ModernImGui/EditorIconWidgets.h"
@@ -53,6 +54,7 @@ void EditorService::Initialize(EditorServiceContext context) {
 	UIs.push_back({"SceneStorageSettings", new SceneStorageSettingsPanel()});
 	UIs.push_back({"ModuleManager", new ModuleManagerPanel()});
 	UIs.push_back({"AnimatorEditor", new AnimatorEditorPanel()});
+	UIs.push_back({"AudioMixer", new AudioMixerPanel()});
 	// AgentOSPanel: BRAIN後継のLLMエージェント基盤UI。
 	// 表示トグルは MenuBar::showBRAIN を共有する。
 	UIs.push_back({"BRAIN", new agentos::AgentOSPanel()});

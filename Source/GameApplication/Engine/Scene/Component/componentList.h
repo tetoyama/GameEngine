@@ -22,6 +22,7 @@
 #include "Component/LightComponent.h"
 #include "Component/particleComponent.h"
 #include "Component/audioComponent.h"
+#include "Component/audioListenerComponent.h"
 #include "Component/outlineComponent.h"
 #include "Component/waveComponent.h"
 #include "Component/EffectComponent.h"
@@ -224,4 +225,5 @@ struct ComponentStoragePreference<TransformComponent> {
     X(UISliderComponent,COMPONENT_SPARSE)\
     X(UIScrollViewComponent,COMPONENT_SPARSE)\
     X(UILayoutGroupComponent,COMPONENT_SPARSE)\
-    X(UICanvasScalerComponent,COMPONENT_SPARSE)
+    X(UICanvasScalerComponent,COMPONENT_SPARSE)\
+    X(AudioListenerComponent,COMPONENT_SPARSE)

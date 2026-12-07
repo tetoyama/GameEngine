@@ -53,6 +53,8 @@ struct SceneContext{
 	// Script DLL 用の Runtime UI 窓口 (ISSUE-059、Scene::Initialize で設定)。
 	// 既存の Script.dll とメンバ位置を変えないよう末尾に置く。
 	ScriptUIAPI scriptUI{};
+	// Script DLL 用の Audio 窓口 (ISSUE-061、Scene::Initialize で設定)。同じく末尾に追加。
+	ScriptAudioAPI scriptAudio{};
 };
 
 // シーンの生成・読み込み・保存・破棄を行うクラス

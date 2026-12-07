@@ -29,6 +29,7 @@
 #include "Assets/AssetFileSystem.h"
 #include "Player/PlayerAssetDecoders.h"
 #include "Player/PlayerEffects.h"
+#include "Player/PlayerAudio.h"
 #include "Player/PlayerRenderer.h"
 #include "Player/PlayerScene.h"
 #include "Player/PlayerServices.h"
@@ -260,6 +261,9 @@ private:
 	input::InputActionSystem m_actions;
 	std::filesystem::path m_userBindingsPath;
 	uint64_t m_savedOverrideRevision = 0;
+	// Scene Audio (ISSUE-061): Listener は Scene の Camera (静止)。
+	PlayerAudio m_audio;
+	audio::ListenerState m_listener;
 };
 
 bool PlayerSession::Start(int argc, char** argv){
@@ -473,6 +477,16 @@ void PlayerSession::SetupScene(){
 		: LookAtLH(camera.position, camera.position + camera.forward, camera.up);
 	frame.projection = PerspectiveFovLH(camera.fovY, float(m_options.width) / float(m_options.height), camera.nearZ, camera.farZ);
 
+	// ---- Audio (AudioComponent) -------------------------------------------
+	const Float3 listenerForward = camera.lockToTarget ? Normalize(camera.target - camera.position) : camera.forward;
+	m_listener.position = { camera.position.x, camera.position.y, camera.position.z };
+	m_listener.forward = { listenerForward.x, listenerForward.y, listenerForward.z };
+	m_listener.up = camera.lockToTarget ? audio::Vec3{ 0, 1, 0 } : audio::Vec3{ camera.up.x, camera.up.y, camera.up.z };
+	if(!scene->audioSources.empty()){
+		m_audio.Load(os.Audio(), assetFiles, *scene, &Log);
+		m_audio.Update(os.Audio(), m_listener, 0.0f);
+	}
+
 	const auto& launch = m_options.launch;
 	m_captured = launch.captureFrame == 0 || launch.capturePath.empty();
 	m_start = os.Clock().NowSeconds();
@@ -524,6 +538,7 @@ bool PlayerSession::RunFrame(){
 
 	// Editor の --play と同じく 1 Frame = 1/60 秒で進める (Capture を Frame 番号で揃えるため)。
 	if(m_graphics->effects) m_graphics->effects->Update(1.0f / 60.0f);
+	if(m_audio.SourceCount()) m_audio.Update(os.Audio(), m_listener, 1.0f / 60.0f);
 	renderer.Render(m_frame, !m_hidden, m_options.verticalSync);
 
 	if(!m_captured && !m_capturePending && m_frameNumber >= launch.captureFrame){

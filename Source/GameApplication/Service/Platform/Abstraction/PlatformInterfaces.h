@@ -125,6 +125,11 @@ public:
 	virtual VoiceId Play(SoundId sound, float volume = 1.0f, bool loop = false) = 0;
 	virtual void Stop(VoiceId voice) = 0;
 	virtual void SetMasterVolume(float volume) = 0;
+	// ISSUE-061: 左右のゲイン (Volume に掛かる。距離減衰・パン・Mixer Group の音量はここへ入れる)。
+	// 既定は何もしない (対応しない Device は従来どおり中央・Volume のみ)。
+	virtual void SetVoiceGains(VoiceId, float /*left*/, float /*right*/) {}
+	// 再生中か (Ducking の判定用)。分からない Device は false。
+	virtual bool IsPlaying(VoiceId) const { return false; }
 };
 
 // ---------------------------------------------------------------- Files

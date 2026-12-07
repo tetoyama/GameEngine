@@ -157,6 +157,8 @@ add_executable(GameEnginePlayer
   "${GE_SOURCE}/Player/PlayerAssetDecoders.cpp"
   "${GE_SOURCE}/Player/PlayerRenderer.cpp"
   "${GE_SOURCE}/Player/PngWriter.cpp"
+  "${GE_SOURCE}/Player/PlayerAudio.cpp"
+  "${GE_APP}/Service/Audio/AudioMixerYaml.cpp"
   "${GE_APP}/Engine/engineContext.cpp"
   "${GE_APP}/Engine/Module/ModuleRegistry.cpp"
   "${GE_APP}/Service/Project/ProjectPaths.cpp"

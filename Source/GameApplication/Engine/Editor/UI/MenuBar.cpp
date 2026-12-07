@@ -83,6 +83,9 @@ void MenuBar::Draw(const EditorDrawContext ctx){
 			if(ImGui::MenuItem("Animator Editor")){
 				AnimatorEditorPanel::Open("");
 			}
+			if(ImGui::MenuItem("Audio Mixer", nullptr, showAudioMixer)){
+				showAudioMixer = !showAudioMixer;
+			}
 
 			ImGui::EndMenu();
 		}

@@ -2144,6 +2144,13 @@
     <ClInclude Include="Source\GameApplication\Game\DemoGames\Common\DemoInputActions.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\UI\UILayoutMath.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\UI\UISystem.h" />
+    <ClInclude Include="Source\GameApplication\Service\Audio\AudioMath.h" />
+    <ClInclude Include="Source\GameApplication\Service\Audio\AudioMixerGraph.h" />
+    <ClInclude Include="Source\GameApplication\Service\Audio\AudioStream.h" />
+    <ClInclude Include="Source\GameApplication\Service\Audio\AudioMixerYaml.h" />
+    <ClInclude Include="Source\GameApplication\Service\Audio\AudioStreamVoice.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\audioListenerComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\AudioMixerPanel.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\UIComponents.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\NetWorkSystem\networkSystem.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\WindowSystem\IWindow.h" />
@@ -2873,6 +2880,10 @@
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationInputMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\InputActionsInspector.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\UI\UISystem.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Audio\AudioMixerYaml.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Audio\AudioStreamVoice.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Audio\audioSystem.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\AudioMixerPanel.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationUIMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\AnimatorControllerYaml.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\AnimatorRuntime.cpp" />

@@ -1,0 +1,9 @@
+AudioMixer:
+  Groups:
+    - {Name: Master, Volume: 1, Mute: false, Solo: false}
+    - {Name: BGM, Parent: Master, Volume: 1, Mute: false, Solo: false}
+    - {Name: SE, Parent: Master, Volume: 1, Mute: false, Solo: false}
+    - {Name: UI, Parent: SE, Volume: 1, Mute: false, Solo: false}
+    - {Name: Voice, Parent: Master, Volume: 1, Mute: false, Solo: false}
+  Ducking:
+    - {Target: BGM, Trigger: Voice, DuckVolume: 0.35, Attack: 0.08, Release: 0.6}
