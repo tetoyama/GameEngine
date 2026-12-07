@@ -367,7 +367,7 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 				MImGui::ButtonKind::Secondary
 			) && InputActionsInspector::IsInputActionsFile(entry.path)){
 				InputActionsInspector::Inspect(entry.path);
-				if(Hierarchy* hierarchy = m_editor->GetUI<Hierarchy>()) hierarchy->selectedEntity = {};
+				m_editor->selection.Clear();
 			}
 			if(ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)){
 				const std::string fullPath = entry.path.string();
