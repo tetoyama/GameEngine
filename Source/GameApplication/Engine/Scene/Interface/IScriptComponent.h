@@ -254,6 +254,55 @@ public:
 	}
 
 	// ----------------------------
+	// Audio (ISSUE-061)
+	// ----------------------------
+	// Source は AudioComponent を持つ Entity の名前、Group は Mixer Group の名前 (Master / BGM / SE ...)。
+	//
+	//   AudioPlay("Jump Sound");
+	//   AudioSetGroupVolume("BGM", 0.5f);
+	bool AudioPlay(const char* source) const {
+		const ScriptAudioAPI* api = GetAudioAPI();
+		return api && source && api->play(api->owner, source) != 0;
+	}
+
+	bool AudioStop(const char* source) const {
+		const ScriptAudioAPI* api = GetAudioAPI();
+		return api && source && api->stop(api->owner, source) != 0;
+	}
+
+	bool AudioIsPlaying(const char* source) const {
+		const ScriptAudioAPI* api = GetAudioAPI();
+		return api && source && api->isPlaying(api->owner, source) != 0;
+	}
+
+	bool AudioSetVolume(const char* source, float volume) const {
+		const ScriptAudioAPI* api = GetAudioAPI();
+		return api && source && api->setVolume(api->owner, source, volume) != 0;
+	}
+
+	bool AudioSetPitch(const char* source, float pitch) const {
+		const ScriptAudioAPI* api = GetAudioAPI();
+		return api && source && api->setPitch(api->owner, source, pitch) != 0;
+	}
+
+	bool AudioSetGroupVolume(const char* group, float volume) const {
+		const ScriptAudioAPI* api = GetAudioAPI();
+		return api && group && api->setGroupVolume(api->owner, group, volume) != 0;
+	}
+
+	float AudioGetGroupVolume(const char* group, float fallback = 1.0f) const {
+		const ScriptAudioAPI* api = GetAudioAPI();
+		float volume = fallback;
+		if(api && group && api->getGroupVolume(api->owner, group, &volume)) return volume;
+		return fallback;
+	}
+
+	bool AudioSetGroupMute(const char* group, bool mute) const {
+		const ScriptAudioAPI* api = GetAudioAPI();
+		return api && group && api->setGroupMute(api->owner, group, mute ? 1 : 0) != 0;
+	}
+
+	// ----------------------------
 	// Life cycle
 	// ----------------------------
 	void Start() {
@@ -344,6 +393,13 @@ protected:
 		SceneContext* context = ref.GetScene();
 		return context && context->scriptUI.IsValid()
 			? &context->scriptUI
+			: nullptr;
+	}
+
+	const ScriptAudioAPI* GetAudioAPI() const {
+		SceneContext* context = ref.GetScene();
+		return context && context->scriptAudio.IsValid()
+			? &context->scriptAudio
 			: nullptr;
 	}
 

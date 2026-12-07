@@ -74,6 +74,7 @@ struct EntityData {
 	Float3 scale{ 1, 1, 1 };
 	std::optional<SceneObject> object;
 	std::optional<SceneEffect> effect;
+	std::optional<SceneAudioSource> audio;
 	std::optional<SceneCamera> camera;
 	std::optional<SceneDirectionalLight> light;
 };
@@ -171,6 +172,32 @@ std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::strin
 					effect.cullRadius = F(component, "CullRadius", 10.0f);
 					effect.pauseWhenOffscreen = B(component, "PauseWhenOffscreen", true);
 					if(!effect.filePath.empty()) entity.effect = std::move(effect);
+				} else if(type == "AudioComponent"){
+					SceneAudioSource source;
+					source.filePath = S(component, "FilePath");
+					const std::string group = S(component, "Group");
+					if(!group.empty()) source.group = group;
+					source.loop = B(component, "Loop", false);
+					source.playOnStart = B(component, "PlayOnStart", false);
+					source.volume = std::max(0.0f, F(component, "Volume", 1.0f));
+					audio::SpatialSettings& spatial = source.spatial;
+					spatial.spatialBlend = std::clamp(F(component, "SpatialBlend", 0.0f), 0.0f, 1.0f);
+					spatial.attenuation.minDistance = std::max(0.01f, F(component, "MinDistance", 1.0f));
+					spatial.attenuation.maxDistance = std::max(spatial.attenuation.minDistance + 0.01f, F(component, "MaxDistance", 50.0f));
+					spatial.attenuation.rolloff = audio::RolloffFromName(S(component, "Rolloff").c_str(), audio::Rolloff::Logarithmic);
+					if(const YAML::Node curve = component["CustomCurve"]; curve && curve.IsSequence()){
+						for(const YAML::Node& key : curve){
+							if(key.IsSequence() && key.size() >= 2){
+								try { spatial.attenuation.curve.push_back({ key[0].as<float>(), key[1].as<float>() }); } catch(...) {}
+							}
+						}
+					}
+					spatial.dopplerLevel = F(component, "DopplerLevel", 1.0f);
+					spatial.spread = F(component, "Spread", 0.0f);
+					spatial.coneInnerAngle = F(component, "ConeInnerAngle", 360.0f);
+					spatial.coneOuterAngle = F(component, "ConeOuterAngle", 360.0f);
+					spatial.coneOuterGain = F(component, "ConeOuterVolume", 1.0f);
+					if(!source.filePath.empty()) entity.audio = std::move(source);
 				} else if(!type.empty()){
 					++scene.unsupportedComponents[type];
 				}
@@ -178,6 +205,7 @@ std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::strin
 		}
 		object.name = name;
 		if(entity.effect) entity.effect->name = name;
+		if(entity.audio) entity.audio->name = name;
 		object.isEnvironment = hasEnvironment;
 		if(hasEnvironment && !object.texturePath.empty()) scene.environmentTexture = object.texturePath;
 		if(hasModel) entity.object = std::move(object);
@@ -222,6 +250,11 @@ std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::strin
 			entity.effect->position = entity.position;
 			entity.effect->maxScale = std::max({ std::fabs(entity.scale.x), std::fabs(entity.scale.y), std::fabs(entity.scale.z) });
 			scene.effects.push_back(std::move(*entity.effect));
+		}
+		if(entity.audio){
+			entity.audio->position = { matrix.at(3, 0), matrix.at(3, 1), matrix.at(3, 2) };
+			entity.audio->forward = Normalize({ matrix.at(2, 0), matrix.at(2, 1), matrix.at(2, 2) });
+			scene.audioSources.push_back(std::move(*entity.audio));
 		}
 	}
 	return scene;

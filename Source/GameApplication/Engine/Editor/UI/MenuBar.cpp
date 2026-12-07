@@ -79,6 +79,9 @@ void MenuBar::Draw(const EditorDrawContext ctx){
 			if(ImGui::MenuItem("Module Manager", nullptr, showModuleManager)){
 				showModuleManager = !showModuleManager;
 			}
+			if(ImGui::MenuItem("Audio Mixer", nullptr, showAudioMixer)){
+				showAudioMixer = !showAudioMixer;
+			}
 
 			ImGui::EndMenu();
 		}

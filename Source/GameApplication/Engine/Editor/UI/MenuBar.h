@@ -55,6 +55,8 @@ public:
 	bool showCB41 = IMGUI_SHOW_DEFAULT;
 	// Module Manager は起動時には開かない (従来の起動レイアウトを維持)。
 	bool showModuleManager = false;
+	// Audio Mixer (ISSUE-061) も起動時には開かない。
+	bool showAudioMixer = false;
 
 private:
 	EditorService* m_editor = nullptr;

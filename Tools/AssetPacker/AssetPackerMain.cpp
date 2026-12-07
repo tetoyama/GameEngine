@@ -93,6 +93,14 @@ int main(int argc, char** argv){
 			enqueue("Asset/Input/" + Utf8(entry.path().filename()));
 		}
 	}
+	// Audio Mixer (Asset/Audio/*.audiomixer、ISSUE-061) も Scene から参照されないので常に入れる。
+	{
+		std::error_code mixerError;
+		for(const auto& entry : std::filesystem::directory_iterator(projectRoot / "Asset" / "Audio", mixerError)){
+			if(!entry.is_regular_file() || entry.path().extension() != ".audiomixer") continue;
+			enqueue("Asset/Audio/" + Utf8(entry.path().filename()));
+		}
+	}
 
 	uint64_t fromProject = 0, fromEngine = 0;
 	while(!queue.empty()){

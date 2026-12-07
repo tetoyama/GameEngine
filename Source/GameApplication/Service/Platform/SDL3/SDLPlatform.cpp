@@ -209,7 +209,7 @@ public:
 		auto found = m_sounds.find(sound);
 		if(found == m_sounds.end()) return 0;
 		const VoiceId id = ++m_nextVoice;
-		m_voices.push_back({ id, sound, found->second, 0, volume, loop });
+		m_voices.push_back({ id, sound, found->second, 0, volume, loop, 1.0f, 1.0f });
 		return id;
 	}
 	void Stop(VoiceId voice) override {
@@ -217,11 +217,24 @@ public:
 		std::erase_if(m_voices, [voice](const Voice& v){ return v.id == voice; });
 	}
 	void SetMasterVolume(float volume) override { m_master.store(volume); }
+	// ISSUE-061: 左右別のゲイン (距離減衰・パン・Mixer Group は呼び出し側 = PlayerAudio が計算する)。
+	void SetVoiceGains(VoiceId voice, float left, float right) override {
+		std::lock_guard lock(m_mutex);
+		for(Voice& v : m_voices){
+			if(v.id == voice){ v.gainLeft = left; v.gainRight = right; }
+		}
+	}
+	bool IsPlaying(VoiceId voice) const override {
+		std::lock_guard lock(m_mutex);
+		for(const Voice& v : m_voices) if(v.id == voice) return true;
+		return false;
+	}
 private:
 	static constexpr int kRate = 48000;
 	struct Voice {
 		VoiceId id; SoundId sound; std::shared_ptr<std::vector<float>> samples;
 		size_t cursor; float volume; bool loop;
+		float gainLeft; float gainRight;   // 出力は interleaved stereo (偶数 = 左, 奇数 = 右)
 	};
 	static void SDLCALL Callback(void* user, SDL_AudioStream* stream, int additional, int){
 		static_cast<SDLAudio*>(user)->Mix(stream, additional);
@@ -239,7 +252,8 @@ private:
 						if(!voice.loop || src.empty()) break;
 						voice.cursor = 0;
 					}
-					out += src[voice.cursor++] * voice.volume * master;
+					const float gain = (voice.cursor & 1u) ? voice.gainRight : voice.gainLeft;
+					out += src[voice.cursor++] * voice.volume * gain * master;
 				}
 			}
 			std::erase_if(m_voices, [](const Voice& v){ return !v.loop && v.cursor >= v.samples->size(); });
@@ -247,7 +261,7 @@ private:
 		SDL_PutAudioStreamData(stream, m_mix.data(), bytes);
 	}
 	SDL_AudioStream* m_stream = nullptr;
-	std::mutex m_mutex;
+	mutable std::mutex m_mutex;
 	std::unordered_map<SoundId, std::shared_ptr<std::vector<float>>> m_sounds;
 	std::vector<Voice> m_voices;
 	std::vector<float> m_mix;

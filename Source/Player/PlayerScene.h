@@ -8,7 +8,8 @@
 // 対応 Component (描画に必要な部分集合):
 //   TransformComponent (Parent 階層込み), CameraComponent (isLock / Target),
 //   LightComponent (Directional / CSM 1 灯), MaterialComponent, TextureComponent,
-//   ModelRendererComponent, EnvironmentMapComponent
+//   ModelRendererComponent, EnvironmentMapComponent,
+//   AudioComponent (位置・Group・距離減衰・パン。再生は Source/Player/PlayerAudio.cpp)
 // 未対応 Component は読み飛ばし、種類ごとの件数を unsupportedComponents に残す。
 //
 // =======================================================================
@@ -21,6 +22,7 @@
 #include <vector>
 
 #include "Player/PlayerMath.h"
+#include "Audio/AudioMath.h"
 
 namespace player {
 
@@ -77,9 +79,23 @@ struct SceneEffect {
 	bool pauseWhenOffscreen = true;
 };
 
+// AudioComponent (ISSUE-061)。Player の Scene は静止スナップショットなので位置は固定。
+struct SceneAudioSource {
+	std::string name;
+	std::string filePath;
+	std::string group = "SE";
+	Float3 position;
+	Float3 forward{ 0, 0, 1 };
+	bool loop = false;
+	bool playOnStart = false;
+	float volume = 1.0f;
+	audio::SpatialSettings spatial;   // spatialBlend 0 = 2D
+};
+
 struct PlayerScene {
 	std::vector<SceneObject> objects;
 	std::vector<SceneEffect> effects;
+	std::vector<SceneAudioSource> audioSources;
 	std::optional<SceneCamera> camera;
 	std::optional<SceneDirectionalLight> light;
 	std::string environmentTexture;    // EnvironmentMapComponent の Entity の Texture

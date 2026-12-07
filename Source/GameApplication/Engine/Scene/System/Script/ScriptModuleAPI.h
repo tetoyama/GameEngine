@@ -257,6 +257,44 @@ static_assert(std::is_standard_layout_v<ScriptUIEvent>);
 static_assert(std::is_trivially_copyable_v<ScriptUIEvent>);
 static_assert(std::is_trivially_copyable_v<ScriptUIAPI>);
 
+// =======================================================================
+// Script -> Engine audio API (ISSUE-061)
+// =======================================================================
+
+// Audio Source は Entity 名 (AudioComponent を持つもの) で、Mixer Group は名前で指す。
+// owner は Script の SceneContext。Source はその Scene の中から探す。Group は Engine 共通。
+using ScriptAudioSourceFunction = uint8_t(*)(void*, const char*);
+using ScriptAudioSetSourceFloatFunction = uint8_t(*)(void*, const char*, float);
+using ScriptAudioSetGroupFloatFunction = uint8_t(*)(void*, const char*, float);
+using ScriptAudioGetGroupFloatFunction = uint8_t(*)(void*, const char*, float*);
+using ScriptAudioSetGroupFlagFunction = uint8_t(*)(void*, const char*, uint8_t);
+
+struct ScriptAudioAPI {
+	void* owner = nullptr;
+	ScriptAudioSourceFunction play = nullptr;                 // 先頭から再生 (Clip は必要なら読む)
+	ScriptAudioSourceFunction stop = nullptr;
+	ScriptAudioSourceFunction isPlaying = nullptr;
+	ScriptAudioSetSourceFloatFunction setVolume = nullptr;    // Source の Volume (0..)
+	ScriptAudioSetSourceFloatFunction setPitch = nullptr;     // Source の Pitch (0.5..2)
+	ScriptAudioSetGroupFloatFunction setGroupVolume = nullptr;   // Mixer Group の音量 (0..2)
+	ScriptAudioGetGroupFloatFunction getGroupVolume = nullptr;
+	ScriptAudioSetGroupFlagFunction setGroupMute = nullptr;
+
+	bool IsValid() const {
+		return owner &&
+			play &&
+			stop &&
+			isPlaying &&
+			setVolume &&
+			setPitch &&
+			setGroupVolume &&
+			getGroupVolume &&
+			setGroupMute;
+	}
+};
+
+static_assert(std::is_trivially_copyable_v<ScriptAudioAPI>);
+
 static_assert(std::is_standard_layout_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptModuleAPI>);
