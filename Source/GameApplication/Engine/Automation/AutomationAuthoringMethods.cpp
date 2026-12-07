@@ -708,7 +708,7 @@ const MethodSpec kPrefabMethods[] = {
 
 std::size_t OverrideCount(SceneContext* context, Entity root){
 	const std::optional<prefab::Overrides> overrides = PrefabSystem::ComputeOverrides(context, root);
-	return overrides ? overrides->size() : 0;
+	return overrides ? overrides->Count() : 0;
 }
 
 MethodResult DispatchPrefab(SceneManager* scenes, const std::string& method, const Json& params){
