@@ -1,7 +1,7 @@
 """End-to-end test of the scene view tools (ISSUE-055) through the automation API.
 
 Starts a hidden Debug engine with --automation-port through Tools/Verify/Invoke-EngineCheck.ps1
-(legacy repo-root mode, Asset/Scene/pointlightscene.scene) and checks, through the editor.* methods:
+(legacy repo-root mode) on a scene generated from Templates/MaterialGallery and checks, through the editor.* methods:
 
 - multi-selection: replace / toggle / add, active entity
 - snap values: a snapped move lands on the move step; a snapped rotation about the selection center
@@ -19,16 +19,18 @@ Exit code 0 on success. Python standard library only.
 from __future__ import annotations
 
 import math
+import subprocess
 import sys
+import tempfile
 import time
 from pathlib import Path
 from typing import Any
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from engine_client import AutomationClient, launch_engine  # noqa: E402
+from engine_client import REPO_ROOT, AutomationClient, launch_engine  # noqa: E402
 
-SCENE = "Asset/Scene/pointlightscene.scene"
+TEMPLATE = "MaterialGallery"
 EPSILON = 1.0e-3
 
 
@@ -83,10 +85,19 @@ def pick_root_entities(client: AutomationClient, count: int) -> list[int]:
     return roots
 
 
-def run(client: AutomationClient) -> None:
+def generate_scene(out: Path) -> None:
+    generators = list((REPO_ROOT / "Templates" / TEMPLATE).glob("generate*.py"))
+    if len(generators) != 1:
+        raise RuntimeError(f"{TEMPLATE} has {len(generators)} scene generators")
+    subprocess.run([sys.executable, "-I", str(generators[0]), "--out", str(out)], check=True, stdout=subprocess.DEVNULL)
+    if not out.is_file():
+        raise RuntimeError(f"generator did not write {out}")
+
+
+def run(client: AutomationClient, scene: Path) -> None:
     info = client.call("engine.info")
     check("editor.selection.set" in info["methods"], "engine exposes editor.* methods")
-    client.call("scene.load", {"path": SCENE})
+    client.call("scene.load", {"path": str(scene)})
 
     ids = pick_root_entities(client, 3)
     check(len(ids) == 3, f"found 3 root entities {ids}")
@@ -211,6 +222,10 @@ def run(client: AutomationClient) -> None:
 
 
 def main() -> int:
+    work = Path(tempfile.mkdtemp(prefix="scene_view_selftest_"))
+    scene = work / f"{TEMPLATE}.scene"
+    generate_scene(scene)
+    log(f"generated {scene}")
     log("starting hidden Debug engine through Invoke-EngineCheck.ps1 ...")
     started = time.monotonic()
     engine = launch_engine(label="ISSUE-055: scene view selftest", seconds=600)
@@ -219,7 +234,7 @@ def main() -> int:
     try:
         with AutomationClient(engine.port) as client:
             try:
-                run(client)
+                run(client, scene)
             finally:
                 try:
                     client.call("engine.quit")

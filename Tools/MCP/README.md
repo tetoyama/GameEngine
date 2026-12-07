@@ -117,7 +117,7 @@ exit 0.
 python -I Tools/MCP/scene_view_selftest.py
 ```
 
-Scene view tools (ISSUE-055) through the `editor.*` methods on `Asset/Scene/pointlightscene.scene`: multi-selection
+Scene view tools (ISSUE-055) through the `editor.*` methods on a scene generated from `Templates/MaterialGallery`: multi-selection
 (replace / toggle / add), snapped move and rotation about the selection center, pivot rotation, bulk Transform and
 generic YAML edits, delete / duplicate / parent — each undone by one `editor.undo` — and Frame Selected (camera rotation
 kept, selection center straight ahead). Rectangle selection needs the mouse and is not covered.

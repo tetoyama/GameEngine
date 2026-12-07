@@ -84,14 +84,19 @@ void EditorSelection::SetMany(
 		m_active = {};
 	}
 	m_context = context;
+	Entity lastGiven{};
 	for(Entity entity : entities){
 		if(!entity) continue;
+		lastGiven = entity;
 		if(std::find(m_entities.begin(), m_entities.end(), entity) == m_entities.end()){
 			m_entities.push_back(entity);
 		}
 	}
 	if(active && std::find(m_entities.begin(), m_entities.end(), active) != m_entities.end()){
 		m_active = active;
+	} else if(lastGiven){
+		// 足した (または置き換えた) 一覧の最後を Active にする (Ctrl クリックと同じ)。
+		m_active = lastGiven;
 	} else if(!m_active || std::find(m_entities.begin(), m_entities.end(), m_active) == m_entities.end()){
 		m_active = m_entities.empty() ? Entity() : m_entities.back();
 	}
