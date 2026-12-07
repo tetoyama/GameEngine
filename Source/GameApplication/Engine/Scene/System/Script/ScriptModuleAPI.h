@@ -189,7 +189,7 @@ struct ScriptInputAPI {
 
 // =======================================================================
 // Script -> Engine runtime UI API (ISSUE-059)
-// ================================================================// =======================================================================
+// =======================================================================
 
 // UISystem がこの Frame に出した Widget のイベント。Widget は Entity 名で指す。
 enum class ScriptUIEventKind : uint8_t {
@@ -257,7 +257,7 @@ static_assert(std::is_standard_layout_v<ScriptUIEvent>);
 static_assert(std::is_trivially_copyable_v<ScriptUIEvent>);
 static_assert(std::is_trivially_copyable_v<ScriptUIAPI>);
 
-=======
+// =======================================================================
 // Script -> Engine animator API (ISSUE-060)
 // =======================================================================
 
