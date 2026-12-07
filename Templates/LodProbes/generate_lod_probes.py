@@ -200,7 +200,7 @@ STATIC = "      - Component: StaticEntityComponent\n      - Component: CullingCo
 
 def build_lod(static):
     scene = Scene()
-    scene.add("Camera", (0, 2.2, -2.0), components=(camera((0, 0.6, 30.0), fov=1.0, far=200.0),))
+    scene.add("Camera", (0, 2.2, -2.0), components=(camera((0, 0.6, 30.0), fov=1.0, far=1024.0),))
     sun_dir = (0.4, -0.75, 0.5)
     scene.add("Sun (CSM)", (0, 20, 0), look_rotation(*sun_dir), components=(
         light(4, color=(1.0, 0.97, 0.92), ambient=(0.18, 0.19, 0.22), direction=sun_dir, range_=500, bias=0.002,
