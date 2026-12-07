@@ -31,7 +31,9 @@ private:
 class EngineContext {
 public:
 	EngineContext() = default;
-	~EngineContext() = default;
+	// Service は登録の逆順に破棄する (unordered_map の既定の破棄順だと、背景スレッドを持つ Service より先に
+	// それが使う DebugLogService などが消えることがある。ISSUE-096 x ISSUE-104)。Shutdown() は呼ばない。
+	~EngineContext();
 
 	EngineContext(const EngineContext&) = delete;
 	EngineContext& operator=(const EngineContext&) = delete;

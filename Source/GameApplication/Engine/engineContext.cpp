@@ -92,6 +92,12 @@ std::unique_ptr<EngineContext> EngineContextBuilder::Build(const project::Projec
 	return context;
 }
 
+EngineContext::~EngineContext(){
+	for(auto iterator = m_serviceOrder.rbegin(); iterator != m_serviceOrder.rend(); ++iterator){
+		m_services.erase(*iterator);
+	}
+}
+
 void EngineContext::Shutdown(){
 	for(auto iterator = m_serviceOrder.rbegin();
 		iterator != m_serviceOrder.rend();
