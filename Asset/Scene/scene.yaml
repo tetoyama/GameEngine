@@ -1,3 +1,4 @@
+FormatVersion: 2
 SceneSettings:
   Storage:
     ExpectedEntities: 1024
@@ -62,7 +63,7 @@ Entities:
             isTrigger: false
             boneName: ""
       - Component: AudioComponent
-        FilePath: Asset\Audio\BGM.wav
+        FilePath: {guid: 28260c92505fec5ee848271bb6524538, path: Asset\Audio\BGM.wav}
         Loop: true
         Volume: 0.0989999995
         PlayOnStart: true
@@ -201,12 +202,12 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\Daylight.png
+        FilePath: {guid: 2d8797cb64583345c24e68af9307923c, path: Asset\Texture\Daylight.png}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\sky.fbx
+        FilePath: {guid: cfec9a0f3440f22227fd6702002e9a8b, path: Asset\Model\sky.fbx}
         isBlender: true
         AnimationTime: 69565.8516
   - Entity: 4
@@ -277,18 +278,18 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\Akai.fbx
+        FilePath: {guid: acac433cc428b451b6f21a41594498e8, path: Asset\Model\Akai.fbx}
         isBlender: false
         AnimationTime: 69565.8516
         Animations:
-          Idle: Asset\Model\Akai_Idle.fbx
-          mixamo.com: Asset\Model\Akai_Run.fbx
-          Run: Asset\Model\Akai_Run.fbx
+          Idle: {guid: f658f7f457549ceeb9aa35730040d3d6, path: Asset\Model\Akai_Idle.fbx}
+          mixamo.com: {guid: f1e1888f30d265bd085755a33444386f, path: Asset\Model\Akai_Run.fbx}
+          Run: {guid: f1e1888f30d265bd085755a33444386f, path: Asset\Model\Akai_Run.fbx}
       - Component: OutlineComponent
       - Component: PlayerController
         moveSpeed: 2
@@ -303,10 +304,10 @@ Entities:
           x: -5.5
           y: 0
           z: 0
-        idleAnimFile: Asset/Model/Akai_Idle.fbx
-        runAnimFile: Asset/Model/Akai_Run.fbx
-        jumpUpAnimFile: Asset/Model/Jumping Up.fbx
-        jumpDownAnimFile: Asset/Model/Jumping Down.fbx
+        idleAnimFile: {guid: f658f7f457549ceeb9aa35730040d3d6, path: Asset/Model/Akai_Idle.fbx}
+        runAnimFile: {guid: f1e1888f30d265bd085755a33444386f, path: Asset/Model/Akai_Run.fbx}
+        jumpUpAnimFile: {guid: 0d53323f7988e3436119f955c52d5e01, path: Asset/Model/Jumping Up.fbx}
+        jumpDownAnimFile: {guid: 237769af946b1eee65413f6da00319e6, path: Asset/Model/Jumping Down.fbx}
         SelfLayerBit: 2
   - Entity: 5
     Components:
@@ -376,7 +377,7 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model\ball.fbx
+        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset/Model\ball.fbx}
         isBlender: false
         AnimationTime: 68314.1172
       - Component: BallController
@@ -421,12 +422,12 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Model\football-stadium-with-surrounding-area\textures\Etaj4.jpeg
+        FilePath: {guid: 9a6e433d24a49c9cd0d4eb01e6dcfea4, path: Asset\Model\football-stadium-with-surrounding-area\textures\Etaj4.jpeg}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\football-stadium-with-surrounding-area\stadion_floor.fbx
+        FilePath: {guid: 0bc358a1fce492a58106c21ed49d0553, path: Asset\Model\football-stadium-with-surrounding-area\stadion_floor.fbx}
         isBlender: true
         AnimationTime: 68314.1172
   - Entity: 7
@@ -468,12 +469,12 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Model\football-stadium-with-surrounding-area\textures\Krysha3.jpeg
+        FilePath: {guid: 43abed1675329de9918affba7818b55b, path: Asset\Model\football-stadium-with-surrounding-area\textures\Krysha3.jpeg}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\football-stadium-with-surrounding-area\stadion_roof.fbx
+        FilePath: {guid: 10bc2adddfef93417a647385c0d4db72, path: Asset\Model\football-stadium-with-surrounding-area\stadion_roof.fbx}
         isBlender: true
         AnimationTime: 68314.1172
   - Entity: 8
@@ -515,12 +516,12 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Model\football-stadium-with-surrounding-area\textures\Opory2.jpeg
+        FilePath: {guid: 86b216964f45dd0da67a77789833d31b, path: Asset\Model\football-stadium-with-surrounding-area\textures\Opory2.jpeg}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\football-stadium-with-surrounding-area\stadion_hasira.fbx
+        FilePath: {guid: 5ebc0065c703d07ee2b2568dff6ce80a, path: Asset\Model\football-stadium-with-surrounding-area\stadion_hasira.fbx}
         isBlender: true
         AnimationTime: 68314.1172
   - Entity: 9
@@ -562,12 +563,12 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Model\football-stadium-with-surrounding-area\textures\Tribuny2.jpeg
+        FilePath: {guid: cc48c61b349627491c255d14dffe9007, path: Asset\Model\football-stadium-with-surrounding-area\textures\Tribuny2.jpeg}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\football-stadium-with-surrounding-area\stadion_seki.fbx
+        FilePath: {guid: 9903bcebab60a2ea33c7192e3a1a4103, path: Asset\Model\football-stadium-with-surrounding-area\stadion_seki.fbx}
         isBlender: true
         AnimationTime: 68314.1172
   - Entity: 10
@@ -710,7 +711,7 @@ Entities:
           z: 0.100000001
         Parent: 24
       - Component: TextureComponent
-        FilePath: Asset\Texture\number.png
+        FilePath: {guid: edbd53068609dc25b5f9f5353e4ebb31, path: Asset\Texture\number.png}
         UV_Slice_X: 5
         UV_Slice_Y: 5
         AnimationNum: 0
@@ -744,7 +745,7 @@ Entities:
           z: 0.100000001
         Parent: 24
       - Component: TextureComponent
-        FilePath: Asset\Texture\number.png
+        FilePath: {guid: edbd53068609dc25b5f9f5353e4ebb31, path: Asset\Texture\number.png}
         UV_Slice_X: 5
         UV_Slice_Y: 5
         AnimationNum: 0
@@ -778,7 +779,7 @@ Entities:
           z: 0.100000001
         Parent: 24
       - Component: TextureComponent
-        FilePath: Asset\Texture\number.png
+        FilePath: {guid: edbd53068609dc25b5f9f5353e4ebb31, path: Asset\Texture\number.png}
         UV_Slice_X: 5
         UV_Slice_Y: 5
         AnimationNum: 0
@@ -812,7 +813,7 @@ Entities:
           z: 0.100000001
         Parent: 24
       - Component: TextureComponent
-        FilePath: Asset\Texture\number.png
+        FilePath: {guid: edbd53068609dc25b5f9f5353e4ebb31, path: Asset\Texture\number.png}
         UV_Slice_X: 5
         UV_Slice_Y: 5
         AnimationNum: 0
@@ -865,7 +866,7 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\block.png
+        FilePath: {guid: 886502cb4d7e01cc07d124e0e25a3af7, path: Asset\Texture\block.png}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
@@ -896,7 +897,7 @@ Entities:
           z: 0
         Parent: 24
       - Component: TextureComponent
-        FilePath: Asset\Texture\number.png
+        FilePath: {guid: edbd53068609dc25b5f9f5353e4ebb31, path: Asset\Texture\number.png}
         UV_Slice_X: 5
         UV_Slice_Y: 5
         AnimationNum: 12
@@ -946,7 +947,7 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\RedTeam.png
+        FilePath: {guid: b3f74e4ee78c856e836f6567c12baf75, path: Asset\Texture\RedTeam.png}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
@@ -996,7 +997,7 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\BlueTeam.png
+        FilePath: {guid: de963b3d8458fca43c618848ebc1fd97, path: Asset\Texture\BlueTeam.png}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
@@ -1027,7 +1028,7 @@ Entities:
           z: 0.100000001
         Parent: 24
       - Component: TextureComponent
-        FilePath: Asset\Texture\number.png
+        FilePath: {guid: edbd53068609dc25b5f9f5353e4ebb31, path: Asset\Texture\number.png}
         UV_Slice_X: 5
         UV_Slice_Y: 5
         AnimationNum: 4
@@ -1061,7 +1062,7 @@ Entities:
           z: 0.100000001
         Parent: 24
       - Component: TextureComponent
-        FilePath: Asset\Texture\number.png
+        FilePath: {guid: edbd53068609dc25b5f9f5353e4ebb31, path: Asset\Texture\number.png}
         UV_Slice_X: 5
         UV_Slice_Y: 5
         AnimationNum: 8
@@ -1143,18 +1144,18 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\Akai (1).fbx
+        FilePath: {guid: 7fa9ee1435a00cf08fd796bc02a6dc6c, path: Asset\Model\Akai (1).fbx}
         isBlender: false
         AnimationTime: 0
         Animations:
-          Idle: Asset\Model\Akai_Idle.fbx
-          mixamo.com: Asset\Model\Akai_Run.fbx
-          Run: Asset\Model\Akai_Run.fbx
+          Idle: {guid: f658f7f457549ceeb9aa35730040d3d6, path: Asset\Model\Akai_Idle.fbx}
+          mixamo.com: {guid: f1e1888f30d265bd085755a33444386f, path: Asset\Model\Akai_Run.fbx}
+          Run: {guid: f1e1888f30d265bd085755a33444386f, path: Asset\Model\Akai_Run.fbx}
       - Component: OutlineComponent
       - Component: EnemyController
         moveSpeed: 1
@@ -1211,7 +1212,7 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
@@ -1263,7 +1264,7 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0

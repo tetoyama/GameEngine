@@ -214,8 +214,11 @@ void AssetDatabase::EraseUnlocked(const AssetGuid& guid){
 // ---- 検索 -----------------------------------------------------------------
 
 std::optional<std::string> AssetDatabase::ToLogicalPathUnlocked(std::string_view anyPath) const {
-	if(anyPath.empty()) return std::nullopt;
-	const std::filesystem::path path = FromUtf8(anyPath);
+	if(anyPath.empty() || anyPath.size() > 4096) return std::nullopt;
+	// Scene の文字列は UTF-8 とは限らない (古いシーンの Shift-JIS 名など)。変換できないものはパスではない。
+	std::filesystem::path path;
+	try { path = FromUtf8(anyPath); }
+	catch(const std::exception&){ return std::nullopt; }
 	if(path.is_absolute()){
 		const std::string full = Utf8(path.lexically_normal());
 		const std::string fullKey = Lower(full);

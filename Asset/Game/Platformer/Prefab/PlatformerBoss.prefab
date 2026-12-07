@@ -1,3 +1,4 @@
+FormatVersion: 2
 Entities:
   - LocalID: 0
     Components:
@@ -41,12 +42,12 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: ParticleComponent
@@ -64,7 +65,7 @@ Entities:
         AddSpeed: {x: 0, y: -8, z: 0}
         MulSpeed: {x: 0.95, y: 0.95, z: 0.95}
       - Component: AudioComponent
-        FilePath: Asset\Game\Platformer\Sound\BossCharge.wav
+        FilePath: {guid: 5c89e635fef070ec14cf3183450fcec2, path: Asset\Game\Platformer\Sound\BossCharge.wav}
         Loop: false
         Volume: 0.18
         PlayOnStart: false

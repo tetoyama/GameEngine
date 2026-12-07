@@ -215,7 +215,21 @@ ReferenceStats ResolveAssetReferences(YAML::Node node, const GuidToPath& lookup)
 	return stats;
 }
 
+namespace {
+std::optional<std::string> MigrateSceneTextImpl(std::string_view text, const PathToGuid& lookup, ReferenceStats* stats, std::string* error);
+}
+
 std::optional<std::string> MigrateSceneText(std::string_view text, const PathToGuid& lookup, ReferenceStats* stats, std::string* error){
+	try{
+		return MigrateSceneTextImpl(text, lookup, stats, error);
+	} catch(const std::exception& exception){
+		if(error) *error = std::string("migration failed: ") + exception.what();
+		return std::nullopt;
+	}
+}
+
+namespace {
+std::optional<std::string> MigrateSceneTextImpl(std::string_view text, const PathToGuid& lookup, ReferenceStats* stats, std::string* error){
 	YAML::Node root;
 	try { root = YAML::Load(std::string(text)); }
 	catch(const std::exception& exception){
@@ -272,10 +286,21 @@ std::optional<std::string> MigrateSceneText(std::string_view text, const PathToG
 
 	std::sort(edits.begin(), edits.end(), [](const Edit& a, const Edit& b){ return a.offset > b.offset; });
 	std::string result(text);
-	for(const Edit& edit : edits) result.replace(edit.offset, edit.length, edit.replacement);
+	size_t previousStart = std::string::npos;
+	for(const Edit& edit : edits){
+		// 同じ位置 / 重なる差し替え (YAML alias など) は 1 つだけ適用する。
+		if(edit.offset > result.size() || (previousStart != std::string::npos && edit.offset + edit.length > previousStart && edit.length > 0)){
+			++local.skipped;
+			if(local.converted > 0) --local.converted;
+			continue;
+		}
+		result.replace(edit.offset, edit.length, edit.replacement);
+		previousStart = edit.offset;
+	}
 	if(stats) *stats = std::move(local);
 	return result;
 }
+} // namespace
 
 // ---- AssetGuidIndex -------------------------------------------------------
 

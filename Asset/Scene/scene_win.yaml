@@ -1,3 +1,4 @@
+FormatVersion: 2
 SceneSettings:
   Storage:
     ExpectedEntities: 1024
@@ -33,12 +34,12 @@ Entities:
           z: 100
         Parent: 0
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.fbx
+        FilePath: {guid: 589c624ba8298a3556d975cb22ee4ff6, path: Asset\Model\cube.fbx}
         isBlender: false
         AnimationTime: 2104.78418
   - Entity: 2
@@ -170,12 +171,12 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\Daylight.png
+        FilePath: {guid: 2d8797cb64583345c24e68af9307923c, path: Asset\Texture\Daylight.png}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\sky.fbx
+        FilePath: {guid: cfec9a0f3440f22227fd6702002e9a8b, path: Asset\Model\sky.fbx}
         isBlender: true
         AnimationTime: 2104.78418
   - Entity: 4
@@ -262,12 +263,12 @@ Entities:
           z: 1
         Parent: 0
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\player.obj
+        FilePath: {guid: 9bed2848af93314148d976524f8c530b, path: Asset\Model\player.obj}
         isBlender: false
         AnimationTime: 2104.78418
   - Entity: 6
@@ -290,12 +291,12 @@ Entities:
           z: 1
         Parent: 0
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\player.obj
+        FilePath: {guid: 9bed2848af93314148d976524f8c530b, path: Asset\Model\player.obj}
         isBlender: false
         AnimationTime: 2104.78418
   - Entity: 7
@@ -318,12 +319,12 @@ Entities:
           z: 1
         Parent: 0
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\player.obj
+        FilePath: {guid: 9bed2848af93314148d976524f8c530b, path: Asset\Model\player.obj}
         isBlender: false
         AnimationTime: 2104.78418
   - Entity: 8
@@ -346,12 +347,12 @@ Entities:
           z: 1
         Parent: 0
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\player.obj
+        FilePath: {guid: 9bed2848af93314148d976524f8c530b, path: Asset\Model\player.obj}
         isBlender: false
         AnimationTime: 2104.78418
   - Entity: 9
@@ -374,12 +375,12 @@ Entities:
           z: 1
         Parent: 0
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\player.obj
+        FilePath: {guid: 9bed2848af93314148d976524f8c530b, path: Asset\Model\player.obj}
         isBlender: false
         AnimationTime: 2104.78418
   - Entity: 10
@@ -402,7 +403,7 @@ Entities:
           z: 0.581081092
         Parent: 0
       - Component: TextureComponent
-        FilePath: Asset\Texture\YOUWIN.png
+        FilePath: {guid: b91b3aa89a6ce22df49573870b0bbaa1, path: Asset\Texture\YOUWIN.png}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
@@ -454,7 +455,7 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
@@ -487,7 +488,7 @@ Entities:
           z: 1
         Parent: 0
       - Component: TextureComponent
-        FilePath: Asset\Texture\PRESSENTER.png
+        FilePath: {guid: fd75b87bb34a41498fa8a503fe1b6352, path: Asset\Texture\PRESSENTER.png}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
@@ -537,7 +538,7 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
@@ -552,4 +553,4 @@ Entities:
         FadeTime: 1
       - Component: FadeSetScene
         ScriptName: FadeSetScene
-        SceneName: Asset/Scene/scene_title.yaml
+        SceneName: {guid: 71de145ae140082bb85782d3296c39e9, path: Asset/Scene/scene_title.yaml}

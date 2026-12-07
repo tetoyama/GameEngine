@@ -19,6 +19,7 @@
 #include "Interface/IComponent.h"
 #include "Component/transformComponent.h"
 #include "Component/PrefabComponent.h"
+#include "Assets/AssetDatabase.h"
 
 // ルートエンティティから Transform 親子関係をたどり、
 // 階層全体を BFS 順（親が子より先）で収集する
@@ -75,6 +76,7 @@ bool PrefabSystem::SavePrefab(EntityRef ref, const std::string& filePath) {
 	}
 
 	YAML::Node root;
+	root["FormatVersion"] = assets::kSceneFormatVersion;
 	YAML::Node entitiesSeq = YAML::Node(YAML::NodeType::Sequence);
 
 	for (int i = 0; i < static_cast<int>(hierarchy.size()); i++) {
@@ -115,6 +117,8 @@ bool PrefabSystem::SavePrefab(EntityRef ref, const std::string& filePath) {
 	}
 
 	root["Entities"] = entitiesSeq;
+	// ISSUE-053: 資産参照は GUID 形式で保存する。
+	assets::EncodeSceneDocument(root);
 
 	// YAML を一度文字列にシリアライズして、ファイル書き出しと PrefabComponent 両方に使う
 	std::ostringstream ss;
@@ -161,6 +165,7 @@ EntityRef PrefabSystem::InstantiatePrefab(SceneContext* context, const std::stri
 	data->filePath = filePath;
 	data->root = YAML::Load(fin);
 	if (!data->root["Entities"] || !data->root["Entities"].IsSequence()) return EntityRef{};
+	assets::ResolveSceneDocument(data->root);
 	return Instantiate(context, data);
 }
 

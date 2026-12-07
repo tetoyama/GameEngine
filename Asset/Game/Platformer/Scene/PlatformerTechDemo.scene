@@ -1,3 +1,4 @@
+FormatVersion: 2
 SceneSettings:
   Storage:
     ExpectedEntities: 96
@@ -33,7 +34,7 @@ Entities:
           z: 1
         Parent: 0
       - Component: AudioComponent
-        FilePath: Asset\Audio\BGM.wav
+        FilePath: {guid: 28260c92505fec5ee848271bb6524538, path: Asset\Audio\BGM.wav}
         Loop: true
         Volume: 0.0799999982
         Pitch: 1
@@ -52,7 +53,7 @@ Entities:
         arenaMinX: -11.25
         arenaMaxX: 11.25
         arenaMaxZ: 161.25
-        restartScenePath: Asset/Game/Platformer/Scene/PlatformerTechDemo.scene
+        restartScenePath: {guid: 4017ab5491b9b0e3583f32517bcda9d5, path: Asset/Game/Platformer/Scene/PlatformerTechDemo.scene}
       - Component: PlatformerHud
         instructionDuration: 8
         showControls: true
@@ -125,12 +126,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset/Model\Y Bot.fbx
+        FilePath: {guid: 22eba4c95ede7c97296a8bf89f442a56, path: Asset/Model\Y Bot.fbx}
         isBlender: false
         AnimationTime: 0
       - Component: OutlineComponent
@@ -165,10 +166,10 @@ Entities:
           y: 0.0500000007
           z: 0
       - Component: PlatformerAnimationController
-        idleAnimation: Asset/Model/Akai_Idle.fbx
-        runAnimation: Asset/Model/Akai_Run.fbx
-        jumpUpAnimation: Asset/Model/Jumping Up.fbx
-        fallAnimation: Asset/Model/Jumping Down.fbx
+        idleAnimation: {guid: f658f7f457549ceeb9aa35730040d3d6, path: Asset/Model/Akai_Idle.fbx}
+        runAnimation: {guid: f1e1888f30d265bd085755a33444386f, path: Asset/Model/Akai_Run.fbx}
+        jumpUpAnimation: {guid: 0d53323f7988e3436119f955c52d5e01, path: Asset/Model/Jumping Up.fbx}
+        fallAnimation: {guid: 237769af946b1eee65413f6da00319e6, path: Asset/Model/Jumping Down.fbx}
         blendSpeed: 8
         runPlaybackScale: 1
         squashAmount: 0.119999997
@@ -319,12 +320,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\Daylight.png
+        FilePath: {guid: 2d8797cb64583345c24e68af9307923c, path: Asset\Texture\Daylight.png}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\sky.fbx
+        FilePath: {guid: cfec9a0f3440f22227fd6702002e9a8b, path: Asset\Model\sky.fbx}
         isBlender: true
         AnimationTime: 0
       - Component: EnvironmentMapComponent
@@ -349,7 +350,7 @@ Entities:
           z: 1
         Parent: 0
       - Component: AudioComponent
-        FilePath: Asset\Game\Platformer\Sound\Action.wav
+        FilePath: {guid: 6d15dae538148f59ee9ffd13df948c7c, path: Asset\Game\Platformer\Sound\Action.wav}
         Loop: false
         Volume: 0.119999997
         Pitch: 1
@@ -412,7 +413,7 @@ Entities:
         stepAssistHeightTolerance: 0.0799999982
         stepAssistFeedbackEnabled: true
       - Component: PrefabComponent
-        FilePath: Asset/Game/Platformer/Prefab/PlatformerPlayerFeedback.prefab
+        FilePath: {guid: d283b9cf807b9a96a363e6187cbc9bfe, path: Asset/Game/Platformer/Prefab/PlatformerPlayerFeedback.prefab}
   - Entity: 6
     Components:
       - Component: NameComponent
@@ -433,7 +434,7 @@ Entities:
           z: 1
         Parent: 0
       - Component: AudioComponent
-        FilePath: Asset\Game\Platformer\Sound\Clear.wav
+        FilePath: {guid: dc13a63aafeb3f79e51a17aa9d30ba47, path: Asset\Game\Platformer\Sound\Clear.wav}
         Loop: false
         Volume: 0.319999993
         Pitch: 1
@@ -516,12 +517,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Game\Platformer\Model\PlatformerMeadow.obj
+        FilePath: {guid: d04746d2f3dcfa5754a2fa7a7678b255, path: Asset\Game\Platformer\Model\PlatformerMeadow.obj}
         isBlender: false
         AnimationTime: 0
   - Entity: 8
@@ -595,12 +596,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Game\Platformer\Model\PlatformerGarden.obj
+        FilePath: {guid: 8b071589c92b4cab4fdfeaaae31edc06, path: Asset\Game\Platformer\Model\PlatformerGarden.obj}
         isBlender: false
         AnimationTime: 0
   - Entity: 9
@@ -674,12 +675,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Game\Platformer\Model\PlatformerOrchard.obj
+        FilePath: {guid: 5c5960ba0bf34a9f21dde29a2fa0a7c1, path: Asset\Game\Platformer\Model\PlatformerOrchard.obj}
         isBlender: false
         AnimationTime: 0
   - Entity: 10
@@ -753,12 +754,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Game\Platformer\Model\PlatformerRuins.obj
+        FilePath: {guid: bd462303c420176473a4e2e04c775a48, path: Asset\Game\Platformer\Model\PlatformerRuins.obj}
         isBlender: false
         AnimationTime: 0
   - Entity: 11
@@ -832,12 +833,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Game\Platformer\Model\PlatformerArena.obj
+        FilePath: {guid: b37ccff1fd3a61aad426ee8b28d9264a, path: Asset\Game\Platformer\Model\PlatformerArena.obj}
         isBlender: false
         AnimationTime: 0
   - Entity: 12
@@ -909,12 +910,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerMovingPlatform
@@ -1004,12 +1005,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerMovingPlatform
@@ -1099,12 +1100,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerEnemy
@@ -1199,12 +1200,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerEnemy
@@ -1299,12 +1300,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerEnemy
@@ -1399,12 +1400,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCheckpoint
@@ -1484,12 +1485,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCheckpoint
@@ -1569,12 +1570,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCheckpoint
@@ -1760,12 +1761,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCoin
@@ -1843,12 +1844,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCoin
@@ -1926,12 +1927,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCoin
@@ -2009,12 +2010,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCoin
@@ -2092,12 +2093,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCoin
@@ -2175,12 +2176,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCoin
@@ -2258,12 +2259,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCoin
@@ -2341,12 +2342,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCoin
@@ -2424,12 +2425,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCoin
@@ -2507,12 +2508,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: PlatformerCoin
@@ -2563,7 +2564,7 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\bear.fbx
+        FilePath: {guid: 0d4f18ea3efe9069db3e93f6e1b3710e, path: Asset\Model\bear.fbx}
         isBlender: false
         AnimationTime: 0
   - Entity: 33
@@ -2608,7 +2609,7 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
@@ -2701,7 +2702,7 @@ Entities:
           XyMinScale: 0.5
           XyScaleExponent: 1.5
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\ball.fbx
+        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset\Model\ball.fbx}
         isBlender: false
         AnimationTime: 0
   - Entity: 34
@@ -2746,7 +2747,7 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
@@ -2839,7 +2840,7 @@ Entities:
           XyMinScale: 0.5
           XyScaleExponent: 1.5
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\ball.fbx
+        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset\Model\ball.fbx}
         isBlender: false
         AnimationTime: 0
   - Entity: 35
@@ -2884,7 +2885,7 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
@@ -2977,7 +2978,7 @@ Entities:
           XyMinScale: 0.5
           XyScaleExponent: 1.5
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\ball.fbx
+        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset\Model\ball.fbx}
         isBlender: false
         AnimationTime: 0
   - Entity: 36
@@ -3029,7 +3030,7 @@ Entities:
             isTrigger: false
             boneName: ""
       - Component: AudioComponent
-        FilePath: Asset\Game\Platformer\Sound\BossCharge.wav
+        FilePath: {guid: 5c89e635fef070ec14cf3183450fcec2, path: Asset\Game\Platformer\Sound\BossCharge.wav}
         Loop: false
         Volume: 0.180000007
         Pitch: 1
@@ -3055,12 +3056,12 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 0
       - Component: ParticleComponent
@@ -3389,7 +3390,7 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: ModelRendererComponent
-        FilePath: Asset/Model\Lowpoly_tree_sample.obj
+        FilePath: {guid: abf6874aeafb6bba8ccdf517cbb349f3, path: Asset/Model\Lowpoly_tree_sample.obj}
         isBlender: false
         AnimationTime: 0
   - Entity: 39
@@ -3461,7 +3462,7 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: ModelRendererComponent
-        FilePath: Asset/Model\Lowpoly_tree_sample.obj
+        FilePath: {guid: abf6874aeafb6bba8ccdf517cbb349f3, path: Asset/Model\Lowpoly_tree_sample.obj}
         isBlender: false
         AnimationTime: 0
   - Entity: 40
@@ -3533,7 +3534,7 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: ModelRendererComponent
-        FilePath: Asset/Model\Lowpoly_tree_sample.obj
+        FilePath: {guid: abf6874aeafb6bba8ccdf517cbb349f3, path: Asset/Model\Lowpoly_tree_sample.obj}
         isBlender: false
         AnimationTime: 0
   - Entity: 41
@@ -3605,6 +3606,6 @@ Entities:
           UseEnvironmentMap: true
         MaterialSchemaVersion: 1
       - Component: ModelRendererComponent
-        FilePath: Asset/Model\Lowpoly_tree_sample.obj
+        FilePath: {guid: abf6874aeafb6bba8ccdf517cbb349f3, path: Asset/Model\Lowpoly_tree_sample.obj}
         isBlender: false
         AnimationTime: 0

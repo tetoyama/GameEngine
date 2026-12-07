@@ -1,3 +1,4 @@
+FormatVersion: 2
 Entities:
   - LocalID: 0
     Components:
@@ -23,7 +24,7 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: false
       - Component: TextureComponent
-        FilePath: Asset\Texture\YOUWIN.png
+        FilePath: {guid: b91b3aa89a6ce22df49573870b0bbaa1, path: Asset\Texture\YOUWIN.png}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0

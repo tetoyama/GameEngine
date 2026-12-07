@@ -9,6 +9,7 @@
 
 #include <fstream>
 #include <backends/yaml-cpp/yaml.h>
+#include "Assets/AssetDatabase.h"
 
 // プレファブファイル（YAML）を読み込み、PrefabData としてキャッシュする
 template<>
@@ -23,6 +24,8 @@ inline void ResourceLoader<PrefabData>::SetupLoadFunc(void* /*contextPtr*/) {
 
 		// "Entities" シーケンスが存在しない場合は無効なプレファブとみなす
 		if (!data->root["Entities"] || !data->root["Entities"].IsSequence()) return nullptr;
+		// ISSUE-053: GUID 参照を今のパスへ戻す (旧形式のパスはそのまま)。
+		assets::ResolveSceneDocument(data->root);
 
 		return data;
 	});

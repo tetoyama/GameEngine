@@ -1,3 +1,4 @@
+FormatVersion: 2
 Entities:
   - LocalID: 0
     Components:
@@ -23,7 +24,7 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: false
       - Component: TextureComponent
-        FilePath: Asset\Texture\PRESSENTER.png
+        FilePath: {guid: fd75b87bb34a41498fa8a503fe1b6352, path: Asset\Texture\PRESSENTER.png}
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0

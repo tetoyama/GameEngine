@@ -15,6 +15,7 @@
 #include "Graphics/graphicsContext.h"
 #include "Backends/DirectX11/DirectXTex.h"
 #include "Backends/checkFileExtention.h"
+#include "Assets/AssetDatabase.h"
 
 inline std::shared_ptr<TextureData> LoadTextureFromFile(const std::string& filePath, GraphicsContext* context) {
 	std::shared_ptr<TextureData> tex = std::make_shared<TextureData>();
@@ -43,13 +44,39 @@ inline std::shared_ptr<TextureData> LoadTextureFromFile(const std::string& fileP
 		return nullptr;
 	}
 
-	hr = DirectX::CreateShaderResourceView(
-		context->GetDevice(),
-		image.GetImages(),
-		image.GetImageCount(),
-		metadata,
-		tex->pTexture.GetAddressOf()
-	);
+	// ISSUE-053: .meta の Import 設定。既定 (sRGB=false, GenerateMips=false) は従来と同じ経路。
+	assets::TextureImportSettings import;
+	if (const assets::AssetDatabase* database = assets::ActiveAssetDatabase()) {
+		if (auto record = database->FindByPath(filePath)) import = assets::TextureImportSettings::From(record->meta.settings);
+	}
+	if (import.generateMips && metadata.mipLevels <= 1 && metadata.dimension == DirectX::TEX_DIMENSION_TEXTURE2D &&
+		!DirectX::IsCompressed(metadata.format)) {
+		DirectX::ScratchImage mipChain;
+		if (SUCCEEDED(DirectX::GenerateMipMaps(image.GetImages(), image.GetImageCount(), metadata, DirectX::TEX_FILTER_DEFAULT, 0, mipChain))) {
+			image = std::move(mipChain);
+			metadata = image.GetMetadata();
+		}
+	}
+
+	if (import.sRGB) {
+		hr = DirectX::CreateShaderResourceViewEx(
+			context->GetDevice(),
+			image.GetImages(),
+			image.GetImageCount(),
+			metadata,
+			D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0,
+			DirectX::CREATETEX_FORCE_SRGB,
+			tex->pTexture.GetAddressOf()
+		);
+	} else {
+		hr = DirectX::CreateShaderResourceView(
+			context->GetDevice(),
+			image.GetImages(),
+			image.GetImageCount(),
+			metadata,
+			tex->pTexture.GetAddressOf()
+		);
+	}
 
 	if (FAILED(hr) || !tex->pTexture) {
 		OutputDebugStringA(("Failed to create SRV for texture: " + filePath + "\n").c_str());

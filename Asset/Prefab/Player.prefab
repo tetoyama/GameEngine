@@ -1,3 +1,4 @@
+FormatVersion: 2
 Entities:
   - LocalID: 0
     Components:
@@ -72,12 +73,12 @@ Entities:
           UseDiffuseTexture: true
           UseNormalTexture: true
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\Y Bot.fbx
+        FilePath: {guid: 22eba4c95ede7c97296a8bf89f442a56, path: Asset\Model\Y Bot.fbx}
         isBlender: false
         AnimationTime: 3436.77515
         Animations:
-          Idle: Asset\Model\Akai_Idle.fbx
-          Run: Asset\Model\Akai_Run.fbx
+          Idle: {guid: f658f7f457549ceeb9aa35730040d3d6, path: Asset\Model\Akai_Idle.fbx}
+          Run: {guid: f1e1888f30d265bd085755a33444386f, path: Asset\Model\Akai_Run.fbx}
       - Component: CharacterController
         moveSpeed: 5
         dashMultiplier: 2.5
@@ -87,10 +88,10 @@ Entities:
         groundRayLength: 0.300000012
         slopeLimit: 45
         gravity: 9
-        idleAnimFile: Asset/Model/Akai_Idle.fbx
-        runAnimFile: Asset/Model/Akai_Run.fbx
-        jumpUpAnimFile: Asset/Model/Jumping Up.fbx
-        jumpDownAnimFile: Asset/Model/Jumping Down.fbx
+        idleAnimFile: {guid: f658f7f457549ceeb9aa35730040d3d6, path: Asset/Model/Akai_Idle.fbx}
+        runAnimFile: {guid: f1e1888f30d265bd085755a33444386f, path: Asset/Model/Akai_Run.fbx}
+        jumpUpAnimFile: {guid: 0d53323f7988e3436119f955c52d5e01, path: Asset/Model/Jumping Up.fbx}
+        jumpDownAnimFile: {guid: 237769af946b1eee65413f6da00319e6, path: Asset/Model/Jumping Down.fbx}
         SelfLayerBit: 2
       - Component: PrefabComponent
         FilePath: C:\Users\äwçZóp\Documents\GitHub\GameEngine\Asset\Prefab\Player.prefab

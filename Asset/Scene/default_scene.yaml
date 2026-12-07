@@ -1,3 +1,4 @@
+FormatVersion: 2
 Entities:
   - Entity: 1
     Components:
@@ -62,7 +63,7 @@ Entities:
           Shininess: 64
           TextureEnable: false
       - Component: TextureComponent
-        FilePath: Asset\Texture\mesh.png
+        FilePath: {guid: 1eac795b52c80bd274562ae242fbb089, path: Asset\Texture\mesh.png}
         Material:
           Ambient:
             x: 0.100000001
@@ -90,7 +91,7 @@ Entities:
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 27435.4922
   - Entity: 2
@@ -203,7 +204,7 @@ Entities:
           z: 500
         Parent: 0
       - Component: TextureComponent
-        FilePath: Asset\Texture\Daylight.png
+        FilePath: {guid: 2d8797cb64583345c24e68af9307923c, path: Asset\Texture\Daylight.png}
         Material:
           Ambient:
             x: 0.100000001
@@ -231,7 +232,7 @@ Entities:
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\sky.fbx
+        FilePath: {guid: cfec9a0f3440f22227fd6702002e9a8b, path: Asset\Model\sky.fbx}
         isBlender: true
         AnimationTime: 27435.4922
   - Entity: 4
@@ -272,13 +273,13 @@ Entities:
             lockRotY: true
             lockRotZ: true
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\Akai.fbx
+        FilePath: {guid: acac433cc428b451b6f21a41594498e8, path: Asset\Model\Akai.fbx}
         isBlender: false
         AnimationTime: 27435.4922
         Animations:
-          Idle: Asset\Model\Akai_Idle.fbx
-          mixamo.com: Asset\Model\Akai_Run.fbx
-          Run: Asset\Model\Akai_Run.fbx
+          Idle: {guid: f658f7f457549ceeb9aa35730040d3d6, path: Asset\Model\Akai_Idle.fbx}
+          mixamo.com: {guid: f1e1888f30d265bd085755a33444386f, path: Asset\Model\Akai_Run.fbx}
+          Run: {guid: f1e1888f30d265bd085755a33444386f, path: Asset\Model\Akai_Run.fbx}
       - Component: PlayerController
         moveSpeed: 6
         health: 0
@@ -497,7 +498,7 @@ Entities:
             lockRotY: false
             lockRotZ: false
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 27435.4922
   - Entity: 7
@@ -1013,7 +1014,7 @@ Entities:
           Shininess: 64
           TextureEnable: false
       - Component: TextureComponent
-        FilePath: Asset\Texture\white.tga
+        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
         Material:
           Ambient:
             x: 0.100000001
@@ -1041,6 +1042,6 @@ Entities:
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: Asset\Model\cube.obj
+        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
         isBlender: false
         AnimationTime: 21827.2422

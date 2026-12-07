@@ -45,6 +45,7 @@
 #include "Config/SceneStoragePreloader.h"
 #include "Config/SceneStorageRuntime.h"
 #include "Config/SceneStorageYaml.h"
+#include "Assets/AssetDatabase.h"
 
 Scene::Scene(){
 }
@@ -414,8 +415,12 @@ void Scene::Save(){
 		entitiesNode.push_back(entityNode);
 	}
 
+	// ISSUE-053: 資産参照は GUID 形式で保存する (FormatVersion 2)。
+	root["FormatVersion"] = assets::kSceneFormatVersion;
 	SceneStorageYaml::EncodeIntoRoot(root, m_SceneContext.storageConfig);
 	root["Entities"] = entitiesNode;
+	const assets::ReferenceStats references = assets::EncodeSceneDocument(root);
+	m_SceneManagerContext->debug->LOG_INFO(("資産参照を GUID で保存: " + std::to_string(references.converted) + " 件").c_str());
 
 	std::string utf8Path = std::filesystem::path(savePath).string();
 
@@ -505,6 +510,16 @@ void Scene::LoadSceneFromYAML(std::string path) {
 	if(!root["Entities"] || !root["Entities"].IsSequence()){
 		m_SceneContext.manager->debug->LOG_ERROR("YAML: 'Entities' node missing or invalid");
 		return;
+	}
+	// ISSUE-053: GUID 参照を「今その資産があるパス」へ戻してから Component に渡す。旧形式 (パス) はそのまま。
+	{
+		const assets::ReferenceStats references = assets::ResolveSceneDocument(root);
+		if(references.moved > 0){
+			m_SceneContext.manager->debug->LOG_INFO(("移動・リネームされた資産を GUID で解決: " + std::to_string(references.moved) + " 件").c_str());
+		}
+		for(const std::string& guid : references.unresolvedGuids){
+			m_SceneContext.manager->debug->LOG_WARNING(("GUID が見つからない資産参照 (保存時のパスで代用): " + guid).c_str());
+		}
 	}
 
 	// Initialize前に先読みできない再読込経路でも、Entity生成前に設定を反映する。

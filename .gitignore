@@ -72,6 +72,9 @@ StyleCopReport.xml
 *_h.h
 *.ilk
 *.meta
+# ISSUE-053: asset .meta files (GUID / import settings) are source files
+!Asset/**/*.meta
+!Templates/*/Asset/**/*.meta
 *.iobj
 *.pch
 *.pdb
