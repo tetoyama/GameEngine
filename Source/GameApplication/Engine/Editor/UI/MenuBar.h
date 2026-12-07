@@ -57,6 +57,8 @@ public:
 	bool showModuleManager = false;
 	// Audio Mixer (ISSUE-061) も起動時には開かない。
 	bool showAudioMixer = false;
+	// Profiler window (ISSUE-073) も起動時には開かない。
+	bool showProfiler = false;
 
 private:
 	EditorService* m_editor = nullptr;

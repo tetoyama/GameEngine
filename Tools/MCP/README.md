@@ -47,6 +47,11 @@ Present of that frame, so it reads that frame's output.
 | `physics.joints` | `scene?`, `id?` | `joints: [{id, index, scene, name, type, connected, created, broken, breakStep, force, forceMagnitude, torque, torqueMagnitude, anchor, connectedAnchor, distance, hingeAngleDeg, hingeVelocityDeg}]`. `connected` is the connected entity's scene index (0 = world); `force` / `torque` are the constraint force / torque of the last step (`PxConstraint::getForce`), frozen at the break for a broken joint |
 | `physics.characters` | `scene?`, `id?` | `characters: [{id, index, scene, name, ready, grounded, flags, position, velocity, pushCount}]` for `CharacterControllerComponent` (`flags`: 1 sides, 2 above, 4 below) |
 | `perf.snapshot` | — | `fps`, `fixedUpdateFps`, `deltaTime`, `totalTime`, `cpuMs` (update, framePacingWait, renderSchedule, editorUIBuild, imguiRender, present, total), `memoryMB` |
+| `profiler.start` | `capacity?`, `frames?`, `path?` (absolute `.json`), `clear?` (true) | Starts a Profiler recording (ISSUE-073). With `frames` it stops by itself after that many frames and saves to `path` if given |
+| `profiler.stop` | — | Stops (pauses) the recording; returns the status below |
+| `profiler.status` | — | `{recording, frames, capacity, firstSerial, lastSerial, cpuFrameMs, cpuUpdateMs, cpuRenderMs, cpuPresentMs, gpuFrameMs, autoStopAfter, hasLoaded, loaded?}`; each `*Ms` is `{avg, p50, p95, max, samples}` with the perf report's definitions |
+| `profiler.save` / `profiler.load` | `path` (absolute `.json`) | Saves the live recording / loads a recording for viewing (`source: "file"`) |
+| `profiler.frame` | `serial?` (latest), `source?` = `live` \| `file`, `depth?` (3) | One frame: `cpuMs`, `gpu {resolved, frameMs, arrival, passes}`, `memory`, per-thread call trees and a merged `callTree` (`{name, totalMs, selfMs, calls, children}`) |
 
 Component names are the names used in scene files, for example `TransformComponent`, `NameComponent`,
 `PlatformerCharacterController`. An unknown name in `entity.query` is an error.

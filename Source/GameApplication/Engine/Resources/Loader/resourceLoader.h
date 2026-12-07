@@ -161,6 +161,15 @@ public:
         }
     }
 
+    void VisitCached(CachedResourceVisitor visitor, void* user) const override {
+        if (!visitor) return;
+        std::lock_guard<std::mutex> lock(m_mutex);
+        for (const auto& [key, ptr] : m_Cache) {
+            (void)key;
+            if (ptr) visitor(user, ptr.get());
+        }
+    }
+
 private:
     mutable std::mutex m_mutex;
     std::unordered_map<std::string, std::shared_ptr<T>> m_Cache;

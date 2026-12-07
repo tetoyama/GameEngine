@@ -16,7 +16,10 @@
 #include <thread>
 #include <type_traits>
 #include <utility>
+#include <string>
 #include <vector>
+
+#include "Diagnostics/Profiler/ProfilerMarkers.h"
 
 class JobScratchAllocator {
 public:
@@ -376,6 +379,8 @@ private:
 	void WorkerLoop(size_t workerIndex) {
 		s_currentSystem = this;
 		s_currentWorker = workerIndex;
+		// Profiler window (ISSUE-073) の CPU Timeline の Lane 名。
+		profiler::SetCurrentThreadName("Job Worker " + std::to_string(workerIndex));
 		for(;;) {
 			if(TryExecuteOne(workerIndex)) continue;
 			std::unique_lock lock(m_wakeMutex);

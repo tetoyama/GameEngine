@@ -31,6 +31,8 @@ inline void Runner::RunNode(
 		bool succeeded = true;
 
 		try {
+			// Profiler window (ISSUE-073): Task 名の Scope (実行した Worker Thread の Lane に出る)。
+			PROFILE_SCOPE_DYNAMIC(task.name);
 			if(task.execute) task.execute(taskContext);
 		} catch(...) {
 			succeeded = false;

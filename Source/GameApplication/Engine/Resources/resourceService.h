@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <sstream>
+#include <type_traits>
 
 #include "Service/IService.h"
 #include "Service/DebugTools/DebugSystem.h"
@@ -88,6 +89,19 @@ public:
 
     GraphicsContext* GetGraphicsContext() const {
         return m_Graphics;
+    }
+
+    // T 型のキャッシュ中リソースを列挙する (Profiler window のメモリ内訳、ISSUE-073)。
+    // function は Loader の Mutex を保持したまま呼ばれる。
+    template<typename T, typename Fn>
+    void ForEachCached(Fn&& function) const {
+        auto it = m_Loaders.find(std::type_index(typeid(T)));
+        if (it == m_Loaders.end() || !it->second) return;
+        it->second->VisitCached(
+            [](void* user, const void* resource) {
+                (*static_cast<std::remove_reference_t<Fn>*>(user))(*static_cast<const T*>(resource));
+            },
+            const_cast<void*>(static_cast<const void*>(&function)));
     }
 
 private:

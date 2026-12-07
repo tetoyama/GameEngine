@@ -143,6 +143,11 @@ public:
 		return m_structureVersion;
 	}
 
+	// Profiler window のメモリ内訳 (ISSUE-073)。確保済み Page と Page Table。
+	size_t ApproximateMemoryBytes() const noexcept override {
+		return AllocatedPageCount() * sizeof(Page) + m_pages.capacity() * sizeof(m_pages[0]);
+	}
+
 	void ReservePageTable(size_t expectedEntityCount){
 		m_pages.reserve(RequiredPageCount(expectedEntityCount));
 	}
@@ -338,6 +343,11 @@ public:
 	}
 	std::uint64_t GetStructureVersion() const noexcept override {
 		return m_structureVersion;
+	}
+
+	// Profiler window のメモリ内訳 (ISSUE-073)。確保済み Page と Page Table。
+	size_t ApproximateMemoryBytes() const noexcept override {
+		return AllocatedPageCount() * sizeof(Page) + m_pages.capacity() * sizeof(m_pages[0]);
 	}
 
 	void ReservePageTable(size_t expectedEntityCount){

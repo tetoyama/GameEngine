@@ -13,6 +13,7 @@
 
 #include "Automation/AutomationInternal.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -35,6 +36,7 @@
 #include "Editor/Selection/SelectionOperations.h"
 #include "Editor/UI/SceneViewTools.h"
 #include "Editor/UI/ViewWindow.h"
+#include "Diagnostics/Profiler/EngineProfiler.h"
 
 #pragma comment(lib, "psapi.lib")
 
@@ -56,6 +58,8 @@ const std::vector<std::string>& MethodNames(){
 			"editor.camera.get", "editor.camera.set",
 			"editor.inspector.common", "editor.inspector.values", "editor.inspector.set",
 			"editor.undo", "editor.redo",
+			// Profiler (ISSUE-073)
+			"profiler.start", "profiler.stop", "profiler.status", "profiler.save", "profiler.load", "profiler.frame",
 		};
 		const std::vector<std::string>& inputNames = InputMethodNames();
 		list.insert(list.end(), inputNames.begin(), inputNames.end());
@@ -558,6 +562,142 @@ MethodResult DispatchEditor(SceneManager* scenes, const std::string& method, con
 
 } // namespace
 
+namespace {
+
+// ---- profiler.* (ISSUE-073) ----
+
+Json SeriesToJson(const profiler::SeriesSummary& series){
+	return Json{ { "avg", series.avg }, { "p50", series.p50 }, { "p95", series.p95 }, { "max", series.max }, { "samples", series.samples } };
+}
+
+Json RecordingStatus(const profiler::ProfilerRecording& recording){
+	const profiler::RecordingSummary summary = profiler::SummarizeRecording(recording);
+	return Json{
+		{ "frames", recording.FrameCount() },
+		{ "capacity", recording.Capacity() },
+		{ "firstSerial", recording.Empty() ? 0 : recording.Frames().front().serial },
+		{ "lastSerial", recording.Empty() ? 0 : recording.Frames().back().serial },
+		{ "cpuFrameMs", SeriesToJson(summary.cpuFrame) },
+		{ "cpuUpdateMs", SeriesToJson(summary.cpuUpdate) },
+		{ "cpuRenderMs", SeriesToJson(summary.cpuRender) },
+		{ "cpuPresentMs", SeriesToJson(summary.cpuPresent) },
+		{ "gpuFrameMs", SeriesToJson(summary.gpuFrame) },
+	};
+}
+
+Json CallTreeToJson(const profiler::ProfilerRecording& recording, const profiler::CallTreeNode& node, int depthLimit){
+	Json children = Json::array();
+	if(depthLimit > 0){
+		for(const profiler::CallTreeNode& child : node.children) children.push_back(CallTreeToJson(recording, child, depthLimit - 1));
+	}
+	return Json{
+		{ "name", node.name == profiler::kInvalidName ? std::string("(root)") : recording.Name(node.name) },
+		{ "totalMs", node.totalMs }, { "selfMs", node.selfMs }, { "calls", node.calls }, { "children", std::move(children) },
+	};
+}
+
+std::optional<MethodResult> DispatchProfilerMethod(const std::string& method, const Json& params){
+	if(method.rfind("profiler.", 0) != 0) return std::nullopt;
+	profiler::FrameProfiler& engineProfiler = profiler::EngineProfiler();
+
+	auto readPath = [&](std::filesystem::path& out) -> std::optional<MethodResult> {
+		if(!params.contains("path") || !params["path"].is_string()) return MethodResult::InvalidParams("params.path (absolute .json) is required");
+		out = Utf8ToPath(params["path"].get<std::string>());
+		if(!out.is_absolute()) return MethodResult::InvalidParams("params.path must be absolute");
+		return std::nullopt;
+	};
+
+	if(method == "profiler.start"){
+		if(params.contains("capacity")){
+			if(!params["capacity"].is_number_integer() || params["capacity"].get<long long>() < 1) return MethodResult::InvalidParams("params.capacity must be a positive integer");
+			engineProfiler.SetCapacity(params["capacity"].get<std::size_t>());
+		}
+		const bool clear = params.value("clear", true);
+		if(params.contains("frames")){
+			if(!params["frames"].is_number_integer() || params["frames"].get<long long>() < 1) return MethodResult::InvalidParams("params.frames must be a positive integer");
+			std::filesystem::path savePath;
+			if(params.contains("path")){
+				if(std::optional<MethodResult> error = readPath(savePath)) return std::move(*error);
+			}
+			engineProfiler.RecordFrames(params["frames"].get<std::uint64_t>(), savePath, clear);
+		} else{
+			engineProfiler.StartRecording(clear);
+		}
+		return MethodResult::Ok(Json{ { "recording", true }, { "capacity", engineProfiler.Capacity() },
+			{ "autoStopAfter", engineProfiler.FramesUntilAutoStop() } });
+	}
+	if(method == "profiler.stop"){
+		engineProfiler.StopRecording();
+		Json status = RecordingStatus(engineProfiler.Live());
+		status["recording"] = false;
+		return MethodResult::Ok(std::move(status));
+	}
+	if(method == "profiler.status"){
+		Json status = RecordingStatus(engineProfiler.Live());
+		status["recording"] = engineProfiler.IsRecording();
+		status["autoStopAfter"] = engineProfiler.FramesUntilAutoStop();
+		status["hasLoaded"] = engineProfiler.HasLoaded();
+		if(engineProfiler.HasLoaded()) status["loaded"] = RecordingStatus(engineProfiler.Loaded());
+		return MethodResult::Ok(std::move(status));
+	}
+	if(method == "profiler.save"){
+		std::filesystem::path path;
+		if(std::optional<MethodResult> error = readPath(path)) return std::move(*error);
+		std::string message;
+		if(!engineProfiler.Save(path, &message)) return MethodResult::AppError("save failed: " + message);
+		Json status = RecordingStatus(engineProfiler.Live());
+		status["path"] = PathToUtf8(path);
+		return MethodResult::Ok(std::move(status));
+	}
+	if(method == "profiler.load"){
+		std::filesystem::path path;
+		if(std::optional<MethodResult> error = readPath(path)) return std::move(*error);
+		std::string message;
+		if(!engineProfiler.Load(path, &message)) return MethodResult::AppError("load failed: " + message);
+		Json status = RecordingStatus(engineProfiler.Loaded());
+		status["path"] = PathToUtf8(path);
+		return MethodResult::Ok(std::move(status));
+	}
+	if(method == "profiler.frame"){
+		const bool file = params.value("source", std::string("live")) == "file";
+		if(file && !engineProfiler.HasLoaded()) return MethodResult::AppError("no recording loaded (profiler.load)");
+		const profiler::ProfilerRecording& recording = file ? engineProfiler.Loaded() : engineProfiler.Live();
+		if(recording.Empty()) return MethodResult::AppError("the recording is empty");
+		const std::uint64_t serial = params.contains("serial") && params["serial"].is_number_unsigned()
+			? params["serial"].get<std::uint64_t>() : recording.Frames().back().serial;
+		const profiler::ProfilerFrame* frame = recording.FindFrame(serial);
+		if(!frame) return MethodResult::AppError("frame " + std::to_string(serial) + " is not in the recording");
+		const int depth = (std::max)(0, params.value("depth", 3));
+		Json threads = Json::array();
+		profiler::CallTreeBuilder all;
+		for(const profiler::ProfilerThreadTrack& track : frame->threads){
+			all.Add(track.events);
+			threads.push_back(Json{ { "id", track.threadId }, { "name", track.name }, { "events", track.events.size() },
+				{ "callTree", CallTreeToJson(recording, profiler::BuildCallTree(track.events), depth) } });
+		}
+		Json passes = Json::array();
+		for(const profiler::ProfilerGpuPass& pass : frame->gpuPasses) passes.push_back(Json{ { "name", recording.Name(pass.name) }, { "ms", pass.ms } });
+		Json memory = Json::array();
+		if(const auto* categories = recording.LatestMemoryAtOrBefore(frame->serial)){
+			for(const profiler::ProfilerMemoryCategory& category : *categories){
+				memory.push_back(Json{ { "name", category.name }, { "bytes", category.bytes }, { "count", category.count } });
+			}
+		}
+		return MethodResult::Ok(Json{
+			{ "serial", frame->serial },
+			{ "cpuMs", Json{ { "frame", frame->cpu.FrameMs() }, { "update", frame->cpu.updateMs }, { "render", frame->cpu.RenderMs() },
+				{ "present", frame->cpu.presentMs }, { "framePacingWait", frame->cpu.framePacingWaitMs }, { "drawTotal", frame->cpu.drawTotalMs } } },
+			{ "gpu", Json{ { "resolved", frame->gpuResolved }, { "frameMs", frame->gpuFrameMs }, { "arrival", frame->gpuArrivalSerial }, { "passes", std::move(passes) } } },
+			{ "memory", Json{ { "privateBytes", frame->processPrivateBytes }, { "workingSetBytes", frame->processWorkingSetBytes }, { "categories", std::move(memory) } } },
+			{ "threads", std::move(threads) },
+			{ "callTree", CallTreeToJson(recording, all.Build(), depth) },
+		});
+	}
+	return MethodResult::Fail(-32601, "method not found: " + method);
+}
+
+} // namespace
+
 MethodResult AutomationService::Impl::Dispatch(const std::string& method, const Json& rawParams){
 	const Json params = rawParams.is_object() ? rawParams : Json::object();
 	SceneManager* scenes = context.scenes;
@@ -575,6 +715,9 @@ MethodResult AutomationService::Impl::Dispatch(const std::string& method, const 
 
 	if(std::optional<MethodResult> uiResult = DispatchUIMethod(scenes, method, params)){
 		return std::move(*uiResult);
+	}
+	if(std::optional<MethodResult> profilerResult = DispatchProfilerMethod(method, params)){
+		return std::move(*profilerResult);
 	}
 
 	if(method == "engine.info"){

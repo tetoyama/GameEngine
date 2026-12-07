@@ -67,6 +67,9 @@ void MenuBar::Draw(const EditorDrawContext ctx){
 			if(ImGui::MenuItem("Performance Monitor", nullptr, showPerformanceMonitor)){
 				showPerformanceMonitor = !showPerformanceMonitor;
 			}
+			if(ImGui::MenuItem("Profiler", nullptr, showProfiler)){
+				showProfiler = !showProfiler;
+			}
 			if(ImGui::MenuItem("B.R.A.I.N.", nullptr, showBRAIN)){
 				showBRAIN = !showBRAIN;
 			}

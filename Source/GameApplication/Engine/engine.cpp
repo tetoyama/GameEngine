@@ -35,6 +35,9 @@
 #include "Module/ModuleRegistry.h"
 #include "Diagnostics/LaunchDiagnostics.h"
 #include "Automation/AutomationService.h"
+#include "Diagnostics/Profiler/EngineProfiler.h"
+
+#include <optional>
 
 namespace {
 	bool FailInitialize(DebugLogService* debug, const char* reason){
@@ -345,14 +348,23 @@ void Engine::Run(EngineContext* context){
 	// --capture-frame / --perf-report (自動検証用)。要求が無ければ何もしない。
 	diagnostics::LaunchDiagnostics launchDiagnostics(launch);
 	auto automationServer = context->Get<automation::AutomationService>();
+	// Profiler window / `--profile-record` (ISSUE-073)。記録していない間は各 Hook が bool を見て戻るだけ。
+	profiler::FrameProfiler& frameProfiler = profiler::EngineProfiler();
+	profiler::SetCurrentThreadName("Main");
+	profiler::InstallEngineMemorySampler(graphics.get(), context->Get<ResourceService>().get(), scenes.get());
+	profiler::LaunchProfileRecorder launchProfileRecorder(launch);
 
 	while(!mainWindow->ShouldClose()){
 		// 自動終了は通常の「ウィンドウを閉じる」と同じ経路 (WM_CLOSE → WM_DESTROY → WM_QUIT) を通す。
 		// ループを直接breakするとServiceのShutdown後にウィンドウ破棄が走り、
 		// WndProc内で解放済みImGui等へ触れてクラッシュするため。
 		if(!launchQuitRequested){
+			// 要求された診断 (capture / perf report / profile 記録) を書き終えたら待たずに終了する。
+			const bool diagnosticsRequested = launchDiagnostics.Enabled() || launchProfileRecorder.Enabled();
+			const bool diagnosticsDone = diagnosticsRequested &&
+				(!launchDiagnostics.Enabled() || launchDiagnostics.Completed()) && launchProfileRecorder.Completed();
 			const bool frameLimit = (launch.quitAfterFrames != 0 && launchFrameCount >= launch.quitAfterFrames) ||
-				launchDiagnostics.Completed(); // 要求された診断を書き終えたら待たずに終了する
+				diagnosticsDone;
 			const bool timeLimit = launch.quitAfterSeconds > 0.0 &&
 				std::chrono::duration<double>(std::chrono::steady_clock::now() - launchStartTime).count() >= launch.quitAfterSeconds;
 			if(frameLimit || timeLimit){
@@ -372,26 +384,38 @@ void Engine::Run(EngineContext* context){
 			lastHiddenFrameTime = std::chrono::steady_clock::now();
 		}
 
+		// この Frame の serial は下の ++drawFrameSerial と同じ値 (Loop を抜けない限り launchFrameCount と一致)。
+		launchProfileRecorder.OnFrameStart(launchFrameCount);
+		frameProfiler.BeginFrame(drawFrameSerial + 1);
+
 		time->Tick();
 		// `--play` の非対話起動: 壁時計に依らず 1 Frame = 固定 1 Step (検証の Frame番号決定性)。
 		const bool lockstep = launch.playOnStart && launch.windowMode != project::WindowLaunchMode::Normal;
 		if(lockstep){
 			while(time->ShouldRunFixedUpdate()){}
+			PROFILE_SCOPE("FixedUpdate");
 			scenes->FixedUpdate(time->GetFixedDeltaTime());
 			time->EndFixedUpdate();
 		}
 		while(!lockstep && time->ShouldRunFixedUpdate()){
+			PROFILE_SCOPE("FixedUpdate");
 			scenes->FixedUpdate(time->GetFixedDeltaTime());
 			time->EndFixedUpdate();
 		}
 
 		time->BeginDeltaUpdate();
-		window->PollEvents();
-		input->Update();
-		// Script/System scheduleから予約されたAdditive Sceneを、
-		// 次フレームのschedule開始前に安全に初期化する。
-		scenes->ProcessQueuedAdditiveSceneLoads();
-		scenes->Update(lockstep ? time->GetFixedDeltaTime() : time->GetDeltaTime());
+		{
+			PROFILE_SCOPE("Update");
+			{
+				PROFILE_SCOPE("Update.PollEvents");
+				window->PollEvents();
+				input->Update();
+			}
+			// Script/System scheduleから予約されたAdditive Sceneを、
+			// 次フレームのschedule開始前に安全に初期化する。
+			scenes->ProcessQueuedAdditiveSceneLoads();
+			scenes->Update(lockstep ? time->GetFixedDeltaTime() : time->GetDeltaTime());
+		}
 		time->EndDeltaUpdate();
 		if(mainWindow->ShouldClose()) break;
 
@@ -400,9 +424,14 @@ void Engine::Run(EngineContext* context){
 		const double activeResizeCpuTime =
 			renderer->GetLastResizeCpuTimeSeconds();
 		time->BeginDraw(activeFrameSerial);
+		std::optional<profiler::ScopedMarker> drawScope;
+		drawScope.emplace("Draw");
 
 		time->BeginDrawSection(DrawTimingSection::FramePacingWait);
-		graphics->WaitForFrameLatency();
+		{
+			PROFILE_SCOPE("Draw.FramePacingWait");
+			graphics->WaitForFrameLatency();
+		}
 		time->EndDrawSection(DrawTimingSection::FramePacingWait);
 
 		GpuPassTimingProfiler& gpuPassTiming =
@@ -414,25 +443,38 @@ void Engine::Run(EngineContext* context){
 		);
 		const auto resolvedGpuFrameTimings =
 			gpuPassTiming.ConsumeResolved(graphics->GetDeviceContext());
+		frameProfiler.SubmitGpuResults(resolvedGpuFrameTimings, activeFrameSerial);
 
 		time->BeginDrawSection(DrawTimingSection::FrameSetup);
-		renderer->BeginFrame();
+		{
+			PROFILE_SCOPE("Draw.FrameSetup");
+			renderer->BeginFrame();
+		}
 		time->EndDrawSection(DrawTimingSection::FrameSetup);
 
 		time->BeginDrawSection(DrawTimingSection::ImGuiBegin);
-		imgui->Begin();
-		if(editor) ImGui::SetCommandManager(&editor->commandManager);
+		{
+			PROFILE_SCOPE("Draw.ImGuiBegin");
+			imgui->Begin();
+			if(editor) ImGui::SetCommandManager(&editor->commandManager);
+		}
 		time->EndDrawSection(DrawTimingSection::ImGuiBegin);
 
 		time->BeginDrawSection(DrawTimingSection::RenderSchedule);
-		scenes->Draw();
-		// Runtime UIはRenderSystemのPlayerPass後にSwapChainへ重ねる。
-		// Debug / Editor ImGuiはこの後に描画されるため最前面を維持する。
-		renderer->FlushRuntime2DOverlay();
+		{
+			PROFILE_SCOPE("Draw.RenderSchedule");
+			scenes->Draw();
+			// Runtime UIはRenderSystemのPlayerPass後にSwapChainへ重ねる。
+			// Debug / Editor ImGuiはこの後に描画されるため最前面を維持する。
+			renderer->FlushRuntime2DOverlay();
+		}
 		time->EndDrawSection(DrawTimingSection::RenderSchedule);
 
 		time->BeginDrawSection(DrawTimingSection::DebugDraw);
-		if(debug) debug->Draw();
+		{
+			PROFILE_SCOPE("Draw.DebugDraw");
+			if(debug) debug->Draw();
+		}
 		time->EndDrawSection(DrawTimingSection::DebugDraw);
 
 		if(editor){
@@ -451,12 +493,16 @@ void Engine::Run(EngineContext* context){
 			draw.LastResizeCpuTime = completedResizeCpuTime;
 
 			time->BeginDrawSection(DrawTimingSection::EditorUIBuild);
-			editor->Draw(draw);
+			{
+				PROFILE_SCOPE("Draw.EditorUI");
+				editor->Draw(draw);
+			}
 			time->EndDrawSection(DrawTimingSection::EditorUIBuild);
 		}
 
 		time->BeginDrawSection(DrawTimingSection::ImGuiRender);
 		{
+			PROFILE_SCOPE("Draw.ImGuiRender");
 			ScopedGpuPassTiming gpuTiming(
 				gpuPassTiming,
 				graphics->GetDeviceContext(),
@@ -473,10 +519,16 @@ void Engine::Run(EngineContext* context){
 			resolvedGpuFrameTimings, time->GetDrawTimingBreakdown());
 
 		time->BeginDrawSection(DrawTimingSection::Present);
-		renderer->EndFrame(config->appConfig.Vsync);
+		{
+			PROFILE_SCOPE("Draw.Present");
+			renderer->EndFrame(config->appConfig.Vsync);
+		}
 		time->EndDrawSection(DrawTimingSection::Present);
 
+		drawScope.reset();
 		time->EndDraw();
+		// CPU 内訳が確定した後で Frame を閉じる (perf report と同じ DrawTimingBreakdown を記録する)。
+		frameProfiler.EndFrame(profiler::ToProfilerCpuTiming(time->GetDrawTimingBreakdown()));
 		completedResizeSerial = activeResizeSerial;
 		completedResizeCpuTime = activeResizeCpuTime;
 
@@ -492,4 +544,5 @@ void Engine::Run(EngineContext* context){
 		}
 	}
 	launchDiagnostics.Finish(graphics.get());
+	launchProfileRecorder.Finish();
 }

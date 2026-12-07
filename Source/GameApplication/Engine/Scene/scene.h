@@ -55,6 +55,8 @@ struct SceneContext{
 	ScriptUIAPI scriptUI{};
 	// Script DLL 用の Audio 窓口 (ISSUE-061、Scene::Initialize で設定)。同じく末尾に追加。
 	ScriptAudioAPI scriptAudio{};
+	// Script DLL 用の Profiler 窓口 (ISSUE-073、Scene::Initialize で設定)。同じく末尾に追加。
+	ScriptProfilerAPI scriptProfiler{};
 };
 
 // シーンの生成・読み込み・保存・破棄を行うクラス
