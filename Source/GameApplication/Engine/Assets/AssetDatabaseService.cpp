@@ -6,6 +6,7 @@
 #include "Assets/AssetDatabaseService.h"
 
 #include "DebugTools/DebugSystem.h"
+#include "Diagnostics/StartupTimeline.h"
 #include "Project/ProjectPaths.h"
 
 #include <chrono>
@@ -33,6 +34,11 @@ assets::AssetRefreshReport AssetDatabaseService::Refresh(){
 	const auto start = std::chrono::steady_clock::now();
 	assets::AssetRefreshReport report = m_database.Refresh(true);
 	const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+	// 起動計測 (ISSUE-095): 起動時の走査規模と Cold 判定 (.meta 生成あり = 初回)。interactive 以降は無視される。
+	diagnostics::startup::AddValue("assetDatabase.refreshes", 1.0);
+	diagnostics::startup::SetValue("assetDatabase.assets", static_cast<double>(report.assets));
+	diagnostics::startup::AddValue("assetDatabase.metasCreated", static_cast<double>(report.metasCreated));
+	diagnostics::startup::AddValue("assetDatabase.refreshMs", ms);
 	report.messages.insert(report.messages.begin(),
 		std::to_string(report.assets) + " assets, " + std::to_string(report.metasCreated) + " .meta created, " +
 		std::to_string(report.guidConflictsFixed) + " GUID conflicts fixed, " + std::to_string(report.orphanMetas) + " orphan .meta, " +

@@ -66,6 +66,9 @@ struct ProjectLaunchOptions {
 	std::filesystem::path perfReportPath;
 	unsigned long long perfFrames = 300;
 	unsigned long long perfWarmupFrames = 120;
+	// `--startup-report <json>`: 起動の内訳 (Engine/Diagnostics/StartupTimeline.h) を書き、
+	// 最初の interactive Frame (Scene 読み込み完了後に Present した Frame) の直後に終了する。
+	std::filesystem::path startupReportPath;
 	// `--imgui-ini <path>`: 非対話起動で読み込む固定レイアウト (読み込みのみ、保存しない)。
 	// 非対話起動では Asset/imgui.ini を読みも書きもしないので、未指定なら ImGui の既定レイアウトになる。
 	std::filesystem::path imguiIniPath;

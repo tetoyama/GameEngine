@@ -9,7 +9,9 @@
 //       editor / player = 各Viewの最終ターゲット (PostEffect後)。--hidden でも動作する。
 //   --perf-report <file.json> [--perf-frames <n>] [--perf-warmup <n>]
 //       warm-up後のn Frameについて、Pass別GPU時間 (avg/p95)、CPU時間、パイプライン統計、
-//       ピークメモリ / VRAM を集計してJSONへ書き出す。
+//       ピークメモリ / VRAM を集計してJSONへ書き出す。起動の内訳 (StartupTimeline) も "startup" に入れる。
+//   --startup-report <file.json>
+//       起動の内訳 (Diagnostics/StartupTimeline.h) を最初の interactive Frame の直後に書き出す。
 //
 // Engine::Run から BeforePresent() を毎Frame1回呼ぶだけで、Renderer側には手を入れない。
 // (Render系セッションが並行してRendererを編集するため、依存はこのファイルに閉じ込める)
@@ -61,6 +63,10 @@ public:
 
 	// `--scene` の検証。ファイルが無ければ [diagnostics] に失敗を出して false (Engine は既定Sceneで続行)。
 	static bool CheckStartScene(const std::string& scenePath);
+
+	// 起動完了 (Scene 読み込み後の最初の Frame を Present した直後) に Engine が 1 回呼ぶ。
+	// StartupTimeline は呼び出し側で Freeze 済み。--startup-report が無ければ何もしない。
+	void OnStartupInteractive();
 
 	// 終了時、計測途中でも集計済みFrameでレポートを書く (早期終了・タイムアウト対策)。
 	void Finish(GraphicsContext* graphics);

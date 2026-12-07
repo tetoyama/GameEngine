@@ -2119,6 +2119,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationService.h" />
     <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationInternal.h" />
     <ClInclude Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Diagnostics\StartupTimeline.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\D2DRenderer.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\renderEffectSystem.h" />
@@ -2863,6 +2864,7 @@
     <ClCompile Include="Source\GameApplication\Service\Platform\Windows\Win32Platform.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\ModuleRegistry.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Diagnostics\StartupTimeline.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\BuiltinModules.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationMethods.cpp" />

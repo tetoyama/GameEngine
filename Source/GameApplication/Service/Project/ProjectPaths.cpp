@@ -156,6 +156,8 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		if(auto value = next()) options.perfFrames = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
 	} else if(is("--perf-warmup")){
 		if(auto value = next()) options.perfWarmupFrames = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
+	} else if(is("--startup-report")){
+		if(auto value = next()) options.startupReportPath = toPath(*value);
 	} else {
 		return false;
 	}

@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "Diagnostics/StartupTimeline.h"
 #include "Interface/ISystem.h"
 #include "Registry/StructuralChangeGuard.h"
 #include "System/Job/JobSystem.h"
@@ -43,6 +44,9 @@ public:
 		m_jobSystem.Start();
 
 		for(auto& system : m_systems) {
+			// 起動計測 (ISSUE-095): PhysX の生成などは各 System の Initialize に入っている。
+			const char* name = system->GetSystemName();
+			diagnostics::startup::Scope scope(std::string("system.initialize.") + (name ? name : "unnamed"));
 			system->Initialize();
 		}
 
@@ -201,6 +205,8 @@ public:
 			const YAML::Node systemNode = systemsNode[name];
 			if(!systemNode) continue;
 
+			// RenderSystem の decode は Material Shader の生成 / コンパイルを含む。
+			diagnostics::startup::Scope scope(std::string("system.decode.") + name);
 			system->decode(systemNode);
 		}
 

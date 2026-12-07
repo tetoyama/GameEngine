@@ -125,6 +125,12 @@ public:
 
 	void SaveScenes();
 
+	// DeferredLoadScene / QueueAdditiveSceneLoadFromFilePath で予約され、まだ処理されていない読み込みがあるか。
+	// 起動計測 (ISSUE-095) の "interactive" 判定に使う。
+	bool HasPendingSceneLoads() const noexcept {
+		return m_NeedSceneChange || !m_pendingAdditiveScenePaths.empty();
+	}
+
 	const std::unordered_map<std::string, std::shared_ptr<Scene>>& GetActiveScenes() const{
 		return m_activeScenes;
 	}
