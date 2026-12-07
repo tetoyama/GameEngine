@@ -3,50 +3,54 @@
   "notes": [
     "Startup budgets for Tools/Verify/Measure-Startup.ps1 (ISSUE-095). All values are ms since process creation (milestones) or the summed duration of a stage ('stage:<name>'), judged on the median of the runs.",
     "target: the Godot-level goal (editor interactive within a few seconds, player within about 1 s). A miss is reported; it fails only with -EnforceTargets.",
-    "guard: regression guard, about 2x the Debug x64 baseline median (a second run on the shared machine measured editor-empty at 1.6 s vs 1.2 s, so 1.5x was too tight) measured on 2026-12-07 (5 runs each, Default profile, warm OS file cache, warm shader cache). Exceeding it fails the check (exit 1).",
-    "A material shader cache miss (render.materialShaders) or a cold OS file cache (module.engine.core.resource: 240 ms warm vs 1.8 s cold) trips the guards on purpose: both are real startup regressions."
+    "guard: regression guard, about 2x the Debug x64 median measured after ISSUE-096 on 2026-12-08 (5 runs each, Default profile, warm OS file cache, warm shader cache, warm model import cache in Library/ImportCache). Small stages get a floor of a few tens of ms because single runs on the shared machine jitter by about 100 ms. Exceeding a guard fails the check (exit 1).",
+    "ISSUE-096: the asset database refresh runs on a background thread (stage assetDatabase.refresh, overlapped with window / device creation), so module.engine.core.resource is now near zero. The player decodes the scene's meshes and textures in scene.prefetch (background, overlapped with player.platform / player.device), so scene.resources is only the GPU upload.",
+    "A material shader cache miss (render.materialShaders), a cold OS file cache, or a missing model import cache (first open of a project, or GE_DISABLE_IMPORT_CACHE=1) trips the guards on purpose: all are real startup regressions."
   ],
   "baseline": {
-    "date": "2026-12-07",
+    "date": "2026-12-08",
     "build": "Debug x64",
-    "interactiveMedianMs": { "editor-empty": 1206, "editor-big": 1879, "editor-play": 2204, "player": 1189 }
+    "interactiveMedianMs": { "editor-empty": 533, "editor-big": 1148, "editor-play": 1424, "player": 651 },
+    "beforeIssue096MedianMs": { "editor-empty": 839, "editor-big": 1342, "editor-play": 1527, "player": 907 }
   },
   "scenarios": {
     "editor-empty": {
       "target": { "interactive": 3000 },
       "guard": {
-        "interactive": 2400,
-        "main": 300,
-        "stage:module.engine.core.resource": 600,
-        "stage:engine.initialize": 1400,
-        "stage:render.materialShaders": 450,
-        "stage:scene.load": 250
+        "interactive": 1100,
+        "main": 200,
+        "stage:module.engine.core.resource": 50,
+        "stage:assetDatabase.refresh": 150,
+        "stage:engine.initialize": 900,
+        "stage:render.materialShaders": 200,
+        "stage:scene.load": 80
       }
     },
     "editor-big": {
       "target": { "interactive": 3000 },
       "guard": {
-        "interactive": 3600,
-        "stage:engine.initialize": 1400,
-        "stage:scene.load": 1800
+        "interactive": 2300,
+        "stage:engine.initialize": 900,
+        "stage:scene.load": 1200
       }
     },
     "editor-play": {
       "target": { "interactive": 3000 },
       "guard": {
-        "interactive": 4400,
-        "stage:engine.initialize": 1600,
-        "stage:scene.load": 1800,
-        "stage:frame1.update": 350
+        "interactive": 2900,
+        "stage:engine.initialize": 950,
+        "stage:scene.load": 1350,
+        "stage:frame1.update": 250
       }
     },
     "player": {
       "target": { "interactive": 1000 },
       "guard": {
-        "interactive": 2400,
-        "stage:player.platform": 700,
-        "stage:player.device": 750,
-        "stage:scene.resources": 800
+        "interactive": 1300,
+        "stage:player.platform": 520,
+        "stage:player.device": 650,
+        "stage:scene.prefetch": 460,
+        "stage:scene.resources": 100
       }
     }
   }

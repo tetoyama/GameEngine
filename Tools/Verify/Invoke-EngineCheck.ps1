@@ -288,7 +288,8 @@ $arguments += @('--quit-after-seconds', [string]$Seconds)
 $arguments += $ExtraArguments
 $argumentLine = ($arguments | ForEach-Object { Quote-Argument $_ }) -join ' '
 
-# ---- tracked-file guard: the check must not modify Asset/ or the project (Asset/Temp, Logs excluded) ----
+# ---- tracked-file guard: the check must not modify Asset/ or the project (Asset/Temp, Logs, Library excluded) ----
+# Library/ は生成物の Cache (ISSUE-096: Model の Import Cache)。git 管理下では .gitignore で無視されるので、管理外の Project でも同じに扱う。
 # git 管理下は `git status` の前後差 (内容ベースで速い)。チェック前から変更済みのファイルは内容ハッシュも比べる。
 # git 管理外の Project (例: %TEMP% のコピー) はファイルの (サイズ, 更新時刻) の前後差。
 function Get-TreeSnapshot([string]$root, [string[]]$pathspec) {
@@ -299,7 +300,7 @@ function Get-TreeSnapshot([string]$root, [string[]]$pathspec) {
     $top = & git -C $root rev-parse --show-toplevel 2>$null
     if ($LASTEXITCODE -eq 0 -and $top) {
         $inGit = $true
-        $raw = & git -C $root -c core.quotepath=off status --porcelain=v1 -z --untracked-files=all -- @($pathspec + @(':(exclude)Asset/Temp', ':(exclude)**/Asset/Temp/**', ':(exclude)Logs', ':(exclude)**/Logs/**')) 2>$null
+        $raw = & git -C $root -c core.quotepath=off status --porcelain=v1 -z --untracked-files=all -- @($pathspec + @(':(exclude)Asset/Temp', ':(exclude)**/Asset/Temp/**', ':(exclude)Logs', ':(exclude)**/Logs/**', ':(exclude)Library', ':(exclude)**/Library/**')) 2>$null
         foreach ($entry in (($raw -join "`0") -split "`0")) {
             if ($entry.Length -lt 4) { continue }
             $relative = $entry.Substring(3)
@@ -311,7 +312,7 @@ function Get-TreeSnapshot([string]$root, [string[]]$pathspec) {
     if (-not $inGit) {
         foreach ($item in Get-ChildItem -LiteralPath $root -Recurse -File -Force -ErrorAction SilentlyContinue) {
             $relative = $item.FullName.Substring($root.TrimEnd('\').Length + 1).Replace('\', '/')
-            if ($relative -match '^(Asset/Temp|Logs)/') { continue }
+            if ($relative -match '^(Asset/Temp|Logs|Library)/') { continue }
             $snapshot[$relative] = "$($item.Length):$($item.LastWriteTimeUtc.Ticks)"
         }
     }
@@ -543,7 +544,7 @@ function Invoke-QueuedCheck {
             ForEach-Object { Write-Host ("[verify]   {0,-32} {1,10} -> {2,10} {3} {4}{5}" -f $_.metric, $_.baseline, $_.current, $_.unit, $(if ($null -ne $_.deltaPercent) { "($($_.deltaPercent)%)" } else { '' }), $(if ($_.regression) { '  REGRESSION' } else { '' })) }
     }
     if ($trackedFilesChanged.Count -gt 0) {
-        Write-Host "[verify] WARNING: this check modified files under Asset/ or the project (Asset/Temp and Logs excluded). Restore them before committing; they can change the next check:"
+        Write-Host "[verify] WARNING: this check modified files under Asset/ or the project (Asset/Temp, Logs and Library excluded). Restore them before committing; they can change the next check:"
         $trackedFilesChanged | ForEach-Object { Write-Host "    $_" }
     }
     foreach ($ini in $imguiIniChanged) {

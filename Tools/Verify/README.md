@@ -394,6 +394,41 @@ Largest stages (median self time):
 - **Noise:** the shared machine makes p90 noisy, up to 1.7x the median in `editor-play`. Compare medians, and re-run
   before acting on a single guard failure.
 
+After ISSUE-096 (Debug x64, 2026-12-08). Interactive medians in ms, with before and after measured back to back on
+the same machine. Before is the ISSUE-095 build, which doesn't include the ISSUE-064 LOD/probe changes. The guards in
+`startup-budgets.json` are about 2x the after column.
+
+| Scenario | before | after |
+|---|---|---|
+| editor-empty | 839 | 533 |
+| editor-big | 1342 | 1148 |
+| editor-play | 1527 | 1424 |
+| player (D3D12) | 907 | 651 |
+
+- **Model import cache:**
+  - Post-processed Assimp scenes are cached as `<project>/Library/ImportCache/Models/*.assbin`. `Library/` is ignored by
+    git; delete it to rebuild the cache.
+  - Each cache file has a trailer with mesh names and embedded texture file names, because this Assimp version's assbin
+    doesn't store them.
+  - A model whose round trip doesn't match gets a `.nocache` marker and is always imported from source.
+  - Set `GE_DISABLE_IMPORT_CACHE=1` to turn the cache off.
+  - Values: `importCache.model.hits` / `cooked` / `uncacheable`.
+- **Asset database:**
+  - `.meta` files in the canonical `SerializeMeta` form skip yaml-cpp.
+  - Reads run in parallel, and the startup refresh runs in the background as stage `assetDatabase.refresh`. Queries wait
+    for it to finish.
+- **Material shaders:** existing `.cso` pixel shaders are created in parallel. An unchanged `ShaderCompileCache.yaml`
+  isn't rewritten.
+- **Player:**
+  - `scene.prefetch` parses the scene and decodes meshes and textures on worker threads, while `player.platform` and
+    `player.device` run.
+  - Gamepad subsystem init is deferred to the second frame.
+- **Still large:**
+  - `resource.ModelData` is about 370–380 ms even with cache hits. Most of it is the engine-side model setup and texture
+    decode after Assimp, for example the 22 MB embedded sky texture.
+  - `init.graphics` is about 180 ms (D3D11 device).
+  - `play.tempSave` is about 100 ms of `frame1.update` with `--play`.
+
 ## Layering check (`Test-ServiceLayering.ps1`)
 
 `Source/GameApplication/Service` is the lowest layer (Service → Engine → Editor / AgentOS / Game). This script fails if
