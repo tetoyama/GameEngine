@@ -29,11 +29,15 @@
 #include "System/Render/RenderSystem/RenderPass/GBuffer/GBufferPass.h"
 #include "System/Render/RenderSystem/RenderPass/PhysXDebug/PhysXDebugPass.h"
 #include "Scene/Component/CullingComponent.h"
+#include "Scene/Component/LightProbeComponents.h"
+#include "Scene/Component/LODGroupComponent.h"
+#include "System/Render/Lod/LodRuntime.h"
 #include "Scene/Component/2DspriteRendererComponent.h"
 #include "Editor/UI/SceneViewTools.h"
 
 #include <algorithm>
 
+#include <cmath>
 using namespace DirectX;
 
 void ViewWindow::Initialize(EditorService* editor) {
@@ -521,6 +525,94 @@ void ViewWindow::DrawSelectionOverlay(const ImVec2& imagePos, const ImVec2& imag
 	};
 
 	m_viewportDrawList->PushClipRect(imagePos, ImVec2(imagePos.x + imageSize.x, imagePos.y + imageSize.y), true);
+
+	// ISSUE-064: Probe / LOD Group の Gizmo (選択中の Entity だけ)。
+	static const int boxEdges[12][2] = {
+		{0,1},{2,3},{4,5},{6,7},{0,2},{1,3},{4,6},{5,7},{0,4},{1,5},{2,6},{3,7}
+	};
+	auto drawBox = [&](const Vector3& minimum, const Vector3& maximum, ImU32 color, float thickness){
+		ImVec2 corners[8];
+		for(int index = 0; index < 8; ++index){
+			const Vector3 corner(
+				(index & 1) ? maximum.x : minimum.x,
+				(index & 2) ? maximum.y : minimum.y,
+				(index & 4) ? maximum.z : minimum.z
+			);
+			if(!project(corner, &corners[index])) return;
+		}
+		for(const auto& edge : boxEdges){
+			m_viewportDrawList->AddLine(corners[edge[0]], corners[edge[1]], color, thickness);
+		}
+	};
+	auto worldPositionAndScale = [&](Entity entity, Vector3& position, Vector3& scale){
+		position = Vector3(0.0f, 0.0f, 0.0f);
+		scale = Vector3(1.0f, 1.0f, 1.0f);
+		const TransformComponent* transform = registry->GetComponent<TransformComponent>(entity);
+		if(!transform) return;
+		XMVECTOR s{}, r{}, t{};
+		XMMatrixDecompose(&s, &r, &t, transform->CalculateWorldMatrix(transform, registry));
+		position = Vector3(XMVectorGetX(t), XMVectorGetY(t), XMVectorGetZ(t));
+		scale = Vector3(XMVectorGetX(s), XMVectorGetY(s), XMVectorGetZ(s));
+	};
+	for(Entity entity : selection.Entities()){
+		if(const LightProbeGroupComponent* probes = registry->GetComponent<LightProbeGroupComponent>(entity)){
+			Vector3 center, scale;
+			worldPositionAndScale(entity, center, scale);
+			const Vector3 half(std::fabs(probes->size.x * scale.x) * 0.5f, std::fabs(probes->size.y * scale.y) * 0.5f, std::fabs(probes->size.z * scale.z) * 0.5f);
+			const Vector3 minimum(center.x - half.x, center.y - half.y, center.z - half.z);
+			const Vector3 maximum(center.x + half.x, center.y + half.y, center.z + half.z);
+			drawBox(minimum, maximum, IM_COL32(255, 230, 80, 220), 1.5f);
+			const int dims[3] = {(std::max)(probes->dimsX, 2), (std::max)(probes->dimsY, 2), (std::max)(probes->dimsZ, 2)};
+			for(int z = 0; z < dims[2]; ++z) for(int y = 0; y < dims[1]; ++y) for(int x = 0; x < dims[0]; ++x){
+				const Vector3 point(
+					minimum.x + (maximum.x - minimum.x) * (static_cast<float>(x) + 0.5f) / static_cast<float>(dims[0]),
+					minimum.y + (maximum.y - minimum.y) * (static_cast<float>(y) + 0.5f) / static_cast<float>(dims[1]),
+					minimum.z + (maximum.z - minimum.z) * (static_cast<float>(z) + 0.5f) / static_cast<float>(dims[2]));
+				ImVec2 screen;
+				if(project(point, &screen)){
+					m_viewportDrawList->AddCircleFilled(screen, 3.0f, IM_COL32(255, 230, 80, 230));
+				}
+			}
+		}
+		if(const ReflectionProbeComponent* reflection = registry->GetComponent<ReflectionProbeComponent>(entity)){
+			Vector3 center, scale;
+			worldPositionAndScale(entity, center, scale);
+			const Vector3 half(std::fabs(reflection->boxSize.x * scale.x) * 0.5f, std::fabs(reflection->boxSize.y * scale.y) * 0.5f, std::fabs(reflection->boxSize.z * scale.z) * 0.5f);
+			drawBox(Vector3(center.x - half.x, center.y - half.y, center.z - half.z),
+				Vector3(center.x + half.x, center.y + half.y, center.z + half.z), IM_COL32(80, 230, 255, 220), 1.5f);
+			const float blend = (std::max)(reflection->blendDistance, 0.0f);
+			if(blend > 0.0f){
+				// 外側の Blend 範囲。
+				drawBox(Vector3(center.x - half.x - blend, center.y - half.y - blend, center.z - half.z - blend),
+					Vector3(center.x + half.x + blend, center.y + half.y + blend, center.z + half.z + blend), IM_COL32(80, 230, 255, 90), 1.0f);
+			}
+			ImVec2 screen;
+			if(project(center, &screen)){
+				m_viewportDrawList->AddCircle(screen, 7.0f, IM_COL32(80, 230, 255, 255), 16, 2.0f);
+			}
+		}
+		if(const LODGroupComponent* lod = registry->GetComponent<LODGroupComponent>(entity)){
+			for(const LodRuntime::GroupRecord& group : LodRuntime::Groups()){
+				if(group.owner != entity || group.sceneContextID != context->contextID || !group.boundsValid) continue;
+				static const ImU32 levelColors[4] = {
+					IM_COL32(80, 255, 120, 220), IM_COL32(255, 220, 60, 220),
+					IM_COL32(255, 140, 40, 220), IM_COL32(255, 70, 70, 220)
+				};
+				const ImU32 color = lod->debugLevel < 0 ? IM_COL32(160, 160, 160, 200) : levelColors[(std::min)(lod->debugLevel, 3)];
+				drawBox(Vector3(group.boundsMin[0], group.boundsMin[1], group.boundsMin[2]),
+					Vector3(group.boundsMax[0], group.boundsMax[1], group.boundsMax[2]), color, 2.0f);
+				ImVec2 screen;
+				const Vector3 top((group.boundsMin[0] + group.boundsMax[0]) * 0.5f, group.boundsMax[1], (group.boundsMin[2] + group.boundsMax[2]) * 0.5f);
+				if(project(top, &screen)){
+					char label[64];
+					if(lod->debugLevel >= 0) std::snprintf(label, sizeof(label), "LOD%d  %.2f", lod->debugLevel, lod->debugScreenHeight);
+					else std::snprintf(label, sizeof(label), "Culled  %.2f", lod->debugScreenHeight);
+					m_viewportDrawList->AddText(ImVec2(screen.x + 4.0f, screen.y - 16.0f), color, label);
+				}
+			}
+		}
+	}
+
 	for(Entity entity : selection.Entities()){
 		const CullingComponent* culling = registry->GetComponent<CullingComponent>(entity);
 		if(!culling || !culling->boundsValid || !culling->worldBounds.IsValid()) continue;

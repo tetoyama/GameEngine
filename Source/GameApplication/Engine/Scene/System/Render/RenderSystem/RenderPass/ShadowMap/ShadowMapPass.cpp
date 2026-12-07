@@ -741,7 +741,7 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 
 		const RenderPacketFrameBuffer& packetBuffer =
 			m_renderSystem->GetRenderPacketBuffer();
-		const RenderPacketCullingView shadowCullingView =
+		RenderPacketCullingView shadowCullingView =
 			ShadowRenderPacketCullingView::Build(
 				newContext,
 				ctx.cullingViewKind,
@@ -749,6 +749,8 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 				static_cast<std::uint32_t>(shadowNum),
 				perspectiveShadow
 			);
+		// ISSUE-064: Shadow Caster の LOD は主 View (ctx) の選択に合わせる (影と見た目の Level を揃える)。
+		shadowCullingView.lod = LodRuntime::MakeView(ctx.CameraPosition, ctx.projectionMatrix);
 		if(packetBuffer.IsReady()){
 			m_renderSystem->PrepareRenderPacketView(shadowCullingView);
 		}

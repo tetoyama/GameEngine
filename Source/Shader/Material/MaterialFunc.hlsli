@@ -25,6 +25,12 @@
 #include "../clusteredLightingDefine.h"
 #endif
 
+// ISSUE-064: Bake 済み Light / Reflection Probe (b5 / t23 / t24 / s4)。
+// Runtime の D3DCompileFromFile (標準 Include) は AutoGen/ からの相対で解決するため "../Material/" 形式にする。
+#ifndef PROBE_LIGHTING_HLSLI
+#include "../Material/ProbeLighting.hlsli"
+#endif
+
 // ===== Clustered local lights (b4 / t20-t22) =====
 // ClusterMode == CLUSTER_MODE_OFF (also when nothing is bound: the CB reads 0)
 // keeps the legacy CbPerFrame-only loop.
@@ -674,6 +680,9 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
                 ClusterLights[ClusterLightIndices[range.x + i]]);
         }
     }
+
+    // ISSUE-064: Light Probe の範囲内では Ambient を Bake した間接光 (L2 SH) に置き換える。
+    ApplyLightProbes(result.ambient, input.worldPos, N);
 
     // Step19A6切り分け用: 実際にSamplingへ採用されたCascadeを色分け表示する。
     // Shadow模様(Acne含む)が見えるよう色は50%混合に留める。

@@ -298,13 +298,19 @@ public:
 		m_renderWorld.PrepareView(view);
 	}
 
-	void PrepareRenderPacketView(const RenderPassContext& context){
+	// ISSUE-064: Pass Context から Culling View (LOD 視点込み) を作る。
+	static RenderPacketCullingView MakeCullingView(const RenderPassContext& context){
 		RenderPacketCullingView view;
 		view.camera = context.cameraData.ref.GetEntityID();
 		view.kind = context.cullingViewKind;
 		view.instanceID = context.cullingViewInstanceID;
 		view.viewProjection = context.viewMatrix * context.projectionMatrix;
-		PrepareRenderPacketView(view);
+		view.lod = LodRuntime::MakeView(context.CameraPosition, context.projectionMatrix);
+		return view;
+	}
+
+	void PrepareRenderPacketView(const RenderPassContext& context){
+		PrepareRenderPacketView(MakeCullingView(context));
 	}
 
 	bool ShouldRenderPacket(
@@ -318,12 +324,7 @@ public:
 		const RenderPassContext& context,
 		const RenderPacket& packet
 	) const {
-		RenderPacketCullingView view;
-		view.camera = context.cameraData.ref.GetEntityID();
-		view.kind = context.cullingViewKind;
-		view.instanceID = context.cullingViewInstanceID;
-		view.viewProjection = context.viewMatrix * context.projectionMatrix;
-		return ShouldRenderPacket(view, packet);
+		return ShouldRenderPacket(MakeCullingView(context), packet);
 	}
 
 	const CullingVisibilitySet& GetCullingVisibility() const noexcept {

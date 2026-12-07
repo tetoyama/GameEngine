@@ -1,0 +1,6 @@
+FormatVersion: 1
+Name: LodProbes
+EngineVersion: 0.1.0
+StartScene: Asset/Scene/Lod.scene
+AssetDirectory: Asset
+Modules: []

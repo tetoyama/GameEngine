@@ -102,7 +102,7 @@ AssetGuid AssetGuid::FromSeed(std::string_view seed){
 
 std::string_view ImporterForPath(std::string_view path){
 	const std::string extension = AssetExtension(path);
-	static constexpr std::array<std::pair<std::string_view, std::string_view>, 32> kTable{ {
+	static constexpr std::array<std::pair<std::string_view, std::string_view>, 34> kTable{ {
 		{ ".png", "Texture" }, { ".jpg", "Texture" }, { ".jpeg", "Texture" }, { ".tga", "Texture" },
 		{ ".dds", "Texture" }, { ".bmp", "Texture" }, { ".hdr", "Texture" }, { ".exr", "Texture" },
 		{ ".fbx", "Model" }, { ".obj", "Model" }, { ".gltf", "Model" }, { ".glb", "Model" },
@@ -113,6 +113,8 @@ std::string_view ImporterForPath(std::string_view path){
 		{ ".efk", "Effect" }, { ".efkefc", "Effect" }, { ".efkmodel", "Effect" }, { ".efkmat", "Effect" },
 		{ ".efkcurve", "Effect" },
 		{ ".ttf", "Font" }, { ".otf", "Font" }, { ".ttc", "Font" },
+		// ISSUE-064: Bake 済み Probe (Bake/BakedProbeFormat.h)。
+		{ ".lprobe", "BakedLighting" }, { ".rprobe", "BakedLighting" },
 	} };
 	for(const auto& [ext, importer] : kTable){
 		if(ext == extension) return importer;

@@ -30,6 +30,9 @@ cbuffer StaticBatchCullConstants : register(b0)
     uint HzbMipCount;
     float2 ViewportSize;            // pixels covered by the depth buffer / HZB source
     uint2 HzbMip0Size;              // HZB mip0 = ceil(viewport / 2)
+    // ISSUE-064 LOD (LodSelection.h と同じ式、Hard switch)
+    float4 LodCamera;               // xyz: camera position, w: projectionScale (|P11| / 2)
+    float4 LodParams;               // x: bias, y: orthographic, z: forced level (-1 = none), w: view valid
 };
 
 struct InstanceCullData
@@ -38,6 +41,12 @@ struct InstanceCullData
     uint groupIndex;
     float3 boundsMax;
     uint flags;                     // bit0: always visible (no valid bounds)
+    float3 lodCenter;
+    float lodSize;
+    float lodMinHeight;             // visible while minHeight <= h < maxHeight
+    float lodMaxHeight;
+    uint lodInfo;                   // levelMask | levelCount << 8 (0 = not in a LOD group)
+    uint lodPad;
 };
 
 StructuredBuffer<InstanceCullData> CullData : register(t0);
@@ -162,6 +171,40 @@ bool IsOccludedByHzb(float3 boundsMin, float3 boundsMax)
     return nearestDepth > farthest;
 }
 
+// ISSUE-064: LOD Group Member の Hard switch 判定 (CPU の LodMath::Select + DominantLevel と同じ閾値)。
+bool IsLodVisible(InstanceCullData data)
+{
+    if (data.lodInfo == 0)
+    {
+        return true;
+    }
+    uint levelMask = data.lodInfo & 0xff;
+    uint levelCount = (data.lodInfo >> 8) & 0xff;
+    int forced = (int)LodParams.z;
+    if (forced < 0 && LodParams.w < 0.5f)
+    {
+        forced = 0;                 // view without LOD parameters: LOD0
+    }
+    if (forced >= 0)
+    {
+        // Global forced level / LOD off. (A per-group preview level is encoded in min/maxHeight.)
+        uint level = min((uint)forced, max(levelCount, 1) - 1);
+        return ((levelMask >> level) & 1) != 0;
+    }
+    float h;
+    if (LodParams.y > 0.5f)
+    {
+        h = data.lodSize * LodCamera.w;
+    }
+    else
+    {
+        float distance = max(length(data.lodCenter - LodCamera.xyz), 1.0e-4f);
+        h = data.lodSize * LodCamera.w / distance;
+    }
+    h *= LodParams.x;
+    return h >= data.lodMinHeight && h < data.lodMaxHeight;
+}
+
 void AppendInstance(uint argsGroup, uint sourceIndex)
 {
     uint argsAddress = argsGroup * ArgsStride;
@@ -191,7 +234,8 @@ void main(uint3 dispatchId : SV_DispatchThreadID, uint groupThread : SV_GroupInd
     {
         InstanceCullData data = CullData[index];
         bool alwaysVisible = (data.flags & FlagAlwaysVisible) != 0;
-        bool inFrustum = alwaysVisible || IntersectsFrustum(data.boundsMin, data.boundsMax);
+        bool inFrustum = (alwaysVisible || IntersectsFrustum(data.boundsMin, data.boundsMax)) &&
+            IsLodVisible(data);
 
         if (CullMode == 0)
         {

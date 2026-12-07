@@ -87,7 +87,8 @@ inline StaticBatchGroupVisibilityResult Evaluate(
 			instance.entityIndex,
 			instance.entityGeneration
 		);
-		if(CullingVisibilityBuilder::ShouldRender(
+		if(LodRuntime::IsDominantVisible(group.sceneContextID, entity, view.lod) &&
+			CullingVisibilityBuilder::ShouldRender(
 			visibility,
 			viewKey,
 			entity,

@@ -70,6 +70,15 @@ float4 ShadeMaterial_PBR(MaterialInput materialInput)
     // ------------------------------------------------
     const bool environmentEnabled =
         (LightingDebugFlags & LIGHTING_DEBUG_FLAG_DISABLE_ENVIRONMENT) == 0u;
+
+    // ISSUE-064: Reflection Probe (Box Projection)。重みの不足分は従来の環境マップ。
+    float3 probeSpecular = 0;
+    float probeWeight = 0;
+    if (environmentEnabled && metallic > 0.0f && ReflectionProbeCount > 0)
+    {
+        probeWeight = EvaluateReflectionProbes(
+            materialInput.worldPos, reflect(-V, N), roughness, probeSpecular);
+    }
     if (environmentEnabled &&
         (materialInput.materialFlags & MATERIAL_FLAG_USE_ENVIRONMENT_MAP) &&
         metallic > 0.0f)
@@ -117,6 +126,11 @@ float4 ShadeMaterial_PBR(MaterialInput materialInput)
         }
 
         envSpecular = envAccum * INV_SAMPLE_COUNT * F;
+    }
+
+    if (probeWeight > 0.0f)
+    {
+        envSpecular = lerp(envSpecular, probeSpecular * F, probeWeight);
     }
 
     // ------------------------------------------------

@@ -35,6 +35,10 @@ public:
 	void Finalize() override;
 	void Execute(const RenderPassContext& ctx) override;
 
+	// ISSUE-064: Bake 用 Capture。Legacy 経路で GBuffer → Shadow → Lighting → Forward だけを描き、
+	// HDR (Post Effect 前) の Lighting RT を返す。Camera Entity を持たない Context でよい。
+	RenderTarget* RenderCapture(RenderPassContext& viewContext);
+
 	std::unique_ptr<RenderTarget> playerRenderTarget;
 
 	ID3D11ShaderResourceView* result = nullptr;
