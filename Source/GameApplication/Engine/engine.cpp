@@ -35,6 +35,7 @@
 #include "Module/ModuleRegistry.h"
 #include "Diagnostics/LaunchDiagnostics.h"
 #include "Scene/Schema/SchemaLaunchTools.h"
+#include "Diagnostics/StartupTimeline.h"
 #include "Automation/AutomationService.h"
 #include "Assets/AssetDatabaseService.h"
 #include "Assets/FileWatchService.h"
@@ -73,9 +74,15 @@ namespace {
 bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdShow){
 	if(!context) return FailInitialize(nullptr, "EngineContext is null");
 
+	// 起動計測 (ISSUE-095): 各段階を "init.<name>" の区間で記録する (Diagnostics/StartupTimeline.h)。
+	using StartupScope = diagnostics::startup::Scope;
+
 	auto debug = context->Get<DebugLogService>();
 	if(!debug) return FailInitialize(nullptr, "DebugLogService is not registered");
-	debug->Initialize();
+	{
+		StartupScope scope("init.debug");
+		debug->Initialize();
+	}
 	// 非対話起動: Info 以上を "[log] ..." で stderr へ (検証ケースのログ判定用)。
 	if(!project::IsInteractiveLaunch()) debug->AddSink(std::make_shared<StderrLogSink>());
 	for(const std::string& warning : module::BootResolution().warnings){
@@ -118,14 +125,23 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	if(!scenes) return FailInitialize(debug.get(), "SceneManager is not registered");
 	if(!imgui) return FailInitialize(debug.get(), "ImGuiService is not registered");
 
-	if(!config->Initialize()){
-		return FailInitialize(debug.get(), "ConfigService::Initialize returned false");
+	{
+		StartupScope scope("init.config");
+		if(!config->Initialize()){
+			return FailInitialize(debug.get(), "ConfigService::Initialize returned false");
+		}
 	}
-	if(!rhi->SelectBackend(config->engineConfig.graphics.backend)){
-		return FailInitialize(debug.get(), "RHI backend selection failed");
+	{
+		StartupScope scope("init.rhi");
+		if(!rhi->SelectBackend(config->engineConfig.graphics.backend)){
+			return FailInitialize(debug.get(), "RHI backend selection failed");
+		}
 	}
-	if(!window->Initialize(hInstance, nCmdShow, config->appConfig)){
-		return FailInitialize(debug.get(), "WindowService::Initialize returned false");
+	{
+		StartupScope scope("init.window");
+		if(!window->Initialize(hInstance, nCmdShow, config->appConfig)){
+			return FailInitialize(debug.get(), "WindowService::Initialize returned false");
+		}
 	}
 
 	auto mainWindow = window->GetMainWindow();
@@ -135,24 +151,36 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	InitTaskBar(mainWindow->GetHWND());
 
 	time->Initialize();
-	if(audio) audio->Initialize();
-	if(!graphics->Initialize(
-		mainWindow->GetHWND(), mainWindow->GetWidth(), mainWindow->GetHeight())){
-		return FailInitialize(debug.get(), "GraphicsContext::Initialize returned false");
+	if(audio){
+		StartupScope scope("init.audio");
+		audio->Initialize();
+	}
+	{
+		StartupScope scope("init.graphics");
+		if(!graphics->Initialize(
+			mainWindow->GetHWND(), mainWindow->GetWidth(), mainWindow->GetHeight())){
+			return FailInitialize(debug.get(), "GraphicsContext::Initialize returned false");
+		}
 	}
 
-	if(rhi->GetSelectedBackend() == RHI::BackendType::Direct3D11 &&
-		!RHI::EnsureGraphicsContextRHIDevice(*graphics.get())){
-		return FailInitialize(debug.get(), "D3D11 RHI device binding failed");
+	if(rhi->GetSelectedBackend() == RHI::BackendType::Direct3D11){
+		StartupScope scope("init.rhiDeviceBinding");
+		if(!RHI::EnsureGraphicsContextRHIDevice(*graphics.get())){
+			return FailInitialize(debug.get(), "D3D11 RHI device binding failed");
+		}
 	}
 
 	graphics->SetMaximumFrameLatency(
 		static_cast<UINT>(config->engineConfig.graphics.maximumFrameLatency)
 	);
 
-	resources->Initialize(graphics.get(), audio.get(), debug.get());
-	input->Initialize(mainWindow->GetHWND());
 	{
+		StartupScope scope("init.resources");
+		resources->Initialize(graphics.get(), audio.get(), debug.get());
+	}
+	{
+		StartupScope scope("init.input");
+		input->Initialize(mainWindow->GetHWND());
 		// Input Actions (ISSUE-058): <AssetDirectory>/Input/*.inputactions と、人が操作する起動なら
 		// User Settings の Rebind (%APPDATA%/GameEngine/<Project>/InputBindings.yaml)。
 		// 非対話起動 (検証) は User Settings を読みも書きもしない (結果をユーザーの設定に依らせない)。
@@ -173,19 +201,26 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 				std::to_string(input->Actions().MapNames().size()), "Engine::Initialize");
 		}
 	}
-	ImGuiServiceHooks imguiHooks{};
-	imguiHooks.applyStyle = [](){ MImGui::ApplyEngineStyle(); };
-	imguiHooks.beginFrame = [](){ MImGui::BeginFrame(); };
-	if(!imgui->Initialize(mainWindow.get(), graphics.get(), std::move(imguiHooks))){
-		return FailInitialize(debug.get(), "ImGuiService::Initialize returned false");
+	{
+		StartupScope scope("init.imgui");
+		ImGuiServiceHooks imguiHooks{};
+		imguiHooks.applyStyle = [](){ MImGui::ApplyEngineStyle(); };
+		imguiHooks.beginFrame = [](){ MImGui::BeginFrame(); };
+		if(!imgui->Initialize(mainWindow.get(), graphics.get(), std::move(imguiHooks))){
+			return FailInitialize(debug.get(), "ImGuiService::Initialize returned false");
+		}
 	}
-	renderer->Initialize(graphics.get(), mainWindow.get());
+	{
+		StartupScope scope("init.mainRenderer");
+		renderer->Initialize(graphics.get(), mainWindow.get());
+	}
 
 	mainWindow->SetMainRenderer(renderer.get());
 	mainWindow->SetImGuiSystem(imgui.get());
 	mainWindow->SetInputSystem(input.get());
 
 	if(editor){
+		StartupScope scope("init.editor");
 		EditorServiceContext editorContext{};
 		editorContext.debugLogSystem = debug.get();
 		editorContext.llamaService = llama.get();
@@ -195,6 +230,7 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	}
 
 	{
+		StartupScope scope("init.sceneManager");
 		SceneManagerContext managerContext{};
 		managerContext.audio = audio.get();
 		managerContext.graphics = graphics.get();
@@ -246,6 +282,7 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	}
 
 	if(llama){
+		StartupScope scope("init.llama");
 		// LLAMAService (Service 層) は ResourceService を知らないので、
 		// キャッシュ付きのロード/アンロードをここで関数として渡す。
 		ResourceService* resourceService = resources.get();
@@ -264,6 +301,7 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 	// editor->Initialize()の後でないとGetUI<AgentOSPanel>()が解決できず、
 	// llama->Initialize()の後でないとモデルロードが行えないため、ここで行う。
 	if(agentOS && editor && llama){
+		StartupScope scope("init.agentos");
 		agentos::AgentOSServiceContext agentOSContext{};
 		agentOSContext.sceneManager = scenes.get();
 		agentOSContext.debugLog = debug.get();
@@ -285,6 +323,7 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 
 	// engine.automation (任意)。他Serviceの初期化がすべて終わってから外部要求を受け付ける。
 	if(auto automationService = context->Get<automation::AutomationService>()){
+		StartupScope scope("init.automation");
 		automation::AutomationContext automationContext{};
 		automationContext.debug = debug.get();
 		automationContext.scenes = scenes.get();
@@ -348,17 +387,24 @@ void Engine::Run(EngineContext* context){
 	const std::string projectStartScene = useSceneOverride
 		? sceneOverride
 		: project::HasProject() ? project::ActiveManifest().startScene : std::string{};
-	if(scenes->GetActiveScenes().empty() && !projectStartScene.empty()){
-		scenes->LoadFromFilePath(projectStartScene);
-	}
-	if(scenes->GetActiveScenes().empty()){
-		auto initialScene = std::make_shared<Scene>();
+	{
+		diagnostics::startup::Scope scope("scene.load");
+		if(scenes->GetActiveScenes().empty() && !projectStartScene.empty()){
+			diagnostics::startup::SetNote("scene", projectStartScene);
+			scenes->LoadFromFilePath(projectStartScene);
+		}
+		if(scenes->GetActiveScenes().empty()){
+			auto initialScene = std::make_shared<Scene>();
 #ifdef _DEBUG_BUILD
-		scenes->LoadScene(initialScene);
+			diagnostics::startup::SetNote("scene", "(empty default scene)");
+			scenes->LoadScene(initialScene);
 #else
-		scenes->LoadFromFilePath(config->appConfig.startSceneFilePath);
+			diagnostics::startup::SetNote("scene", config->appConfig.startSceneFilePath);
+			scenes->LoadFromFilePath(config->appConfig.startSceneFilePath);
 #endif
+		}
 	}
+	diagnostics::startup::Mark("sceneLoaded");
 
 	// 起動オプションによる自動終了 / 非表示時のFrame制限。
 	const project::ProjectLaunchOptions& launch = project::LaunchOptions();
@@ -380,6 +426,9 @@ void Engine::Run(EngineContext* context){
 	profiler::SetCurrentThreadName("Main");
 	profiler::InstallEngineMemorySampler(graphics.get(), context->Get<ResourceService>().get(), scenes.get());
 	profiler::LaunchProfileRecorder launchProfileRecorder(launch);
+	// 起動計測: 最初の数 Frame は Update / Draw / Present を区間で残し、
+	// Scene 読み込み (--play なら再生開始も) が済んだ後の最初の Present を "interactive" とする。
+	bool startupInteractive = false;
 
 	while(!mainWindow->ShouldClose()){
 		// 自動終了は通常の「ウィンドウを閉じる」と同じ経路 (WM_CLOSE → WM_DESTROY → WM_QUIT) を通す。
@@ -422,6 +471,10 @@ void Engine::Run(EngineContext* context){
 		launchProfileRecorder.OnFrameStart(launchFrameCount);
 		frameProfiler.BeginFrame(drawFrameSerial + 1);
 
+		// 起動計測: interactive までの Frame (最大 16) は Update / Draw / Present を区間で残す。
+		const bool recordStartupFrame = !startupInteractive && launchFrameCount <= 16;
+		const std::string startupFramePrefix = recordStartupFrame ? "frame" + std::to_string(launchFrameCount) + "." : std::string();
+		const double startupUpdateStart = recordStartupFrame ? diagnostics::startup::NowMs() : 0.0;
 		time->Tick();
 		// `--play` の非対話起動: 壁時計に依らず 1 Frame = 固定 1 Step (検証の Frame番号決定性)。
 		const bool lockstep = launch.playOnStart && launch.windowMode != project::WindowLaunchMode::Normal;
@@ -451,6 +504,8 @@ void Engine::Run(EngineContext* context){
 			scenes->Update(lockstep ? time->GetFixedDeltaTime() : time->GetDeltaTime());
 		}
 		time->EndDeltaUpdate();
+		const double startupDrawStart = recordStartupFrame ? diagnostics::startup::NowMs() : 0.0;
+		if(recordStartupFrame) diagnostics::startup::Record(startupFramePrefix + "update", startupUpdateStart, startupDrawStart);
 		if(mainWindow->ShouldClose()) break;
 
 		const uint64_t activeFrameSerial = ++drawFrameSerial;
@@ -552,12 +607,32 @@ void Engine::Run(EngineContext* context){
 		launchDiagnostics.BeforePresent(launchFrameCount, *graphics.get(), scenes.get(),
 			resolvedGpuFrameTimings, time->GetDrawTimingBreakdown());
 
+		const double startupPresentStart = recordStartupFrame ? diagnostics::startup::NowMs() : 0.0;
 		time->BeginDrawSection(DrawTimingSection::Present);
 		{
 			PROFILE_SCOPE("Draw.Present");
 			renderer->EndFrame(config->appConfig.Vsync);
 		}
 		time->EndDrawSection(DrawTimingSection::Present);
+		if(!startupInteractive){
+			if(recordStartupFrame){
+				const double presented = diagnostics::startup::NowMs();
+				diagnostics::startup::Record(startupFramePrefix + "draw", startupDrawStart, startupPresentStart);
+				diagnostics::startup::Record(startupFramePrefix + "present", startupPresentStart, presented);
+			}
+			diagnostics::startup::Mark("firstFrame");
+			// 予約された Scene 切り替え / Additive 読み込みが残っておらず、Play 状態の遷移も終わっている。
+			if(!scenes->HasPendingSceneLoads() && scenes->State == scenes->OldState){
+				startupInteractive = true;
+				diagnostics::startup::SetValue("interactiveFrame", static_cast<double>(launchFrameCount));
+				diagnostics::startup::Mark("interactive");
+				diagnostics::startup::Freeze();
+				const std::string summary = diagnostics::startup::SummaryLine();
+				if(debug) debug->Info(summary, "Engine::Run");
+				OutputDebugStringA((summary + "\n").c_str());
+				launchDiagnostics.OnStartupInteractive();
+			}
+		}
 
 		drawScope.reset();
 		time->EndDraw();

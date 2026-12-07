@@ -15,6 +15,7 @@
 #include "Module/ModuleRegistry.h"
 #include "Project/ProjectPaths.h"
 #include "Scene/Schema/SchemaLaunchTools.h"
+#include "Diagnostics/StartupTimeline.h"
 
 #include <cstdio>
 
@@ -76,6 +77,7 @@ bool InitializeProject(){
 int GameApplication::Run(HINSTANCE hInstance, int nCmdShow){
 	if(auto code = module::TryRunCatalogDump()) return *code; // --dump-module-catalog: Window/Device生成前に終了
 	HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
+	diagnostics::startup::Mark("comInitialized");
 	if(FAILED(hr)){
 		OutputDebugStringA("CoInitializeEx failed\n");
 		return -1;
@@ -83,7 +85,12 @@ int GameApplication::Run(HINSTANCE hInstance, int nCmdShow){
 
 	int exitCode = 0;
 
-	if(!InitializeProject()){
+	bool projectOk = false;
+	{
+		diagnostics::startup::Scope scope("app.project");
+		projectOk = InitializeProject();
+	}
+	if(!projectOk){
 		CoUninitialize();
 		return -1;
 	}
@@ -94,9 +101,16 @@ int GameApplication::Run(HINSTANCE hInstance, int nCmdShow){
 		CoUninitialize();
 		return -1;
 	}
+	diagnostics::startup::Mark("modulesRegistered");
 
 	Engine engine;
-	if(engine.Initialize(context.get(), hInstance, nCmdShow)){
+	bool initialized = false;
+	{
+		diagnostics::startup::Scope scope("engine.initialize");
+		initialized = engine.Initialize(context.get(), hInstance, nCmdShow);
+	}
+	if(initialized){
+		diagnostics::startup::Mark("engineInitialized");
 		engine.Run(context.get());
 	}
 	else{

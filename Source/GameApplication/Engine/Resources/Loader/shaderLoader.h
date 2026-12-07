@@ -13,6 +13,7 @@
 
 #include "ResourceLoader.h"
 #include "Project/ProjectAssetPaths.h"
+#include "Diagnostics/StartupTimeline.h"
 #include <d3dcompiler.h>
 
 inline std::shared_ptr<VertexShaderData> LoadVertexShaderFromFile(const std::string& path, GraphicsContext* context) {
@@ -38,6 +39,7 @@ LoadPixelShaderFromFile(const std::string& path, GraphicsContext* context){
 
 	// HLSL
 	if(HasExtension(path, "hlsl")){
+		diagnostics::startup::AddValue("shader.ps.hlslCompiled", 1.0); // 実行時コンパイル (起動計測 ISSUE-095)
 		Microsoft::WRL::ComPtr<ID3DBlob> psBlob;
 		Microsoft::WRL::ComPtr<ID3DBlob> errorBlob;
 

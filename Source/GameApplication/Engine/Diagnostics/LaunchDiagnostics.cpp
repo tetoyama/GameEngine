@@ -25,6 +25,7 @@
 #include <wrl/client.h>
 
 #include "Diagnostics/PerfCounters.h"
+#include "Diagnostics/StartupTimeline.h"
 #include "Project/ProjectPaths.h"
 #include "Graphics/graphicsContext.h"
 #include "Runtime/TimeService/timeService.h"
@@ -378,6 +379,12 @@ struct LaunchDiagnostics::Impl {
 	std::chrono::steady_clock::time_point measureStart;
 	double measureSeconds = 0.0;
 
+	// startup
+	bool startupRequested = false;
+	bool startupDone = false;
+	std::filesystem::path startupPath;
+
+	void WriteStartup(bool reachedInteractive);
 	void WritePerf(GraphicsContext* graphics);
 	void SamplePipelineStats(ID3D11Device* device, ID3D11DeviceContext* context, std::uint64_t frameIndex);
 	void SampleMemory(ID3D11Device* device);
@@ -402,12 +409,16 @@ LaunchDiagnostics::LaunchDiagnostics(const project::ProjectLaunchOptions& option
 		if(options.perfFrames > 0) s.perfFrames = options.perfFrames;
 		s.perfWarmup = options.perfWarmupFrames;
 	}
+	if(!options.startupReportPath.empty()){
+		s.startupRequested = true;
+		s.startupPath = options.startupReportPath;
+	}
 }
 
 LaunchDiagnostics::~LaunchDiagnostics() = default;
 
 bool LaunchDiagnostics::Enabled() const noexcept {
-	return m_impl->captureRequested || m_impl->perfRequested;
+	return m_impl->captureRequested || m_impl->perfRequested || m_impl->startupRequested;
 }
 
 bool LaunchDiagnostics::WantsUncappedFrames() const noexcept {
@@ -417,7 +428,8 @@ bool LaunchDiagnostics::WantsUncappedFrames() const noexcept {
 bool LaunchDiagnostics::Completed() const noexcept {
 	const Impl& s = *m_impl;
 	if(!Enabled()) return false;
-	return (!s.captureRequested || s.captureDone) && (!s.perfRequested || s.perfDone);
+	return (!s.captureRequested || s.captureDone) && (!s.perfRequested || s.perfDone) &&
+		(!s.startupRequested || s.startupDone);
 }
 
 void LaunchDiagnostics::BeforePresent(
@@ -578,8 +590,29 @@ bool LaunchDiagnostics::CheckStartScene(const std::string& scenePath) {
 	return false;
 }
 
+void LaunchDiagnostics::OnStartupInteractive() {
+	Impl& s = *m_impl;
+	if(s.startupRequested && !s.startupDone) s.WriteStartup(true);
+}
+
+void LaunchDiagnostics::Impl::WriteStartup(bool reachedInteractive) {
+	startupDone = true;
+	std::string error;
+	if(!startup::WriteReport(startupPath, &error)){
+		Log("startup FAILED: " + error + " " + Narrow(startupPath));
+		return;
+	}
+	if(reachedInteractive){
+		Log("startup: interactive " + Number(startup::MilestoneMs("interactive")) + " ms -> " + Narrow(startupPath));
+	} else{
+		// Invoke-EngineCheck.ps1 は FAILED 行で exit 127 にする。
+		Log("startup FAILED: the engine exited before the first interactive frame; wrote a partial report -> " + Narrow(startupPath));
+	}
+}
+
 void LaunchDiagnostics::Finish(GraphicsContext* graphics) {
 	Impl& s = *m_impl;
+	if(s.startupRequested && !s.startupDone) s.WriteStartup(false);
 	if(s.captureRequested && !s.captureDone){
 		s.captureDone = true;
 		Log("capture FAILED: the engine exited before frame " + std::to_string(s.captureFrame));
@@ -727,6 +760,8 @@ void LaunchDiagnostics::Impl::WritePerf(GraphicsContext*) {
 	o << "    \"psInvocations\": " << SeriesJson(psInvocations) << ",\n";
 	o << "    \"clippedPrimitives\": " << SeriesJson(cPrimitives) << "\n";
 	o << "  },\n";
+	// 起動の内訳 (ISSUE-095)。perf窓の前に interactive へ達しているので、通常は Freeze 済みの完全な値。
+	o << "  \"startup\": " << startup::ToJson(2) << ",\n";
 	o << "  \"memoryMB\": {\"peakWorkingSet\": " << Number(counters.PeakWorkingSetSize / mb)
 		<< ", \"peakPrivateSampled\": " << Number(peakPrivateBytes / mb)
 		<< ", \"peakVramLocal\": " << Number(peakVramBytes / mb) << "}\n";

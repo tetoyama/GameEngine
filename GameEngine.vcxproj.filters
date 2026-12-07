@@ -42,6 +42,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ProfilerWindow.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Diagnostics\StartupTimeline.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Module\ModuleRegistry.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2319,6 +2322,9 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\ProfilerWindow.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Diagnostics\StartupTimeline.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Module\ModuleRegistry.cpp">

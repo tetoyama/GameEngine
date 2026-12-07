@@ -15,6 +15,7 @@
 #include <shellapi.h>
 #endif
 #include "Platform/Abstraction/DebugOutput.h"
+#include "Diagnostics/StartupTimeline.h"
 
 #include "Project/ProjectManifest.h"
 
@@ -287,6 +288,7 @@ bool ModuleRegistry::RegisterServices(EngineContext& context, const ModuleResolu
 		if(error) *error = resolution.errors.empty() ? "Module resolution failed" : resolution.errors.front();
 		return false;
 	}
+	diagnostics::startup::Scope registerScope("modules.register");
 	for(const std::string& id : resolution.order){
 		IEngineModule* module = FindModule(id);
 		if(!module){
@@ -294,6 +296,7 @@ bool ModuleRegistry::RegisterServices(EngineContext& context, const ModuleResolu
 			return false;
 		}
 		platform::DebugOutput(("ModuleRegistry: registering module " + id + "\n").c_str());
+		diagnostics::startup::Scope moduleScope("module." + id);
 		if(!module->RegisterServices(context)){
 			if(error) *error = "Module '" + id + "' failed to register its services";
 			return false;

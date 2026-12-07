@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "engineContext.h"
+#include "Diagnostics/StartupTimeline.h"
 #include "Module/ModuleRegistry.h"
 #include "Project/ProjectManifest.h"
 #include "Project/ProjectPaths.h"
@@ -238,6 +239,7 @@ private:
 	void SetupScene();
 	void SetupInput();
 	bool RunFrame();
+	void OnStartupInteractive();
 
 	Stage m_stage = Stage::Starting;
 	int m_exitCode = 0;
@@ -256,6 +258,8 @@ private:
 	uint64_t m_frameNumber = 0;
 	bool m_captured = true;
 	bool m_capturePending = false;
+	bool m_startupInteractive = false;
+	bool m_startupReportDone = true; // --startup-report が無ければ最初から完了扱い
 	// 入力: Project の Asset/Input/*.inputactions + User の Rebind (InputBindings.yaml)
 	std::vector<std::string> m_inputAssetPaths;
 	input::InputActionSystem m_actions;
@@ -280,8 +284,11 @@ bool PlayerSession::Start(int argc, char** argv){
 	}
 
 	// ---- Project / Pack -------------------------------------------------
+	// 起動計測 (ISSUE-095): Diagnostics/StartupTimeline.h。区間名は Editor と揃える (modules.register / scene.load)。
+	m_startupReportDone = m_options.launch.startupReportPath.empty();
 	assets::AssetFileSystem files;
 	bool hasProject = false;
+	const double projectStart = diagnostics::startup::NowMs();
 	if(!m_options.pack.empty()){
 		std::string error;
 		auto pack = assets::PackAssetSource::Open(m_options.pack, &error);
@@ -320,10 +327,13 @@ bool PlayerSession::Start(int argc, char** argv){
 			files.Mount(std::make_unique<assets::DirectoryAssetSource>(project::EngineRoot()));
 	}
 
+	diagnostics::startup::Record("player.project", projectStart, diagnostics::startup::NowMs());
+
 	// ---- Engine Modules ---------------------------------------------------
 	EngineContextBuilder builder;
 	m_context = builder.Build(m_manifest, hasProject);
 	if(!m_context){ Log("error", "engine module configuration is invalid"); m_exitCode = -1; return false; }
+	diagnostics::startup::Mark("modulesRegistered");
 	const module::ModuleResolution& modules = module::BootResolution();
 	for(const std::string& warning : modules.warnings) Log("warning", "EngineModule: " + warning);
 
@@ -336,6 +346,7 @@ bool PlayerSession::Start(int argc, char** argv){
 
 	try {
 		// ---- Platform -------------------------------------------------------
+		diagnostics::startup::Scope platformScope("player.platform");
 		platform::SDLPlatformDesc platformDesc;
 		platformDesc.enableAudio = modules.Contains("engine.audio.sdl3") && !m_hidden;
 		std::string error;
@@ -404,13 +415,19 @@ void PlayerSession::SetupScene(){
 		}
 		return os.Files().ReadFile(shaderDirectory / FromUtf8(name));
 	};
-	m_graphics->renderer = std::make_unique<PlayerRenderer>(device, shaderSource);
+	diagnostics::startup::Scope sceneScope("scene.load");
+	{
+		diagnostics::startup::Scope rendererScope("player.renderer"); // Pipeline / Shader の生成
+		m_graphics->renderer = std::make_unique<PlayerRenderer>(device, shaderSource);
+	}
 	PlayerRenderer& renderer = *m_graphics->renderer;
 	renderer.Resize(m_options.width, m_options.height);
 
 	// ---- Scene ------------------------------------------------------------
 	const std::string scenePath = !m_options.launch.startScene.empty() ? m_options.launch.startScene : m_manifest.startScene;
 	if(scenePath.empty()) throw std::runtime_error("no start scene (manifest StartScene or --scene)");
+	diagnostics::startup::SetNote("scene", scenePath);
+	const double parseStart = diagnostics::startup::NowMs();
 	auto sceneText = assetFiles.Read(scenePath);
 	if(!sceneText) throw std::runtime_error("scene not found: " + scenePath);
 	std::string error;
@@ -420,6 +437,9 @@ void PlayerSession::SetupScene(){
 	assets::ReferenceStats references;
 	auto scene = LoadPlayerScene(sceneText->Text(), &error, guidIndex.Resolver(), &references);
 	if(!scene) throw std::runtime_error("scene parse failed: " + scenePath + " (" + error + ")");
+	diagnostics::startup::Record("scene.parse", parseStart, diagnostics::startup::NowMs(), 1);
+	diagnostics::startup::SetValue("scene.entities", static_cast<double>(scene->entityCount));
+	diagnostics::startup::SetValue("scene.renderables", static_cast<double>(scene->objects.size()));
 	Log("info", "asset GUIDs " + std::to_string(guidIndex.Size()) + ", scene references resolved=" + std::to_string(references.resolved) +
 		" moved=" + std::to_string(references.moved) + " unresolved=" + std::to_string(references.unresolved));
 	for(const std::string& guid : references.unresolvedGuids) Log("warning", "asset GUID not found (using the saved path): " + guid);
@@ -428,6 +448,7 @@ void PlayerSession::SetupScene(){
 	for(const auto& [type, count] : scene->unsupportedComponents)
 		Log("info", "scene component not supported by the portable player: " + type + " x" + std::to_string(count));
 
+	const double resourcesStart = diagnostics::startup::NowMs();
 	SceneResources resources(assetFiles, renderer);
 	FrameView& frame = m_frame;
 	frame.light = scene->light;
@@ -452,9 +473,11 @@ void PlayerSession::SetupScene(){
 		frame.draws.push_back(draw);
 	}
 	if(resources.missing) Log("warning", std::to_string(resources.missing) + " referenced asset(s) are missing");
+	diagnostics::startup::Record("scene.resources", resourcesStart, diagnostics::startup::NowMs(), 1); // Mesh / Texture の読み込みと GPU 転送
 
 	// ---- Effekseer (EffectComponent) --------------------------------------
 	if(!scene->effects.empty()){
+		diagnostics::startup::Scope effectsScope("scene.effects");
 		try {
 			m_graphics->effects = std::make_unique<PlayerEffects>(device, assetFiles, shaderSource,
 				[](const char* level, const std::string& message){ Log(level, "Effekseer: " + message); });
@@ -483,6 +506,7 @@ void PlayerSession::SetupScene(){
 	m_listener.forward = { listenerForward.x, listenerForward.y, listenerForward.z };
 	m_listener.up = camera.lockToTarget ? audio::Vec3{ 0, 1, 0 } : audio::Vec3{ camera.up.x, camera.up.y, camera.up.z };
 	if(!scene->audioSources.empty()){
+		diagnostics::startup::Scope audioScope("scene.audio");
 		m_audio.Load(os.Audio(), assetFiles, *scene, &Log);
 		m_audio.Update(os.Audio(), m_listener, 0.0f);
 	}
@@ -491,7 +515,10 @@ void PlayerSession::SetupScene(){
 	m_captured = launch.captureFrame == 0 || launch.capturePath.empty();
 	m_start = os.Clock().NowSeconds();
 	m_nextFrame = m_start;
-	SetupInput();
+	{
+		diagnostics::startup::Scope inputScope("player.input");
+		SetupInput();
+	}
 }
 
 void PlayerSession::SetupInput(){
@@ -539,7 +566,12 @@ bool PlayerSession::RunFrame(){
 	// Editor の --play と同じく 1 Frame = 1/60 秒で進める (Capture を Frame 番号で揃えるため)。
 	if(m_graphics->effects) m_graphics->effects->Update(1.0f / 60.0f);
 	if(m_audio.SourceCount()) m_audio.Update(os.Audio(), m_listener, 1.0f / 60.0f);
+	const double renderStart = m_startupInteractive ? 0.0 : diagnostics::startup::NowMs();
 	renderer.Render(m_frame, !m_hidden, m_options.verticalSync);
+	if(!m_startupInteractive){
+		diagnostics::startup::Record("frame1.render", renderStart, diagnostics::startup::NowMs());
+		OnStartupInteractive();
+	}
 
 	if(!m_captured && !m_capturePending && m_frameNumber >= launch.captureFrame){
 		renderer.BeginCapture();
@@ -570,7 +602,7 @@ bool PlayerSession::RunFrame(){
 	// Web は Capture 後も描画を続ける (Page を閉じるまで動かし、検証側は Present された Canvas も撮る)。
 	const bool diagnosticsDone = false;
 #else
-	const bool diagnosticsDone = !launch.capturePath.empty() && m_captured;
+	const bool diagnosticsDone = (!launch.capturePath.empty() || !launch.startupReportPath.empty()) && m_captured && m_startupReportDone;
 #endif
 	if(frameLimit || timeLimit || diagnosticsDone){
 		Log("info", "quit condition reached at frame " + std::to_string(m_frameNumber));
@@ -588,11 +620,33 @@ bool PlayerSession::RunFrame(){
 	return true;
 }
 
+// Player の Scene は同期読み込みなので、最初の Frame を描いた時点を "interactive" とする。
+// --hidden は Swapchain が無く、Offscreen への描画を Submit した時点になる。
+void PlayerSession::OnStartupInteractive(){
+	m_startupInteractive = true;
+	diagnostics::startup::Mark("firstFrame");
+	diagnostics::startup::SetValue("interactiveFrame", static_cast<double>(m_frameNumber));
+	diagnostics::startup::Mark("interactive");
+	diagnostics::startup::Freeze();
+	Log("info", diagnostics::startup::SummaryLine());
+	const std::filesystem::path& reportPath = m_options.launch.startupReportPath;
+	if(reportPath.empty()) return;
+	std::string error;
+	if(diagnostics::startup::WriteReport(reportPath, &error)) Log("info", "startup report -> " + Utf8(reportPath));
+	else Log("error", "startup report FAILED: " + error + " " + Utf8(reportPath));
+	m_startupReportDone = true;
+}
+
 bool PlayerSession::Step(){
 	try {
 		if(m_stage == Stage::WaitDevice){
+			const double deviceStart = diagnostics::startup::NowMs();
 			if(!TryCreateDevice()) return true;
+			// Web は Device 要求が非同期なので、最後の (成功した) 呼び出しだけを区間にする。
+			diagnostics::startup::Record("player.device", deviceStart, diagnostics::startup::NowMs());
+			diagnostics::startup::Mark("deviceCreated");
 			SetupScene();
+			diagnostics::startup::Mark("sceneLoaded");
 			m_stage = Stage::Running;
 		}
 		if(m_stage != Stage::Running) return false;
