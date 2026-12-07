@@ -41,6 +41,11 @@ public:
 	}
 
 	void Start() override{
+		// Play 開始毎に Instance Seed の列を巻き戻す（Edit Mode 中のプレビュー再生回数に左右されない）。
+		if(RenderEffectSystem* effects = m_context->graphics ? m_context->graphics->GetEffectSystem() : nullptr){
+			std::lock_guard<std::recursive_mutex> lock(effects->Mutex());
+			effects->ResetRandomSeed();
+		}
 		for(auto& [name, scene] : m_context->sceneManager->GetActiveScenes()){
 			auto context = scene->GetSceneContext();
 			auto entities = context->component->FindEntitiesWithComponent<EffectComponent>();

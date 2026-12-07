@@ -105,11 +105,27 @@ bool RenderEffectSystem::Initialize(EffekseerSystemDesc desc){
 		Log("Effekseer: manager creation failed");
 		return false;
 	}
+	// Play 毎の Instance Seed（既定の CRT rand() は Thread 毎・共有の状態なので実行毎に変わる）。
+	ResetRandomSeed();
+	manager->SetRandFunc([this]() -> int {
+		// splitmix32: 連番を混ぜて 31bit の非負値にする（RandObject::SetSeed の LCG は int32 の非負域で回る）。
+		uint32_t z = m_randomBase.load(std::memory_order_relaxed) +
+			m_randomCounter.fetch_add(1, std::memory_order_relaxed) * 0x9E3779B9u;
+		z = (z ^ (z >> 16)) * 0x85EBCA6Bu;
+		z = (z ^ (z >> 13)) * 0xC2B2AE35u;
+		z ^= z >> 16;
+		return static_cast<int>(z & 0x7FFFFFFFu);
+	});
 	manager->SetCurveLoader(Effekseer::MakeRefPtr<Effekseer::CurveLoader>(m_desc.fileInterface));
 	if(m_desc.fileInterface != nullptr){
 		manager->SetEffectLoader(Effekseer::MakeRefPtr<Effekseer::DefaultEffectLoader>(m_desc.fileInterface));
 	}
 	return true;
+}
+
+void RenderEffectSystem::ResetRandomSeed(uint32_t seed) noexcept {
+	m_randomBase.store(seed, std::memory_order_relaxed);
+	m_randomCounter.store(0, std::memory_order_relaxed);
 }
 
 bool RenderEffectSystem::EnsureRenderer(){
