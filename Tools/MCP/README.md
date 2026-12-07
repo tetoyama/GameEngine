@@ -98,6 +98,10 @@ Notes the schemas cannot express:
   `editor.redo`) and needs the stopped play state; reads work in any state. Results carry `undo` (the command's undo
   description). Like the editor, `entity.delete` and `component.remove` clear the older undo history (the delete itself
   stays undoable); `scene.new` / `scene.load` clear it; `prefab.apply` rewrites the Prefab asset and is not undoable.
+  `prefab.revert` is the editor's Revert All: only the root's TransformComponent (placement) is kept, so a root renamed
+  by `prefab.instantiate` gets the Prefab's name back. `prefab.apply` differs from the editor's Apply All
+  (`PrefabSystem::ApplyAll`, which also writes the root's name and Position / Rotation into the Prefab and so moves the
+  other instances): the root's name and placement stay instance overrides (`overrides` > 0 after an apply is normal).
 - **Entity ids change after undo / redo** of create / delete / duplicate / instantiate (the entity is recreated):
   find the entity again by name (`entity.query`).
 - Component fields are the scene-file form produced by each component's own YAML encode / decode (`component.get`

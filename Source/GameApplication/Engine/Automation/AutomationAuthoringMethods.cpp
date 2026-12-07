@@ -681,15 +681,16 @@ const MethodSpec kPrefabMethods[] = {
 	  R"json({"$ref": "#/$defs/authoredEntity"})json",
 	  "[" AUTHORING_COMMON_ERRORS R"json(, {"code": -32000, "when": "the prefab cannot be read or expanded"}])json" },
 	{ "prefab.apply",
-	  "Write all overrides of the instance (that contains id) to its source Prefab and update every instance. "
-	  "Not undoable (it rewrites the Prefab asset, like the editor's Apply All).",
+	  "Write all overrides of the instance (that contains id) to its source Prefab and update every instance. The root's name "
+	  "and placement (Position / Rotation) stay instance overrides and are not written. Not undoable (it rewrites the Prefab asset, like the editor's Apply All).",
 	  R"json({"properties": {"id": {"$ref": "#/$defs/entityId"}, "scene": {"$ref": "#/$defs/sceneFilter"}}, "required": ["id"]})json",
 	  R"json({"type": "object", "properties": {
-		"path": {"type": "string"}, "root": {"$ref": "#/$defs/entitySummary"}, "overrides": {"type": "integer", "description": "Overrides left (0 after a successful apply)"}
+		"path": {"type": "string"}, "root": {"$ref": "#/$defs/entitySummary"}, "overrides": {"type": "integer", "description": "Overrides left (the root's name / placement when they differ from the Prefab)"}
 	  }, "required": ["path", "root", "overrides"]})json",
 	  "[" AUTHORING_COMMON_ERRORS R"json(, {"code": -32000, "when": "the entity is not part of a prefab instance, or the apply fails"}])json" },
 	{ "prefab.revert",
-	  "Revert the instance (that contains id) to its source Prefab, keeping the root's placement, as one undoable command.",
+	  "Revert the instance (that contains id) to its source Prefab, keeping the root's placement (TransformComponent), as one "
+	  "undoable command. Like the editor's Revert All, the root's name returns to the Prefab's.",
 	  R"json({"properties": {"id": {"$ref": "#/$defs/entityId"}, "scene": {"$ref": "#/$defs/sceneFilter"}}, "required": ["id"]})json",
 	  R"json({"type": "object", "properties": {
 		"path": {"type": "string"}, "root": {"$ref": "#/$defs/entitySummary"}, "overrides": {"type": "integer"}, "undo": {"type": "string"}
@@ -830,7 +831,43 @@ MethodResult DispatchPrefab(SceneManager* scenes, const std::string& method, con
 	const std::string sourcePath = instance->filePath;
 
 	if(method == "prefab.apply"){
-		if(!PrefabSystem::ApplyAll(context, root, &error)) return MethodResult::AppError("apply failed: " + error);
+		// PrefabSystem::ApplyAll は Root の名前と配置 (Position / Rotation) まで Prefab に書き、他の Instance の配置も動かす。
+		// ここではそれらを Instance 側の Override として残す (RevertAll が Root の Transform を残すのと揃える)。
+		const std::shared_ptr<const prefab::Expanded> baseline = PrefabSystem::GetExpanded(context, sourcePath, &error);
+		if(!baseline) return MethodResult::AppError("cannot read prefab " + sourcePath + ": " + error);
+		const prefab::ExpandedEntity* baseRoot = baseline->Find(baseline->rootId);
+		ComponentRegistry* registry = context->component;
+		struct Kept { ComponentTypeID type; YAML::Node fields; };
+		std::vector<Kept> kept;
+		auto holdBack = [&](const char* component, std::initializer_list<const char*> keys){
+			const YAML::Node* source = baseRoot ? baseRoot->FindComponent(component) : nullptr;
+			const ComponentTypeID typeID = registry->GetComponentIDByName(component);
+			if(!source || typeID == INVALID_COMPONENT_TYPE_ID) return;
+			const ComponentView view = registry->GetComponentByID(root, typeID);
+			if(!view) return;
+			YAML::Node current = EncodeForEdit(registry, view, component);
+			YAML::Node reset = YAML::Clone(current);
+			for(const char* key : keys){
+				const YAML::Node value = (*source)[key];
+				if(value.IsDefined()) reset[key] = YAML::Clone(value);
+			}
+			try{
+				registry->DecodeComponent(typeID, view.data, reset);
+				kept.push_back({ typeID, current });
+			} catch(const std::exception&){
+				try{ registry->DecodeComponent(typeID, view.data, current); } catch(const std::exception&){}
+			}
+		};
+		holdBack("NameComponent", { "Name" });
+		holdBack("TransformComponent", { "Position", "Rotation" });
+		const bool applied = PrefabSystem::ApplyAll(context, root, &error);
+		for(const Kept& item : kept){
+			if(!context->entity->IsAlive(root)) break;
+			if(const ComponentView view = registry->GetComponentByID(root, item.type)){
+				try{ registry->DecodeComponent(item.type, view.data, item.fields); } catch(const std::exception&){}
+			}
+		}
+		if(!applied) return MethodResult::AppError("apply failed: " + error);
 		PrefabInspectorPanel::Invalidate();
 		return MethodResult::Ok(Json{
 			{ "path", sourcePath }, { "root", Summary(target->scene, root) }, { "overrides", OverrideCount(context, root) },

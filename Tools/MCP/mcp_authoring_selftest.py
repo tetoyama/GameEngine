@@ -122,6 +122,17 @@ class Author:
         return self.project / logical
 
 
+def coin_layout(a: Author, when: str) -> list:
+    """Logs the coins (name, world x) so a lost instance override shows the step that lost it."""
+    layout = sorted((e["name"], round(e["transform"]["worldPosition"][0], 2))
+                    for e in a.call("entity_query", name="Coin", contains=True)["entities"] if e["name"] != "Coins")
+    log(f"coins {when}: {layout}")
+    return layout
+
+
+EXPECTED_COINS = [("Coin0", -2.0), ("Coin1", 0.0), ("Coin2", 2.0)]
+
+
 def _tool(method: str) -> str:
     from gameengine_mcp import tool_name
     return tool_name(method)
@@ -243,31 +254,44 @@ def build_coins(a: Author) -> None:
     a.redo()
     check(abs(a.one("Coin2")["transform"]["worldPosition"][2] - 4) < 1e-3, "redo parented Coin2 again (world z = 4)")
 
-    # override + revert
+    # override + revert on a separate instance (Revert All also returns the root name to the Prefab's, like the editor)
     status = a.call("prefab_status", id=a.one("Coin1")["id"])
     check(status["instance"] and status["path"].endswith("Coin.prefab"), f"prefab_status Coin1 ({status['overrides']} overrides)")
-    base = status["overrides"]
-    collider = a.fields("Coin1", "ColliderComponent")
+    a.call("prefab_instantiate", path="Asset/Prefab/Coin.prefab", position=[0, 0.6, -3], name="CoinProbe")
+    base = a.call("prefab_status", id=a.one("CoinProbe")["id"])["overrides"]
+    collider = a.fields("CoinProbe", "ColliderComponent")
     collider["colliders"][0]["isTrigger"] = False
-    a.call("component_set", id=a.one("Coin1")["id"], component="ColliderComponent", fields={"colliders": collider["colliders"]})
-    changed = a.call("prefab_status", id=a.one("Coin1")["id"])["overrides"]
+    a.call("component_set", id=a.one("CoinProbe")["id"], component="ColliderComponent", fields={"colliders": collider["colliders"]})
+    changed = a.call("prefab_status", id=a.one("CoinProbe")["id"])["overrides"]
     check(changed > base, f"the collider change is an override ({base} -> {changed})")
-    reverted = a.call("prefab_revert", id=a.one("Coin1")["id"])
-    check(reverted["overrides"] == base and a.fields("Coin1", "ColliderComponent")["colliders"][0]["isTrigger"] is True,
-          "prefab_revert restored the prefab values")
+    reverted = a.call("prefab_revert", id=a.one("CoinProbe")["id"])
+    root = reverted["root"]
+    after = a.call("component_get", id=root["id"], component="ColliderComponent")["components"]["ColliderComponent"]
+    check(reverted["overrides"] == 0 and root["name"] == "Coin" and after["colliders"][0]["isTrigger"] is True
+          and close(root["transform"]["position"][2], -3),
+          "prefab_revert restored the prefab values and name, kept the placement")
     a.undo()
-    check(a.fields("Coin1", "ColliderComponent")["colliders"][0]["isTrigger"] is False, "undo of revert brought the override back")
+    check(a.fields("CoinProbe", "ColliderComponent")["colliders"][0]["isTrigger"] is False, "undo of revert brought the overrides back")
     a.redo()
-    check(a.fields("Coin1", "ColliderComponent")["colliders"][0]["isTrigger"] is True, "redo reverted again")
+    check(not a.find("CoinProbe") and a.fields("Coin", "ColliderComponent")["colliders"][0]["isTrigger"] is True, "redo reverted again")
+    a.call("entity_delete", id=a.one("Coin")["id"])
 
     # apply: change the prefab for every instance (not undoable by design)
     collider = a.fields("Coin0", "ColliderComponent")
     collider["colliders"][0]["radius"] = 0.75
     a.call("component_set", id=a.one("Coin0")["id"], component="ColliderComponent", fields={"colliders": collider["colliders"]})
+    pending = a.call("prefab_status", id=a.one("Coin0")["id"])["overrides"]
     applied = a.call("prefab_apply", id=a.one("Coin0")["id"])
-    check(applied["overrides"] == 0 and "0.75" in Path(created["file"]).read_text(encoding="utf-8", errors="replace"),
-          "prefab_apply wrote the change to Coin.prefab")
+    # The root placement stays an instance override (Apply All keeps the Prefab's root Transform).
+    check(applied["overrides"] < pending and "0.75" in Path(created["file"]).read_text(encoding="utf-8", errors="replace"),
+          f"prefab_apply wrote the change to Coin.prefab ({pending} -> {applied['overrides']} overrides)")
     check(close(a.fields("Coin2", "ColliderComponent")["colliders"][0]["radius"], 0.75), "prefab_apply updated the other instances")
+    check("Coin0" not in Path(created["file"]).read_text(encoding="utf-8", errors="replace"),
+          "prefab_apply kept the root name out of the Prefab")
+    check(coin_layout(a, "after prefab_apply") == EXPECTED_COINS, "prefab_apply kept every instance's name and placement")
+    for i in range(3):
+        overrides = a.call("prefab_status", id=a.one(f"Coin{i}")["id"])["overrides"]
+        check(overrides >= 1, f"Coin{i} keeps its name / placement overrides after the apply ({overrides})")
 
     # duplicate / delete
     copy = a.call("entity_duplicate", id=a.one("Coin0")["id"], name="CoinExtra", position=[4, 0.6, 0])
@@ -282,6 +306,7 @@ def build_coins(a: Author) -> None:
     check(len(a.find("CoinExtra")) == 1, "undo of delete restored it")
     a.redo()
     check(not a.find("CoinExtra"), "redo deleted it again")
+    check(coin_layout(a, "after the prefab steps") == EXPECTED_COINS, "the three coins keep their names and positions")
 
 
 def build_assets(a: Author, work: Path) -> None:
@@ -371,6 +396,9 @@ def exercise_scripts(a: Author, build_script: bool) -> None:
 
 
 def save_and_reload(a: Author) -> None:
+    check(coin_layout(a, "before saving") == EXPECTED_COINS, "the coins are unchanged by the asset and script steps")
+    for i in range(3):
+        log(f"Coin{i} overrides before saving: {a.call('prefab_status', id=a.one(f'Coin{i}')['id'])['overrides']}")
     a.error("scene_save", -32000, "no file")
     saved = a.call("scene_save_as", path="Asset/Scene/CoinGarden.scene")
     check(a.file("Asset/Scene/CoinGarden.scene").is_file() and saved["name"] == "CoinGarden" and saved["guid"] and saved["bytes"] > 0,
@@ -433,10 +461,18 @@ def run(work: Path, build_script: bool) -> None:
         mcp.notify("notifications/initialized")
         log("starting hidden Debug engine through Invoke-EngineCheck.ps1 ...")
         engine = launch_engine(port=port, project=str(project), scene="Asset/Scene/Main.scene",
-                               label="ISSUE-099: MCP authoring selftest", seconds=1200)
-        check(mcp.wait_notification("notifications/tools/list_changed", 30), "the bridge attached")
-        with AutomationClient(port) as client:
+                               label="ISSUE-099: MCP authoring selftest", seconds=1200,
+                               startup_timeout=3600)  # covers waiting in the machine-wide check queue
+        # A project-mode Debug engine can be busy importing assets right after the port opens: wait for it to answer
+        # first, then give the bridge time to attach on its own.
+        started = time.monotonic()
+        with AutomationClient(port, timeout=600) as client:
             discovered = client.call("rpc.discover")
+        log(f"the engine answered rpc.discover {time.monotonic() - started:.1f} s after the port opened")
+        attached = mcp.wait_notification("notifications/tools/list_changed", 120)
+        if not attached:
+            log("engine check output:\n  " + "\n  ".join(engine.output[-30:]))
+        check(attached, "the bridge attached")
         descriptors = {d["name"]: d for d in discovered["descriptors"]}
         check(discovered["problems"] == [] and NEW_METHODS <= set(descriptors),
               f"rpc.discover lists the {len(NEW_METHODS)} authoring methods without problems")
