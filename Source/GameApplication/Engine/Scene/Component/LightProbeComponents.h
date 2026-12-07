@@ -155,3 +155,36 @@ struct ReflectionProbeComponent {
 		}
 	}
 };
+
+// ---- Schema (ISSUE-100) ----
+#include "Scene/Schema/ComponentSchema.h"
+inline void DescribeComponentSchema(schema::Tag<LightProbeGroupComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Grid of baked L2 SH irradiance probes around the entity (replaces the ambient term inside the box).";
+	desc.Add({
+		sc::Bool("Enabled"),
+		sc::Vec3("Size", "Box size, multiplied by the entity scale (rotation ignored).").Units("m"),
+		sc::Int("DimsX", "Probes along X.").Range(2, 16),
+		sc::Int("DimsY", "Probes along Y.").Range(2, 16),
+		sc::Int("DimsZ", "Probes along Z.").Range(2, 16),
+		sc::Float("Intensity").Min(0),
+		sc::Float("BlendDistance", "Distance outside the box over which it fades back to the regular ambient.").Min(0).Units("m"),
+		sc::AssetRef("BakedData", "lprobe", "Baked probe data (.lprobe); empty = not baked."),
+	});
+}
+
+inline void DescribeComponentSchema(schema::Tag<ReflectionProbeComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Baked cubemap reflection probe with optional box projection.";
+	desc.Add({
+		sc::Bool("Enabled"),
+		sc::Vec3("BoxSize", "Influence / projection box, multiplied by the entity scale.").Units("m"),
+		sc::Bool("BoxProjection"),
+		sc::Float("BlendDistance", "Distance outside the box over which the weight goes from 1 to 0.").Min(0).Units("m"),
+		sc::Float("Intensity").Min(0),
+		sc::Int("Resolution", "Cubemap face size used when baking.").Range(16, 256).Units("px"),
+		sc::AssetRef("BakedData", "rprobe", "Baked cubemap (.rprobe); empty = not baked."),
+	});
+}

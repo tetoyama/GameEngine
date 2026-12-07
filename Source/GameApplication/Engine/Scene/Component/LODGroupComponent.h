@@ -261,3 +261,22 @@ inline void LODGroupComponent::inspector(SceneContext* context){
 	}
 	LODGroupOperations::Inspect(*this, context, owner);
 }
+
+// ---- Schema (ISSUE-100) ----
+#include "Scene/Schema/ComponentSchema.h"
+inline void DescribeComponentSchema(schema::Tag<LODGroupComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "LOD group: switches which renderer entities draw by screen-relative height.";
+	desc.Add({
+		sc::Array("Levels", sc::ItemObject({
+			sc::Float("ScreenRelativeHeight", "Lowest screen-relative height (0..1) that uses this level; descending from level 0.").Range(0, 1),
+			sc::Array("Renderers", sc::Item(sc::FieldType::EntityRef), "Entity numbers of the MeshRenderer / ModelRenderer entities drawn at this level."),
+		}), "Up to LodMaxLevels levels, highest detail first."),
+		sc::Vec3("LocalCenter", "Group center offset from the entity's world position (bounds center when Size is automatic).").Units("m"),
+		sc::Float("Size", "World size of the group; 0 or less = from the members' culling bounds.").Units("m"),
+		sc::Float("FadeWidth", "Cross-fade band as a fraction of the threshold.").Range(0, 1),
+		sc::Bool("CrossFade"),
+		sc::Bool("CullBelowLastLevel", "Draw nothing below the last level's threshold."),
+	});
+}
