@@ -58,6 +58,7 @@ Verification:
 | PostEffects | Test | all | SSAO → SSR → Bloom → Fog → DOF のグラフ |
 | ClusteredLightsStress | Test | gpu (+perf), bruteforce, heatmap | 512 灯のクラスタードライティング |
 | RenderTest | Test | gpu, cpu | StaticBatch の GPU / CPU カリング |
+| LodProbes | Test | lod, lod-off (+perf), lod-force2, lod-static-gpu (+perf), lod-static-cpu, probes, probes-off, probes-bake | LOD Group (画面サイズ閾値・ディザ Cross-fade・StaticBatch CPU/GPU) と Bake 済み Light Probe (L2 SH Grid) / Reflection Probe (Box Projection) |
 | CharacterPhysics | Test | autopilot, joints, cct | `--play` でキャラクターを固定入力で走らせ、接地・接触・トリガーをログで判定 (`ExpectLog`)。joints はジョイント (振り子・ロープ・鎖・モーター・D6・破断)、cct は PhysX キャラクターコントローラ (段差・坂・押し出し) |
 | SkinnedAnimation | Test | play, bind-pose, animator | GPU スキニングとクリップ / ブレンド、Animator (State Machine / Blend Tree / Event / Layer / Root Motion) |
 | EffectsShowcase | Test | showcase, perf (+perf) | Effekseer の全描画タイプ（`--play`）と、画面内外の多数インスタンス |

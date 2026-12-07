@@ -12,6 +12,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <cctype>
 #include <filesystem>
 #include <string_view>
 
@@ -149,7 +150,17 @@ bool ReadBackFace(ID3D11Device* device, ID3D11DeviceContext* context, ID3D11Text
 	return supported;
 }
 
-std::string LogicalPathFor(const std::string& sceneKey, SceneContext& scene, Entity entity, const char* extension){
+// 既に BakedData がパス (同じ拡張子) なら同じファイルへ上書きする (参照と GUID を保つ)。
+// 空か別形式なら Asset/Baked/<Scene>/<Name>_<Index><ext>。
+std::string LogicalPathFor(const std::string& sceneKey, SceneContext& scene, Entity entity, const char* extension,
+	const std::string& current){
+	const std::string ext(extension);
+	if(current.size() > ext.size() && current.find("..") == std::string::npos &&
+		!std::filesystem::path(current).is_absolute()){
+		std::string tail = current.substr(current.size() - ext.size());
+		for(char& c : tail) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+		if(tail == ext) return current;
+	}
 	return "Asset/Baked/" + SceneFolderName(sceneKey) + "/" + EntityLabel(scene, entity) + extension;
 }
 
@@ -257,7 +268,7 @@ Result Bake(LightingBakeRequest::Scope scope, PlayerPass& pass, SceneManagerCont
 				BakedProbe::PrefilterMips(cube, BakedProbe::MipCountFor(cube.faceSize));
 				const float capture[3] = {position.x, position.y, position.z};
 				const BakedProbe::ReflectionProbeData data = BakedProbe::EncodeReflectionProbe(cube, capture);
-				const std::string logical = LogicalPathFor(sceneKey, *sceneContext, entity, ".rprobe");
+				const std::string logical = LogicalPathFor(sceneKey, *sceneContext, entity, ".rprobe", probe->bakedData);
 				std::string error;
 				if(!WriteBakedAsset(logical, [&](const std::string& path, std::string* e){
 					return BakedProbe::WriteReflectionProbe(path, data, e);
@@ -327,7 +338,7 @@ Result Bake(LightingBakeRequest::Scope scope, PlayerPass& pass, SceneManagerCont
 					probe->runtimeStatus = "Bake failed: capture";
 					continue;
 				}
-				const std::string logical = LogicalPathFor(sceneKey, *sceneContext, entity, ".lprobe");
+				const std::string logical = LogicalPathFor(sceneKey, *sceneContext, entity, ".lprobe", probe->bakedData);
 				std::string error;
 				if(!WriteBakedAsset(logical, [&](const std::string& path, std::string* e){
 					return BakedProbe::WriteLightProbes(path, data, e);

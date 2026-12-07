@@ -35,8 +35,8 @@
 namespace {
 
 // Asset Browser の種類フィルター (AssetMeta.h の Importer 名)。0 = すべて。
-constexpr std::array<const char*, 10> kImporterFilters{
-	"All", "Texture", "Model", "Material", "Audio", "Scene", "Prefab", "Effect", "Font", "Data"
+constexpr std::array<const char*, 11> kImporterFilters{
+	"All", "Texture", "Model", "Material", "Audio", "Scene", "Prefab", "Effect", "Font", "Data", "BakedLighting"
 };
 constexpr std::array<const char*, 4> kCompressionModes{ "None", "BC1", "BC3", "BC7" };
 constexpr std::array<const char*, 3> kUpAxisModes{ "Auto", "Y", "Z" };

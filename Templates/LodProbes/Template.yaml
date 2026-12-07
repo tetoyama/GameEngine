@@ -1,0 +1,75 @@
+FormatVersion: 1
+DisplayName: LOD & Probes
+Description: LOD Group (画面サイズ閾値・ディザ Cross-fade・StaticBatch CPU/GPU カリング) と Bake 済み Light Probe (L2 SH Grid) / Reflection Probe (Box Projection) の検証シーン。
+Category: Test
+Tags: [rendering, lod, probes, gi, performance]
+Order: 150
+
+# lod と lod-off の perf.json を比べると LOD の効果 (GBuffer の Draw 数・三角形数・Frame 時間) が分かる。
+# probes は Asset/Baked/Probes/ のコミット済み Bake 結果を読む。probes-bake は起動時に Bake し直す (同じファイルへ上書き)。
+Verification:
+  - Name: lod
+    Scene: Asset/Scene/Lod.scene
+    GeneratorArguments: [--variant, lod]
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 300
+    PixelTolerance: 2
+  - Name: lod-off
+    Scene: Asset/Scene/Lod.scene
+    GeneratorArguments: [--variant, lod]
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off, --lod, off]
+    PerfFrames: 300
+    PixelTolerance: 2
+  - Name: lod-force2
+    Scene: Asset/Scene/Lod.scene
+    GeneratorArguments: [--variant, lod]
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off, --lod, force=2]
+    PerfFrames: 0
+    PixelTolerance: 2
+  - Name: lod-static-gpu
+    Scene: Asset/Scene/LodStatic.scene
+    GeneratorArguments: [--variant, lod-static]
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off, --static-batch-culling, gpu]
+    PerfFrames: 300
+    PixelTolerance: 2
+  - Name: lod-static-cpu
+    Scene: Asset/Scene/LodStatic.scene
+    GeneratorArguments: [--variant, lod-static]
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off, --static-batch-culling, cpu]
+    PerfFrames: 0
+    PixelTolerance: 2
+  - Name: probes
+    Scene: Asset/Scene/Probes.scene
+    GeneratorArguments: [--variant, probes]
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+  - Name: probes-off
+    Scene: Asset/Scene/Probes.scene
+    GeneratorArguments: [--variant, probes]
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off, --probes, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+  - Name: probes-bake
+    Scene: Asset/Scene/Probes.scene
+    GeneratorArguments: [--variant, probes]
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off, --bake-lighting]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['Lighting bake: 1 light probe group.s. / 48 probes. 1 reflection probe.s.. 0 failure']
