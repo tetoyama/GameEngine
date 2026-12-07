@@ -68,6 +68,9 @@ enum class Key : uint16_t {
 	Left, Right, Up, Down,
 	LeftShift, RightShift, LeftControl, RightControl, LeftAlt, RightAlt,
 	F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12,
+	// ISSUE-058: Input Action の Binding で使う追加キー (末尾に追加して既存の値を変えない)。
+	Comma, Period, Minus, Equals, Slash, Semicolon, Quote, LeftBracket, RightBracket, Backslash, Backquote,
+	Home, End, PageUp, PageDown, Insert, Delete,
 	Count
 };
 

@@ -46,6 +46,37 @@
 #include "Config/SceneStorageRuntime.h"
 #include "Config/SceneStorageYaml.h"
 
+namespace {
+
+// ScriptInputAPI の実体。owner = InputService。Script DLL は関数ポインタだけを呼ぶ。
+input::InputActionSystem& ScriptActions(void* owner){
+	return static_cast<InputService*>(owner)->Actions();
+}
+uint8_t ScriptWasPressed(void* owner, const char* name){
+	return owner && name && ScriptActions(owner).WasPressed(name) ? 1 : 0;
+}
+uint8_t ScriptWasReleased(void* owner, const char* name){
+	return owner && name && ScriptActions(owner).WasReleased(name) ? 1 : 0;
+}
+uint8_t ScriptIsHeld(void* owner, const char* name){
+	return owner && name && ScriptActions(owner).IsHeld(name) ? 1 : 0;
+}
+float ScriptReadValue(void* owner, const char* name){
+	return owner && name ? ScriptActions(owner).ReadValue(name) : 0.0f;
+}
+uint8_t ScriptReadVector2(void* owner, const char* name, float* x, float* y){
+	if(!owner || !name) return 0;
+	const input::Value2 value = ScriptActions(owner).ReadVector2(name);
+	if(x) *x = value.x;
+	if(y) *y = value.y;
+	return ScriptActions(owner).HasAction(name) ? 1 : 0;
+}
+uint8_t ScriptEnableMap(void* owner, const char* map, uint8_t enable){
+	return owner && map && ScriptActions(owner).EnableMap(map, enable != 0) ? 1 : 0;
+}
+
+} // namespace
+
 Scene::Scene(){
 }
 
@@ -58,6 +89,17 @@ void Scene::Initialize(SceneManagerContext* set){
 	m_SceneManagerContext->debug->LOG_INFO(("Scene[" + SceneName + "]を初期化中...").c_str());
 
 	m_SceneContext.system = m_SceneManagerContext->systemRegistry;
+	if(m_SceneManagerContext->input){
+		m_SceneContext.scriptInput = {
+			m_SceneManagerContext->input,
+			&ScriptWasPressed,
+			&ScriptWasReleased,
+			&ScriptIsHeld,
+			&ScriptReadValue,
+			&ScriptReadVector2,
+			&ScriptEnableMap
+		};
+	}
 
 	// Scene固有のStorage設定は、Registry生成と最初のEntity生成より前に先読みする。
 	// 設定Nodeがない旧Sceneや解析失敗時は既定値を維持する。

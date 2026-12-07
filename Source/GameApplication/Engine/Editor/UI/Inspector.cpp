@@ -28,6 +28,7 @@
 #include "Scene/Component/CullingComponent.h"
 #include "Scene/Component/PrefabComponent.h"
 #include "Hierarchy.h"
+#include "InputActionsInspector.h"
 
 namespace {
 
@@ -96,7 +97,19 @@ void Inspector::Draw(const EditorDrawContext ctx){
 
 	ImGui::Begin("Inspector", showInspector);
 
+	if(selectedEntity && context){
+		InputActionsInspector::ClearInspectedAsset();
+	}
 	if(!selectedEntity || !context){
+		if(InputActionsInspector::HasInspectedAsset()){
+			InputService* input = nullptr;
+			if(m_editor->sceneManager && m_editor->sceneManager->GetContext()){
+				input = m_editor->sceneManager->GetContext()->input;
+			}
+			InputActionsInspector::Draw(input);
+			ImGui::End();
+			return;
+		}
 		ImGui::TextUnformatted("No object selected.");
 		ImGui::End();
 		return;

@@ -50,14 +50,14 @@ public:
 
 	void OnStart() override {
 		using namespace DemoGames;
-		TrackKeys({'W', 'A', 'S', 'D', VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_SPACE, VK_RETURN, 'R'});
+		UseActions({"ToppleYard"}, InputAssets::kToppleYard, {"ToppleYard/Aim", "ToppleYard/Fire", "ToppleYard/Start", "ToppleYard/Retry"});
 		m_bound = false;
 		m_session.Enter(DemoPhase::Title);
 		m_session.countdownSeconds = 3.0f;
 	}
 
 	void OnUpdate(float dt) override {
-		SampleKeys();
+		SampleActions();
 		if(!m_bound) return;
 		m_visualTime += dt;
 		UpdateVisuals(dt);
@@ -78,9 +78,8 @@ public:
 		case DemoPhase::Title:
 			m_session.phaseTime += dt;
 			// the towers settle while the title is up; the count starts from the settled poses
-			if((autopilot && m_session.phaseTime > 2.0f) || (m_session.phaseTime > 1.0f && (Pressed(VK_SPACE) || Pressed(VK_RETURN)))) {
-				BeginCountdown();
-			}
+			if(autopilot && m_session.phaseTime > 2.0f) DriveButton("ToppleYard/Start", true, true);
+			if(m_session.phaseTime > 1.0f && Pressed("ToppleYard/Start")) BeginCountdown();
 			break;
 		case DemoPhase::Countdown: {
 			const int beat = m_session.TickCountdown(dt);
@@ -110,7 +109,7 @@ public:
 			break;
 		case DemoPhase::Result:
 			m_session.phaseTime += dt;
-			if(m_session.phaseTime > 1.0f && (Pressed('R') || Pressed(VK_RETURN))) Rebuild();
+			if(m_session.phaseTime > 1.0f && Pressed("ToppleYard/Retry")) Rebuild();
 			break;
 		}
 		ClearPresses();
@@ -288,13 +287,15 @@ private:
 		m_sinceShot += dt;
 		bool fire = false;
 		if(autopilot) {
+			// The autopilot aims by itself (a solved arc); its trigger goes through the Fire action.
 			AutoAim(dt, fire);
+			DriveButton("ToppleYard/Fire", fire, fire);
+			fire = Pressed("ToppleYard/Fire");
 		} else {
-			const float yawInput = ((Held('D') || Held(VK_RIGHT)) ? 1.0f : 0.0f) - ((Held('A') || Held(VK_LEFT)) ? 1.0f : 0.0f);
-			const float pitchInput = ((Held('W') || Held(VK_UP)) ? 1.0f : 0.0f) - ((Held('S') || Held(VK_DOWN)) ? 1.0f : 0.0f);
-			m_yaw = Clamp(m_yaw + yawInput * 0.6f * dt, -0.75f, 0.75f);
-			m_pitch = Clamp(m_pitch + pitchInput * 0.35f * dt, -0.05f, 0.7f);
-			fire = Pressed(VK_SPACE);
+			const input::Value2 aim = Vector("ToppleYard/Aim");
+			m_yaw = Clamp(m_yaw + aim.x * 0.6f * dt, -0.75f, 0.75f);
+			m_pitch = Clamp(m_pitch + aim.y * 0.35f * dt, -0.05f, 0.7f);
+			fire = Pressed("ToppleYard/Fire");
 		}
 		if(fire && m_reload <= 0.0f && m_fired < shots) Fire();
 	}

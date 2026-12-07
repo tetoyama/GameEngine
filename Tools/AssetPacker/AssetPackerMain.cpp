@@ -85,6 +85,14 @@ int main(int argc, char** argv){
 	enqueue(project::kManifestFileName);
 	if(!manifest->startScene.empty()) enqueue(manifest->startScene);
 	for(const auto& root : roots) enqueue(root);
+	// 入力 Action (Asset/Input/*.inputactions) は Scene から参照されないので、Project にあれば常に入れる。
+	{
+		std::error_code inputError;
+		for(const auto& entry : std::filesystem::directory_iterator(projectRoot / "Asset" / "Input", inputError)){
+			if(!entry.is_regular_file() || entry.path().extension() != ".inputactions") continue;
+			enqueue("Asset/Input/" + Utf8(entry.path().filename()));
+		}
+	}
 
 	uint64_t fromProject = 0, fromEngine = 0;
 	while(!queue.empty()){

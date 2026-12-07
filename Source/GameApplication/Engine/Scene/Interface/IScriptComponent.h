@@ -134,6 +134,43 @@ public:
 	}
 
 	// ----------------------------
+	// Input Actions (ISSUE-058)
+	// ----------------------------
+	// 名前は "Map/Action" か "Action"。Asset は Project の Asset/Input/*.inputactions。
+	bool WasPressed(const char* action) const {
+		const ScriptInputAPI* api = GetInputAPI();
+		return api && api->wasPressed(api->owner, action) != 0;
+	}
+
+	bool WasReleased(const char* action) const {
+		const ScriptInputAPI* api = GetInputAPI();
+		return api && api->wasReleased(api->owner, action) != 0;
+	}
+
+	bool IsHeld(const char* action) const {
+		const ScriptInputAPI* api = GetInputAPI();
+		return api && api->isHeld(api->owner, action) != 0;
+	}
+
+	// Button / Value: 値、Vector2: 大きさ。
+	float ReadValue(const char* action) const {
+		const ScriptInputAPI* api = GetInputAPI();
+		return api ? api->readValue(api->owner, action) : 0.0f;
+	}
+
+	Vector2 ReadVector2(const char* action) const {
+		const ScriptInputAPI* api = GetInputAPI();
+		Vector2 value(0.0f, 0.0f);
+		if(api) api->readVector2(api->owner, action, &value.x, &value.y);
+		return value;
+	}
+
+	bool EnableActionMap(const char* map, bool enable = true) const {
+		const ScriptInputAPI* api = GetInputAPI();
+		return api && api->enableMap(api->owner, map, enable ? 1 : 0) != 0;
+	}
+
+	// ----------------------------
 	// Life cycle
 	// ----------------------------
 	void Start() {
@@ -208,6 +245,13 @@ protected:
 		SceneContext* context = ref.GetScene();
 		return context && context->scriptCommands.IsValid()
 			? &context->scriptCommands
+			: nullptr;
+	}
+
+	const ScriptInputAPI* GetInputAPI() const {
+		SceneContext* context = ref.GetScene();
+		return context && context->scriptInput.IsValid()
+			? &context->scriptInput
 			: nullptr;
 	}
 

@@ -58,14 +58,14 @@ public:
 
 	void OnStart() override {
 		using namespace DemoGames;
-		TrackKeys({'W', 'A', 'S', 'D', VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_SPACE, VK_RETURN, 'R', VK_SHIFT});
+		UseActions({"PrismRun"}, InputAssets::kPrismRun, {"PrismRun/Move", "PrismRun/Dash", "PrismRun/Start", "PrismRun/Retry"});
 		m_bound = false;
 		m_session.Enter(DemoPhase::Title);
 		m_session.countdownSeconds = 3.0f;
 	}
 
 	void OnUpdate(float dt) override {
-		SampleKeys();
+		SampleActions();
 		if(!m_bound) return;
 		m_visualTime += dt;
 		UpdateLights();
@@ -88,7 +88,8 @@ public:
 		case DemoPhase::Title:
 			m_session.phaseTime += dt;
 			HoldPlayer();
-			if((autopilot && m_session.phaseTime > 0.5f) || Pressed(VK_SPACE) || Pressed(VK_RETURN)) BeginCountdown();
+			if(autopilot && m_session.phaseTime > 0.5f) DriveButton("PrismRun/Start", true, true);
+			if(Pressed("PrismRun/Start")) BeginCountdown();
 			break;
 		case DemoPhase::Countdown: {
 			const int beat = m_session.TickCountdown(dt);
@@ -121,7 +122,7 @@ public:
 			m_session.phaseTime += dt;
 			Brake(dt);
 			ClearEvents();
-			if(m_session.phaseTime > 1.0f && (Pressed('R') || Pressed(VK_RETURN))) BeginCountdown();
+			if(m_session.phaseTime > 1.0f && Pressed("PrismRun/Retry")) BeginCountdown();
 			break;
 		}
 		ClearPresses();
@@ -335,24 +336,32 @@ private:
 	}
 
 	// ------------------------------------------------------------------ player
+	// Keys: full speed in eight directions (as before the action maps). The pad stick keeps its
+	// magnitude below 1 (deadzone applied by the action), so it can walk.
 	Vector3 ReadMove() {
-		Vector3 move;
-		if(Held('W') || Held(VK_UP)) move.z += 1.0f;
-		if(Held('S') || Held(VK_DOWN)) move.z -= 1.0f;
-		if(Held('D') || Held(VK_RIGHT)) move.x += 1.0f;
-		if(Held('A') || Held(VK_LEFT)) move.x -= 1.0f;
+		const input::Value2 axis = Vector("PrismRun/Move");
+		Vector3 move(axis.x, 0.0f, axis.y);
 		const float len = move.length();
-		return len > 1e-3f ? move * (1.0f / len) : Vector3();
+		if(len <= 1e-3f) return Vector3();
+		const bool digital = (axis.x == 0.0f || std::fabs(axis.x) == 1.0f) && (axis.y == 0.0f || std::fabs(axis.y) == 1.0f);
+		return digital || len > 1.0f ? move * (1.0f / len) : move;
 	}
 
 	void StepPlayer(float dt) {
 		using namespace DemoGames;
 		Vector3 move;
 		bool dash = false;
-		if(autopilot) Autopilot(move, dash);
-		else {
+		if(autopilot) {
+			// The autopilot's steering goes through the actions and is read back unchanged.
+			Autopilot(move, dash);
+			DriveVector("PrismRun/Move", move.x, move.z);
+			DriveButton("PrismRun/Dash", dash, dash);
+			const input::Value2 axis = Vector("PrismRun/Move");
+			move = Vector3(axis.x, 0.0f, axis.y);
+			dash = Pressed("PrismRun/Dash");
+		} else {
 			move = ReadMove();
-			dash = Pressed(VK_SPACE) || Pressed(VK_SHIFT);
+			dash = Pressed("PrismRun/Dash");
 		}
 
 		m_dashCooldown = (std::max)(0.0f, m_dashCooldown - dt);

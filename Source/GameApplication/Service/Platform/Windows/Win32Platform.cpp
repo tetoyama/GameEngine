@@ -20,35 +20,11 @@
 #include "Platform/WindowSystem/windowSystem.h"
 #include "Platform/WindowSystem/mainWindow.h"
 #include "Platform/InputSystem/InputSystem.h"
+#include "Platform/Windows/Win32KeyMap.h"
 #include "Audio/audioContext.h"
 
 namespace platform {
 namespace {
-
-int ToVirtualKey(Key key){
-	const int k = static_cast<int>(key);
-	if(key >= Key::A && key <= Key::Z) return 'A' + (k - static_cast<int>(Key::A));
-	if(key >= Key::Num0 && key <= Key::Num9) return '0' + (k - static_cast<int>(Key::Num0));
-	if(key >= Key::F1 && key <= Key::F12) return VK_F1 + (k - static_cast<int>(Key::F1));
-	switch(key){
-	case Key::Space: return VK_SPACE;
-	case Key::Enter: return VK_RETURN;
-	case Key::Escape: return VK_ESCAPE;
-	case Key::Tab: return VK_TAB;
-	case Key::Backspace: return VK_BACK;
-	case Key::Left: return VK_LEFT;
-	case Key::Right: return VK_RIGHT;
-	case Key::Up: return VK_UP;
-	case Key::Down: return VK_DOWN;
-	case Key::LeftShift: return VK_LSHIFT;
-	case Key::RightShift: return VK_RSHIFT;
-	case Key::LeftControl: return VK_LCONTROL;
-	case Key::RightControl: return VK_RCONTROL;
-	case Key::LeftAlt: return VK_LMENU;
-	case Key::RightAlt: return VK_RMENU;
-	default: return 0;
-	}
-}
 
 std::filesystem::path KnownFolder(REFKNOWNFOLDERID id){
 	PWSTR path = nullptr;
@@ -104,27 +80,11 @@ public:
 	bool IsKeyHeld(Key key) const override { const int vk = ToVirtualKey(key); return vk && m_input.IsKey(Hwnd(), vk); }
 	bool WasKeyPressed(Key key) const override { const int vk = ToVirtualKey(key); return vk && m_input.IsKeyDown(Hwnd(), vk); }
 	bool WasKeyReleased(Key key) const override { const int vk = ToVirtualKey(key); return vk && m_input.IsKeyUp(Hwnd(), vk); }
-	bool IsMouseHeld(MouseButton button) const override { return m_input.IsMouse(Hwnd(), static_cast<int>(button)); }
+	bool IsMouseHeld(MouseButton button) const override { return m_input.IsMouseDown(Hwnd(), static_cast<int>(button)); }
 	float MouseX() const override { return static_cast<float>(m_input.GetMouseX(Hwnd())); }
 	float MouseY() const override { return static_cast<float>(m_input.GetMouseY(Hwnd())); }
 	float MouseWheel() const override { return static_cast<float>(m_input.GetMouseWheel(Hwnd())) / WHEEL_DELTA; }
-	GamepadState Gamepad(int index) const override {
-		GamepadState state;
-		if(!m_input.IsGamepadConnected(index)) return state;
-		state.connected = true;
-		const POINT left = m_input.GetGamepadLeftStick(index), right = m_input.GetGamepadRightStick(index);
-		state.leftX = std::clamp(left.x / 32767.0f, -1.0f, 1.0f); state.leftY = std::clamp(left.y / 32767.0f, -1.0f, 1.0f);
-		state.rightX = std::clamp(right.x / 32767.0f, -1.0f, 1.0f); state.rightY = std::clamp(right.y / 32767.0f, -1.0f, 1.0f);
-		// InputService は Trigger を左右まとめた bool でしか公開していない。
-		state.leftTrigger = state.rightTrigger = m_input.GetGamepadTrigger(index, 0) ? 1.0f : 0.0f;
-		static constexpr std::array<WORD, static_cast<size_t>(GamepadButton::Count)> map{
-			XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y,
-			XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_START, XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_RIGHT_THUMB,
-			XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER,
-			XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT };
-		for(size_t i = 0; i < map.size(); ++i) if(m_input.GetGamepadButton(index, map[i])) state.buttons |= 1u << i;
-		return state;
-	}
+	GamepadState Gamepad(int index) const override { return m_input.GetGamepadState(index); }
 private:
 	HWND Hwnd() const { auto w = m_windows.GetMainWindow(); return w ? w->GetHWND() : nullptr; }
 	InputService& m_input;

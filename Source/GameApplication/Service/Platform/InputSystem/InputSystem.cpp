@@ -11,6 +11,10 @@
 #include <algorithm>
 #include <cmath>
 #include <Xinput.h>
+#include <cstdlib>
+
+#include "Platform/InputSystem/InputActionsYaml.h"
+#include "Platform/Windows/Win32KeyMap.h"
 
 #ifdef _EDITOR
 #include "Backends/ImGui/imgui_internal.h"
@@ -216,6 +220,90 @@ void InputService::Update(){
 		}
 	}
 	UpdateGamepads();
+
+	// Input Action はデバイスの状態が確定した後で評価する (Script の Update より前)。
+	m_actions.Update(CaptureDevices());
+	if(m_autoSaveUserBindings && m_actions.OverrideRevision() != m_savedOverrideRevision){
+		SaveUserBindings();
+	}
+}
+
+input::DeviceSnapshot InputService::CaptureDevices(){
+	input::DeviceSnapshot snapshot;
+	const auto it = m_windowStates.find(m_window);
+	const WindowInputState* state = it != m_windowStates.end() ? &it->second : nullptr;
+
+	// Win32 Message のキー状態に加え、Main Window (か Editor の子ウィンドウ) が前面のときは
+	// GetAsyncKeyState も見る。Editor の Play View がフォーカスを持つ間も操作できるようにするためで、
+	// デモゲームが従来 IsKeyHeld で個別に行っていたフォールバックと同じ。
+	HWND foreground = GetForegroundWindow();
+	const bool focused = m_window && foreground && (foreground == m_window || IsChild(m_window, foreground));
+	for(size_t i = 1; i < input::kKeyCount; ++i){
+		const int vk = platform::ToVirtualKey(static_cast<platform::Key>(i));
+		if(vk == 0) continue;
+		bool down = false;
+		if(state){
+			const auto key = state->keyStates.find(vk);
+			down = key != state->keyStates.end() && key->second.isDown;
+		}
+		if(!down && focused) down = (GetAsyncKeyState(vk) & 0x8000) != 0;
+		snapshot.keys[i] = down;
+	}
+	if(state){
+		for(size_t i = 0; i < input::kMouseButtonCount && i < static_cast<size_t>(MouseButtonCount); ++i){
+			snapshot.mouseButtons[i] = state->mouseState.buttonDown[i];
+		}
+		snapshot.mouseX = static_cast<float>(GetMouseX(m_window));
+		snapshot.mouseY = static_cast<float>(GetMouseY(m_window));
+		const int wheel = state->mouseState.wheel;
+		snapshot.scrollDelta = static_cast<float>(wheel - m_lastWheel) / static_cast<float>(WHEEL_DELTA);
+		m_lastWheel = wheel;
+	}
+	for(int i = 0; i < GamepadCount && i < input::kMaxGamepads; ++i) snapshot.gamepads[static_cast<size_t>(i)] = GetGamepadState(i);
+	return snapshot;
+}
+
+int InputService::LoadInputActions(const std::filesystem::path& directory, std::vector<std::string>* errors){
+	return input::LoadInputActionsDirectory(directory, m_actions, errors);
+}
+
+void InputService::SetUserBindingsPath(std::filesystem::path path, bool autoSave){
+	m_userBindingsPath = std::move(path);
+	m_autoSaveUserBindings = autoSave && !m_userBindingsPath.empty();
+	m_savedOverrideRevision = m_actions.OverrideRevision();
+}
+
+bool InputService::LoadUserBindings(std::string* error){
+	if(m_userBindingsPath.empty()) return false;
+	std::error_code ec;
+	if(!std::filesystem::exists(m_userBindingsPath, ec)) return false;
+	std::vector<input::BindingOverride> overrides;
+	if(!input::LoadBindingOverridesFile(m_userBindingsPath, overrides, error)) return false;
+	m_actions.SetBindingOverrides(overrides);
+	m_savedOverrideRevision = m_actions.OverrideRevision();
+	return true;
+}
+
+bool InputService::SaveUserBindings(std::string* error){
+	if(m_userBindingsPath.empty()) return false;
+	m_savedOverrideRevision = m_actions.OverrideRevision();
+	return input::SaveBindingOverridesFile(m_userBindingsPath, m_actions.BindingOverrides(), error);
+}
+
+std::filesystem::path InputService::DefaultUserBindingsPath(const std::string& projectName){
+	std::filesystem::path base;
+	wchar_t* appData = nullptr;
+	size_t length = 0;
+	if(_wdupenv_s(&appData, &length, L"APPDATA") == 0 && appData){
+		base = appData;
+		free(appData);
+	}
+	if(base.empty()) return {};
+	std::string name = projectName.empty() ? std::string("Default") : projectName;
+	for(char& c : name){
+		if(c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') c = '_';
+	}
+	return base / "GameEngine" / std::filesystem::path(std::u8string(name.begin(), name.end())) / "InputBindings.yaml";
 }
 
 bool InputService::IsKeyDown(HWND hwnd, int key) const{
@@ -387,6 +475,27 @@ POINT InputService::GetGamepadRightStick(int id) const{
 	if(std::abs(pt.x) < XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE) pt.x = 0;
 	if(std::abs(pt.y) < XINPUT_GAMEPAD_RIGHT_THUMB_DEADZONE) pt.y = 0;
 	return pt;
+}
+
+platform::GamepadState InputService::GetGamepadState(int id) const{
+	platform::GamepadState state;
+	if(id < 0 || id >= GamepadCount || !m_gamepads[id].connected) return state;
+	const XINPUT_GAMEPAD& pad = m_gamepads[id].pad;
+	auto axis = [](SHORT value){ return (std::max)(-1.0f, (std::min)(1.0f, static_cast<float>(value) / 32767.0f)); };
+	state.connected = true;
+	state.leftX = axis(pad.sThumbLX);
+	state.leftY = axis(pad.sThumbLY);
+	state.rightX = axis(pad.sThumbRX);
+	state.rightY = axis(pad.sThumbRY);
+	state.leftTrigger = static_cast<float>(pad.bLeftTrigger) / 255.0f;
+	state.rightTrigger = static_cast<float>(pad.bRightTrigger) / 255.0f;
+	static constexpr std::array<WORD, static_cast<size_t>(platform::GamepadButton::Count)> map{
+		XINPUT_GAMEPAD_A, XINPUT_GAMEPAD_B, XINPUT_GAMEPAD_X, XINPUT_GAMEPAD_Y,
+		XINPUT_GAMEPAD_BACK, XINPUT_GAMEPAD_START, XINPUT_GAMEPAD_LEFT_THUMB, XINPUT_GAMEPAD_RIGHT_THUMB,
+		XINPUT_GAMEPAD_LEFT_SHOULDER, XINPUT_GAMEPAD_RIGHT_SHOULDER,
+		XINPUT_GAMEPAD_DPAD_UP, XINPUT_GAMEPAD_DPAD_DOWN, XINPUT_GAMEPAD_DPAD_LEFT, XINPUT_GAMEPAD_DPAD_RIGHT };
+	for(size_t i = 0; i < map.size(); ++i) if((pad.wButtons & map[i]) != 0) state.buttons |= 1u << i;
+	return state;
 }
 
 bool InputService::GetGamepadTrigger(int id, int trigger) const{

@@ -45,6 +45,8 @@ struct SceneContext{
 
 	EntityCommandBuffer* commands = nullptr;
 	ScriptCommandAPI scriptCommands{};
+	// Script DLL 用の Input Action 窓口 (Scene::Initialize で InputService から設定する)。
+	ScriptInputAPI scriptInput{};
 	PrefabSystem* prefab = nullptr;
 };
 

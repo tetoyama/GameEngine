@@ -5,6 +5,8 @@
 // =======================================================================
 #include "Player/PlayerApplication.h"
 
+#include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -22,6 +24,8 @@
 #include "Project/ProjectPaths.h"
 #include "Graphics/RHI/RHIService.h"
 #include "Platform/SDL3/SDLPlatform.h"
+#include "Platform/InputSystem/InputActions.h"
+#include "Platform/InputSystem/InputActionsYaml.h"
 #include "Assets/AssetFileSystem.h"
 #include "Player/PlayerAssetDecoders.h"
 #include "Player/PlayerEffects.h"
@@ -183,6 +187,29 @@ const char* BackendName(RHI::BackendType type){
 	}
 }
 
+bool EndsWithInputActions(const std::string& path){
+	static const std::string suffix = ".inputactions";
+	if(path.size() < suffix.size()) return false;
+	std::string tail = path.substr(path.size() - suffix.size());
+	for(char& c : tail) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+	return tail == suffix;
+}
+
+// Player 共通の Action (Project の .inputactions より先に足すので、同名 Map を Project 側で上書きできる)。
+input::InputActionMap PlayerActionMap(){
+	input::InputActionMap map;
+	map.name = "Player";
+	input::InputAction quit;
+	quit.name = "Quit";
+	for(const char* path : { "<Keyboard>/escape", "<Gamepad>/select" }){
+		input::InputBinding binding;
+		binding.path = path;
+		quit.bindings.push_back(binding);
+	}
+	map.actions.push_back(quit);
+	return map;
+}
+
 #if defined(__EMSCRIPTEN__)
 // Tools/Web/index.html (Invoke-WebCheck.ps1) への通知。Module.geOnCapture / geOnExit が無ければ何もしない。
 void NotifyCapture(const std::string& path){
@@ -208,6 +235,7 @@ private:
 	enum class Stage { Starting, WaitDevice, Running };
 	bool TryCreateDevice();
 	void SetupScene();
+	void SetupInput();
 	bool RunFrame();
 
 	Stage m_stage = Stage::Starting;
@@ -227,6 +255,11 @@ private:
 	uint64_t m_frameNumber = 0;
 	bool m_captured = true;
 	bool m_capturePending = false;
+	// 入力: Project の Asset/Input/*.inputactions + User の Rebind (InputBindings.yaml)
+	std::vector<std::string> m_inputAssetPaths;
+	input::InputActionSystem m_actions;
+	std::filesystem::path m_userBindingsPath;
+	uint64_t m_savedOverrideRevision = 0;
 };
 
 bool PlayerSession::Start(int argc, char** argv){
@@ -262,6 +295,7 @@ bool PlayerSession::Start(int argc, char** argv){
 		hasProject = true;
 		Log("info", "pack " + Utf8(m_options.pack) + " entries=" + std::to_string(pack->Reader().Entries().size()));
 		if(m_options.listAssets) for(const auto& entry : pack->Reader().Entries()) Log("info", "  " + entry.path + " " + std::to_string(entry.size));
+		for(const auto& entry : pack->Reader().Entries()) if(EndsWithInputActions(entry.path)) m_inputAssetPaths.push_back(entry.path);
 		files.Mount(std::move(pack));
 		// Project Root は持たない (Engine の起動オプションだけ有効にする)。
 		project::ProjectLaunchOptions launch = m_options.launch;
@@ -273,6 +307,11 @@ bool PlayerSession::Start(int argc, char** argv){
 		hasProject = project::HasProject();
 		m_manifest = project::ActiveManifest();
 		files.Mount(std::make_unique<assets::DirectoryAssetSource>(project::ProjectRoot()));
+		std::error_code inputError;
+		for(const auto& entry : std::filesystem::directory_iterator(project::ProjectRoot() / "Asset" / "Input", inputError)){
+			if(entry.is_regular_file() && EndsWithInputActions(Utf8(entry.path().filename())))
+				m_inputAssetPaths.push_back("Asset/Input/" + Utf8(entry.path().filename()));
+		}
 		if(project::EngineRoot() != project::ProjectRoot())
 			files.Mount(std::make_unique<assets::DirectoryAssetSource>(project::EngineRoot()));
 	}
@@ -431,6 +470,33 @@ void PlayerSession::SetupScene(){
 	m_captured = launch.captureFrame == 0 || launch.capturePath.empty();
 	m_start = os.Clock().NowSeconds();
 	m_nextFrame = m_start;
+	SetupInput();
+}
+
+void PlayerSession::SetupInput(){
+	platform::IPlatform& os = *m_platform->platform;
+	m_actions.AddMap(PlayerActionMap());
+	std::sort(m_inputAssetPaths.begin(), m_inputAssetPaths.end());
+	for(const std::string& path : m_inputAssetPaths){
+		auto blob = m_assets->files.Read(path);
+		input::InputActionAsset asset;
+		std::string error;
+		if(!blob || !input::ParseInputActionsYaml(blob->Text(), asset, &error)){
+			Log("warning", "input actions " + path + ": " + (blob ? error : std::string("not readable")));
+			continue;
+		}
+		m_actions.AddAsset(asset);
+	}
+	// User の Rebind は通常起動のときだけ読み書きする (--hidden の検証を決定的に保つ)。
+	if(!m_hidden){
+		const std::string projectName = m_manifest.name.empty() ? std::string("Default") : m_manifest.name;
+		m_userBindingsPath = os.Files().UserDataDirectory() / FromUtf8(projectName) / "InputBindings.yaml";
+		std::vector<input::BindingOverride> overrides;
+		std::string error;
+		if(input::LoadBindingOverridesFile(m_userBindingsPath, overrides, &error)) m_actions.SetBindingOverrides(overrides);
+		m_savedOverrideRevision = m_actions.OverrideRevision();
+	}
+	Log("info", "input actions: " + std::to_string(m_inputAssetPaths.size()) + " asset(s), maps=" + std::to_string(m_actions.MapNames().size()));
 }
 
 bool PlayerSession::RunFrame(){
@@ -439,7 +505,14 @@ bool PlayerSession::RunFrame(){
 	const auto& launch = m_options.launch;
 	if(m_window->ShouldClose()) return false;
 	os.PumpEvents();
-	if(!m_hidden && os.Input().WasKeyPressed(platform::Key::Escape)) m_window->RequestClose();
+	m_actions.Update(input::DeviceSnapshot::FromPlatform(os.Input()));
+	if(!m_hidden && m_actions.WasPressed("Player/Quit")) m_window->RequestClose();
+	if(!m_userBindingsPath.empty() && m_actions.OverrideRevision() != m_savedOverrideRevision){
+		m_savedOverrideRevision = m_actions.OverrideRevision();
+		std::string error;
+		if(!input::SaveBindingOverridesFile(m_userBindingsPath, m_actions.BindingOverrides(), &error))
+			Log("warning", "input bindings save failed: " + error);
+	}
 	++m_frameNumber;
 
 	// Editor の --play と同じく 1 Frame = 1/60 秒で進める (Capture を Frame 番号で揃えるため)。

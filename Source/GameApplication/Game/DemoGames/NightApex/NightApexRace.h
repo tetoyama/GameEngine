@@ -62,7 +62,9 @@ public:
 
 	void OnStart() override {
 		using namespace DemoGames;
-		TrackKeys({'W', 'A', 'S', 'D', VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_SPACE, VK_RETURN, 'R', VK_SHIFT});
+		UseActions({"NightApex"}, InputAssets::kNightApex,
+			{"NightApex/Throttle", "NightApex/Brake", "NightApex/Steer", "NightApex/Handbrake", "NightApex/Start",
+				"NightApex/Retry", "NightApex/Respawn"});
 		m_track.Build(trackPoints);
 		m_bound = false;
 		m_session.Enter(DemoPhase::Title);
@@ -70,7 +72,7 @@ public:
 	}
 
 	void OnUpdate(float dt) override {
-		SampleKeys();
+		SampleActions();
 		UpdateCamera(dt);
 		UpdateLightsAndVisuals();
 		UpdateAudio(dt);
@@ -88,9 +90,8 @@ public:
 		case DemoPhase::Title:
 			m_session.phaseTime += dt;
 			HoldAllCars(dt);
-			if((autopilot && m_session.phaseTime > 0.5f) || Pressed(VK_SPACE) || Pressed(VK_RETURN)) {
-				BeginCountdown();
-			}
+			if(autopilot && m_session.phaseTime > 0.5f) DriveButton("NightApex/Start", true, true);
+			if(Pressed("NightApex/Start")) BeginCountdown();
 			break;
 		case DemoPhase::Countdown: {
 			const int beat = m_session.TickCountdown(dt);
@@ -113,7 +114,7 @@ public:
 		case DemoPhase::Result:
 			m_session.phaseTime += dt;
 			StepRace(dt);
-			if(Pressed('R') || Pressed(VK_RETURN)) {
+			if(Pressed("NightApex/Retry")) {
 				ResetGrid();
 				BeginCountdown();
 			}
@@ -344,7 +345,7 @@ private:
 			car.input = {};
 			car.input.brake = 1.0f;
 			car.input.handbrake = true;
-			if(car.isPlayer && !autopilot && (Held('W') || Held(VK_UP))) car.input.throttle = 1.0f; // rev
+			if(car.isPlayer && !autopilot && Held("NightApex/Throttle")) car.input.throttle = 1.0f; // rev
 			StepVehicle(car, dt, true);
 		}
 	}
@@ -356,9 +357,13 @@ private:
 
 		for(Car& car : m_cars) {
 			UpdateProgress(car);
-			if(car.isPlayer && !autopilot && !resultPhase && !car.finished) {
+			if(car.isPlayer && autopilot) {
+				// The autopilot drives the player's car through the same actions as the keyboard / pad.
+				DriveAutopilot(AiInput(car, car.finished || resultPhase ? 0.7f : 1.0f));
 				car.input = PlayerInput();
-				if(Pressed('R')) Respawn(car, "manual");
+			} else if(car.isPlayer && !resultPhase && !car.finished) {
+				car.input = PlayerInput();
+				if(Pressed("NightApex/Respawn")) Respawn(car, "manual");
 			} else {
 				car.input = AiInput(car, car.finished || (car.isPlayer && resultPhase) ? 0.7f : 1.0f);
 			}
@@ -392,13 +397,21 @@ private:
 		}
 	}
 
+	// Keys read 1.0 (the same as before the action maps); triggers and the stick are analog.
 	DriveInput PlayerInput() const {
 		DriveInput in;
-		in.throttle = (Held('W') || Held(VK_UP)) ? 1.0f : 0.0f;
-		in.brake = (Held('S') || Held(VK_DOWN)) ? 1.0f : 0.0f;
-		in.steer = ((Held('D') || Held(VK_RIGHT)) ? 1.0f : 0.0f) - ((Held('A') || Held(VK_LEFT)) ? 1.0f : 0.0f);
-		in.handbrake = Held(VK_SPACE) || Held(VK_SHIFT);
+		in.throttle = Value("NightApex/Throttle");
+		in.brake = Value("NightApex/Brake");
+		in.steer = Value("NightApex/Steer");
+		in.handbrake = Held("NightApex/Handbrake");
 		return in;
+	}
+
+	void DriveAutopilot(const DriveInput& in) {
+		DriveValue("NightApex/Throttle", in.throttle);
+		DriveValue("NightApex/Brake", in.brake);
+		DriveValue("NightApex/Steer", in.steer);
+		DriveButton("NightApex/Handbrake", in.handbrake, false);
 	}
 
 	DriveInput AiInput(Car& car, float pace) {

@@ -1,0 +1,164 @@
+FormatVersion: 1
+Name: AssemblyArena
+Maps:
+  - Name: Arena
+    Actions:
+      - Name: ToggleMode
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/tab
+          - Path: <Gamepad>/select
+      - Name: CinematicCamera
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/c
+          - Path: <Gamepad>/rightStickPress
+  - Name: ArenaBuild
+    Actions:
+      - Name: Modifier
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/ctrl
+      - Name: Undo
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/z
+            Modifier: <Keyboard>/ctrl
+      - Name: Redo
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/y
+            Modifier: <Keyboard>/ctrl
+      - Name: CursorForward
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/w
+          - Path: <Keyboard>/upArrow
+          - Path: <Gamepad>/dpad/up
+      - Name: CursorBack
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/s
+          - Path: <Keyboard>/downArrow
+          - Path: <Gamepad>/dpad/down
+      - Name: CursorLeft
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/a
+          - Path: <Keyboard>/leftArrow
+          - Path: <Gamepad>/dpad/left
+      - Name: CursorRight
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/d
+          - Path: <Keyboard>/rightArrow
+          - Path: <Gamepad>/dpad/right
+      - Name: CursorUp
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/r
+          - Path: <Gamepad>/rightShoulder
+      - Name: CursorDown
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/f
+          - Path: <Gamepad>/leftShoulder
+      - Name: RotateLeft
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/q
+      - Name: RotateRight
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/e
+          - Path: <Gamepad>/buttonNorth
+      - Name: SelectPart1
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/1
+      - Name: SelectPart2
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/2
+      - Name: SelectPart3
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/3
+      - Name: SelectPart4
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/4
+      - Name: SelectPart5
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/5
+      - Name: SelectPart6
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/6
+      - Name: SelectPart7
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/7
+      - Name: Symmetry
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/m
+      - Name: Place
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Gamepad>/buttonSouth
+      - Name: Remove
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/x
+          - Path: <Gamepad>/buttonWest
+      - Name: Save
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/f5
+      - Name: Load
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/f9
+      - Name: OrbitLeft
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/comma
+      - Name: OrbitRight
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/period
+  - Name: ArenaDrive
+    Enabled: false
+    Actions:
+      - Name: Throttle
+        Type: Value
+        Bindings:
+          - Composite: 1DAxis
+            Negative: [<Keyboard>/s, <Keyboard>/downArrow]
+            Positive: [<Keyboard>/w, <Keyboard>/upArrow]
+          - Path: <Gamepad>/leftStick/y
+      - Name: Steer
+        Type: Value
+        Bindings:
+          - Composite: 1DAxis
+            Negative: [<Keyboard>/a, <Keyboard>/leftArrow]
+            Positive: [<Keyboard>/d, <Keyboard>/rightArrow]
+          - Path: <Gamepad>/leftStick/x
+      - Name: Boost
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/shift
+          - Path: <Gamepad>/leftShoulder
+      - Name: Brake
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/b
+          - Path: <Gamepad>/buttonEast
+      - Name: Fire
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Gamepad>/rightTrigger

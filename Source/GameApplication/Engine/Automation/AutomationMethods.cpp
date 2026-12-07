@@ -35,13 +35,18 @@
 namespace automation {
 
 const std::vector<std::string>& MethodNames(){
-	static const std::vector<std::string> names = {
-		"engine.info", "engine.quit", "rpc.discover",
-		"scene.list", "scene.load",
-		"play.start", "play.stop", "play.state",
-		"entity.query", "entity.get", "entity.setTransform",
-		"capture.view", "log.tail", "perf.snapshot",
-	};
+	static const std::vector<std::string> names = [](){
+		std::vector<std::string> list = {
+			"engine.info", "engine.quit", "rpc.discover",
+			"scene.list", "scene.load",
+			"play.start", "play.stop", "play.state",
+			"entity.query", "entity.get", "entity.setTransform",
+			"capture.view", "log.tail", "perf.snapshot",
+		};
+		const std::vector<std::string>& inputNames = InputMethodNames();
+		list.insert(list.end(), inputNames.begin(), inputNames.end());
+		return list;
+	}();
 	return names;
 }
 
@@ -195,6 +200,10 @@ MethodResult AutomationService::Impl::Dispatch(const std::string& method, const 
 
 	if(method == "rpc.discover"){
 		return MethodResult::Ok(Json{ { "methods", MethodNames() } });
+	}
+
+	if(std::optional<MethodResult> inputResult = DispatchInputMethod(context.input, method, params)){
+		return std::move(*inputResult);
 	}
 
 	if(method == "engine.info"){

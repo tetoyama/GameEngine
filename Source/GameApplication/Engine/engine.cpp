@@ -145,6 +145,27 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 
 	resources->Initialize(graphics.get(), audio.get(), debug.get());
 	input->Initialize(mainWindow->GetHWND());
+	{
+		// Input Actions (ISSUE-058): <AssetDirectory>/Input/*.inputactions と、人が操作する起動なら
+		// User Settings の Rebind (%APPDATA%/GameEngine/<Project>/InputBindings.yaml)。
+		// 非対話起動 (検証) は User Settings を読みも書きもしない (結果をユーザーの設定に依らせない)。
+		const std::string assetDirectory = project::HasProject() ? project::ActiveManifest().assetDirectory : std::string("Asset");
+		std::vector<std::string> errors;
+		const int loaded = input->LoadInputActions(project::ResolveProjectPath(assetDirectory + "/Input"), &errors);
+		for(const std::string& error : errors) debug->Error("Input Actions: " + error, "Engine::Initialize");
+		if(project::IsInteractiveLaunch()){
+			input->SetUserBindingsPath(InputService::DefaultUserBindingsPath(
+				project::HasProject() ? project::ActiveManifest().name : std::string{}), true);
+			std::string error;
+			if(input->LoadUserBindings(&error) || !error.empty()){
+				debug->Info("Input Actions: user bindings " + (error.empty() ? std::string("loaded") : error), "Engine::Initialize");
+			}
+		}
+		if(loaded > 0){
+			debug->Info("Input Actions: " + std::to_string(loaded) + " asset(s), maps=" +
+				std::to_string(input->Actions().MapNames().size()), "Engine::Initialize");
+		}
+	}
 	ImGuiServiceHooks imguiHooks{};
 	imguiHooks.applyStyle = [](){ MImGui::ApplyEngineStyle(); };
 	imguiHooks.beginFrame = [](){ MImGui::BeginFrame(); };
@@ -246,6 +267,7 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 		automationContext.graphics = graphics.get();
 		automationContext.time = time.get();
 		automationContext.window = window.get();
+		automationContext.input = input.get();
 		automationService->Initialize(automationContext);
 	}
 

@@ -31,6 +31,7 @@ class SceneManager;
 class GraphicsContext;
 class TimeService;
 class WindowService;
+class InputService;
 
 namespace automation {
 
@@ -46,6 +47,7 @@ struct AutomationContext {
 	GraphicsContext* graphics = nullptr;
 	TimeService* time = nullptr;
 	WindowService* window = nullptr;
+	InputService* input = nullptr;   // input.* (Input Action の注入 / Rebind)。無ければ input.* はエラー
 };
 
 class AutomationService final : public IService {

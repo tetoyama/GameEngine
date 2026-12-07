@@ -158,6 +158,8 @@ add_executable(GameEnginePlayer
   "${GE_APP}/Engine/Module/ModuleRegistry.cpp"
   "${GE_APP}/Service/Project/ProjectPaths.cpp"
   "${GE_APP}/Service/Platform/Abstraction/StdFileSystem.cpp"
+  "${GE_APP}/Service/Platform/InputSystem/InputActions.cpp"
+  "${GE_APP}/Service/Platform/InputSystem/InputActionsYaml.cpp"
   "${GE_APP}/Service/Platform/SDL3/SDLPlatform.cpp")
 target_link_libraries(GameEnginePlayer PRIVATE ge_assets ge_assimp SDL3::SDL3)
 

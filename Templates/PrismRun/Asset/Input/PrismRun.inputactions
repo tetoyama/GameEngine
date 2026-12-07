@@ -1,0 +1,33 @@
+FormatVersion: 1
+Name: PrismRun
+Maps:
+  - Name: PrismRun
+    Actions:
+      - Name: Move
+        Type: Vector2
+        Bindings:
+          - Composite: 2DVector
+            Up: [<Keyboard>/w, <Keyboard>/upArrow]
+            Down: [<Keyboard>/s, <Keyboard>/downArrow]
+            Left: [<Keyboard>/a, <Keyboard>/leftArrow]
+            Right: [<Keyboard>/d, <Keyboard>/rightArrow]
+            Normalize: false
+          - Path: <Gamepad>/leftStick
+      - Name: Dash
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Keyboard>/shift
+          - Path: <Gamepad>/buttonSouth
+      - Name: Start
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Keyboard>/enter
+          - Path: <Gamepad>/start
+      - Name: Retry
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/r
+          - Path: <Keyboard>/enter
+          - Path: <Gamepad>/start

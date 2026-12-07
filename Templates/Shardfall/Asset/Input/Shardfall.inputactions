@@ -1,0 +1,61 @@
+FormatVersion: 1
+Name: Shardfall
+Maps:
+  - Name: Shardfall
+    Actions:
+      - Name: MoveLeft
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/leftArrow
+          - Path: <Keyboard>/a
+          - Path: <Gamepad>/dpad/left
+          - Path: <Gamepad>/leftStick/left
+      - Name: MoveRight
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/rightArrow
+          - Path: <Keyboard>/d
+          - Path: <Gamepad>/dpad/right
+          - Path: <Gamepad>/leftStick/right
+      - Name: SoftDrop
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/downArrow
+          - Path: <Keyboard>/s
+          - Path: <Gamepad>/dpad/down
+          - Path: <Gamepad>/leftStick/down
+      - Name: HardDrop
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Gamepad>/dpad/up
+      - Name: RotateCw
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/upArrow
+          - Path: <Keyboard>/x
+          - Path: <Keyboard>/w
+          - Path: <Gamepad>/buttonEast
+      - Name: RotateCcw
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/z
+          - Path: <Keyboard>/ctrl
+          - Path: <Gamepad>/buttonSouth
+      - Name: Hold
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/c
+          - Path: <Keyboard>/shift
+          - Path: <Gamepad>/leftShoulder
+          - Path: <Gamepad>/rightShoulder
+      - Name: Start
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/enter
+          - Path: <Gamepad>/start
+      - Name: Retry
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/r
+          - Path: <Gamepad>/select

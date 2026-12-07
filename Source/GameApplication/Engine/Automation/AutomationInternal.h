@@ -12,6 +12,7 @@
 #include <deque>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -114,5 +115,9 @@ struct AutomationService::Impl {
 
 // rpc.discover / engine.info で返すメソッド名。
 const std::vector<std::string>& MethodNames();
+
+// AutomationInputMethods.cpp: input.* (Input Action の注入 / Map 切り替え / Rebind)。input.* 以外は nullopt。
+const std::vector<std::string>& InputMethodNames();
+std::optional<MethodResult> DispatchInputMethod(InputService* service, const std::string& method, const Json& params);
 
 } // namespace automation

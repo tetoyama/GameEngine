@@ -21,6 +21,7 @@
 #include "Engine/Scene/Component/EffectComponent.h"
 #include "Engine/Scene/System/Physic/physicSystem.h"
 #include "Game/MiniGameCollection/Runtime/MiniGameRuntimeUi.h"
+#include "Game/DemoGames/Common/DemoInputActions.h"
 #include "DebugTools/DebugSystem.h"
 
 #include <algorithm>
@@ -30,6 +31,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <initializer_list>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -653,54 +655,106 @@ public:
 };
 
 //--------------------------------------------------------------------------------------------
-// Base class for the demo game managers: latched keyboard input, sampled once per frame and
-// consumed by FixedUpdate, so presses are never lost when several (or zero) fixed steps run.
+// Base class for the demo game managers: input actions (ISSUE-058), sampled once per frame and
+// latched for FixedUpdate, so presses are never lost when several (or zero) fixed steps run.
+//
+// The actions come from the project's Asset/Input/<Game>.inputactions (loaded by the engine at
+// start, rebindable) or, when the project has none, from the defaults in DemoInputActions.h.
+// Names are "Map/Action". The verification autopilots feed their decisions through the same
+// actions with Drive*(), which writes the action for this step and reads it back into the latch.
 //--------------------------------------------------------------------------------------------
 class DemoGameBase : public CustomScriptComponent {
 public:
 	explicit DemoGameBase(std::string name) : CustomScriptComponent(std::move(name)) {}
 
 protected:
-	void TrackKeys(std::initializer_list<int> keys) {
-		for(int key : keys) {
-			if(key > 0 && key < 256) m_tracked[static_cast<size_t>(key)] = true;
-		}
+	// Call from OnStart: makes sure the maps exist, then tracks the listed actions.
+	void UseActions(std::initializer_list<std::string_view> maps, const char* defaultAssetYaml,
+		std::initializer_list<const char*> actions) {
+		EnsureActionMaps(maps, defaultAssetYaml);
+		m_tracked.clear();
+		for(const char* action : actions) m_tracked.push_back(Tracked{ action });
 	}
 
 	// Call from OnUpdate.
-	void SampleKeys() {
-		for(size_t key = 0; key < 256; ++key) {
-			if(!m_tracked[key]) continue;
-			const bool held = IsKeyHeld(static_cast<int>(key));
-			if(held && !m_held[key]) m_pressed[key] = true;
-			m_held[key] = held;
+	void SampleActions() {
+		const input::InputActionSystem* actions = Actions();
+		for(Tracked& tracked : m_tracked) {
+			if(!actions) { tracked.held = false; tracked.value = {}; continue; }
+			const input::ActionState state = actions->State(tracked.name);
+			if(state.pressed) tracked.pressed = true;
+			tracked.held = state.held;
+			tracked.value = state.value;
 		}
 	}
-	bool Held(int key) const { return key > 0 && key < 256 && m_held[static_cast<size_t>(key)]; }
+
+	bool Held(std::string_view action) const {
+		const Tracked* tracked = Find(action);
+		return tracked && tracked->held;
+	}
+	// Button / Value actions: the value (keys read 1.0, triggers and sticks analog).
+	float Value(std::string_view action) const {
+		const Tracked* tracked = Find(action);
+		return tracked ? tracked->value.x : 0.0f;
+	}
+	input::Value2 Vector(std::string_view action) const {
+		const Tracked* tracked = Find(action);
+		return tracked ? tracked->value : input::Value2{};
+	}
 	// Consumes a latched press (FixedUpdate side).
-	bool Pressed(int key) {
-		if(key <= 0 || key >= 256 || !m_pressed[static_cast<size_t>(key)]) return false;
-		m_pressed[static_cast<size_t>(key)] = false;
+	bool Pressed(std::string_view action) {
+		Tracked* tracked = Find(action);
+		if(!tracked || !tracked->pressed) return false;
+		tracked->pressed = false;
 		return true;
 	}
-	void ClearPresses() { m_pressed.fill(false); }
+	void ClearPresses() { for(Tracked& tracked : m_tracked) tracked.pressed = false; }
 
-	bool IsKeyHeld(int keyCode) const {
-		if(GetKey(keyCode)) return true;
-		// Same fallback as PlatformerCharacterController: the editor play view can own focus.
-		SceneContext* context = m_ref.GetScene();
-		if(!context || !context->manager || !context->manager->hwnd) return false;
-		HWND foreground = GetForegroundWindow();
-		if(foreground != context->manager->hwnd && !IsChild(context->manager->hwnd, foreground)) return false;
-		return (GetAsyncKeyState(keyCode) & 0x8000) != 0;
+	// Autopilot: the decision for this step goes into the action, and the game reads it back
+	// exactly like a player's input.
+	void DriveButton(std::string_view action, bool held, bool pressed) {
+		if(input::InputActionSystem* actions = Actions()) actions->Drive(action, held, pressed);
+		Resample(action);
+	}
+	void DriveValue(std::string_view action, float value) {
+		if(input::InputActionSystem* actions = Actions()) actions->Drive(action, input::Value2{ value, 0.0f }, false);
+		Resample(action);
+	}
+	void DriveVector(std::string_view action, float x, float y) {
+		if(input::InputActionSystem* actions = Actions()) actions->Drive(action, input::Value2{ x, y }, false);
+		Resample(action);
 	}
 
 	SceneContext* Scene() const { return m_ref.GetScene(); }
 
 private:
-	std::array<bool, 256> m_tracked{};
-	std::array<bool, 256> m_held{};
-	std::array<bool, 256> m_pressed{};
+	struct Tracked {
+		std::string name;
+		bool held = false;
+		bool pressed = false;
+		input::Value2 value;
+	};
+
+	Tracked* Find(std::string_view action) {
+		for(Tracked& tracked : m_tracked) if(tracked.name == action) return &tracked;
+		return nullptr;
+	}
+	const Tracked* Find(std::string_view action) const {
+		for(const Tracked& tracked : m_tracked) if(tracked.name == action) return &tracked;
+		return nullptr;
+	}
+	void Resample(std::string_view action) {
+		Tracked* tracked = Find(action);
+		const input::InputActionSystem* actions = Actions();
+		if(!tracked || !actions) return;
+		// The driven value replaces whatever was latched: the autopilot owns the action for this step.
+		const input::ActionState state = actions->State(action);
+		tracked->pressed = state.pressed;
+		tracked->held = state.held;
+		tracked->value = state.value;
+	}
+
+	std::vector<Tracked> m_tracked;
 };
 
 } // namespace DemoGames

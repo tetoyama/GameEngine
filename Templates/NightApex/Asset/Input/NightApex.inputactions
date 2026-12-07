@@ -1,0 +1,47 @@
+FormatVersion: 1
+Name: NightApex
+Maps:
+  - Name: NightApex
+    Actions:
+      - Name: Throttle
+        Type: Value
+        Bindings:
+          - Path: <Keyboard>/w
+          - Path: <Keyboard>/upArrow
+          - Path: <Gamepad>/rightTrigger
+      - Name: Brake
+        Type: Value
+        Bindings:
+          - Path: <Keyboard>/s
+          - Path: <Keyboard>/downArrow
+          - Path: <Gamepad>/leftTrigger
+      - Name: Steer
+        Type: Value
+        Bindings:
+          - Composite: 1DAxis
+            Negative: [<Keyboard>/a, <Keyboard>/leftArrow]
+            Positive: [<Keyboard>/d, <Keyboard>/rightArrow]
+          - Path: <Gamepad>/leftStick/x
+      - Name: Handbrake
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Keyboard>/shift
+          - Path: <Gamepad>/buttonEast
+      - Name: Start
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Keyboard>/enter
+          - Path: <Gamepad>/start
+      - Name: Retry
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/r
+          - Path: <Keyboard>/enter
+          - Path: <Gamepad>/start
+      - Name: Respawn
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/r
+          - Path: <Gamepad>/select

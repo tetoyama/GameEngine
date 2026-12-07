@@ -21,6 +21,7 @@
 #include "Game/AssemblyArena/Runtime/ArenaCourse.h"
 #include "Game/AssemblyArena/Runtime/ArenaHud.h"
 #include "Game/AssemblyArena/Runtime/VehicleDynamics.h"
+#include "Game/DemoGames/Common/DemoInputActions.h"
 
 #include <Windows.h>
 
@@ -95,6 +96,7 @@ public:
 		m_world.flashes.Collect(ctx, "AA.Flash.");
 		m_combat.Collect(ctx);
 		m_course.Collect(ctx);
+		EnsureActionMaps({"Arena", "ArenaBuild", "ArenaDrive"}, DemoGames::InputAssets::kAssemblyArena);
 
 		for(int i = 0; i < 2; ++i){
 			m_ghost[i] = R::FindEntityByName(ctx, "AA.Ghost." + std::to_string(i));
@@ -115,6 +117,7 @@ public:
 		SpawnDummy();
 
 		m_mode = startInBuildMode ? Mode::Build : Mode::Play;
+		ApplyModeMaps();
 		if(player) player->kinematic = m_mode == Mode::Build;
 		SyncAllPhysics();
 		SnapCamera();
@@ -142,8 +145,15 @@ public:
 		bool fire = false;
 		bool hasAim = false;
 		Vector3 aim;
-		if(!m_ops.empty()) StepAutopilot(dt, input, fire, aim, hasAim);
-		else if(m_mode == Mode::Play) ReadDriveKeys(input, fire);
+		if(!m_ops.empty()){
+			StepAutopilot(dt, input, fire, aim, hasAim);
+			// Driving is read back from the actions (only used while driving; the build ops act directly).
+			if(m_mode == Mode::Play){
+				DriveActions(input, fire);
+				ReadDriveActions(input, fire);
+			}
+		}
+		else if(m_mode == Mode::Play) ReadDriveActions(input, fire);
 
 		// 2. Locomotion: player by input, the dummy parked, debris only drag.
 		for(auto& construct : m_world.constructs){
@@ -356,6 +366,7 @@ private:
 		R::ConstructPhysicsBridge::Teleport(m_ref.GetScene(), *player, GaragePose(), R::IdentityRotation());
 		m_course.Reset();
 		m_mode = Mode::Play;
+		ApplyModeMaps();
 		SyncAllPhysics();
 		SnapCamera();
 		R::Log(m_ref.GetScene(), "[arena] mode=play construct=" + player->name + " " + player->caps.Summary());
@@ -382,6 +393,7 @@ private:
 		}
 		m_combat.Reset(m_world);
 		m_mode = Mode::Build;
+		ApplyModeMaps();
 		SyncAllPhysics();
 		SnapCamera();
 		R::Log(m_ref.GetScene(), "[arena] mode=build");
@@ -509,31 +521,32 @@ private:
 		m_messageAge = 0.0f;
 	}
 
-	// ------------------------------------------------------------------ keyboard
+	// ------------------------------------------------------------------ input actions
+	// Maps (DemoInputActions.h / Asset/Input/AssemblyArena.inputactions): Arena is always on;
+	// ArenaBuild and ArenaDrive follow the mode, so the same keys (W, Space) mean "move the
+	// cursor / place" in the garage and "throttle / fire" on a test drive.
 
-	bool IsKeyHeld(int keyCode) const {
-		if(GetKey(keyCode)) return true;
-		SceneContext* context = m_ref.GetScene();
-		if(!context || !context->manager || !context->manager->hwnd) return false;
-		HWND foreground = GetForegroundWindow();
-		if(foreground != context->manager->hwnd && !IsChild(context->manager->hwnd, foreground)) return false;
-		return (GetAsyncKeyState(keyCode) & 0x8000) != 0;
+	void ApplyModeMaps() {
+		if(input::InputActionSystem* actions = Actions()){
+			actions->EnableMap("Arena", true);
+			actions->EnableMap("ArenaBuild", m_mode == Mode::Build);
+			actions->EnableMap("ArenaDrive", m_mode == Mode::Play);
+		}
 	}
 
 	void HandleKeys() {
-		if(GetKeyDown(VK_TAB)){
+		if(WasPressed("Arena/ToggleMode")){
 			if(m_mode == Mode::Build) EnterPlay();
 			else EnterBuild();
 			return;
 		}
 		if(m_mode == Mode::Play){
-			if(GetKeyDown('C')) m_cinematicCamera = !m_cinematicCamera;
+			if(WasPressed("Arena/CinematicCamera")) m_cinematicCamera = !m_cinematicCamera;
 			return;
 		}
-		const bool control = GetKey(VK_CONTROL);
-		if(control){
-			if(GetKeyDown('Z')) BuildUndo(false);
-			if(GetKeyDown('Y')) BuildUndo(true);
+		if(IsHeld("ArenaBuild/Modifier")){
+			if(WasPressed("ArenaBuild/Undo")) BuildUndo(false);
+			if(WasPressed("ArenaBuild/Redo")) BuildUndo(true);
 			return;
 		}
 		const AssemblyArena::BuildBounds& bounds = m_editor.Bounds();
@@ -542,37 +555,47 @@ private:
 			m_cursor.y = std::clamp(m_cursor.y + dy, bounds.min.y, bounds.max.y);
 			m_cursor.z = std::clamp(m_cursor.z + dz, bounds.min.z, bounds.max.z);
 		};
-		if(GetKeyDown('W') || GetKeyDown(VK_UP)) move(0, 0, 1);
-		if(GetKeyDown('S') || GetKeyDown(VK_DOWN)) move(0, 0, -1);
-		if(GetKeyDown('A') || GetKeyDown(VK_LEFT)) move(-1, 0, 0);
-		if(GetKeyDown('D') || GetKeyDown(VK_RIGHT)) move(1, 0, 0);
-		if(GetKeyDown('R')) move(0, 1, 0);
-		if(GetKeyDown('F')) move(0, -1, 0);
-		if(GetKeyDown('Q')) m_rotation = static_cast<uint8_t>((m_rotation + 3) % 4);
-		if(GetKeyDown('E')) m_rotation = static_cast<uint8_t>((m_rotation + 1) % 4);
+		if(WasPressed("ArenaBuild/CursorForward")) move(0, 0, 1);
+		if(WasPressed("ArenaBuild/CursorBack")) move(0, 0, -1);
+		if(WasPressed("ArenaBuild/CursorLeft")) move(-1, 0, 0);
+		if(WasPressed("ArenaBuild/CursorRight")) move(1, 0, 0);
+		if(WasPressed("ArenaBuild/CursorUp")) move(0, 1, 0);
+		if(WasPressed("ArenaBuild/CursorDown")) move(0, -1, 0);
+		if(WasPressed("ArenaBuild/RotateLeft")) m_rotation = static_cast<uint8_t>((m_rotation + 3) % 4);
+		if(WasPressed("ArenaBuild/RotateRight")) m_rotation = static_cast<uint8_t>((m_rotation + 1) % 4);
 		for(int i = 0; i < static_cast<int>(AssemblyArena::kPartTypeCount); ++i){
-			if(GetKeyDown('1' + i)) m_selected = static_cast<AssemblyArena::PartType>(i);
+			if(WasPressed("ArenaBuild/SelectPart" + std::to_string(i + 1))) m_selected = static_cast<AssemblyArena::PartType>(i);
 		}
-		if(GetKeyDown('M')){
+		if(WasPressed("ArenaBuild/Symmetry")){
 			m_symmetry = !m_symmetry;
 			SetMessage(m_symmetry ? "symmetry on" : "symmetry off");
 		}
-		if(GetKeyDown(VK_SPACE)) BuildPlace();
-		if(GetKeyDown('X')) BuildRemove();
-		if(GetKeyDown(VK_F5)) BuildSave(customBlueprint);
-		if(GetKeyDown(VK_F9)) BuildLoad(std::filesystem::exists(customBlueprint) ? customBlueprint : playerBlueprint);
-		if(GetKeyDown(VK_OEM_COMMA)) m_orbitYaw -= 0.4f;
-		if(GetKeyDown(VK_OEM_PERIOD)) m_orbitYaw += 0.4f;
+		if(WasPressed("ArenaBuild/Place")) BuildPlace();
+		if(WasPressed("ArenaBuild/Remove")) BuildRemove();
+		if(WasPressed("ArenaBuild/Save")) BuildSave(customBlueprint);
+		if(WasPressed("ArenaBuild/Load")) BuildLoad(std::filesystem::exists(customBlueprint) ? customBlueprint : playerBlueprint);
+		if(WasPressed("ArenaBuild/OrbitLeft")) m_orbitYaw -= 0.4f;
+		if(WasPressed("ArenaBuild/OrbitRight")) m_orbitYaw += 0.4f;
 	}
 
-	void ReadDriveKeys(AssemblyArena::Runtime::DriveInput& input, bool& fire) const {
-		if(IsKeyHeld('W') || IsKeyHeld(VK_UP)) input.throttle += 1.0f;
-		if(IsKeyHeld('S') || IsKeyHeld(VK_DOWN)) input.throttle -= 1.0f;
-		if(IsKeyHeld('D') || IsKeyHeld(VK_RIGHT)) input.steer += 1.0f;
-		if(IsKeyHeld('A') || IsKeyHeld(VK_LEFT)) input.steer -= 1.0f;
-		input.boost = IsKeyHeld(VK_SHIFT);
-		input.brake = IsKeyHeld('B');
-		fire = IsKeyHeld(VK_SPACE);
+	// Keys read 1 / -1 (the same as before the action maps); the pad stick is analog.
+	void ReadDriveActions(AssemblyArena::Runtime::DriveInput& input, bool& fire) const {
+		input.throttle = ReadValue("ArenaDrive/Throttle");
+		input.steer = ReadValue("ArenaDrive/Steer");
+		input.boost = IsHeld("ArenaDrive/Boost");
+		input.brake = IsHeld("ArenaDrive/Brake");
+		fire = IsHeld("ArenaDrive/Fire");
+	}
+
+	// The verification autopilot's driving goes through the same actions as the player's.
+	void DriveActions(const AssemblyArena::Runtime::DriveInput& input, bool fire) {
+		input::InputActionSystem* actions = Actions();
+		if(!actions) return;
+		actions->Drive("ArenaDrive/Throttle", input::Value2{input.throttle, 0.0f}, false);
+		actions->Drive("ArenaDrive/Steer", input::Value2{input.steer, 0.0f}, false);
+		actions->Drive("ArenaDrive/Boost", input.boost, false);
+		actions->Drive("ArenaDrive/Brake", input.brake, false);
+		actions->Drive("ArenaDrive/Fire", fire, false);
 	}
 
 	// ------------------------------------------------------------------ autopilot

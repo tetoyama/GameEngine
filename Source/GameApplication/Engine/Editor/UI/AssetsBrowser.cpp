@@ -22,6 +22,7 @@
 #include <Component/transformComponent.h>
 #include <Component/entityNameComponent.h>
 #include "Hierarchy.h"
+#include "InputActionsInspector.h"
 #include "DebugTools/DebugSystem.h"
 
 #include "Resources/resourceService.h"
@@ -360,11 +361,14 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 				selectedPath = entry.path.string();
 			}
 		} else{
-			MImGui::Button(
+			if(MImGui::Button(
 				"##ICON",
 				ImVec2(itemSize, itemSize),
 				MImGui::ButtonKind::Secondary
-			);
+			) && InputActionsInspector::IsInputActionsFile(entry.path)){
+				InputActionsInspector::Inspect(entry.path);
+				if(Hierarchy* hierarchy = m_editor->GetUI<Hierarchy>()) hierarchy->selectedEntity = {};
+			}
 			if(ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)){
 				const std::string fullPath = entry.path.string();
 				ImGui::SetDragDropPayload("ASSET_PATH", fullPath.c_str(), fullPath.size() + 1);

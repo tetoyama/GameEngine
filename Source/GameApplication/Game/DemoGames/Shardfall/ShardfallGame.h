@@ -63,11 +63,14 @@ public:
 	}
 
 	void OnStart() override {
-		TrackKeys({VK_LEFT, VK_RIGHT, VK_DOWN, VK_UP, VK_SPACE, VK_RETURN, VK_SHIFT, VK_CONTROL,
-			'A', 'D', 'S', 'W', 'X', 'Z', 'C', 'R'});
+		UseActions({"Shardfall"}, DemoGames::InputAssets::kShardfall,
+			{"Shardfall/MoveLeft", "Shardfall/MoveRight", "Shardfall/SoftDrop", "Shardfall/HardDrop", "Shardfall/RotateCw",
+				"Shardfall/RotateCcw", "Shardfall/Hold", "Shardfall/Start", "Shardfall/Retry"});
 		m_bound = false;
 		DemoGames::Shardfall::SessionConfig config;
 		config.autopilot = autopilot;
+		// The autopilot's piece inputs go through the actions (DriveAutopilot), not straight into the rules.
+		config.autopilotViaInput = true;
 		config.goalLines = goalLines;
 		config.startLevel = startLevel;
 		config.seed = seed;
@@ -75,7 +78,7 @@ public:
 	}
 
 	void OnUpdate(float dt) override {
-		SampleKeys();
+		SampleActions();
 		if(!m_bound) return;
 		m_visualTime += dt;
 		UpdateBoardVisuals(dt);
@@ -93,6 +96,7 @@ public:
 		m_pulse = (std::max)(0.0f, m_pulse - dt * 1.6f);
 		StepDebris(dt);
 
+		if(autopilot && m_session.Is(Phase::Playing)) DriveAutopilot(m_session.NextAutopilotInput());
 		const Shardfall::SessionEvents ev = m_session.Step(dt, ReadInput());
 		if(ev.countdownBegan) {
 			m_flash.fill(0.0f);
@@ -267,25 +271,32 @@ private:
 	DemoGames::Shardfall::SessionInput ReadInput() {
 		DemoGames::Shardfall::SessionInput in;
 		DemoGames::Shardfall::StepInput& p = in.play;
-		p.leftHeld = Held(VK_LEFT) || Held('A');
-		p.rightHeld = Held(VK_RIGHT) || Held('D');
-		p.softDropHeld = Held(VK_DOWN) || Held('S');
-		const bool left = Pressed(VK_LEFT), a = Pressed('A');
-		const bool right = Pressed(VK_RIGHT), d = Pressed('D');
-		p.leftPressed = left || a;
-		p.rightPressed = right || d;
-		const bool space = Pressed(VK_SPACE);
-		p.hardDropPressed = space;
-		const bool up = Pressed(VK_UP), x = Pressed('X'), w = Pressed('W');
-		p.rotateCwPressed = up || x || w;
-		const bool z = Pressed('Z'), ctrl = Pressed(VK_CONTROL);
-		p.rotateCcwPressed = z || ctrl;
-		const bool c = Pressed('C'), shift = Pressed(VK_SHIFT);
-		p.holdPressed = c || shift;
-		const bool enter = Pressed(VK_RETURN), r = Pressed('R');
-		in.start = enter || (space && m_session.Is(Phase::Title));
-		in.retry = enter || r;
+		p.leftHeld = Held("Shardfall/MoveLeft");
+		p.rightHeld = Held("Shardfall/MoveRight");
+		p.softDropHeld = Held("Shardfall/SoftDrop");
+		p.leftPressed = Pressed("Shardfall/MoveLeft");
+		p.rightPressed = Pressed("Shardfall/MoveRight");
+		const bool hardDrop = Pressed("Shardfall/HardDrop");
+		p.hardDropPressed = hardDrop;
+		p.rotateCwPressed = Pressed("Shardfall/RotateCw");
+		p.rotateCcwPressed = Pressed("Shardfall/RotateCcw");
+		p.holdPressed = Pressed("Shardfall/Hold");
+		const bool start = Pressed("Shardfall/Start");
+		const bool retry = Pressed("Shardfall/Retry");
+		in.start = start || (hardDrop && m_session.Is(Phase::Title));
+		in.retry = start || retry;
 		return in;
+	}
+
+	// The planner's decision for this step, written into the same actions a player presses.
+	void DriveAutopilot(const DemoGames::Shardfall::StepInput& ap) {
+		DriveButton("Shardfall/MoveLeft", ap.leftHeld, ap.leftPressed);
+		DriveButton("Shardfall/MoveRight", ap.rightHeld, ap.rightPressed);
+		DriveButton("Shardfall/SoftDrop", ap.softDropHeld, false);
+		DriveButton("Shardfall/HardDrop", ap.hardDropPressed, ap.hardDropPressed);
+		DriveButton("Shardfall/RotateCw", ap.rotateCwPressed, ap.rotateCwPressed);
+		DriveButton("Shardfall/RotateCcw", ap.rotateCcwPressed, ap.rotateCcwPressed);
+		DriveButton("Shardfall/Hold", ap.holdPressed, ap.holdPressed);
 	}
 
 	// ------------------------------------------------------------------ event presentation

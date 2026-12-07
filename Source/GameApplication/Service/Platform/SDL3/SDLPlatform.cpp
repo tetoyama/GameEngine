@@ -47,6 +47,23 @@ Key FromScancode(SDL_Scancode code){
 	case SDL_SCANCODE_RCTRL: return Key::RightControl;
 	case SDL_SCANCODE_LALT: return Key::LeftAlt;
 	case SDL_SCANCODE_RALT: return Key::RightAlt;
+	case SDL_SCANCODE_COMMA: return Key::Comma;
+	case SDL_SCANCODE_PERIOD: return Key::Period;
+	case SDL_SCANCODE_MINUS: return Key::Minus;
+	case SDL_SCANCODE_EQUALS: return Key::Equals;
+	case SDL_SCANCODE_SLASH: return Key::Slash;
+	case SDL_SCANCODE_SEMICOLON: return Key::Semicolon;
+	case SDL_SCANCODE_APOSTROPHE: return Key::Quote;
+	case SDL_SCANCODE_LEFTBRACKET: return Key::LeftBracket;
+	case SDL_SCANCODE_RIGHTBRACKET: return Key::RightBracket;
+	case SDL_SCANCODE_BACKSLASH: return Key::Backslash;
+	case SDL_SCANCODE_GRAVE: return Key::Backquote;
+	case SDL_SCANCODE_HOME: return Key::Home;
+	case SDL_SCANCODE_END: return Key::End;
+	case SDL_SCANCODE_PAGEUP: return Key::PageUp;
+	case SDL_SCANCODE_PAGEDOWN: return Key::PageDown;
+	case SDL_SCANCODE_INSERT: return Key::Insert;
+	case SDL_SCANCODE_DELETE: return Key::Delete;
 	default: return Key::Unknown;
 	}
 }

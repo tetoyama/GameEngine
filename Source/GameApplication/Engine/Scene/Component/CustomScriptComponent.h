@@ -15,7 +15,9 @@
 #include <functional>
 #include <memory>
 #include <mutex>
+#include <initializer_list>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <utility>
 
@@ -26,6 +28,7 @@
 #include "../Reference/ComponentRef.h"
 #include "Registry/ComponentRegistry.h"
 #include "Platform/InputSystem/InputSystem.h"
+#include "Platform/InputSystem/InputActionsYaml.h"
 #include "../System/Physic/HitInfo.h"
 
 class ComponentRegistry;
@@ -333,6 +336,56 @@ public:
 		auto* ctx = m_ref.GetScene();
 		if(!ctx || !ctx->manager || !ctx->manager->input) return false;
 		return ctx->manager->input->IsKey(ctx->manager->hwnd, keyCode);
+	}
+
+	// ---- Input Actions (ISSUE-058) ------------------------------------------
+	// 名前は "Map/Action" か "Action"。Asset は Project の Asset/Input/*.inputactions
+	// (Inspector で編集、Rebind は User Settings に保存)。キーコード直読み (GetKey 系) より優先して使う。
+	input::InputActionSystem* Actions() const {
+		auto* ctx = m_ref.GetScene();
+		if(!ctx || !ctx->manager || !ctx->manager->input) return nullptr;
+		return &ctx->manager->input->Actions();
+	}
+
+	bool WasPressed(std::string_view action) const {
+		const input::InputActionSystem* actions = Actions();
+		return actions && actions->WasPressed(action);
+	}
+
+	bool WasReleased(std::string_view action) const {
+		const input::InputActionSystem* actions = Actions();
+		return actions && actions->WasReleased(action);
+	}
+
+	bool IsHeld(std::string_view action) const {
+		const input::InputActionSystem* actions = Actions();
+		return actions && actions->IsHeld(action);
+	}
+
+	// Button / Value: 値、Vector2: 大きさ。
+	float ReadValue(std::string_view action) const {
+		const input::InputActionSystem* actions = Actions();
+		return actions ? actions->ReadValue(action) : 0.0f;
+	}
+
+	Vector2 ReadVector2(std::string_view action) const {
+		const input::InputActionSystem* actions = Actions();
+		if(!actions) return Vector2(0.0f, 0.0f);
+		const input::Value2 value = actions->ReadVector2(action);
+		return Vector2(value.x, value.y);
+	}
+
+	// Map が無ければ YAML (既定の .inputactions) から足す。Project の Asset が先に読まれていればそちらを使う。
+	bool EnsureActionMaps(std::initializer_list<std::string_view> maps, const char* defaultAssetYaml) const {
+		input::InputActionSystem* actions = Actions();
+		if(!actions) return false;
+		bool missing = false;
+		for(std::string_view map : maps) missing = missing || !actions->HasMap(map);
+		if(!missing) return true;
+		input::InputActionAsset asset;
+		if(!defaultAssetYaml || !input::ParseInputActionsYaml(defaultAssetYaml, asset)) return false;
+		actions->AddAsset(asset, false);
+		return true;
 	}
 
 	void SetContext(SceneContext* context, Entity entity){

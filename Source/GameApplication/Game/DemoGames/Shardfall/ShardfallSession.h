@@ -38,6 +38,9 @@ struct SessionConfig {
 	int startLevel = 1;
 	uint32_t seed = 20491u;
 	float titleAutoStart = 0.5f; // autopilot leaves the title after this long
+	// true: the game asks NextAutopilotInput() and passes the result back through `in.play`
+	// (through the engine's input actions); Step() then does not query the driver itself.
+	bool autopilotViaInput = false;
 	float countdownSeconds = 3.0f;
 };
 
@@ -77,7 +80,7 @@ public:
 			break;
 		}
 		case Phase::Playing: {
-			const StepInput input = m_config.autopilot ? m_driver.Next(m_rules, true) : in.play;
+			const StepInput input = m_config.autopilot && !m_config.autopilotViaInput ? m_driver.Next(m_rules, true) : in.play;
 			ev.step = m_rules.Step(dt, input);
 			ev.stepped = true;
 			if(ev.step.locked && ev.step.linesCleared > 0) {
@@ -103,6 +106,9 @@ public:
 		}
 		return ev;
 	}
+
+	// The autopilot's input for the next Playing step (call once per step, before Step()).
+	StepInput NextAutopilotInput() { return m_driver.Next(m_rules, true); }
 
 	Phase GetPhase() const { return m_phase; }
 	bool Is(Phase p) const { return m_phase == p; }

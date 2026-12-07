@@ -155,9 +155,42 @@ struct ScriptCommandAPI {
 	}
 };
 
+// =======================================================================
+// Script -> Engine input action API (ISSUE-058)
+// =======================================================================
+
+// Action 名は "Map/Action" か "Action" (有効な Map から最初に見つかったもの)。
+// 戻り値の uint8_t は 0 / 1。Engine 側 (InputService の InputActionSystem) を owner 越しに呼ぶ。
+using ScriptInputQueryFunction = uint8_t(*)(void*, const char*);
+using ScriptInputValueFunction = float(*)(void*, const char*);
+using ScriptInputVector2Function = uint8_t(*)(void*, const char*, float*, float*);
+using ScriptInputMapFunction = uint8_t(*)(void*, const char*, uint8_t);
+
+struct ScriptInputAPI {
+	void* owner = nullptr;
+	ScriptInputQueryFunction wasPressed = nullptr;
+	ScriptInputQueryFunction wasReleased = nullptr;
+	ScriptInputQueryFunction isHeld = nullptr;
+	ScriptInputValueFunction readValue = nullptr;
+	ScriptInputVector2Function readVector2 = nullptr;
+	// Map を有効 / 無効にする (enable = 0 / 1)。
+	ScriptInputMapFunction enableMap = nullptr;
+
+	bool IsValid() const {
+		return owner &&
+			wasPressed &&
+			wasReleased &&
+			isHeld &&
+			readValue &&
+			readVector2 &&
+			enableMap;
+	}
+};
+
 static_assert(std::is_standard_layout_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptModuleAPI>);
 static_assert(std::is_standard_layout_v<CommandEntity>);
 static_assert(std::is_trivially_copyable_v<CommandEntity>);
 static_assert(std::is_trivially_copyable_v<ScriptCommandAPI>);
+static_assert(std::is_trivially_copyable_v<ScriptInputAPI>);

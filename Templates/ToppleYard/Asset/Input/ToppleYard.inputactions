@@ -1,0 +1,33 @@
+FormatVersion: 1
+Name: ToppleYard
+Maps:
+  - Name: ToppleYard
+    Actions:
+      - Name: Aim
+        Type: Vector2
+        Bindings:
+          - Composite: 2DVector
+            Up: [<Keyboard>/w, <Keyboard>/upArrow]
+            Down: [<Keyboard>/s, <Keyboard>/downArrow]
+            Left: [<Keyboard>/a, <Keyboard>/leftArrow]
+            Right: [<Keyboard>/d, <Keyboard>/rightArrow]
+            Normalize: false
+          - Path: <Gamepad>/leftStick
+      - Name: Fire
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Gamepad>/buttonSouth
+          - Path: <Gamepad>/rightTrigger
+      - Name: Start
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Keyboard>/enter
+          - Path: <Gamepad>/start
+      - Name: Retry
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/r
+          - Path: <Keyboard>/enter
+          - Path: <Gamepad>/start
