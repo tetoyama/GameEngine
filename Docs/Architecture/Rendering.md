@@ -256,6 +256,66 @@ Player View Capture（1260x626、Frame 300）: pointlightscene / scene.scene は
 `--legacy-frame` のpointlightscene / Stress Sceneも変更前と一致。Stress SceneのGPUとBruteForceも一致し、GPU Gridは
 CPU参照実装と全3456 Clusterで一致（不一致0、最大107 Light / Cluster、Overflowなし）。
 
+## LOD (ISSUE-064)
+
+`LODGroupComponent`（親Entity）が Level 毎の Renderer Entity（子）と画面相対高さの閾値（降順）を持つ。
+
+- **選択は View 毎の可視判定で、Packet のデータではない**。Level が切り替わっても RenderPacket は変わらない
+  （ISSUE-052 の増分更新はそのまま、全再構築なし）。`RenderPacketCullingView` が `LodViewParams lod` と `lodDither` を持ち、
+  `RenderPacketViewCulling::ShouldRender` が Frustum の後に LOD を見る。
+- **画面相対高さ** = Size × P11 / (2 × 距離)（正射影は Size × P11 / 2）。Size は `Size × 最大World Scale`、0 なら子の
+  `CullingComponent` World Bounds の最大辺（中心も Bounds 中心）。最後に Global Bias（`--lod-bias`、大きいほど高詳細）を掛ける。
+- **Cross-fade**: 閾値 × `FadeWidth` の帯では隣の 2 Level を両方描き、`CbPerObject.LodFade`（旧 `_ObjPad`）の
+  コードで GBufferPS が 4x4 Bayer ディザの相補パターンを `clip` する（0x100 = 前の Level、0x200 = 次の Level）。
+  Shadow / Velocity / StaticBatch は Dominant Level だけ描く（Shadow はメイン View の LOD を使う）。
+- **LodRuntime**（`System/Render/Lod/`）: `Synchronize(SceneManager&)` が Frame 毎に LODGroup を走査し、
+  `MemberKey(sceneContextID, entity)` → (Group, Level) の表と内容 Hash の Revision を作る。問い合わせは header-only
+  （Smoke Test が .cpp なしでリンクできる）。
+- **StaticBatch**: CPU 経路は CullingView 経由で同じ判定。GPU 経路は `InstanceCullData` を 64 Byte にして
+  （lodCenter / lodSize / min・max 高さ / mask | count<<8）、`StaticBatchCullCS.hlsl` の `IsLodVisible` を `inFrustum` に畳む。
+  `CullConstants` は 224 Byte（`lodCamera[4]` = 位置 + 投影 Scale、`lodParams[4]` = bias / ortho / forced / valid）。
+  `LodRuntime::Revision()` が変われば Bounds を再 Upload する。
+- **Editor**: Inspector の Level 一覧・`_LOD<n>` 子からの自動設定・Preview Level スライダ。選択中 Group は View に Bounds と
+  現在 Level を色付きで描く。Lighting 診断 Window「Baked Lighting / LOD」に Global On/Off・Bias・Forced Level と Counter。
+- **起動引数**: `--lod on|off|force=N`、`--lod-bias X`。Counter（`--perf-report`）: `render.gbuffer.regularDraws`、
+  `render.lod.groups` / `fadingDraws` / `culledDraws`、`render.staticBatch.gbufferInstances`。
+- **Portable Player**（`Source/Player/PlayerScene.cpp`）は LOD 選択を持たず Level 0 だけ描く。
+
+## Baked light / reflection probes (ISSUE-064)
+
+- **Light Probe**: `LightProbeGroupComponent`（Entity 位置中心の AABB、Dims 2..16 / 軸、Probe は各 Cell の中心）。
+  Bake は Probe 毎に 16px の Cube を描き L2 SH（9 係数 RGB）へ射影し `.lprobe`（"GELP"）へ書く。
+  Shader（`Material/ProbeLighting.hlsli`）は Pixel 位置の 8 Probe を Trilinear 補間し、法線方向の放射照度で
+  `ComputeLightingFromMaterialInput` の Ambient を置き換える（箱の外 BlendDistance で従来の Ambient へ戻る、Group の重なりは重み平均）。
+  - **Grid を選んだ理由**（四面体分割ではなく）: Pixel Shader で位置から直接 index が出る（探索・隣接表なし）、
+    Bake と配置が単純、Group を並べれば広い World に伸ばせる。欠点は壁越しの漏れ（Grid は可視性を知らない）と、
+    疎な場所でも一様に Probe を置くメモリ。四面体（Unity 方式）は漏れが少ないが CPU 側で物体毎に四面体を探す必要があり、
+    Deferred の Pixel 単位評価に合わない。漏れは将来 Probe 毎の可視性 / 距離（DDGI 風）で抑えられる。
+- **Reflection Probe**: `ReflectionProbeComponent`（箱 Size、Box Projection、解像度 16..256）。Bake は Cube を描き、
+  GGX Prefilter の mip を作って `.rprobe`（"GERP"、RGBA16F）へ書く。Runtime は全 Probe を 1 枚の `TextureCubeArray` にまとめ
+  （同じ解像度が必要）、PBR Shader が `metallic > 0` の Pixel で環境マップの鏡面項を Probe の色へ寄せる（重みで平均、不足分は従来の環境マップ）。
+- **契約**（`Source/Shader/probeLightingDefine.h`）: b5 `CbProbeLighting`、t23 `ProbeSH`（StructuredBuffer<float4>、Probe 毎 9 個）、
+  t24 `ReflectionProbeCubes`、s4。Probe 0 個なら Count 0 で Shader は何もしない（既存 Scene の出力は不変）。
+- **Bake**（`System/Render/Bake/LightingBaker`）: `PlayerPass::RenderCapture` で GBuffer → Shadow → Lighting → Forward を
+  90° の仮 Camera で 6 回描く。Reflection を先に Bake し、Bake 中は Probe 適用を止める。出力は
+  `Asset/Baked/<Scene>/<Name>_<Index>.(l|r)probe`（BakedData が既にパスならそのファイルへ上書き）、AssetDatabase を Refresh して
+  `.meta`（Importer `BakedLighting`）と GUID を作る。Scene 保存時に BakedData は GUID 参照になる。
+  起動引数 `--bake-lighting`（5 Frame 後に全 Bake）、`--probes off`。Editor は各 Inspector と Lighting 診断 Window の Bake ボタン。
+- **Frame Graph**: `ProbeLightingFeature`（BeforeLighting で b5 / s4 を Bind し t23 / t24 を `AddLightingInput`、AfterForward で外す）。
+  `--legacy-frame` では Probe は適用されない。
+- **既知の制約**: 壁越しの漏れ、Geometry の中の Probe は黒く Bake される、Reflection Probe は PBR Shader だけ、
+  Reflection Probe の解像度は全 Probe で同じ、Bake 後に Scene の dirty 表示が立たない、Portable / Web Player は Probe を読まない
+  （`.lprobe` / `.rprobe` は Asset Pack には入る）。
+- **拡張点**: ISSUE-071（Lightmap）は `LightingBaker::CaptureCube`（任意位置の HDR Cube）を Final Gather / Sky Occlusion に、
+  `WriteBakedAsset`（パス決定 → 書き込み → Refresh → GUID）と `LightingBakeRequest`（Scope に Lightmap を追加）を共有できる。
+  ISSUE-076（Terrain LOD）は `LodSelection.h` の純粋関数（画面高さ・Fade 帯の判定・Fade コード）と
+  `RenderPacketCullingView::lod` をそのまま使い、Terrain Patch を LOD Member として登録すれば StaticBatch GPU 経路の
+  `IsLodVisible` も流用できる。
+- **Test**: `Tests/LodProbeBakeSmokeTest.cpp`（LOD 選択・ディザ・Runtime、SH 射影、half 変換、ファイル往復）、
+  Template `Templates/LodProbes/`（lod / lod-off / lod-force2 / lod-static-gpu / lod-static-cpu / probes / probes-off / probes-bake）。
+
+<!-- ISSUE-064 PERF -->
+
 ## Post effect
 
 Post effectはNode化された処理を持ち、現行Renderer上で利用される。
