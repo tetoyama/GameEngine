@@ -5,6 +5,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <cstdint>
 #include <vector>
 
@@ -74,3 +76,18 @@ public:
 		ImGui::Text("Current Time: %.2f", Time);
 	}
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<WaveComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Animated wave surface mesh.";
+	desc.Add({
+		sc::Int("Resolution", "Grid resolution.").Min(1),
+		sc::Float("Amplitude"),
+		sc::Float("Wavelength"),
+		sc::Float("Speed"),
+	});
+}

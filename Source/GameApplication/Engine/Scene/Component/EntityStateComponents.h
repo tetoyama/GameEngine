@@ -5,6 +5,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Backends/yaml-cpp/yaml.h"
 #include "Config/SceneStorageConfig.h"
 #include "Storage/ComponentStorageStrategy.h"
@@ -89,3 +91,30 @@ struct ComponentStoragePreference<HiddenComponent> {
 };
 
 } // namespace ECSStorage
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<DisabledComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Core";
+	desc.description = "Tag: the entity is disabled (skipped by default queries).";
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<StaticEntityComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Core";
+	desc.description = "Tag: the entity never moves (static batching / physics hints).";
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<HiddenComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Core";
+	desc.description = "Tag: the entity is not drawn.";
+}

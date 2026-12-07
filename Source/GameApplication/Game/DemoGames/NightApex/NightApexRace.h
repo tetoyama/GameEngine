@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 // NIGHT APEX - arcade night race (ISSUE-049, Docs/Games/DemoGames.md).
 //
 // NightApexRace is the single manager: it steps every car (PhysX raycast-wheel vehicles), runs the
@@ -1150,3 +1152,18 @@ private:
 	float m_bannerTime = 0.0f;
 	D2D1::ColorF m_bannerColor = D2D1::ColorF(1, 1, 1, 1);
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<NightApexRace>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Night Apex race controller.";
+	desc.Add({
+		sc::Int("Laps").Min(1),
+		sc::Bool("Autopilot"),
+		sc::Float("TrackWidth").Units("m"),
+		sc::Int("Checkpoints").Min(2),
+		sc::Array("TrackPoints", sc::FloatArray({}, 2), "Track centerline points [x, z].").Conditional(),
+	});
+}

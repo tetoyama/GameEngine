@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Game/MiniGameCollection/Core/MiniGameCollectionManagerModel.h"
 #include "Game/MiniGameCollection/Core/MiniGameSceneTransitionEngineBackend.h"
 #include "Game/MiniGameCollection/Presentation/MiniGameFallbackEffectPool.h"
@@ -693,5 +695,18 @@ private:
     float m_countdownRemainingSeconds = 0.0f;
     bool m_selectionInputEnabled = true;
 };
+
+} // namespace MiniGameCollection::Runtime
+
+namespace MiniGameCollection::Runtime {
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<MiniGamePersistentRuntime>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Mini-game collection state kept across scenes.";
+	desc.Add(sc::Int("SelectedIndex"));
+}
 
 } // namespace MiniGameCollection::Runtime

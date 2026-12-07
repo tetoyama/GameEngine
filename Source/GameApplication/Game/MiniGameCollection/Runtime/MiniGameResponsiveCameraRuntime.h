@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Game/MiniGameCollection/Core/MiniGameResponsiveCamera.h"
 #include "Game/MiniGameCollection/Runtime/MiniGameRuntimeScriptBase.h"
 
@@ -161,5 +163,22 @@ private:
     float m_lastPhysicalWidth = -1.0f;
     float m_lastPhysicalHeight = -1.0f;
 };
+
+} // namespace MiniGameCollection::Runtime
+
+namespace MiniGameCollection::Runtime {
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<MiniGameResponsiveCameraRuntime>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Adjusts the camera FOV to the screen aspect.";
+	desc.Add({
+		sc::Float("ReferenceAspect"),
+		sc::Float("ReferenceVerticalFov"),
+		sc::Float("MaximumVerticalFov"),
+	});
+}
 
 } // namespace MiniGameCollection::Runtime

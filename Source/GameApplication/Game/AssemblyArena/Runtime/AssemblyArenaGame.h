@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 // Assembly Arena game component: owns the build editor (garage) and the arena
 // world, and runs the per-step pipeline
 //
@@ -953,3 +955,12 @@ private:
 	float m_blockedCooldown = 0.0f;
 	float m_blockedFlash = 0.0f;
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<AssemblyArenaGame>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Assembly Arena game controller (garage / arena flow).";
+	desc.Add(sc::Any("Autopilot", "Verification autopilot script (ArenaAutopilot ops).").Conditional());
+}

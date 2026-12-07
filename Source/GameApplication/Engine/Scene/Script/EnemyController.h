@@ -4,6 +4,8 @@
 // 
 // =======================================================================
 #pragma once
+
+#include "Scene/Schema/ComponentSchema.h"
 #include "Component/CustomScriptComponent.h"
 #include "GameTimeManager.h"
 #include "Component/TransformComponent.h"
@@ -197,3 +199,11 @@ public:
 	void OnEditorUpdate(float) override{}
 	void OnStop() override{}
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<EnemyController>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.Add(sc::Float("Stamina"));
+}

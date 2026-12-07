@@ -175,6 +175,12 @@ void AddComponent(ComponentSchemaCatalog& catalog, const char* name){
 		desc.hasDescriptor = true;
 		DescribeComponentSchema(Tag<T>{}, desc);
 	}
+	// CustomScriptComponent 派生は基底の encode が ScriptName を書くことがある。
+	if constexpr(std::derived_from<T, CustomScriptComponent>){
+		if(!desc.Find("ScriptName")){
+			desc.Add(String("ScriptName").Describe("Script type name written by the CustomScriptComponent base encode.").Conditional());
+		}
+	}
 
 	YAML::Node encoded;
 	try {

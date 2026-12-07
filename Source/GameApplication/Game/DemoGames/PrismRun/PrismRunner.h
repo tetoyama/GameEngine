@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 // PRISM RUN: script on the player sphere. It only queues PhysX trigger / contact callbacks;
 // PrismRunGame consumes them in its fixed step.
 
@@ -45,3 +47,11 @@ public:
 		}
 	}
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<PrismRunner>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Prism Run player marker.";
+}

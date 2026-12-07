@@ -5,6 +5,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <cstdint>
 
 #include "Backends/myVector3.h"
@@ -67,3 +69,12 @@ template<>
 struct IsEntityHeaderComponent<CullingComponent>: std::true_type {};
 
 } // namespace ECSStorage
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<CullingComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Visibility culling state (bounds are computed at runtime; nothing is saved).";
+}

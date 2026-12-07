@@ -7,6 +7,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Backends/ImGuiFunc.h"
 #include "Backends/YAMLConverters.h"
 #include "Component/cameraComponent.h"
@@ -794,4 +796,35 @@ inline bool LightComponent::decode(
 
 inline void LightComponent::inspector(SceneContext* context){
 	LightComponentOperations::Inspect(*this, context);
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<LightComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Lighting";
+	desc.description = "Directional / point / spot light (the LIGHT constant buffer entry) and cascaded shadow settings.";
+	desc.Add({
+		sc::Int("Enable", "1 = enabled, 0 = disabled.").Range(0, 1),
+		sc::IntEnum("LightType", { { "0", "None" }, { "1", "Directional" }, { "2", "Point" }, { "3", "Spot" }, { "4", "DirectionalCSM" } }),
+		sc::Int("CastShadow", "1 = casts shadows.").Range(0, 1),
+		sc::Vec4("Position", "xyz = position (point / spot). w is runtime data."),
+		sc::Vec4("Direction", "xyz = direction (directional / spot). w unused."),
+		sc::Color("Diffuse", 4, "Light color (rgb) and intensity scale (a)."),
+		sc::Color("Ambient", 4, "Ambient color."),
+		sc::Vec4("Param", "x = range (point / spot), y = inner cone angle, z = outer cone angle (spot), w = legacy NDC shadow bias."),
+		sc::Vec4("ShadowBias", "x = depth bias, y = normal bias (world units), z = bias mode (SHADOW_BIAS_MODE_*), w reserved. Derived from Param.w when absent."),
+		sc::Matrix4x4("LightView", "Shadow view matrix (recomputed every frame).").RuntimeState(),
+		sc::Matrix4x4("LightProjection", "Shadow projection matrix (recomputed every frame).").RuntimeState(),
+		sc::Object("CSM", {
+			sc::Int("CascadeCount").Range(1, 4),
+			sc::Float("ShadowDistance", "Shadow far distance (<= 0 = camera far).").Units("m"),
+			sc::IntEnum("SplitMode", { { "0", "Practical" }, { "1", "Manual" } }),
+			sc::Float("SplitLambda", "Practical split blend (0 = uniform, 1 = logarithmic).").Range(0, 1),
+			sc::Vec4("ManualSplitRatios", "Cascade end ratios for SplitMode Manual."),
+			sc::Float("XyMinScale"),
+			sc::Float("XyScaleExponent"),
+		}, "Cascaded shadow map settings (directional CSM lights)."),
+	});
 }

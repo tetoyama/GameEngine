@@ -5,6 +5,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -288,3 +290,18 @@ public:
 		ImGui::PopID();
 	}
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<TextureComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Diffuse texture with optional sprite-sheet slicing.";
+	desc.Add({
+		sc::AssetRef("FilePath", "texture", "Texture file. Omitted when no texture is loaded.").Conditional(),
+		sc::Float("UV_Slice_X", "Horizontal slice count (> 1) or UV span (<= 1)."),
+		sc::Float("UV_Slice_Y", "Vertical slice count (> 1) or UV span (<= 1)."),
+		sc::Int("AnimationNum", "Sprite-sheet frame index."),
+	});
+}

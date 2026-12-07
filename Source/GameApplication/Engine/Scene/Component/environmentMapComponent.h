@@ -4,6 +4,8 @@
 // 
 // =======================================================================
 #pragma once
+
+#include "Scene/Schema/ComponentSchema.h"
 #include "Interface/IComponent.h"
 #include "Backends/YAMLConverters.h"
 
@@ -34,3 +36,15 @@ public:
 
 	bool enabled = true;
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<EnvironmentMapComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Lighting";
+	desc.description = "Marks the entity as the environment map (sky) source.";
+	desc.Add({
+		sc::Bool("enabled"),
+	});
+}

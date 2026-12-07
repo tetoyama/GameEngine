@@ -5,6 +5,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Interface/IComponent.h"
 #include "Interface/IScriptComponent.h"
 #include "System/Script/ScriptModuleAPI.h"
@@ -48,3 +50,14 @@ public:
 private:
 	ScriptModuleAPI m_moduleAPI{};
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<ScriptComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Scripting";
+	desc.description = "Hosts Script.dll scripts. Each key is a script name; its value is that script's serialized state.";
+	desc.dynamicField = sc::Any({}, "Script state written by the script's Encode (map of its reflected fields).");
+	desc.dynamicKeyDescription = "script name";
+}

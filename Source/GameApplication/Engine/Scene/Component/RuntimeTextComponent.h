@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Interface/IComponent.h"
 
 #include <algorithm>
@@ -160,3 +162,27 @@ public:
 private:
 	std::uint64_t m_renderedSignature = 0;
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<RuntimeTextComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "UI";
+	desc.description = "Text rendered into a texture at runtime (DirectWrite).";
+	desc.Add({
+		sc::String("Text"),
+		sc::String("FontFamily"),
+		sc::Float("FontSize").Min(0),
+		sc::Int("PixelWidth", "Texture width.").Min(1).Units("px"),
+		sc::Int("PixelHeight", "Texture height.").Min(1).Units("px"),
+		sc::Float("ColorR").Range(0, 1),
+		sc::Float("ColorG").Range(0, 1),
+		sc::Float("ColorB").Range(0, 1),
+		sc::Float("ColorA").Range(0, 1),
+		sc::IntEnum("Horizontal", { { "0", "Leading" }, { "1", "Center" }, { "2", "Trailing" } }),
+		sc::IntEnum("Vertical", { { "0", "Near" }, { "1", "Center" }, { "2", "Far" } }),
+		sc::Bool("WordWrap"),
+		sc::Bool("AutoSizeTransform", "Scale the Transform to the text aspect."),
+	});
+}

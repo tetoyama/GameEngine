@@ -21,6 +21,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Interface/IComponent.h"
 #include "System/UI/UILayoutMath.h"
 
@@ -565,3 +567,174 @@ public:
 		}
 	}
 };
+
+// Button / Toggle / Slider 共通 (UISelectableSettings::Encode)。
+inline std::vector<schema::FieldDesc> UISelectableSchema(){
+	namespace sc = schema;
+	return {
+		sc::Bool("Interactable"),
+		sc::String("TargetGraphic", "Entity name whose Image / Text gets the state color (empty = self)."),
+		sc::Color("NormalColor", 4).Seq(),
+		sc::Color("HighlightedColor", 4).Seq(),
+		sc::Color("PressedColor", 4).Seq(),
+		sc::Color("SelectedColor", 4).Seq(),
+		sc::Color("DisabledColor", 4).Seq(),
+		sc::IntEnum("Navigation", { { "0", "Automatic" }, { "1", "Horizontal" }, { "2", "Vertical" }, { "3", "Explicit" }, { "4", "None" } }),
+		sc::String("NavUp", "Explicit navigation target (entity name)."),
+		sc::String("NavDown"),
+		sc::String("NavLeft"),
+		sc::String("NavRight"),
+		sc::Bool("DefaultSelected", "Select when shown and nothing is selected."),
+		sc::Bool("ShowHighlight", "Draw a frame while selected."),
+		sc::Color("HighlightColor", 4).Seq(),
+		sc::Float("HighlightThickness").Range(0, 32).Units("px"),
+	};
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<UIRectComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "UI";
+	desc.description = "Runtime UI rectangle (anchors / pivot / size in reference pixels).";
+	desc.Add({
+		sc::Vec2("AnchorMin").Seq(),
+		sc::Vec2("AnchorMax").Seq(),
+		sc::Vec2("Pivot").Seq(),
+		sc::Vec2("AnchoredPosition").Seq().Units("px"),
+		sc::Vec2("SizeDelta").Seq().Units("px"),
+		sc::Bool("Visible"),
+		sc::Bool("RaycastTarget", "Receives pointer events."),
+		sc::Bool("IgnoreLayout", "Excluded from the parent's layout group."),
+	});
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<UIImageComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "UI";
+	desc.description = "Filled rectangle (uses the entity's Texture when present).";
+	desc.Add({
+		sc::Color("Color", 4).Seq(),
+	});
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<UITextComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "UI";
+	desc.description = "Runtime UI text.";
+	desc.Add({
+		sc::String("Text"),
+		sc::Float("FontSize").Range(4, 256).Units("px"),
+		sc::Color("Color", 4).Seq(),
+		sc::IntEnum("AlignH", { { "0", "Left" }, { "1", "Center" }, { "2", "Right" } }),
+		sc::IntEnum("AlignV", { { "0", "Top" }, { "1", "Middle" }, { "2", "Bottom" } }),
+		sc::Bool("Shadow"),
+	});
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<UIButtonComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "UI";
+	desc.description = "Clickable button.";
+	desc.Add(UISelectableSchema());
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<UIToggleComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "UI";
+	desc.description = "On / off toggle.";
+	desc.Add(UISelectableSchema());
+	desc.Add({
+		sc::Bool("IsOn"),
+		sc::String("Checkmark", "Entity name shown while on."),
+	});
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<UISliderComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "UI";
+	desc.description = "Slider.";
+	desc.Add(UISelectableSchema());
+	desc.Add({
+		sc::Float("MinValue"),
+		sc::Float("MaxValue"),
+		sc::Float("Value"),
+		sc::Bool("WholeNumbers"),
+		sc::IntEnum("Direction", { { "0", "LeftToRight" }, { "1", "RightToLeft" }, { "2", "BottomToTop" }, { "3", "TopToBottom" } }),
+		sc::Float("KeyStep", "Value change per navigation key press.").Min(0),
+		sc::String("Fill", "Fill entity name."),
+		sc::String("Handle", "Handle entity name."),
+	});
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<UIScrollViewComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "UI";
+	desc.description = "Scrollable area.";
+	desc.Add({
+		sc::String("Content", "Child entity name that scrolls."),
+		sc::Bool("Horizontal"),
+		sc::Bool("Vertical"),
+		sc::Float("ScrollSensitivity", "Scroll amount per wheel notch.").Units("px"),
+		sc::Bool("Clip", "Clip descendants to this rect."),
+		sc::Vec2("ScrollOffset", "Current scroll offset.").Seq().Units("px").RuntimeState(),
+	});
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<UILayoutGroupComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "UI";
+	desc.description = "Lays out child rects horizontally, vertically or in a grid.";
+	desc.Add({
+		sc::IntEnum("Kind", { { "0", "Horizontal" }, { "1", "Vertical" }, { "2", "Grid" } }),
+		sc::FloatArray("Padding", 4, "[left, right, top, bottom].").Units("px"),
+		sc::Vec2("Spacing").Seq().Units("px"),
+		sc::IntEnum("ChildAlignment", { { "0", "UpperLeft" }, { "1", "UpperCenter" }, { "2", "UpperRight" }, { "3", "MiddleLeft" }, { "4", "MiddleCenter" }, { "5", "MiddleRight" }, { "6", "LowerLeft" }, { "7", "LowerCenter" }, { "8", "LowerRight" } }),
+		sc::Bool("ControlChildWidth"),
+		sc::Bool("ControlChildHeight"),
+		sc::Bool("ForceExpandWidth"),
+		sc::Bool("ForceExpandHeight"),
+		sc::Vec2("CellSize", "Grid cell size.").Seq().Units("px"),
+		sc::IntEnum("Constraint", { { "0", "Flexible" }, { "1", "FixedColumnCount" }, { "2", "FixedRowCount" } }),
+		sc::Int("ConstraintCount").Min(1),
+		sc::Bool("FitToContent", "Resize this rect to fit the children."),
+	});
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<UICanvasScalerComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "UI";
+	desc.description = "Scales the UI from the reference resolution to the screen.";
+	desc.Add({
+		sc::IntEnum("ScaleMode", { { "0", "ConstantPixelSize" }, { "1", "ScaleWithScreenSize" } }),
+		sc::Float("ScaleFactor", "Scale for ConstantPixelSize."),
+		sc::Vec2("ReferenceResolution").Seq().Units("px"),
+		sc::IntEnum("ScreenMatchMode", { { "0", "MatchWidthOrHeight" }, { "1", "Expand" }, { "2", "Shrink" } }),
+		sc::Float("Match", "0 = match width, 1 = match height.").Range(0, 1),
+	});
+}

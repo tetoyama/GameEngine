@@ -4,6 +4,8 @@
 // 
 // =======================================================================
 #pragma once
+
+#include "Scene/Schema/ComponentSchema.h"
 #include "Interface/IComponent.h"
 #include "Backends/YAMLConverters.h"
 #include "Backends/myVector2.h"
@@ -270,3 +272,16 @@ public:
         }
     }
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<TerrainComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Height-map terrain mesh.";
+	desc.Add({
+		sc::Int("Scale", "Grid divisions ((Scale+1)^2 vertices).").Range(1, 1000),
+		sc::Array("HeightMap", sc::Item(sc::FieldType::Float), "(Scale+1)^2 heights."),
+	});
+}

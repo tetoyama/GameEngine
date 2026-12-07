@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 // NIGHT APEX: per-car script. It only receives PhysX trigger / contact callbacks for its chassis and
 // queues them; NightApexRace owns the simulation loop so every car steps in a fixed order.
 
@@ -62,3 +64,16 @@ public:
 		}
 	}
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<NightApexCar>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Night Apex race car.";
+	desc.Add({
+		sc::NameEnum("Driver", { "ai", "player" }),
+		sc::Float("Skill", "AI corner-speed scale."),
+		sc::Float("Lane", "AI preferred lateral offset (+ = right).").Units("m"),
+	});
+}

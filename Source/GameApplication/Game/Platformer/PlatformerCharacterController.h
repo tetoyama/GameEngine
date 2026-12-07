@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Engine/Scene/Component/CustomScriptComponent.h"
 #include "Engine/Scene/Component/TransformComponent.h"
 #include "Engine/Scene/Component/ColliderComponent.h"
@@ -766,3 +768,15 @@ private:
 	uint32_t damageEventRevision = 0;
 	uint32_t respawnEventRevision = 0;
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<PlatformerCharacterController>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.Add({
+		sc::UInt("SelfLayerBit", "Collision layer bit ignored by ground probes."),
+		sc::Vec3("Checkpoint", "Respawn position (zero = start position)."),
+		sc::Array("Autopilot", sc::FloatArray({}, 4), "Verification autopilot keys [time, x, z, jump].").Conditional(),
+	});
+}

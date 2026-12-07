@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 // =======================================================================
 //
 // AnimatorTimelineDriver.h
@@ -165,3 +167,19 @@ private:
 	size_t steps = 0;
 	size_t next = 0;
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<AnimatorTimelineDriver>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Verification: drives an Animator from a timeline of parameter operations.";
+	desc.Add(sc::Array("Timeline", sc::ItemObject({
+		sc::Float("Time").Units("s"),
+		sc::NameEnum("Op", { "SetFloat", "SetInt", "SetBool", "SetTrigger", "ResetTrigger", "SetLayerWeight", "CrossFade", "Snapshot" }),
+		sc::String("Parameter").Conditional(),
+		sc::String("State").Conditional(),
+		sc::Int("Layer").Conditional(),
+		sc::Float("Value"),
+	}), "Operations in time order.").Conditional());
+}

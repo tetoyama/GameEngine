@@ -4,6 +4,8 @@
 // 
 // =======================================================================
 #pragma once
+
+#include "Scene/Schema/ComponentSchema.h"
 #include "Interface/IComponent.h"
 #include "Backends/YAMLConverters.h"
 #include "Resources/resourceService.h"
@@ -244,3 +246,22 @@ public:
 	}
 
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<EffectComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Effects";
+	desc.description = "Plays an Effekseer effect.";
+	desc.Add({
+		sc::AssetRef("FilePath", "effect", "Effekseer effect (.efkefc)."),
+		sc::Bool("Loop"),
+		sc::Float("Volume"),
+		sc::Bool("PlayOnStart", "Play when the scene starts playing."),
+		sc::Float("TimeScale", "Playback speed multiplier."),
+		sc::Float("MaxPlayTime", "0 = unlimited.").Min(0).Units("s"),
+		sc::Float("CullRadius", "Bounding sphere radius for culling (<= 0 = never culled).").Units("m"),
+		sc::Bool("PauseWhenOffscreen", "Stop updating while no view sees it."),
+	});
+}

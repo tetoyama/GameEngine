@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 // TOPPLE YARD: script on each cannon ball. Queues the strongest contact of the step for ToppleYardGame
 // (dust burst + impact sound scaled by the impulse).
 
@@ -33,3 +35,11 @@ public:
 		}
 	}
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<ToppleBall>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Topple Yard ball marker.";
+}

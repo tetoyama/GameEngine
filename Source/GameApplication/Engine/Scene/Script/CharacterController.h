@@ -4,6 +4,8 @@
 // 
 // =======================================================================
 #pragma once
+
+#include "Scene/Schema/ComponentSchema.h"
 #include "Component/CustomScriptComponent.h"
 #include "Component/TransformComponent.h"
 #include "Component/modelRendererComponent.h"
@@ -390,3 +392,11 @@ private:
 		}
 	}
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<CharacterController>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.Add(sc::UInt("SelfLayerBit", "Collision layer bit ignored by this controller's ground probes."));
+}

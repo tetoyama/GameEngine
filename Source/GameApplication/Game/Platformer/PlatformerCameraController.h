@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Engine/Scene/Component/CustomScriptComponent.h"
 #include "Engine/Scene/Component/TransformComponent.h"
 #include "Engine/Scene/Component/CameraComponent.h"
@@ -461,3 +463,14 @@ private:
 	uint32_t selfLayerBit = 1u << 1;
 	uint32_t profileRevision = 0;
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<PlatformerCameraController>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.Add({
+		sc::UInt("SelfLayerBit", "Collision layer bit ignored by camera probes."),
+		sc::IntEnum("Profile", { { "0", "Course" }, { "1", "TripleJump" }, { "2", "WallKick" }, { "3", "Boss" }, { "4", "Clear" } }),
+	});
+}

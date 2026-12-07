@@ -5,6 +5,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <memory>
 #include "Interface/IComponent.h"
 
@@ -108,3 +110,15 @@ public:
 
 
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<BumpMapComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Normal / bump map texture.";
+	desc.Add({
+		sc::AssetRef("FilePath", "texture", "Texture file. Omitted when no texture is loaded.").Conditional(),
+	});
+}

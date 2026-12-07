@@ -4,6 +4,8 @@
 // 
 // =======================================================================
 #pragma once
+
+#include "Scene/Schema/ComponentSchema.h"
 #include "Component/CustomScriptComponent.h"
 #include "Backends/checkFileExtention.h"
 
@@ -55,3 +57,11 @@ public:
 private:
 	std::string sceneName = "Asset/Scene/scene.yaml"; // デフォルトのシーン名
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<SetScene>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.Add(sc::String("SceneName", "Scene to switch to."));
+}

@@ -7,6 +7,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <algorithm>
 #include <cfloat>
 #include <cstring>
@@ -650,4 +652,35 @@ inline bool ColliderComponent::decode(SceneContext*, const YAML::Node& node){
 
 inline void ColliderComponent::inspector(SceneContext* context){
 	ColliderComponentOperations::Inspect(*this, context);
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<ColliderComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Physics";
+	desc.description = "PhysX rigid body (static or dynamic) with one or more collider shapes.";
+	desc.Add({
+		sc::Bool("isDynamic", "Dynamic rigid body (false = static)."),
+		sc::Bool("autoMass", "Compute the mass from the shapes' volume."),
+		sc::Float("Mass", "Mass when autoMass is false.").Min(0).Units("kg"),
+		sc::Array("colliders", sc::ItemObject({
+			sc::IntEnum("type", { { "0", "Box" }, { "1", "Sphere" }, { "2", "Capsule" }, { "3", "Mesh" }, { "4", "HeightMap" } }, "Shape type."),
+			sc::FloatArray("size", 3, "Box size (scaled by the Transform)."),
+			sc::FloatArray("offset", 3, "Shape offset from the entity origin."),
+			sc::FloatArray("rotationOffset", 3, "Shape rotation offset (Euler)."),
+			sc::Float("radius", "Sphere / capsule radius.").Min(0),
+			sc::Float("height", "Capsule height.").Min(0),
+			sc::Float("staticFriction").Min(0),
+			sc::Float("dynamicFriction").Min(0),
+			sc::Float("restitution").Range(0, 1),
+			sc::UInt("collisionLayer", "Collision layer bit index (0 = Default)."),
+			sc::Bool("lockRotX"),
+			sc::Bool("lockRotY"),
+			sc::Bool("lockRotZ"),
+			sc::Bool("isTrigger", "Trigger volume (no contact response)."),
+			sc::String("boneName", "Bone to follow for skinned models (empty = entity)."),
+		}), "Collider shapes. Omitted when there are none.").Conditional(),
+	});
 }

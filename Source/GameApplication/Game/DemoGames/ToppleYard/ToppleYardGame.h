@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 // TOPPLE YARD - physics demolition (ISSUE-049, Docs/Games/DemoGames.md).
 //
 // A dusk quarry with towers and walls built from about 2000 dynamic bricks, ringed by a city of a few
@@ -684,3 +686,16 @@ private:
 	std::shared_ptr<AudioData> m_beepLow, m_beepHigh, m_fireSound, m_boomSound, m_crashSound, m_impactSound, m_clatterSound,
 		m_finishSound, m_tickSound;
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<ToppleYardGame>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Topple Yard game controller.";
+	desc.Add({
+		sc::Bool("Autopilot"),
+		sc::Int("Shots").Min(1),
+		sc::Float("LaunchSpeed").Min(5),
+	});
+}

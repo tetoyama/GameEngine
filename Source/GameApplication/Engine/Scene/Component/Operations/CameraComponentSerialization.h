@@ -7,6 +7,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <algorithm>
 
 #include "Resources/resourceService.h"
@@ -203,4 +205,53 @@ inline bool CameraComponent::decode(
 	const YAML::Node& node
 ){
 	return CameraComponentSerialization::Decode(*this, context, node);
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<CameraComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Camera";
+	desc.description = "Scene camera and its post-effect graph.";
+	desc.Add({
+		sc::Bool("isLock", "Look at Target."),
+		sc::Vec3("Target", "Look-at target position."),
+		sc::Float("NearClip").Min(0),
+		sc::Float("FarClip").Min(0),
+		sc::Float("FOV", "Field of view."),
+		sc::Matrix4x4("viewMatrix", "View matrix (recomputed from the Transform).").RuntimeState(),
+		sc::Int("nextLinkId", "Next post-effect graph link ID.").EditorOnly(),
+		sc::Int("nextPinId", "Next post-effect graph pin ID.").EditorOnly(),
+		sc::Float("PostEffectEditorZoom", "Post-effect graph editor zoom.").Range(0.35, 2.0).EditorOnly(),
+		sc::Array("PostEffects", sc::ItemObject({
+			sc::String("Name"),
+			sc::Bool("Enabled"),
+			sc::AssetRef("VS", "shader", "Vertex shader (.cso).").Conditional(),
+			sc::AssetRef("PS", "shader", "Pixel shader (.cso).").Conditional(),
+			sc::Vec2("NodePos", "Node position in the graph editor.").EditorOnly(),
+			sc::Array("InputPins", sc::Item(sc::FieldType::Int)),
+			sc::Int("OutputPin"),
+			sc::Vec4("Param", "Shader parameters."),
+			sc::Float("ResolutionScale"),
+			sc::Int("MipLevels"),
+		}), "Post-effect nodes. Omitted when there are none.").Conditional(),
+		sc::Array("PostEffectLinks", sc::ItemObject({
+			sc::Int("ID"),
+			sc::Int("StartNode"),
+			sc::Int("EndNode"),
+			sc::Int("StartAttr", "Output pin ID."),
+			sc::Int("EndAttr", "Input pin ID."),
+		}), "Post-effect graph links. Omitted when there are none.").Conditional(),
+		sc::Object("ScreenInput", {
+			sc::String("Name"),
+			sc::Vec2("NodePos").EditorOnly(),
+			sc::Int("OutputPin"),
+		}, "Graph node that provides the rendered screen."),
+		sc::Object("ScreenOutput", {
+			sc::String("Name"),
+			sc::Vec2("NodePos").EditorOnly(),
+			sc::Array("InputPins", sc::Item(sc::FieldType::Int)),
+		}, "Graph node that receives the final image."),
+	});
 }

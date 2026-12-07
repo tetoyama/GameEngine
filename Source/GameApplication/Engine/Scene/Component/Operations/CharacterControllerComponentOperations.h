@@ -22,6 +22,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <algorithm>
 #include <memory>
 
@@ -173,4 +175,27 @@ inline bool CharacterControllerComponent::decode(SceneContext*, const YAML::Node
 
 inline void CharacterControllerComponent::inspector(SceneContext* context){
 	CharacterControllerComponentOperations::Inspect(*this, context);
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<CharacterControllerComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Physics";
+	desc.description = "PhysX capsule character controller. Sizes are in world units (the Transform scale is not applied).";
+	desc.Add({
+		sc::Float("Radius").Min(0.01).Units("m"),
+		sc::Float("Height", "Total height including both hemispheres.").Units("m"),
+		sc::Vec3("Center", "Capsule center offset from the Transform position.").Units("m"),
+		sc::Float("StepOffset", "Highest step climbed without jumping.").Min(0).Units("m"),
+		sc::Float("SlopeLimit", "Steeper surfaces are not walkable.").Range(0, 89).Units("deg"),
+		sc::Float("SkinWidth", "PxController contact offset.").Min(0.0001).Units("m"),
+		sc::Float("MinMoveDistance", "Moves shorter than this are skipped.").Min(0).Units("m"),
+		sc::Bool("SlideOnSteepSlopes"),
+		sc::UInt("CollisionLayer", "Layer bit of the capsule (0 = Default)."),
+		sc::Bool("PushRigidbodies"),
+		sc::Float("PushForce", "Force applied to dynamic bodies the capsule walks into.").Min(0).Units("N"),
+		sc::Bool("UseGravity", "SimpleMove applies the physics gravity."),
+	});
 }

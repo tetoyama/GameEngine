@@ -4,6 +4,8 @@
 //
 // =======================================================================
 #pragma once
+
+#include "Scene/Schema/ComponentSchema.h"
 #include <algorithm>
 #include <memory>
 #include <string>
@@ -440,3 +442,31 @@ private:
 
 // ISSUE-061 の呼び名 (Scene の YAML は従来どおり AudioComponent)。
 using AudioSourceComponent = AudioComponent;
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<AudioComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Audio";
+	desc.description = "XAudio2 sound source (2D or 3D).";
+	desc.Add({
+		sc::AssetRef("FilePath", "audio", "Sound file (.wav / streamed)."),
+		sc::Bool("Loop"),
+		sc::Float("Volume").Min(0),
+		sc::Float("Pitch", "Frequency ratio."),
+		sc::Bool("PlayOnStart"),
+		sc::String("Group", "Mixer group (bus) name, e.g. SE / BGM."),
+		sc::Bool("Stream", "Stream from disk instead of loading into memory."),
+		sc::Float("SpatialBlend", "0 = 2D, 1 = fully 3D.").Range(0, 1),
+		sc::Float("MinDistance").Min(0.01).Units("m"),
+		sc::Float("MaxDistance").Units("m"),
+		sc::NameEnum("Rolloff", { "Logarithmic", "Linear", "Custom" }, "Distance attenuation curve."),
+		sc::Array("CustomCurve", sc::FloatArray({}, 2), "Custom rolloff keys [distance01, gain] (Rolloff Custom)."),
+		sc::Float("DopplerLevel").Min(0),
+		sc::Float("Spread").Range(0, 360).Units("deg"),
+		sc::Float("ConeInnerAngle").Range(0, 360).Units("deg"),
+		sc::Float("ConeOuterAngle").Range(0, 360).Units("deg"),
+		sc::Float("ConeOuterVolume").Range(0, 1),
+	});
+}

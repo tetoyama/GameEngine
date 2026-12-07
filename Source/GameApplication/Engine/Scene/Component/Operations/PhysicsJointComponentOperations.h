@@ -26,6 +26,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <memory>
 #include <string>
 
@@ -352,4 +354,57 @@ inline bool PhysicsJointComponent::decode(SceneContext*, const YAML::Node& node)
 
 inline void PhysicsJointComponent::inspector(SceneContext* context){
 	PhysicsJointComponentOperations::Inspect(*this, context);
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<PhysicsJointComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Physics";
+	desc.description = "PhysX joint between this entity's rigid body and another entity (or the world).";
+	desc.Add({
+		sc::NameEnum("Type", { "Fixed", "Hinge", "Distance", "Spherical", "D6", "0", "1", "2", "3", "4" }, "Joint type (name, or its number 0-4)."),
+		sc::EntityRef("ConnectedEntity", "Connected entity (0 = world)."),
+		sc::Vec3("Anchor", "Joint anchor, local to this entity."),
+		sc::Vec3("Axis", "Local joint X axis."),
+		sc::Bool("AutoConfigureConnectedAnchor", "Connected frame = this frame at creation."),
+		sc::Vec3("ConnectedAnchor", "Anchor local to the connected entity (or world)."),
+		sc::Bool("EnableCollision", "Let the two joined bodies collide."),
+		sc::Float("BreakForce", "<= 0 = unbreakable.").Units("N"),
+		sc::Float("BreakTorque", "<= 0 = unbreakable.").Units("N*m"),
+		sc::Object("Limits", {
+			sc::Bool("Enabled"),
+			sc::Float("Lower", "Hinge / D6 twist lower angle.").Units("deg"),
+			sc::Float("Upper", "Hinge / D6 twist upper angle.").Units("deg"),
+			sc::Float("SwingY", "Spherical cone / D6 swing limit.").Range(0, 180).Units("deg"),
+			sc::Float("SwingZ").Range(0, 180).Units("deg"),
+			sc::Float("MinDistance", "Distance joint.").Units("m"),
+			sc::Float("MaxDistance", "Distance joint (<= 0 = distance at creation).").Units("m"),
+			sc::Float("Linear", "D6 limited linear axes move within +-Linear.").Units("m"),
+			sc::Float("Stiffness", "Soft limit spring (0 = hard)."),
+			sc::Float("Damping"),
+		}),
+		sc::Object("Motor", {
+			sc::Bool("Enabled"),
+			sc::Float("Velocity").Units("deg/s"),
+			sc::Float("ForceLimit", "<= 0 = unlimited."),
+			sc::Bool("FreeSpin"),
+		}, "Hinge motor."),
+		sc::Object("Spring", {
+			sc::Bool("Enabled"),
+			sc::Float("Stiffness"),
+			sc::Float("Damping"),
+		}, "Distance joint spring (soft max distance)."),
+		sc::Object("D6", {
+			sc::Array("Motion", sc::NameEnum({}, { "Locked", "Limited", "Free" }), "Motion of X, Y, Z, Twist, Swing1, Swing2.").Length(6),
+			sc::Float("LinearStiffness"),
+			sc::Float("LinearDamping"),
+			sc::Float("AngularStiffness"),
+			sc::Float("AngularDamping"),
+			sc::Float("ForceLimit", "<= 0 = unlimited."),
+			sc::Vec3("TargetPosition"),
+			sc::Vec3("TargetVelocity"),
+		}, "D6 joint settings (written only for Type D6).").Conditional(),
+	});
 }

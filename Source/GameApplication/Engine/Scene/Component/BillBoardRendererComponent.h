@@ -4,6 +4,8 @@
 // 
 // =======================================================================
 #pragma once
+
+#include "Scene/Schema/ComponentSchema.h"
 #include "Interface/IComponent.h"
 #include "Backends/YAMLConverters.h"
 #include <string>
@@ -55,3 +57,17 @@ public:
 	// --- 回転設定 ---
 	RotateAxis RotateXYZ;
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<BillBoardRendererComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Draws the entity as a camera-facing billboard.";
+	desc.Add({
+		sc::Bool("RotateX", "Face the camera around X."),
+		sc::Bool("RotateY", "Face the camera around Y."),
+		sc::Bool("RotateZ", "Face the camera around Z."),
+	});
+}

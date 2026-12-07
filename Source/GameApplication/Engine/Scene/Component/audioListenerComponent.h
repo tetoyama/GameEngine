@@ -9,6 +9,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Interface/IComponent.h"
 
 class AudioListenerComponent: public IComponent {
@@ -34,3 +36,15 @@ public:
 		ImGui::PopID();
 	}
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<AudioListenerComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Audio";
+	desc.description = "3D audio listener (the first enabled one is used).";
+	desc.Add({
+		sc::Bool("Enabled"),
+	});
+}

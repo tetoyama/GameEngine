@@ -17,6 +17,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <cstdint>
 #include <deque>
 #include <string>
@@ -138,3 +140,16 @@ private:
 	bool m_assetFailed = false;
 	bool m_reloadRequested = false;
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<AnimatorComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Animation";
+	desc.description = "Plays an .animator asset (state machine / blend tree / layers) on the entity's ModelRenderer.";
+	desc.Annotate("controller", "Animator asset (.animator).").type = sc::FieldType::AssetRef;
+	desc.Annotate("controller").assetKind = "animator";
+	desc.Annotate("playbackSpeed", "Playback speed multiplier.");
+	desc.Annotate("logActivity", "Log transitions, events and root motion as [animator] lines.");
+}

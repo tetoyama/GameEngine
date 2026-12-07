@@ -7,6 +7,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <algorithm>
 
 #include "Backends/ImGuiFunc.h"
@@ -151,4 +153,28 @@ inline bool ParticleComponent::decode(SceneContext*, const YAML::Node& node){
 
 inline void ParticleComponent::inspector(SceneContext*){
 	ParticleComponentOperations::Inspect(*this);
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<ParticleComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Effects";
+	desc.description = "CPU billboard particle emitter (up to 512 particles).";
+	desc.Add({
+		sc::Bool("IsLoop", "Keep spawning (false = one burst)."),
+		sc::Float("SpawnInterval").Min(0.001).Units("s"),
+		sc::Int("SpawnCount", "Particles per spawn.").Range(1, 512),
+		sc::Float("SpawnTimer", "Time until the next spawn.").Units("s").RuntimeState(),
+		sc::Float("ParticleLifeTime").Min(0.01).Units("s"),
+		sc::Float("ParticleSize").Min(0.01),
+		sc::Float("ParticleSpeed", "Speed multiplier."),
+		sc::Vec3("SpawnPosition"),
+		sc::Vec3("SpawnPositionRandom", "Random extent added to SpawnPosition."),
+		sc::Vec3("StartSpeed"),
+		sc::Vec3("StartSpeedRandom"),
+		sc::Vec3("AddSpeed", "Acceleration (e.g. gravity).").Units("m/s^2"),
+		sc::Vec3("MulSpeed", "Velocity multiplier per step (drag)."),
+	});
 }

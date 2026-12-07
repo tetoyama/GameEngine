@@ -4,6 +4,8 @@
 // 
 // =======================================================================
 #pragma once
+
+#include "Scene/Schema/ComponentSchema.h"
 #include "Interface/IComponent.h"
 #include "Backends/YAMLConverters.h"
 #include "System/Render/RenderSystem/renderLayer.h"
@@ -69,3 +71,27 @@ public:
 		ImGui::UndoDragInt("Order In Layer", &order, 1.0f, -1000, 1000);
 	}
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<RenderLayerComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Render layer (pass) of the entity.";
+	desc.Add({
+		sc::IntEnum("layer", { { "0", "Background2D" }, { "1", "Opaque3D" }, { "2", "Transparent3D" }, { "3", "SortTransparent3D" }, { "4", "OverlayUI" }, { "5", "Debug" } }),
+	});
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<OrderInLayerComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Draw order inside the render layer.";
+	desc.Add({
+		sc::Int("order", "Lower draws first."),
+	});
+}

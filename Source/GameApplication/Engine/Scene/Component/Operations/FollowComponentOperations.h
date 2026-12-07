@@ -7,6 +7,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <cstring>
 #include <string>
 #include <vector>
@@ -186,4 +188,20 @@ inline bool FollowComponent::decode(
 
 inline void FollowComponent::inspector(SceneContext* context){
 	FollowComponentOperations::Inspect(*this, context);
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<FollowComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Core";
+	desc.description = "Follows another entity (or one of its bones) each frame.";
+	desc.Add({
+		sc::EntityRef("TargetEntity", "Entity to follow (0 = none)."),
+		sc::String("BoneName", "Bone of the target's model to follow (empty = entity origin)."),
+		sc::Vec3("PositionOffset", "Offset added to the followed position."),
+		sc::Bool("FollowPosition"),
+		sc::Bool("FollowRotation"),
+	});
 }

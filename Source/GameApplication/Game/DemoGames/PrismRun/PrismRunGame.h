@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 // PRISM RUN - neon arena action (ISSUE-049, Docs/Games/DemoGames.md).
 //
 // A glowing sphere rolls through a dark arena lit by ~400 colored point lights (clustered lighting).
@@ -960,3 +962,18 @@ private:
 	std::shared_ptr<AudioData> m_beepLow, m_beepHigh, m_collectSound, m_comboSound, m_dashSound, m_hitSound, m_bumpSound,
 		m_finishSound, m_overSound;
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<PrismRunGame>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Prism Run game controller.";
+	desc.Add({
+		sc::Bool("Autopilot"),
+		sc::Float("RoundSeconds").Min(5).Units("s"),
+		sc::Int("Shields").Min(1),
+		sc::Float("ArenaHalf", "Half size of the arena.").Units("m"),
+		sc::UInt("Seed"),
+	});
+}

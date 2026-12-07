@@ -4,6 +4,8 @@
 // 
 // =======================================================================
 #pragma once
+
+#include "Scene/Schema/ComponentSchema.h"
 #include "Interface/IComponent.h"
 #include "Backends/YAMLConverters.h"
 #include <string>
@@ -35,3 +37,15 @@ public:
 		ImGui::TextWrapped("%s", filePath.empty() ? "(none)" : filePath.c_str());
 	}
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<PrefabComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Core";
+	desc.description = "Root of a prefab instance; remembers the source prefab.";
+	desc.Add({
+		sc::AssetRef("FilePath", "prefab", "Source prefab file."),
+	});
+}

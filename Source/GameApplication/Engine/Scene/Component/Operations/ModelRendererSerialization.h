@@ -7,6 +7,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Backends/YAMLConverters.h"
 #include "Resources/Data/modelMaterialYamlSerialization.h"
 
@@ -126,4 +128,27 @@ inline bool ModelRendererComponent::decode(
 	const YAML::Node& node
 ){
 	return ModelRendererSerialization::Decode(*this, context, node);
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<ModelRendererComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Draws a model file (OBJ / FBX via Assimp) with optional animations and per-sub-mesh overrides.";
+	desc.Add({
+		sc::AssetRef("FilePath", "model", "Model file. Omitted when empty.").Conditional(),
+		sc::Bool("isBlender", "Model was exported from Blender (axis conversion)."),
+		sc::Float("AnimationTime", "Current animation time.").Units("s"),
+		sc::Map("Animations", sc::AssetRef({}, "model"), "Animation name -> animation file.").Conditional(),
+		sc::UInt("SubMeshStateSchemaVersion", "Version of the SubMeshes format (written with SubMeshes).").Conditional(),
+		sc::Array("SubMeshes", sc::ItemObject({
+			sc::UInt("SubMeshID"),
+			sc::Bool("Visible"),
+			sc::Bool("CastShadow"),
+			sc::NameEnum("MaterialSource", { "ModelDefault", "CustomMaterial" }),
+			sc::UInt("CustomMaterialID", "MaterialComponent Materials[].ID (CustomMaterial only).").Conditional(),
+		}), "Sub-mesh overrides that differ from the default. Omitted when there are none.").Conditional(),
+	});
 }

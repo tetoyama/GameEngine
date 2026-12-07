@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 // SHARDFALL - falling-block puzzle with crystal blocks (ISSUE-049, Docs/Games/DemoGames.md).
 //
 // The game itself is the platform-independent core (standard library only):
@@ -766,3 +768,18 @@ private:
 		m_crackSound, m_levelSound, m_clearSound, m_overSound;
 	std::array<std::shared_ptr<AudioData>, 4> m_lineChime{};
 };
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<ShardfallGame>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Shardfall game controller.";
+	desc.Add({
+		sc::Bool("Autopilot"),
+		sc::Int("GoalLines").Min(0),
+		sc::Int("StartLevel").Min(1),
+		sc::UInt("Seed"),
+		sc::NameEnum("DebrisMode", { "auto", "physics", "cpu" }),
+	});
+}

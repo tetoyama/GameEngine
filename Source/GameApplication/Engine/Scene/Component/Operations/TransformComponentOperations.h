@@ -7,6 +7,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <algorithm>
 #include <cfloat>
 #include <cmath>
@@ -371,4 +373,19 @@ inline bool TransformComponent::decode(
 
 inline void TransformComponent::inspector(SceneContext* context){
 	TransformComponentOperations::Inspect(*this, context);
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<TransformComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Core";
+	desc.description = "Local position, rotation and scale relative to the parent entity.";
+	desc.Add({
+		sc::Vec3("Position", "Local position.").Units("m"),
+		sc::Quaternion("Rotation", "Local rotation quaternion [x, y, z, w]."),
+		sc::Vec3("Scale", "Local scale."),
+		sc::EntityRef("Parent", "Parent entity (0 = root)."),
+	});
 }

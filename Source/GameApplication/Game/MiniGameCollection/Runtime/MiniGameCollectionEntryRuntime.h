@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include "Game/MiniGameCollection/Runtime/MiniGameRuntimeScriptBase.h"
 
 #include "Scene/scene.h"
@@ -215,5 +217,22 @@ private:
     bool m_destroyEntryAfterLoaded = true;
     bool m_loadRequested = false;
 };
+
+} // namespace MiniGameCollection::Runtime
+
+namespace MiniGameCollection::Runtime {
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<MiniGameCollectionEntryRuntime>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.description = "Loads the mini-game collection's scenes additively.";
+	desc.Add({
+		sc::Array("AdditiveScenePaths", sc::AssetRef({}, "scene"), "Scenes loaded additively."),
+		sc::Bool("UnloadScenesOutsideComposition"),
+		sc::Bool("DestroyEntryAfterLoaded"),
+	});
+}
 
 } // namespace MiniGameCollection::Runtime

@@ -7,6 +7,8 @@
 // =======================================================================
 #pragma once
 
+#include "Scene/Schema/ComponentSchema.h"
+
 #include <algorithm>
 #include <cfloat>
 #include <span>
@@ -237,4 +239,74 @@ inline bool MaterialComponent::decode(SceneContext*, const YAML::Node& node){
 
 inline void MaterialComponent::inspector(SceneContext* context){
 	MaterialComponentOperations::Inspect(*this, context);
+}
+
+// MaterialDescriptor (ModelMaterialYamlSerialization::EncodeDescriptor) の形。ModelRenderer と共有する。
+inline schema::FieldDesc MaterialDescriptorSchema(const std::string& key){
+	namespace sc = schema;
+	return sc::Object(key, {
+		sc::UInt("Version", "Descriptor schema version."),
+		sc::Int("ShaderID", "Shader material index.").Min(0),
+		sc::Object("Parameters", {
+			sc::Color("BaseColor", 4).Seq(),
+			sc::Color("EmissiveColor", 3).Seq(),
+			sc::Float("Metallic").Range(0, 1),
+			sc::Float("Roughness").Range(0, 1),
+			sc::Float("AmbientOcclusion").Range(0, 1),
+			sc::Float("EmissiveIntensity").Min(0),
+			sc::Float("Opacity").Range(0, 1),
+			sc::Float("NormalScale"),
+			sc::Float("HeightScale"),
+		}),
+		sc::Array("Textures", sc::ItemObject({
+			sc::NameEnum("Semantic", { "BaseColor", "Normal", "Bump", "Height", "Metallic", "Roughness", "AmbientOcclusion", "Emissive", "Opacity" }),
+			sc::NameEnum("ColorSpace", { "Linear", "SRGB" }),
+			sc::AssetRef("SourcePath", "texture", "Texture path as referenced by the model.").Conditional(),
+			sc::AssetRef("AssetPath", "texture", "Texture asset overriding the source.").Conditional(),
+			sc::UInt("SourceTextureIndex", "Embedded texture index in the model.").Conditional(),
+			sc::UInt("UVChannel").Max(255),
+			sc::FloatArray("UVScale", 2),
+			sc::FloatArray("UVOffset", 2),
+			sc::Float("UVRotation"),
+			sc::Float("Strength"),
+			sc::Bool("Embedded"),
+		})).Conditional(),
+		sc::Object("RenderState", {
+			sc::NameEnum("AlphaMode", { "Opaque", "Masked", "Blend" }),
+			sc::NameEnum("CullMode", { "None", "Front", "Back" }),
+			sc::Float("AlphaCutoff").Range(0, 1),
+			sc::Bool("DepthWrite"),
+			sc::Bool("ReceiveShadow"),
+		}),
+		sc::UInt("LegacyMaterialFlags", "MATERIAL_FLAG_* bits of the legacy material."),
+	}, "Inline material descriptor.");
+}
+
+// ---- Schema (ISSUE-100) ----
+// Scene YAML の形の宣言。encode / decode を変えたらここも合わせる
+// (--export-schema の往復検査が記述漏れを検出する)。
+inline void DescribeComponentSchema(schema::Tag<MaterialComponent>, schema::ComponentDesc& desc){
+	namespace sc = schema;
+	desc.category = "Rendering";
+	desc.description = "Legacy single material (ShaderID + Material) plus the custom materials used by ModelRenderer sub-meshes.";
+	desc.Add({
+		sc::Int("ShaderID", "Shader material index (legacy single material).").Min(0),
+		sc::Object("Material", {
+			sc::Color("BaseColor", 4),
+			sc::Float("Metallic").Range(0, 1),
+			sc::Float("Roughness").Range(0, 1),
+			sc::Float("AO", "Ambient occlusion.").Range(0, 1),
+			sc::Color("EmissiveColor", 3),
+			sc::Float("EmissiveIntensity").Min(0),
+			sc::Bool("UseDiffuseTexture", "Note: decode sets the flag when the key exists, whatever its value."),
+			sc::Bool("UseNormalTexture", "Note: decode sets the flag when the key exists, whatever its value."),
+			sc::Bool("UseEnvironmentMap", "Note: decode sets the flag when the key exists, whatever its value."),
+		}, "Legacy single material."),
+		sc::UInt("MaterialSchemaVersion", "Version of the Materials descriptor format (informational)."),
+		sc::Array("Materials", sc::ItemObject({
+			sc::UInt("ID", "Custom material ID (referenced by SubMeshes[].CustomMaterialID).").Min(1),
+			sc::String("Name").Conditional(),
+			MaterialDescriptorSchema("Descriptor"),
+		}), "Custom materials. Omitted when there are none.").Conditional(),
+	});
 }
