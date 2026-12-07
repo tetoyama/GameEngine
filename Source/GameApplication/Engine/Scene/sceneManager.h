@@ -124,6 +124,9 @@ public:
 	}
 
 	void SaveScenes();
+	// Active Scene の登録名を from から to へ変える (名前を付けて保存したとき Scene::SceneName と揃える、ISSUE-099)。
+	// from が無い / to が既にある場合は false。
+	bool RenameActiveScene(const std::string& from, const std::string& to);
 
 	const std::unordered_map<std::string, std::shared_ptr<Scene>>& GetActiveScenes() const{
 		return m_activeScenes;

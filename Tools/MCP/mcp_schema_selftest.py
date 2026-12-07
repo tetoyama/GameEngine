@@ -230,6 +230,8 @@ def check_descriptors(client: AutomationClient) -> dict[str, dict]:
     expect_invalid(client, "input.action.hold", {"action": "Jump", "value": [1]}, "params.value")
     expect_invalid(client, "ui.navigate", {"direction": "north"}, "params.direction")
     expect_invalid(client, "physics.joints", {"id": -1}, "params.id: must be >= 0")
+    expect_invalid(client, "component.set", {"id": 1, "component": "NameComponent"}, "missing required property 'fields'")
+    expect_invalid(client, "assets.create", {"kind": "texture", "path": "Asset/x.png"}, "params.kind")
     try:
         client.call("no.such.method")
         raise AssertionError("unknown method should fail")
@@ -419,6 +421,14 @@ def exercise(s: Session, work: Path, scenes: dict[str, Path]) -> None:
         s.call("assets_hot_reload_set", enabled=False)
     else:
         s.app_error("assets_hot_reload_set", enabled=False)
+
+    # ---- authoring (ISSUE-099; mcp_authoring_selftest.py covers the changes) ----
+    types = [t["name"] for t in s.call("component_types")["types"]]
+    check("TransformComponent" in types and "ScriptComponent" in types, f"component_types lists {len(types)} types")
+    s.call("component_get", id=widgets[0]["id"])
+    s.call("assets_search", importer="Scene", limit=5)
+    s.call("script_list")
+    s.call("prefab_status", id=widgets[0]["id"])
 
     # ---- resources and prompts ----
     resources = [r["uri"] for r in s.mcp.result("resources/list")["resources"]]
