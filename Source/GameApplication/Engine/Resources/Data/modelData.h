@@ -54,6 +54,17 @@ struct AnimationBlend {
 	bool isLoop = true;
 };
 
+// Animator (ISSUE-060) の追加 Layer。Base Layer は ModelRendererComponent::blendedAnimations。
+// AnimationPoseEvaluator::EvaluateLayered が Base の局所 Pose の上に順に重ねる。
+struct AnimationLayerBlend {
+	std::vector<AnimationBlend> blends;
+	float weight = 1.0f;
+	// false: Override (Base を weight × mask で置き換える)。true: Additive (Clip の 0 秒からの差分を足す)。
+	bool additive = false;
+	// Bone Index → 0..1。空なら全 Bone 1。
+	std::vector<float> boneMask;
+};
+
 struct AnimationData {
 	std::string FilePath;
 	const aiScene* Scene = nullptr;

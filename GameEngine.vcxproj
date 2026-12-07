@@ -2130,6 +2130,13 @@
     <ClInclude Include="Source\GameApplication\Service\Platform\InputSystem\InputActionsYaml.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\Windows\Win32KeyMap.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\InputActionsInspector.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\AnimatorController.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\AnimatorControllerYaml.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\AnimatorRuntime.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\AnimationEventInfo.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\AnimatorComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\AnimatorEditorPanel.h" />
+    <ClInclude Include="Source\GameApplication\Game\Verification\AnimatorTimelineDriver.h" />
     <ClInclude Include="Source\GameApplication\Game\DemoGames\Common\DemoInputActions.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\UI\UILayoutMath.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\UI\UISystem.h" />
@@ -2859,6 +2866,10 @@
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\InputActionsInspector.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\UI\UISystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationUIMethods.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\AnimatorControllerYaml.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\AnimatorRuntime.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\Component\AnimatorComponent.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\AnimatorEditorPanel.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Platform\WindowSystem\mainWindow.cpp">
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">false</ExcludedFromBuild>
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">false</ExcludedFromBuild>

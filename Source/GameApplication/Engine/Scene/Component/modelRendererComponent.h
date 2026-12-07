@@ -30,6 +30,14 @@ public:
 	bool isBlender = false;
 	float animationTime = 0.0f;
 
+	// AnimatorComponent (ISSUE-060) が毎 Fixed Step 書く。Base Layer は blendedAnimations
+	// (各 Blend の animationStartTime が Clip 内 Tick、animationTime は 0 固定)、追加 Layer はここ。
+	std::vector<AnimationLayerBlend> animatorLayers;
+	// true の間 RenderSystem::Update は animationTime を進めない (Animator が Clip 内時刻を直接決める)。
+	bool animatorDriven = false;
+	// Root Motion: この Bone の Model 空間での水平位置を Bind 位置に固定する (-1 = しない)。
+	int32_t rootMotionLockBone = -1;
+
 	// Worker Threadで計算し、Main ThreadのGPU Uploadで消費するEntity固有状態。
 	std::vector<BONE> evaluatedBones;
 	std::vector<std::vector<VERTEX_3D>> cpuSkinnedVertices;

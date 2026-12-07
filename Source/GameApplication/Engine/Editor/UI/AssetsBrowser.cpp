@@ -23,6 +23,7 @@
 #include <Component/entityNameComponent.h>
 #include "Hierarchy.h"
 #include "InputActionsInspector.h"
+#include "AnimatorEditorPanel.h"
 #include "DebugTools/DebugSystem.h"
 
 #include "Resources/resourceService.h"
@@ -365,9 +366,15 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 				"##ICON",
 				ImVec2(itemSize, itemSize),
 				MImGui::ButtonKind::Secondary
-			) && InputActionsInspector::IsInputActionsFile(entry.path)){
-				InputActionsInspector::Inspect(entry.path);
-				m_editor->selection.Clear();
+			)){
+				if(InputActionsInspector::IsInputActionsFile(entry.path)){
+					InputActionsInspector::Inspect(entry.path);
+					m_editor->selection.Clear();
+				} else if(AnimatorEditorPanel::IsAnimatorFile(entry.path)){
+					// ISSUE-060: .animator は Node Editor で開く。
+					const std::u8string path = entry.path.u8string();
+					AnimatorEditorPanel::Open(std::string(path.begin(), path.end()));
+				}
 			}
 			if(ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)){
 				const std::string fullPath = entry.path.string();

@@ -253,6 +253,65 @@ public:
 		return api && widget && api->setText(api->owner, widget, text ? text : "") != 0;
 	}
 
+	// Animator (ISSUE-060)
+	// ----------------------------
+	// 同じ Entity の AnimatorComponent を操作する。Parameter は .animator Asset で定義したもの。
+	bool SetAnimatorFloat(const char* parameter, float value) const {
+		const ScriptAnimatorAPI* api = GetAnimatorAPI();
+		return api && api->setFloat(api->owner, ref.GetEntityID(), parameter, value) != 0;
+	}
+
+	bool SetAnimatorInt(const char* parameter, int32_t value) const {
+		const ScriptAnimatorAPI* api = GetAnimatorAPI();
+		return api && api->setInt(api->owner, ref.GetEntityID(), parameter, value) != 0;
+	}
+
+	bool SetAnimatorBool(const char* parameter, bool value) const {
+		const ScriptAnimatorAPI* api = GetAnimatorAPI();
+		return api && api->setBool(api->owner, ref.GetEntityID(), parameter, value ? 1 : 0) != 0;
+	}
+
+	bool SetAnimatorTrigger(const char* parameter) const {
+		const ScriptAnimatorAPI* api = GetAnimatorAPI();
+		return api && api->setTrigger(api->owner, ref.GetEntityID(), parameter) != 0;
+	}
+
+	bool ResetAnimatorTrigger(const char* parameter) const {
+		const ScriptAnimatorAPI* api = GetAnimatorAPI();
+		return api && api->resetTrigger(api->owner, ref.GetEntityID(), parameter) != 0;
+	}
+
+	// Float / Int / Bool / Trigger の現在値 (Bool / Trigger は 0 / 1)。
+	float GetAnimatorParameter(const char* parameter) const {
+		const ScriptAnimatorAPI* api = GetAnimatorAPI();
+		float value = 0.0f;
+		if(api) api->getParameter(api->owner, ref.GetEntityID(), parameter, &value);
+		return value;
+	}
+
+	// layer の主 State 名 (遷移中は遷移先)。Animator が無ければ空。
+	std::string GetAnimatorState(int32_t layer = 0) const {
+		const ScriptAnimatorAPI* api = GetAnimatorAPI();
+		char buffer[128]{};
+		if(!api || api->getCurrentState(api->owner, ref.GetEntityID(), layer, buffer, sizeof(buffer)) == 0) return {};
+		return std::string(buffer);
+	}
+
+	bool IsAnimatorInTransition(int32_t layer = 0, float* progress = nullptr, float* normalizedTime = nullptr) const {
+		const ScriptAnimatorAPI* api = GetAnimatorAPI();
+		return api && api->getTransition(api->owner, ref.GetEntityID(), layer, progress, normalizedTime) != 0;
+	}
+
+	// Animation Event を古い順に 1 件ずつ受け取る。cursor は Script 側で保持し (初期値 0)、受け取るたびに進む。
+	//   uint64_t cursor = 0;  ScriptAnimationEventData e;
+	//   while(PollAnimationEvent(cursor, e)) { ... e.name ... }
+	bool PollAnimationEvent(uint64_t& cursor, ScriptAnimationEventData& out) const {
+		const ScriptAnimatorAPI* api = GetAnimatorAPI();
+		if(!api || api->pollEvent(api->owner, ref.GetEntityID(), cursor, &out) == 0) return false;
+		cursor = out.sequence;
+		return true;
+	}
+
 	// ----------------------------
 	// Life cycle
 	// ----------------------------
@@ -344,6 +403,14 @@ protected:
 		SceneContext* context = ref.GetScene();
 		return context && context->scriptUI.IsValid()
 			? &context->scriptUI
+			: nullptr;
+	}
+
+
+	const ScriptAnimatorAPI* GetAnimatorAPI() const {
+		SceneContext* context = ref.GetScene();
+		return context && context->scriptAnimator.IsValid()
+			? &context->scriptAnimator
 			: nullptr;
 	}
 

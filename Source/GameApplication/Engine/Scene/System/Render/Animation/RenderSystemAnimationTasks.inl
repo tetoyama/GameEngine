@@ -97,23 +97,36 @@ inline void RenderSystem::CalculateAnimationPoses(){
 			const std::vector<AnimationBlend> animationSnapshot =
 				modelRenderer->blendedAnimations;
 			const float animationTimeSnapshot = modelRenderer->animationTime;
+			// Animator (ISSUE-060) の追加 Layer / Root Motion 固定。無ければ従来の Evaluate と同じ。
+			const std::vector<AnimationLayerBlend> layerSnapshot =
+				modelRenderer->animatorLayers;
+			const int32_t rootLockSnapshot = modelRenderer->rootMotionLockBone;
 			const std::uint64_t inputRevision = AnimationInputRevision::Compute(
 				animationSnapshot,
-				animationTimeSnapshot
-			);
-			if(!AnimationPoseEvaluator::Evaluate(
-				*model,
-				animationSnapshot,
 				animationTimeSnapshot,
-				modelRenderer->evaluatedBones
-			)){
+				layerSnapshot,
+				rootLockSnapshot
+			);
+			const bool evaluated = layerSnapshot.empty() && rootLockSnapshot < 0
+				? AnimationPoseEvaluator::Evaluate(
+					*model,
+					animationSnapshot,
+					animationTimeSnapshot,
+					modelRenderer->evaluatedBones
+				)
+				: AnimationPoseEvaluator::EvaluateLayered(
+					*model,
+					animationSnapshot,
+					animationTimeSnapshot,
+					layerSnapshot,
+					rootLockSnapshot,
+					modelRenderer->evaluatedBones
+				);
+			if(!evaluated){
 				RenderSystemAnimationTasksDetail::ClearPendingPose(*modelRenderer);
 				continue;
 			}
-			if(inputRevision != AnimationInputRevision::Compute(
-				modelRenderer->blendedAnimations,
-				modelRenderer->animationTime
-			)){
+			if(inputRevision != AnimationInputRevision::ComputeFor(*modelRenderer)){
 				RenderSystemAnimationTasksDetail::ClearPendingPose(*modelRenderer);
 				continue;
 			}
@@ -191,10 +204,7 @@ inline void RenderSystem::UploadAnimationPoses(float deltaTime){
 					modelRenderer->modelRuntimeRevision ||
 				modelRenderer->animationPoseSourceInputRevision == 0 ||
 				modelRenderer->animationPoseSourceInputRevision !=
-					AnimationInputRevision::Compute(
-						modelRenderer->blendedAnimations,
-						modelRenderer->animationTime
-					)){
+					AnimationInputRevision::ComputeFor(*modelRenderer)){
 				RenderSystemAnimationTasksDetail::ClearPendingPose(*modelRenderer);
 				continue;
 			}

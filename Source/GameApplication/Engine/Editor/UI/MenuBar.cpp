@@ -6,6 +6,7 @@
 #include "Backends/ImGui/imgui.h"
 #include "DebugTools/ImGuiSystem.h"
 #include "MenuBar.h"
+#include "AnimatorEditorPanel.h"
 #include "ModernImGui/AppleTransport.h"
 #include "ModernImGui/EditorIconWidgets.h"
 #include "Scene/sceneManager.h"
@@ -78,6 +79,9 @@ void MenuBar::Draw(const EditorDrawContext ctx){
 			}
 			if(ImGui::MenuItem("Module Manager", nullptr, showModuleManager)){
 				showModuleManager = !showModuleManager;
+			}
+			if(ImGui::MenuItem("Animator Editor")){
+				AnimatorEditorPanel::Open("");
 			}
 
 			ImGui::EndMenu();

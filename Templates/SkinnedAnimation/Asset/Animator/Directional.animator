@@ -1,0 +1,31 @@
+FormatVersion: 1
+Name: Directional
+ApplyRootMotion: false
+RootMotionBone: mixamorig:Hips
+Parameters:
+  - {Name: MoveX, Type: Float, Default: 0}
+  - {Name: MoveY, Type: Float, Default: 0}
+Layers:
+  - Name: Base Layer
+    Weight: 1
+    Blending: Override
+    Mask: []
+    DefaultState: Move
+    AnyStatePosition: [-260, 0]
+    States:
+      - Name: Move
+        Position: [0, 0]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: true
+        Motion:
+          Type: BlendTree2DFreeformDirectional
+          ParameterX: MoveX
+          ParameterY: MoveY
+          Children:
+            - {Clip: Asset/Model/Akai_Idle.fbx, Position: [0, 0], Speed: 1}
+            - {Clip: Asset/Model/Akai_Run.fbx, Position: [0, 1], Speed: 1}
+            - {Clip: Asset/Model/Jumping Up.fbx, Position: [1, 0], Speed: 1}
+            - {Clip: Asset/Model/Jumping Down.fbx, Position: [-1, 0], Speed: 1}
+        Events: []
+    Transitions: []
