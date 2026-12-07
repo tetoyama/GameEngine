@@ -71,6 +71,7 @@ Method groups (`rpc.discover` has the exact params and results):
 | ui (ISSUE-059) | `ui.widgets`, `ui.click`, `ui.focus`, `ui.navigate`, `ui.selected`, `ui.value`, `ui.events`, `ui.pointer` |
 | physics (ISSUE-062) | `physics.joints`, `physics.characters` |
 | assets (ISSUE-054) | `assets.hotReload.status`, `assets.hotReload.set` |
+| profiler (ISSUE-073) | `profiler.start`, `profiler.stop`, `profiler.status`, `profiler.save`, `profiler.load`, `profiler.frame` |
 
 Notes the schemas cannot express:
 

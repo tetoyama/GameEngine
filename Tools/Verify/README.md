@@ -76,6 +76,21 @@ Engine options behind these (usable with `-ExtraArguments` too):
 `Source/GameApplication/Engine/Diagnostics/LaunchDiagnostics.*`, called once per frame just before Present from
 `Engine::Run`. Nothing in the renderer was changed.
 
+`--profile-record <json> [--profile-frames <n>] [--profile-start <n>]` (ISSUE-073) saves a Profiler recording (the
+same file the editor's Window > Profiler saves and loads). With `--perf-report` it starts 8 frames before the perf
+window and ends with it, so the two can be compared exactly:
+
+```powershell
+# Run from a PowerShell prompt (not `powershell -File`, which turns the -ExtraArguments array into one string).
+& .\Tools\Verify\Invoke-EngineCheck.ps1 -Label "profiler parity" -Project Templates/RenderTest -PerfReport C:\tmp\prof\perf.json -ExtraArguments @('--profile-record', 'C:\tmp\prof\recording.json')
+python -I Tools/Verify/Compare-ProfilerRecording.py C:\tmp\prof\recording.json C:\tmp\prof\perf.json
+```
+
+The recording stores each frame's CPU breakdown with the perf report's definitions (`cpuMs.frame` = update + draw
+total - frame pacing wait, `render` = the draw sections before Present), the GPU result and the frame it arrived at,
+the hierarchical markers per thread, and memory by category. The profiler itself does nothing while not recording
+(one atomic load per `PROFILE_SCOPE`), so it does not change what `--perf-report` measures.
+
 ### Fixed editor layout (`imgui.ini`)
 
 In non-interactive launches (`--hidden` / `--background`), the engine **never loads or saves `Asset/imgui.ini`**. It loads

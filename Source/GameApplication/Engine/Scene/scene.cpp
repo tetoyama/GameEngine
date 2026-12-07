@@ -48,6 +48,7 @@
 #include "Assets/AssetDatabase.h"
 #include "System/UI/UISystem.h"
 #include "System/Audio/audioSystem.h"
+#include "Diagnostics/Profiler/EngineProfiler.h"
 
 namespace {
 
@@ -109,6 +110,8 @@ void Scene::Initialize(SceneManagerContext* set){
 	UISystem::InstallScriptAPI(&m_SceneContext);
 	// Audio (ISSUE-061): Source は Entity 名、Mixer Group は AudioSystem が持つ。
 	AudioSystem::InstallScriptAPI(&m_SceneContext);
+	// Profiler (ISSUE-073): Script の区間を Engine の Profiler window へ記録する。
+	profiler::InstallScriptProfilerAPI(&m_SceneContext);
 
 	// Scene固有のStorage設定は、Registry生成と最初のEntity生成より前に先読みする。
 	// 設定Nodeがない旧Sceneや解析失敗時は既定値を維持する。

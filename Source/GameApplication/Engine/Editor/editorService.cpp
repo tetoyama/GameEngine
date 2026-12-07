@@ -17,6 +17,7 @@
 #include "UI/ModuleManagerPanel.h"
 #include "UI/AnimatorEditorPanel.h"
 #include "UI/AudioMixerPanel.h"
+#include "UI/ProfilerWindow.h"
 #include "UI/BRAIN/BRAIN.h"
 #include "UI/CB41.h"
 #include "UI/ModernImGui/EditorIconWidgets.h"
@@ -25,6 +26,7 @@
 
 #include "Analysis/AnalyzerManager.h"
 #include "Diagnostics/PerfCounters.h"
+#include "Diagnostics/Profiler/ProfilerMarkers.h"
 
 #include <chrono>
 
@@ -55,6 +57,7 @@ void EditorService::Initialize(EditorServiceContext context) {
 	UIs.push_back({"ModuleManager", new ModuleManagerPanel()});
 	UIs.push_back({"AnimatorEditor", new AnimatorEditorPanel()});
 	UIs.push_back({"AudioMixer", new AudioMixerPanel()});
+	UIs.push_back({"Profiler", new ProfilerWindow()});
 	// AgentOSPanel: BRAIN後継のLLMエージェント基盤UI。
 	// 表示トグルは MenuBar::showBRAIN を共有する。
 	UIs.push_back({"BRAIN", new agentos::AgentOSPanel()});
@@ -82,7 +85,11 @@ void EditorService::Draw(EditorDrawContext ctx) {
 		if(!panel.ui) continue;
 
 		const auto begin = Clock::now();
-		panel.ui->Draw(ctx);
+		{
+			// Profiler window (ISSUE-073): Panel 名は静的な文字列リテラル。
+			PROFILE_SCOPE(panel.name ? panel.name : "EditorPanel");
+			panel.ui->Draw(ctx);
+		}
 		const auto end = Clock::now();
 
 		const double seconds =

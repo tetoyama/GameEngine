@@ -2124,6 +2124,11 @@
     <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationInternal.h" />
     <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationSchema.h" />
     <ClInclude Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Diagnostics\Profiler\ProfilerMarkers.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Diagnostics\Profiler\ProfilerRecording.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Diagnostics\Profiler\FrameProfiler.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Diagnostics\Profiler\EngineProfiler.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ProfilerWindow.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\D2DRenderer.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\renderEffectSystem.h" />
@@ -2872,6 +2877,8 @@
     <ClCompile Include="Source\GameApplication\Service\Platform\Windows\Win32Platform.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\ModuleRegistry.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Diagnostics\Profiler\EngineProfiler.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\ProfilerWindow.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\BuiltinModules.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationMethods.cpp" />
@@ -2922,6 +2929,7 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsCharacterController.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationPhysicsMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationAssetMethods.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationProfilerMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\BillBoard\RenderableBillBoard.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Mesh\RenderableMesh.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Model\RenderableModel.cpp" />

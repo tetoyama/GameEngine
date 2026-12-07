@@ -9,7 +9,7 @@
 4. Checks engine-side params validation (-32602 with the offending path) for missing / mistyped / unknown params.
 5. Checks tools/list: one tool per method (dots -> underscores, camelCase -> snake_case) whose inputSchema /
    outputSchema are the descriptor's schemas, plus engine_launch and the 14 pre-ISSUE-098 tool names.
-6. Calls a representative set of tools through MCP (core, editor.*, input.*, ui.*, physics.*, assets.*) on generated
+6. Calls a representative set of tools through MCP (core, editor.*, input.*, ui.*, physics.*, assets.*, profiler.*) on generated
    CharacterPhysics (Joints / Cct) and PrismRun scenes and validates every structuredContent against the
    method's result schema. Also reads the resources and prompts.
 7. engine_quit; the engine check must exit 0.
@@ -288,6 +288,27 @@ def exercise(s: Session, work: Path, scenes: dict[str, Path]) -> None:
     s.call("scene_load", path=str(scenes["cct"]))
     characters = s.call("physics_characters")["characters"]
     check(len(characters) >= 1, f"physics_characters lists {len(characters)} controller(s)")
+
+    # ---- profiler.* (ISSUE-073) ----
+    started = s.call("profiler_start", capacity=600, clear=True)
+    check(started["recording"] and started["capacity"] == 600, "profiler_start")
+    time.sleep(1.0)
+    check(s.call("profiler_status")["recording"], "profiler_status while recording")
+    stopped = s.call("profiler_stop")
+    check(not stopped["recording"] and stopped["frames"] >= 1, f"profiler_stop recorded {stopped['frames']} frame(s)")
+    recording = work / "profiler_recording.json"
+    saved = s.call("profiler_save", path=str(recording))
+    check(recording.is_file() and saved["frames"] == stopped["frames"], "profiler_save")
+    loaded = s.call("profiler_load", path=str(recording))
+    check(loaded["frames"] == saved["frames"] and loaded["lastSerial"] == saved["lastSerial"], "profiler_load round trip")
+    check(s.call("profiler_status")["hasLoaded"], "profiler_status sees the loaded file")
+    frame = s.call("profiler_frame", source="file", serial=loaded["lastSerial"], depth=2)
+    check(frame["serial"] == loaded["lastSerial"] and len(frame["threads"]) >= 1, "profiler_frame (file)")
+    s.call("profiler_frame")
+    check("-32000" in s.app_error("profiler_frame", serial=0), "profiler_frame refuses a frame outside the recording")
+    relative = s.call_raw("profiler_save", path="relative.json")
+    check(relative["isError"] and "-32602" in relative["content"][0]["text"], "profiler_save refuses a relative path")
+    s.call("profiler_start", frames=5)
 
     # ---- entities and editor.* ----
     entities = s.call("entity_query", component="TransformComponent", limit=500)["entities"]

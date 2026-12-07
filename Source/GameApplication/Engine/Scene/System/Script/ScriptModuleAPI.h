@@ -351,6 +351,31 @@ struct ScriptAudioAPI {
 
 static_assert(std::is_trivially_copyable_v<ScriptAudioAPI>);
 
+// =======================================================================
+// Script -> Engine profiler API (ISSUE-073)
+// =======================================================================
+
+// Script の処理区間を Engine の Profiler (階層付き CPU Marker) へ記録する。
+// beginScope は記録中なら 1 を返す。1 を返した Scope に対してだけ、同じ Thread で endScope を呼ぶ。
+// name は beginScope の中で Engine 側へコピー (Intern) されるので、呼び出し後に破棄してよい。
+// owner は Engine の Profiler (Scene 共通)。
+using ScriptProfilerBeginFunction = uint8_t(*)(void*, const char*);
+using ScriptProfilerEndFunction = void(*)(void*);
+using ScriptProfilerIsRecordingFunction = uint8_t(*)(void*);
+
+struct ScriptProfilerAPI {
+	void* owner = nullptr;
+	ScriptProfilerBeginFunction beginScope = nullptr;
+	ScriptProfilerEndFunction endScope = nullptr;
+	ScriptProfilerIsRecordingFunction isRecording = nullptr;
+
+	bool IsValid() const {
+		return owner && beginScope && endScope && isRecording;
+	}
+};
+
+static_assert(std::is_trivially_copyable_v<ScriptProfilerAPI>);
+
 static_assert(std::is_standard_layout_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptModuleAPI>);

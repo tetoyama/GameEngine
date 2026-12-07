@@ -35,6 +35,8 @@ on:
       - "Tests/AutomationSchemaSmokeTest.cpp"
       - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Source/GameApplication/Service/Audio/**"
+      - "Tests/ProfilerSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Diagnostics/Profiler/**"
       - ".github/workflows/core-smoke-tests.yml"
   pull_request:
     branches: [develop]
@@ -70,6 +72,8 @@ on:
       - "Tests/AutomationSchemaSmokeTest.cpp"
       - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Source/GameApplication/Service/Audio/**"
+      - "Tests/ProfilerSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Diagnostics/Profiler/**"
       - ".github/workflows/core-smoke-tests.yml"
   workflow_dispatch:
 
@@ -122,6 +126,7 @@ jobs:
             "AudioSmokeTest",
             "FileWatchDebounceSmokeTest",
             "PrefabSmokeTest",
+            "ProfilerSmokeTest",
             "AutomationSchemaSmokeTest"
           )
 

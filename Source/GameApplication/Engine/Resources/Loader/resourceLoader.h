@@ -240,6 +240,15 @@ public:
         }
     }
 
+    void VisitCached(CachedResourceVisitor visitor, void* user) const override {
+        if (!visitor) return;
+        std::lock_guard<std::mutex> lock(m_mutex);
+        for (const auto& [key, ptr] : m_Cache) {
+            (void)key;
+            if (ptr) visitor(user, ptr.get());
+        }
+    }
+
 private:
     struct EntryInfo {
         std::string path;              // Load に渡されたパス (論理パスのまま)

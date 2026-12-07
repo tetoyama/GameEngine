@@ -69,6 +69,12 @@ struct ProjectLaunchOptions {
 	// `--imgui-ini <path>`: 非対話起動で読み込む固定レイアウト (読み込みのみ、保存しない)。
 	// 非対話起動では Asset/imgui.ini を読みも書きもしないので、未指定なら ImGui の既定レイアウトになる。
 	std::filesystem::path imguiIniPath;
+	// `--profile-record <file.json> [--profile-frames <n>] [--profile-start <n>]` (ISSUE-073):
+	// Profiler の記録を n Frame 取って保存する。--perf-report と併用すると perf 窓に合わせて記録する
+	// (開始は perf 窓の 8 Frame 前、長さは perf 窓 + 8)。Tools/Verify/Compare-ProfilerRecording.py で突き合わせる。
+	std::filesystem::path profileRecordPath;
+	unsigned long long profileFrames = 0;      // 0 = perf 窓に合わせる (perf 無しなら 300)
+	unsigned long long profileStartFrame = 0;  // 0 = 自動
 };
 
 // コマンドライン (WinMainのlpCmdLine / argv) から `--project <path>` を取り出す。
