@@ -32,6 +32,7 @@ on:
       - "Source/GameApplication/Engine/Assets/FileWatchDebounce.h"
       - "Source/GameApplication/Engine/Assets/HotReloadRules.h"
       - "Tests/PrefabSmokeTest.cpp"
+      - "Tests/SceneSchemaValidationSmokeTest.cpp"
       - "Tests/AutomationSchemaSmokeTest.cpp"
       - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Tests/LodProbeBakeSmokeTest.cpp"
@@ -70,6 +71,7 @@ on:
       - "Source/GameApplication/Engine/Assets/FileWatchDebounce.h"
       - "Source/GameApplication/Engine/Assets/HotReloadRules.h"
       - "Tests/PrefabSmokeTest.cpp"
+      - "Tests/SceneSchemaValidationSmokeTest.cpp"
       - "Tests/AutomationSchemaSmokeTest.cpp"
       - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Tests/LodProbeBakeSmokeTest.cpp"
@@ -130,12 +132,14 @@ jobs:
             "PrefabSmokeTest",
             "ProfilerSmokeTest",
             "AutomationSchemaSmokeTest",
-            "LodProbeBakeSmokeTest"
+            "LodProbeBakeSmokeTest",
+            "SceneSchemaValidationSmokeTest"
           )
 
           # yaml-cpp を使うテストは、リポジトリの yaml-cppd.lib (/MDd) とリンクする。
           $yamlTests = @(
-            "PrefabSmokeTest"
+            "PrefabSmokeTest",
+            "SceneSchemaValidationSmokeTest"
           )
 
           foreach ($name in $tests) {

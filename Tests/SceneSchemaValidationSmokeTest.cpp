@@ -6,14 +6,13 @@
 // The engine-wide catalog (every registered component) is checked by
 // `GameEngine.exe --export-schema` / Tools/Schema/Update-SchemaReference.ps1.
 //
-// smoke: sources Source/GameApplication/Engine/Scene/Schema/SchemaValidation.cpp
 //
 // =======================================================================
 #include <cstdio>
 #include <cstdlib>
 #include <string>
 
-#include "Engine/Scene/Schema/SchemaValidation.h"
+#include "Engine/Scene/Schema/SchemaValidation.cpp" // single-TU build (CI core-smoke-tests.yml)
 
 namespace {
 
