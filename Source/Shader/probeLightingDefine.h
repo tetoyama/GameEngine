@@ -26,7 +26,7 @@
 #define ProbeSlot_ConstantBuffer        (5)
 #define ProbeSlot_Sampler               (4)
 
-// Light Probe Group (AABB Grid)。
+// Light Probe Group (AABB Grid、Probe は各 Cell の中心)。
 struct LIGHT_PROBE_GROUP
 {
     float4 BoundsMin;       // xyz: AABB min, w: first probe index (float)

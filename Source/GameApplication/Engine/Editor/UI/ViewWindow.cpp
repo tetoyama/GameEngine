@@ -565,9 +565,9 @@ void ViewWindow::DrawSelectionOverlay(const ImVec2& imagePos, const ImVec2& imag
 			const int dims[3] = {(std::max)(probes->dimsX, 2), (std::max)(probes->dimsY, 2), (std::max)(probes->dimsZ, 2)};
 			for(int z = 0; z < dims[2]; ++z) for(int y = 0; y < dims[1]; ++y) for(int x = 0; x < dims[0]; ++x){
 				const Vector3 point(
-					minimum.x + (maximum.x - minimum.x) * static_cast<float>(x) / static_cast<float>(dims[0] - 1),
-					minimum.y + (maximum.y - minimum.y) * static_cast<float>(y) / static_cast<float>(dims[1] - 1),
-					minimum.z + (maximum.z - minimum.z) * static_cast<float>(z) / static_cast<float>(dims[2] - 1));
+					minimum.x + (maximum.x - minimum.x) * (static_cast<float>(x) + 0.5f) / static_cast<float>(dims[0]),
+					minimum.y + (maximum.y - minimum.y) * (static_cast<float>(y) + 0.5f) / static_cast<float>(dims[1]),
+					minimum.z + (maximum.z - minimum.z) * (static_cast<float>(z) + 0.5f) / static_cast<float>(dims[2]));
 				ImVec2 screen;
 				if(project(point, &screen)){
 					m_viewportDrawList->AddCircleFilled(screen, 3.0f, IM_COL32(255, 230, 80, 230));
@@ -581,9 +581,10 @@ void ViewWindow::DrawSelectionOverlay(const ImVec2& imagePos, const ImVec2& imag
 			drawBox(Vector3(center.x - half.x, center.y - half.y, center.z - half.z),
 				Vector3(center.x + half.x, center.y + half.y, center.z + half.z), IM_COL32(80, 230, 255, 220), 1.5f);
 			const float blend = (std::max)(reflection->blendDistance, 0.0f);
-			if(blend > 0.0f && blend < (std::min)({half.x, half.y, half.z})){
-				drawBox(Vector3(center.x - half.x + blend, center.y - half.y + blend, center.z - half.z + blend),
-					Vector3(center.x + half.x - blend, center.y + half.y - blend, center.z + half.z - blend), IM_COL32(80, 230, 255, 90), 1.0f);
+			if(blend > 0.0f){
+				// 外側の Blend 範囲。
+				drawBox(Vector3(center.x - half.x - blend, center.y - half.y - blend, center.z - half.z - blend),
+					Vector3(center.x + half.x + blend, center.y + half.y + blend, center.z + half.z + blend), IM_COL32(80, 230, 255, 90), 1.0f);
 			}
 			ImVec2 screen;
 			if(project(center, &screen)){

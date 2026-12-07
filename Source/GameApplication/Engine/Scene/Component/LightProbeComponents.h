@@ -4,8 +4,8 @@
 //
 // ISSUE-064: Bake 済み間接光の Component。
 //
-//   LightProbeGroupComponent : Entity 位置を中心とする AABB (Size × World Scale、回転は無視) に
-//                              Dims 個の Grid Probe を置き、L2 SH の放射照度を Bake する。
+//   LightProbeGroupComponent : Entity 位置を中心とする AABB (Size × World Scale、回転は無視) を Dims 個の
+//                              Cell に分け、各 Cell の中心に Probe を置いて L2 SH の放射照度を Bake する。
 //                              描画時は Pixel の World 位置で 8 Probe を Trilinear 補間し Ambient を置き換える。
 //   ReflectionProbeComponent : Entity 位置で Cubemap を Bake し、Box Projection 付きで鏡面反射に使う。
 //                              範囲 (Box) が重なる所は Blend Distance で重み付け、残りは従来の環境マップ。
@@ -34,7 +34,7 @@ struct LightProbeGroupComponent {
 	int dimsY = 2;
 	int dimsZ = 4;
 	float intensity = 1.0f;
-	// 範囲の端でこの距離 (m) をかけて従来の Ambient へ戻す。
+	// 範囲の外へこの距離 (m) をかけて従来の Ambient へ戻す。
 	float blendDistance = 1.0f;
 	// Bake 結果 (.lprobe)。空なら未 Bake (描画に影響しない)。
 	std::string bakedData;
@@ -101,7 +101,7 @@ struct ReflectionProbeComponent {
 	// 影響範囲 (World 単位、Entity の Scale を掛ける)。Box Projection の箱でもある。
 	Vector3 boxSize = Vector3(10.0f, 5.0f, 10.0f);
 	bool boxProjection = true;
-	// 箱の内側へこの距離 (m) で重みを 0 → 1 にする。
+	// 箱の外へこの距離 (m) をかけて重みを 1 → 0 にする。
 	float blendDistance = 1.0f;
 	float intensity = 1.0f;
 	// 面の解像度 (16..256、Bake 時)。

@@ -304,7 +304,8 @@ Result Bake(LightingBakeRequest::Scope scope, PlayerPass& pass, SceneManagerCont
 							DirectX::XMFLOAT3 position{};
 							float* p = &position.x;
 							for(int axis = 0; axis < 3; ++axis){
-								const float t = static_cast<float>(index[axis]) / static_cast<float>(data.dims[axis] - 1);
+								// Cell 中心 (ProbeLighting.hlsli と同じ配置)。
+								const float t = (static_cast<float>(index[axis]) + 0.5f) / static_cast<float>(data.dims[axis]);
 								p[axis] = data.boundsMin[axis] + (data.boundsMax[axis] - data.boundsMin[axis]) * t;
 							}
 							BakedProbe::Cubemap cube;
