@@ -76,7 +76,7 @@ const MethodSpec kSchemaMethods[] = {
 		"name": {"type": "string", "minLength": 1, "description": "Only this component (scene-file name, e.g. LightComponent)"},
 		"format": {"type": "string", "enum": ["descriptor", "jsonschema"], "description": "Default descriptor"}
 	  }})json",
-	  R"json({"anyOf": [
+	  R"json({"type": "object", "anyOf": [
 		{"type": "object", "description": "All descriptors", "properties": {
 			"components": {"type": "array", "items": {"$ref": "#/$defs/schemaComponentDescriptor"}},
 			"componentCount": {"type": "integer"},
@@ -122,7 +122,7 @@ const MethodSpec kSchemaMethods[] = {
 		"text": {"type": "string", "description": "YAML document to validate instead of a file"},
 		"file": {"type": "string", "description": "Name to report for text (default <text>)"}
 	  }})json",
-	  R"json({"anyOf": [
+	  R"json({"type": "object", "anyOf": [
 		{"type": "object", "description": "path", "properties": {
 			"fileCount": {"type": "integer"},
 			"errors": {"type": "integer"},
