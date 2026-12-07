@@ -210,6 +210,31 @@ bool ScriptSystem::ReloadScriptDLL(const char* originalPath){
 	newModuleAPI.setStringParameter = reinterpret_cast<ScriptSetStringParameterFunction>(
 		GetProcAddress(newModule, "SetScriptStringParameter")
 	);
+	// ISSUE-069: 任意の export (旧 Script.dll には無いので nullptr のまま動く)。
+	newModuleAPI.getParameterEx = reinterpret_cast<ScriptGetParameterExFunction>(
+		GetProcAddress(newModule, "GetScriptParameterEx")
+	);
+	newModuleAPI.getArrayElement = reinterpret_cast<ScriptGetArrayElementFunction>(
+		GetProcAddress(newModule, "GetScriptArrayElement")
+	);
+	newModuleAPI.setParameterValue = reinterpret_cast<ScriptSetParameterValueFunction>(
+		GetProcAddress(newModule, "SetScriptParameterValue")
+	);
+	newModuleAPI.resizeArrayParameter = reinterpret_cast<ScriptResizeArrayParameterFunction>(
+		GetProcAddress(newModule, "ResizeScriptArrayParameter")
+	);
+	newModuleAPI.drawInspector = reinterpret_cast<ScriptDrawInspectorFunction>(
+		GetProcAddress(newModule, "DrawScriptInspector")
+	);
+	newModuleAPI.editorItemCount = reinterpret_cast<ScriptEditorItemCountFunction>(
+		GetProcAddress(newModule, "GetScriptEditorItemCount")
+	);
+	newModuleAPI.getEditorItem = reinterpret_cast<ScriptGetEditorItemFunction>(
+		GetProcAddress(newModule, "GetScriptEditorItem")
+	);
+	newModuleAPI.invokeEditorItem = reinterpret_cast<ScriptInvokeEditorItemFunction>(
+		GetProcAddress(newModule, "InvokeScriptEditorItem")
+	);
 
 	auto newImGuiContextFunction = reinterpret_cast<SetImGuiContextFunc>(
 		GetProcAddress(newModule, "SetImGuiContext")

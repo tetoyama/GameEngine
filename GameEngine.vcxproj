@@ -2091,6 +2091,11 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\scriptComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\followComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Interface\IScriptComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Interface\ScriptReflection.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Interface\ScriptReflectionYaml.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Interface\ScriptEditorExtension.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\ScriptParameterInspector.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ScriptEditorPanel.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\HitInfo.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\renderLayer.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\LightingPass\LightingPass.h" />
@@ -2862,6 +2867,8 @@
     <ClCompile Include="Source\GameApplication\Service\LlamaService\llamaModelData.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Resources\resourceService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\Component\scriptComponent.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\Component\ScriptParameterInspector.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\ScriptEditorPanel.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ClusteredLighting\ClusteredLightCulling.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ClusteredLighting\ClusteredLightingFeature.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodRuntime.cpp" />

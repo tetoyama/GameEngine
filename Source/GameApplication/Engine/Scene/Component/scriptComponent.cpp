@@ -9,6 +9,7 @@
 #include "Scene/sceneManager.h"
 #include "Scene/Registry/systemRegistry.h"
 #include "Scene/System/Script/ScriptSystem.h"
+#include "Scene/Component/ScriptParameterInspector.h"
 #include "DebugTools/DebugSystem.h"
 #include "Backends/ImGuiFunc.h"
 
@@ -154,86 +155,8 @@ void ScriptComponent::inspector(SceneContext* context){
 			continue;
 		}
 
-		if(!m_moduleAPI.getParameterCount || !m_moduleAPI.getParameter){
-			ImGui::TextDisabled("Script parameter bridge is unavailable.");
-			ImGui::TreePop();
-			continue;
-		}
-
-		const size_t parameterCount = m_moduleAPI.getParameterCount(script);
-		for(size_t index = 0; index < parameterCount; ++index){
-			ScriptParameterData parameter;
-			if(!m_moduleAPI.getParameter(script, index, &parameter) || !parameter.name){
-				continue;
-			}
-
-			// DLL所有ポインタは保持せず、このAPI呼び出し直後にEngine側へコピーする。
-			const std::string parameterName(parameter.name);
-
-			switch(parameter.type){
-			case ScriptParameterType::Integer: {
-				int temporary = parameter.intValue;
-				if(ImGui::InputInt(parameterName.c_str(), &temporary) &&
-					m_moduleAPI.setIntegerParameter){
-					m_moduleAPI.setIntegerParameter(
-						script,
-						parameterName.c_str(),
-						static_cast<int32_t>(temporary)
-					);
-				}
-				break;
-			}
-
-			case ScriptParameterType::Float: {
-				float temporary = parameter.floatValue;
-				if(ImGui::InputFloat(parameterName.c_str(), &temporary) &&
-					m_moduleAPI.setFloatParameter){
-					m_moduleAPI.setFloatParameter(
-						script,
-						parameterName.c_str(),
-						temporary
-					);
-				}
-				break;
-			}
-
-			case ScriptParameterType::Boolean: {
-				bool temporary = parameter.boolValue != 0;
-				if(ImGui::UndoCheckbox(parameterName.c_str(), &temporary) &&
-					m_moduleAPI.setBooleanParameter){
-					m_moduleAPI.setBooleanParameter(
-						script,
-						parameterName.c_str(),
-						temporary ? 1 : 0
-					);
-				}
-				break;
-			}
-
-			case ScriptParameterType::String: {
-				char buffer[512] = {};
-				if(parameter.stringValue){
-					const size_t copySize = (std::min)(
-						parameter.stringSize,
-						sizeof(buffer) - 1
-					);
-					std::memcpy(buffer, parameter.stringValue, copySize);
-					buffer[copySize] = '\0';
-				}
-
-				if(ImGui::InputText(parameterName.c_str(), buffer, sizeof(buffer)) &&
-					m_moduleAPI.setStringParameter){
-					m_moduleAPI.setStringParameter(
-						script,
-						parameterName.c_str(),
-						buffer,
-						std::strlen(buffer)
-					);
-				}
-				break;
-			}
-			}
-		}
+		// 型ごとの Widget・属性・Custom Inspector は ScriptParameterInspector (ISSUE-069)。
+		script_inspector::DrawScript(script, m_moduleAPI, context);
 
 		ImGui::TreePop();
 	}

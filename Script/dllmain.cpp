@@ -10,33 +10,6 @@
 #include <string>
 #include <variant>
 
-namespace {
-	template<typename T>
-	bool SetTypedParameter(
-		IScriptComponent* script,
-		const char* name,
-		T value
-	){
-		if(!script || !name){
-			return false;
-		}
-
-		for(const ScriptParam& parameter : script->GetParams()){
-			if(parameter.name != name){
-				continue;
-			}
-
-			if(!std::holds_alternative<T>(parameter.value)){
-				return false;
-			}
-
-			script->SetParam(parameter.name, ParamValue(value));
-			return true;
-		}
-
-		return false;
-	}
-}
 
 extern "C" __declspec(dllexport)
 IScriptComponent* CreateScript(const char* name){
@@ -130,6 +103,8 @@ size_t GetScriptParameterCount(IScriptComponent* script){
 	return script ? script->GetParams().size() : 0;
 }
 
+// 旧 export: int / float / bool / string だけ (旧配置の大きさまで書く)。
+// 拡張型 (ISSUE-069) と HideInInspector のフィールドは false (旧 Engine の Inspector は飛ばす)。
 extern "C" __declspec(dllexport)
 bool GetScriptParameter(
 	IScriptComponent* script,
@@ -139,42 +114,16 @@ bool GetScriptParameter(
 	if(!script || !outParameter){
 		return false;
 	}
+	return script_bridge::GetParameterLegacy(script->GetParams(), index, outParameter);
+}
 
-	auto& parameters = script->GetParams();
-	if(index >= parameters.size()){
-		return false;
+namespace {
+	bool SetLegacyParameter(IScriptComponent* script, const char* name, const ScriptValue& value){
+		if(!script || !name){
+			return false;
+		}
+		return script_bridge::SetLegacy(script->GetParams(), name, value);
 	}
-
-	const ScriptParam& parameter = parameters[index];
-	*outParameter = {};
-	outParameter->name = parameter.name.c_str();
-
-	if(const int* value = std::get_if<int>(&parameter.value)){
-		outParameter->type = ScriptParameterType::Integer;
-		outParameter->intValue = static_cast<int32_t>(*value);
-		return true;
-	}
-
-	if(const float* value = std::get_if<float>(&parameter.value)){
-		outParameter->type = ScriptParameterType::Float;
-		outParameter->floatValue = *value;
-		return true;
-	}
-
-	if(const bool* value = std::get_if<bool>(&parameter.value)){
-		outParameter->type = ScriptParameterType::Boolean;
-		outParameter->boolValue = *value ? 1 : 0;
-		return true;
-	}
-
-	if(const std::string* value = std::get_if<std::string>(&parameter.value)){
-		outParameter->type = ScriptParameterType::String;
-		outParameter->stringValue = value->c_str();
-		outParameter->stringSize = value->size();
-		return true;
-	}
-
-	return false;
 }
 
 extern "C" __declspec(dllexport)
@@ -183,7 +132,9 @@ bool SetScriptIntegerParameter(
 	const char* name,
 	int32_t value
 ){
-	return SetTypedParameter<int>(script, name, static_cast<int>(value));
+	ScriptValue converted = ScriptValue::Default(ScriptParameterType::Integer);
+	converted.intValue = value;
+	return SetLegacyParameter(script, name, converted);
 }
 
 extern "C" __declspec(dllexport)
@@ -192,7 +143,9 @@ bool SetScriptFloatParameter(
 	const char* name,
 	float value
 ){
-	return SetTypedParameter<float>(script, name, value);
+	ScriptValue converted = ScriptValue::Default(ScriptParameterType::Float);
+	converted.floatValue = value;
+	return SetLegacyParameter(script, name, converted);
 }
 
 extern "C" __declspec(dllexport)
@@ -201,7 +154,9 @@ bool SetScriptBooleanParameter(
 	const char* name,
 	uint8_t value
 ){
-	return SetTypedParameter<bool>(script, name, value != 0);
+	ScriptValue converted = ScriptValue::Default(ScriptParameterType::Boolean);
+	converted.boolValue = value != 0;
+	return SetLegacyParameter(script, name, converted);
 }
 
 extern "C" __declspec(dllexport)
@@ -211,27 +166,128 @@ bool SetScriptStringParameter(
 	const char* value,
 	size_t size
 ){
-	if(!script || !name || (!value && size != 0)){
+	if(!value && size != 0){
 		return false;
 	}
+	ScriptValue converted = ScriptValue::Default(ScriptParameterType::String);
+	converted.text = value ? std::string(value, size) : std::string{};
+	return SetLegacyParameter(script, name, converted);
+}
 
-	for(const ScriptParam& parameter : script->GetParams()){
-		if(parameter.name != name){
-			continue;
-		}
+// =======================================================================
+// ISSUE-069: 拡張 Parameter (Vector / Color / enum / Entity / Asset / 配列と属性)
+// =======================================================================
 
-		if(!std::holds_alternative<std::string>(parameter.value)){
-			return false;
-		}
-
-		const std::string text = value
-			? std::string(value, size)
-			: std::string{};
-		script->SetParam(parameter.name, ParamValue(text));
-		return true;
+extern "C" __declspec(dllexport)
+bool GetScriptParameterEx(
+	IScriptComponent* script,
+	size_t index,
+	ScriptParameterData* outParameter,
+	size_t outSize
+){
+	if(!script || !outParameter){
+		return false;
 	}
+	return script_bridge::GetParameterEx(script->GetParams(), index, outParameter, outSize);
+}
 
-	return false;
+extern "C" __declspec(dllexport)
+bool GetScriptArrayElement(
+	IScriptComponent* script,
+	size_t index,
+	size_t element,
+	ScriptParameterData* outParameter,
+	size_t outSize
+){
+	if(!script || !outParameter){
+		return false;
+	}
+	return script_bridge::GetArrayElement(script->GetParams(), index, element, outParameter, outSize);
+}
+
+extern "C" __declspec(dllexport)
+bool SetScriptParameterValue(
+	IScriptComponent* script,
+	const char* name,
+	int32_t element,
+	const ScriptParameterData* value,
+	size_t valueSize
+){
+	if(!script || !name || !value){
+		return false;
+	}
+	return script_bridge::SetParameterValue(script->GetParams(), name, element, value, valueSize);
+}
+
+extern "C" __declspec(dllexport)
+bool ResizeScriptArrayParameter(
+	IScriptComponent* script,
+	const char* name,
+	size_t count
+){
+	if(!script || !name){
+		return false;
+	}
+	return script_bridge::ResizeArray(script->GetParams(), name, count);
+}
+
+// =======================================================================
+// ISSUE-069: Custom Inspector / Editor 拡張 (メニュー項目・ウィンドウ)
+// =======================================================================
+
+extern "C" __declspec(dllexport)
+uint8_t DrawScriptInspector(
+	IScriptComponent* script,
+	const ScriptEditorGUIAPI* api
+){
+	if(!script || !api || !api->IsValid()){
+		return 0;
+	}
+	try {
+		ScriptEditorGUI gui(api);
+		return script->DrawInspectorGUI(gui) ? 1 : 0;
+	} catch(...){
+		return 0;
+	}
+}
+
+extern "C" __declspec(dllexport)
+size_t GetScriptEditorItemCount(){
+	return ScriptEditorRegistry::Instance().Items().size();
+}
+
+extern "C" __declspec(dllexport)
+bool GetScriptEditorItem(
+	size_t index,
+	ScriptEditorItemData* outItem
+){
+	const auto& items = ScriptEditorRegistry::Instance().Items();
+	if(!outItem || index >= items.size()){
+		return false;
+	}
+	outItem->path = items[index].path.c_str();
+	outItem->kind = items[index].kind;
+	return true;
+}
+
+extern "C" __declspec(dllexport)
+bool InvokeScriptEditorItem(
+	size_t index,
+	const ScriptEditorGUIAPI* api,
+	SceneContext* scene
+){
+	const auto& items = ScriptEditorRegistry::Instance().Items();
+	if(index >= items.size() || !items[index].callback){
+		return false;
+	}
+	try {
+		ScriptEditorGUI gui(api);
+		ScriptEditorContext context{ gui, scene };
+		items[index].callback(context);
+		return true;
+	} catch(...){
+		return false;
+	}
 }
 
 extern "C" __declspec(dllexport)

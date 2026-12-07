@@ -36,6 +36,7 @@ on:
       - "Tests/AutomationSchemaSmokeTest.cpp"
       - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Tests/LodProbeBakeSmokeTest.cpp"
+      - "Tests/ScriptReflectionSmokeTest.cpp"
       - "Source/GameApplication/Service/Audio/**"
       - "Tests/ProfilerSmokeTest.cpp"
       - "Source/GameApplication/Engine/Diagnostics/Profiler/**"
@@ -75,6 +76,7 @@ on:
       - "Tests/AutomationSchemaSmokeTest.cpp"
       - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Tests/LodProbeBakeSmokeTest.cpp"
+      - "Tests/ScriptReflectionSmokeTest.cpp"
       - "Source/GameApplication/Service/Audio/**"
       - "Tests/ProfilerSmokeTest.cpp"
       - "Source/GameApplication/Engine/Diagnostics/Profiler/**"
@@ -133,7 +135,8 @@ jobs:
             "ProfilerSmokeTest",
             "AutomationSchemaSmokeTest",
             "LodProbeBakeSmokeTest",
-            "SceneSchemaValidationSmokeTest"
+            "SceneSchemaValidationSmokeTest",
+            "ScriptReflectionSmokeTest"
           )
 
           # yaml-cpp を使うテストは、リポジトリの yaml-cppd.lib (/MDd) とリンクする。

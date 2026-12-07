@@ -7,6 +7,7 @@
 #include "DebugTools/ImGuiSystem.h"
 #include "MenuBar.h"
 #include "AnimatorEditorPanel.h"
+#include "ScriptEditorPanel.h"
 #include "ModernImGui/AppleTransport.h"
 #include "ModernImGui/EditorIconWidgets.h"
 #include "Scene/sceneManager.h"
@@ -92,6 +93,9 @@ void MenuBar::Draw(const EditorDrawContext ctx){
 
 			ImGui::EndMenu();
 		}
+
+		// Script.dll が登録したメニュー項目と Editor ウィンドウ (ISSUE-069)。
+		ScriptEditorPanel::DrawMenu(m_editor);
 
 		if(m_editor){
 			const float menuEndX = ImGui::GetCursorPosX();
