@@ -2077,6 +2077,15 @@
     <ClInclude Include="Source\GameApplication\Engine\Resources\Loader\llamaModelLoader.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\componentList.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\environmentMapComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\LODGroupComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\LightProbeComponents.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodSelection.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodRuntime.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Bake\SphericalHarmonics.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Bake\BakedProbeFormat.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Bake\LightingBakeRequest.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Bake\ProbeLightingRuntime.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Bake\LightingBaker.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\materialComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\PrefabComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\scriptComponent.h" />
@@ -2837,6 +2846,10 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\Component\scriptComponent.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ClusteredLighting\ClusteredLightCulling.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ClusteredLighting\ClusteredLightingFeature.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodRuntime.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Bake\ProbeLightingRuntime.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Bake\LightingBaker.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ProbeLighting\ProbeLightingFeature.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\LightingPass\LightingPass.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\Forward\ForwardPass.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\OverlayUI\OverlayUIPass.cpp" />
@@ -3058,6 +3071,8 @@
     <None Include="Source\Shader\Material\FowardFunc.hlsli" />
     <None Include="Source\Shader\Material\MaterialDefine.hlsli" />
     <None Include="Source\Shader\Material\MaterialFunc.hlsli" />
+    <None Include="Source\Shader\probeLightingDefine.h" />
+    <None Include="Source\Shader\Material\ProbeLighting.hlsli" />
     <None Include="Source\Shader\Material\PBRShader.hlsli" />
     <None Include="Source\Shader\Material\PBRToonShader.hlsli" />
     <None Include="Source\Shader\Material\RimToonShader.hlsli" />

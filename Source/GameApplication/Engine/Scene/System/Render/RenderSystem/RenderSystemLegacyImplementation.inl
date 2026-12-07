@@ -58,6 +58,9 @@
 
 #include "Component/RenderLayerComponent.h"
 #include "Component/transformComponent.h"
+#include "System/Render/Lod/LodRuntime.h"
+#include "System/Render/Bake/LightingBaker.h"
+#include "System/Render/Bake/ProbeLightingRuntime.h"
 #include "Component/CameraComponent.h"
 #include <Component/modelRendererComponent.h>
 #include <Component/materialComponent.h>
@@ -167,6 +170,9 @@ void RenderSystem::Finalize(){
 	m_PlayerPass = nullptr;
 
 	m_frameGraphRuntime.Finalize();
+	// ISSUE-064: Device より先に Probe の GPU 資源を捨てる。
+	ProbeLightingRuntime::Instance().Release();
+	LodRuntime::Reset();
 
 	for(auto renderable : m_renderables){
 		renderable->Finalize();
@@ -253,6 +259,17 @@ void RenderSystem::Draw(){
 
 	// スカイスフィアの環境マップを自動更新
 	UpdateSkyBoxEnvironmentMap();
+
+	// ISSUE-064: LOD 表、Bake 要求、Bake 済み Probe 資産を描画前に同期する。
+	if(m_context->sceneManager){
+		LodRuntime::Synchronize(*m_context->sceneManager);
+		LightingBaker::ProcessPending(m_PlayerPass, *m_context, playerRenderLayerVisible);
+		ProbeLightingRuntime::Instance().Synchronize(
+			*m_context->sceneManager,
+			m_context->graphics->GetDevice(),
+			m_context->graphics->GetDeviceContext()
+		);
+	}
 
 	if(showEditor && *showEditor){
 		if(m_context->sceneManager->State == SceneManagerState::Playing){

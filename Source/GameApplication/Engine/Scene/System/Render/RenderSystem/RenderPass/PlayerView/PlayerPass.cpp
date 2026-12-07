@@ -133,6 +133,24 @@ void PlayerPass::Execute(const RenderPassContext& context){
 	if(runtime) runtime->CaptureViewResult("Player", result);
 }
 
+RenderTarget* PlayerPass::RenderCapture(RenderPassContext& viewContext){
+	if(!gBufferPass || !shadowMapPass || !lightingPass || !forwardPass) return nullptr;
+	GraphicsContext* graphics = m_context->renderer->GetGraphicsContext();
+	m_renderSystem->PrepareRenderPacketView(viewContext);
+	gBufferPass->Execute(viewContext);
+	shadowMapPass->Execute(viewContext);
+	graphics->SetPerCameraConstants(
+		viewContext.CameraPosition,
+		viewContext.viewMatrix,
+		viewContext.projectionMatrix
+	);
+	lightingPass->SetTextureSlot(gBufferPass.get(), shadowMapPass.get(), graphics);
+	lightingPass->Execute(viewContext);
+	forwardPass->SetInputs(lightingPass.get(), gBufferPass.get(), shadowMapPass.get());
+	forwardPass->Execute(viewContext);
+	return lightingPass->pRenderTarget;
+}
+
 // Legacy固定経路（--legacy-frame / Render Graph UIでOFF）。Frame Graph移行前と同一。
 void PlayerPass::ExecuteLegacy(RenderPassContext& viewContext){
 	GraphicsContext* graphics = m_context->renderer->GetGraphicsContext();

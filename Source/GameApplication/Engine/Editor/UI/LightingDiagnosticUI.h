@@ -15,6 +15,9 @@
 #include "Scene/Registry/systemRegistry.h"
 #include "System/Render/Lighting/PackedLightEntryTraversal.h"
 #include "System/Render/RenderSystem/renderSystem.h"
+#include "System/Render/Bake/LightingBakeRequest.h"
+#include "System/Render/Bake/ProbeLightingRuntime.h"
+#include "System/Render/Lod/LodRuntime.h"
 
 namespace LightingDiagnosticUI {
 
@@ -109,6 +112,41 @@ inline void DrawClusteredLighting(RenderSystem* renderSystem){
 	);
 	DrawClusterStats("Player", renderSystem->GetClusteredLightViewFrame(CullingViewKind::Player).stats);
 	DrawClusterStats("Editor", renderSystem->GetClusteredLightViewFrame(CullingViewKind::Editor).stats);
+}
+
+// ISSUE-064: LOD Group / Bake 済み Probe の全体設定と Bake ボタン。
+inline void DrawBakedLightingAndLod(){
+	ImGui::SeparatorText("Baked Lighting / LOD");
+	LodGlobalParams& lod = LodRuntime::Settings();
+	ImGui::Checkbox("LOD Enabled", &lod.enabled);
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(120.0f);
+	ImGui::DragFloat("LOD Bias", &lod.bias, 0.01f, 0.01f, 10.0f);
+	ImGui::SetNextItemWidth(120.0f);
+	ImGui::SliderInt("Force LOD", &lod.forcedLevel, -1, static_cast<int>(LodMaxLevels) - 1, lod.forcedLevel < 0 ? "Auto" : "LOD%d");
+	const LodRuntime::Statistics lodStats = LodRuntime::GetStatistics();
+	ImGui::TextDisabled("LOD groups %u / members %u (revision %llu)",
+		lodStats.groupCount, lodStats.memberCount, static_cast<unsigned long long>(lodStats.revision));
+
+	ProbeLightingRuntime& probes = ProbeLightingRuntime::Instance();
+	ProbeLightingSettings& settings = probes.Settings();
+	ImGui::Checkbox("Light Probes", &settings.lightProbesEnabled);
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(100.0f);
+	ImGui::DragFloat("##LightProbeIntensity", &settings.lightProbeIntensity, 0.01f, 0.0f, 8.0f, "x%.2f");
+	ImGui::Checkbox("Reflection Probes", &settings.reflectionProbesEnabled);
+	ImGui::SameLine();
+	ImGui::SetNextItemWidth(100.0f);
+	ImGui::DragFloat("##ReflectionIntensity", &settings.reflectionIntensity, 0.01f, 0.0f, 8.0f, "x%.2f");
+	ImGui::TextDisabled("Loaded: %u probe group(s) / %u probes, %u reflection probe(s)",
+		probes.LightProbeGroupCount(), probes.LightProbeCount(), probes.ReflectionProbeCount());
+	if(ImGui::Button("Bake Lighting")) LightingBakeRequest::Request(LightingBakeRequest::Scope::All);
+	ImGui::SameLine();
+	if(ImGui::Button("Light Probes Only")) LightingBakeRequest::Request(LightingBakeRequest::Scope::LightProbes);
+	ImGui::SameLine();
+	if(ImGui::Button("Reflection Only")) LightingBakeRequest::Request(LightingBakeRequest::Scope::ReflectionProbes);
+	const std::string& last = LightingBakeRequest::Instance().lastMessage;
+	if(!last.empty()) ImGui::TextWrapped("%s", last.c_str());
 }
 
 inline void Draw(
@@ -624,6 +662,7 @@ inline void Draw(
 	}
 
 	DrawClusteredLighting(renderSystem);
+	DrawBakedLightingAndLod();
 
 	ImGui::SeparatorText("Measurement Order");
 	ImGui::BulletText("Baseline / No Shadow");
