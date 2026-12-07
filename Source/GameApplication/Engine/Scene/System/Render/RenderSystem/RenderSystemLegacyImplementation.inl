@@ -187,7 +187,8 @@ void RenderSystem::Update(float deltaTime) {
 		} else {
 			for (Entity entity : modelEntities) {
 				auto* modelRenderer = context->component->GetComponent<ModelRendererComponent>(entity);
-				modelRenderer->animationTime += deltaTime * 60.0f;
+				// Animator (ISSUE-060) が動かしている間は Clip 内時刻を Animator が決める。
+				if(!modelRenderer->animatorDriven) modelRenderer->animationTime += deltaTime * 60.0f;
 			}
 		}
 	}

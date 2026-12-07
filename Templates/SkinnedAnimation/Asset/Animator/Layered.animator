@@ -1,0 +1,71 @@
+FormatVersion: 1
+Name: Layered
+ApplyRootMotion: false
+RootMotionBone: mixamorig:Hips
+Parameters:
+  - {Name: Wave, Type: Bool, Default: 0}
+Layers:
+  - Name: Base Layer
+    Weight: 1
+    Blending: Override
+    Mask: []
+    DefaultState: Idle
+    AnyStatePosition: [-260, 0]
+    States:
+      - Name: Idle
+        Position: [0, 0]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: true
+        Motion: {Type: Clip, Clip: Asset/Model/Akai_Idle.fbx}
+        Events: []
+    Transitions: []
+  # 上半身 (Spine 以下) だけ Jumping Up の腕上げで上書きする。Weight 0 で始め、Driver が SetLayerWeight で 1 にする。
+  - Name: Upper Body
+    Weight: 0
+    Blending: Override
+    Mask: [mixamorig:Spine]
+    DefaultState: Rest
+    AnyStatePosition: [-260, 0]
+    States:
+      - Name: Rest
+        Position: [0, 0]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: true
+        Motion: {Type: Clip, Clip: Asset/Model/Akai_Idle.fbx}
+        Events: []
+      - Name: Arms
+        Position: [280, 0]
+        Speed: 0.5
+        SpeedParameter: ""
+        Loop: true
+        Motion: {Type: Clip, Clip: Asset/Model/Jumping Up.fbx}
+        Events: []
+    Transitions:
+      - From: Rest
+        To: Arms
+        Conditions:
+          - {Parameter: Wave, Mode: If, Threshold: 0}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.25
+        Offset: 0
+        Interruption: None
+        CanTransitionToSelf: false
+  # 走りの 0 秒からの差分を半分だけ足す (体の揺れ)。
+  - Name: Additive Sway
+    Weight: 0.5
+    Blending: Additive
+    Mask: []
+    DefaultState: Sway
+    AnyStatePosition: [-260, 0]
+    States:
+      - Name: Sway
+        Position: [0, 0]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: true
+        Motion: {Type: Clip, Clip: Asset/Model/Akai_Run.fbx}
+        Events: []
+    Transitions: []

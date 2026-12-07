@@ -281,12 +281,68 @@ def build():
     return scene
 
 
+def animated(scene, name, position, controller, timeline, color=(0.94, 0.96, 1.0), yaw=180.0):
+    """Y Bot driven by an AnimatorComponent (ISSUE-060) and an AnimatorTimelineDriver (fixed parameter timeline).
+    No collider / character controller: the animator alone decides the pose (and root motion moves the transform)."""
+    keys = "\n".join("          - {" + ", ".join(f"{k}: {v}" for k, v in key.items()) + "}" for key in timeline)
+    driver = "      - Component: AnimatorTimelineDriver\n        LogEvents: true"
+    if keys:
+        driver += "\n        Timeline:\n" + keys
+    return scene.add(name, position, yaw_rotation(yaw), (0.01, 0.01, 0.01), components=(
+        material(RIM_TOON, color, 0.05, 0.62), texture(),
+        model("Asset/Model\\Y Bot.fbx"),
+        script("AnimatorComponent", {"controller": controller, "playbackSpeed": 1, "logActivity": "true"}),
+        driver))
+
+
+def build_animator():
+    """`animator` case: four Y Bots, each with an .animator controller (Asset/Animator/*.animator).
+    left to right: Locomotion (1D blend tree Idle/Run + Jump trigger, footstep / apex events),
+                   Directional (2D freeform directional), Layers (masked override + additive), RootMotion."""
+    scene = Scene()
+    scene.add("Camera", (0, 1.5, -6.2), components=(camera((0, 1.0, 0.6), fov=0.85, far=1024),))
+    sun_dir = (0.4, -0.65, 0.65)
+    scene.add("Key Light (CSM)", (0, 30, 0), look_rotation(*sun_dir), components=(
+        light(4, color=(1.3, 1.25, 1.15), ambient=(0.25, 0.26, 0.3), direction=sun_dir, range_=500, bias=0.002,
+              csm={"CascadeCount": 3}),))
+    sky(scene)
+    solid_box(scene, "Stage", (0, -0.5, 1), (12, 1, 8), color=(0.55, 0.55, 0.6), roughness=0.85,
+              texture_path="Asset\\Texture\\mesh.png", uv=0.3)
+    box(scene, "Backdrop", (0, 2.5, 5.2), (14, 6, 0.3), color=(0.75, 0.72, 0.68), roughness=0.9)
+
+    animated(scene, "Locomotion", (-2.7, 0.0, 0), "Asset/Animator/Locomotion.animator", [
+        {"Time": 0.5, "Op": "SetFloat", "Parameter": "Speed", "Value": 0.5},
+        {"Time": 1.0, "Op": "SetFloat", "Parameter": "Speed", "Value": 1},
+        {"Time": 1.5, "Op": "SetTrigger", "Parameter": "Jump", "Value": 0},
+        {"Time": 1.6, "Op": "Snapshot"},
+        {"Time": 2.0, "Op": "SetFloat", "Parameter": "Speed", "Value": 0.3},
+        {"Time": 2.5, "Op": "Snapshot"},
+    ])
+    animated(scene, "Directional", (-0.9, 0.0, 0), "Asset/Animator/Directional.animator", [
+        {"Time": 0.5, "Op": "SetFloat", "Parameter": "MoveY", "Value": 0.5},
+        {"Time": 1.5, "Op": "SetFloat", "Parameter": "MoveX", "Value": 0.7},
+        {"Time": 1.5, "Op": "SetFloat", "Parameter": "MoveY", "Value": 0.7},
+        {"Time": 2.0, "Op": "Snapshot"},
+    ], color=(0.7, 0.9, 1.0))
+    animated(scene, "Layers", (0.9, 0.0, 0), "Asset/Animator/Layered.animator", [
+        {"Time": 0.5, "Op": "SetLayerWeight", "Layer": 1, "Value": 1},
+        {"Time": 0.5, "Op": "SetBool", "Parameter": "Wave", "Value": 1},
+        {"Time": 1.0, "Op": "Snapshot"},
+    ], color=(1.0, 0.85, 0.55))
+    animated(scene, "RootMotion", (2.7, 0.0, 0), "Asset/Animator/RootMotion.animator", [
+        {"Time": 2.0, "Op": "Snapshot"},
+    ], color=(0.8, 1.0, 0.75))
+    return scene
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--out", default=os.path.join(
         os.path.dirname(os.path.abspath(__file__)), "Asset", "Scene", "Main.scene"))
+    parser.add_argument("--variant", default="main", choices=["main", "animator"],
+                        help="main: Main.scene (cases play / bind-pose); animator: Animator.scene (case animator)")
     args = parser.parse_args()
-    scene = build()
+    scene = build_animator() if args.variant == "animator" else build()
     path = scene.write(args.out)
     print(f"Wrote {path}: {scene.next_id - 1} entities")
 

@@ -47,6 +47,8 @@ struct SceneContext{
 	ScriptCommandAPI scriptCommands{};
 	// Script DLL 用の Input Action 窓口 (Scene::Initialize で InputService から設定する)。
 	ScriptInputAPI scriptInput{};
+	// Script DLL 用の Animator 窓口 (ISSUE-060。Scene::Initialize で設定する、owner = この SceneContext)。
+	ScriptAnimatorAPI scriptAnimator{};
 	PrefabSystem* prefab = nullptr;
 };
 

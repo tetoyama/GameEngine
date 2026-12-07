@@ -187,6 +187,62 @@ struct ScriptInputAPI {
 	}
 };
 
+// =======================================================================
+// Script -> Engine animator API (ISSUE-060)
+// =======================================================================
+
+// Animation Event 1 件の POD View。文字列は Engine 側 (AnimatorComponent の Event 履歴) が所有し、
+// その Animator の次の Fixed Step まで有効。必要なら Script 側でコピーする。
+struct ScriptAnimationEventData {
+	uint64_t sequence = 0;
+	int32_t layer = 0;
+	const char* name = nullptr;
+	const char* state = nullptr;
+	float floatValue = 0.0f;
+	int32_t intValue = 0;
+	const char* stringValue = nullptr;
+	float normalizedTime = 0.0f;
+};
+
+// 対象は entity の AnimatorComponent。戻り値の uint8_t は 0 / 1 (Animator が無い・Parameter が無い・型違いは 0)。
+using ScriptAnimatorSetFloatFunction = uint8_t(*)(void*, Entity, const char*, float);
+using ScriptAnimatorSetIntFunction = uint8_t(*)(void*, Entity, const char*, int32_t);
+using ScriptAnimatorSetBoolFunction = uint8_t(*)(void*, Entity, const char*, uint8_t);
+using ScriptAnimatorNameFunction = uint8_t(*)(void*, Entity, const char*);
+using ScriptAnimatorGetFloatFunction = uint8_t(*)(void*, Entity, const char*, float*);
+// layer の主 State 名 (遷移中は遷移先) を buffer に NUL 終端で書く。戻り値は書いた文字数 (無ければ 0)。
+using ScriptAnimatorStateNameFunction = size_t(*)(void*, Entity, int32_t, char*, size_t);
+// 遷移中なら 1。progress (0..1) と主 State の正規化時間を返す (nullptr 可)。
+using ScriptAnimatorTransitionFunction = uint8_t(*)(void*, Entity, int32_t, float*, float*);
+// sequence > after の最も古い Event を 1 件返す (無ければ 0)。Event 履歴は Animator ごとに直近 64 件。
+using ScriptAnimatorPollEventFunction = uint8_t(*)(void*, Entity, uint64_t, ScriptAnimationEventData*);
+
+struct ScriptAnimatorAPI {
+	void* owner = nullptr;
+	ScriptAnimatorSetFloatFunction setFloat = nullptr;
+	ScriptAnimatorSetIntFunction setInt = nullptr;
+	ScriptAnimatorSetBoolFunction setBool = nullptr;
+	ScriptAnimatorNameFunction setTrigger = nullptr;
+	ScriptAnimatorNameFunction resetTrigger = nullptr;
+	ScriptAnimatorGetFloatFunction getParameter = nullptr;
+	ScriptAnimatorStateNameFunction getCurrentState = nullptr;
+	ScriptAnimatorTransitionFunction getTransition = nullptr;
+	ScriptAnimatorPollEventFunction pollEvent = nullptr;
+
+	bool IsValid() const {
+		return owner &&
+			setFloat &&
+			setInt &&
+			setBool &&
+			setTrigger &&
+			resetTrigger &&
+			getParameter &&
+			getCurrentState &&
+			getTransition &&
+			pollEvent;
+	}
+};
+
 static_assert(std::is_standard_layout_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptModuleAPI>);
@@ -194,3 +250,6 @@ static_assert(std::is_standard_layout_v<CommandEntity>);
 static_assert(std::is_trivially_copyable_v<CommandEntity>);
 static_assert(std::is_trivially_copyable_v<ScriptCommandAPI>);
 static_assert(std::is_trivially_copyable_v<ScriptInputAPI>);
+static_assert(std::is_standard_layout_v<ScriptAnimationEventData>);
+static_assert(std::is_trivially_copyable_v<ScriptAnimationEventData>);
+static_assert(std::is_trivially_copyable_v<ScriptAnimatorAPI>);

@@ -30,6 +30,7 @@
 #include "Platform/InputSystem/InputSystem.h"
 #include "Platform/InputSystem/InputActionsYaml.h"
 #include "../System/Physic/HitInfo.h"
+#include "../System/Animation/AnimationEventInfo.h"
 
 class ComponentRegistry;
 
@@ -109,6 +110,11 @@ public:
 		if(isInitialized) OnTriggerExit(hit);
 	}
 
+	// AnimatorComponent (ISSUE-060) が Fixed Step 内で、同じ Entity の Script へ発火順に配る。
+	void AnimationEvent(const AnimationEventInfo& event){
+		if(isInitialized) OnAnimationEvent(event);
+	}
+
 	virtual void OnInitialize() {}
 	virtual void OnStart() {}
 	virtual void OnUpdate(float dt){}
@@ -133,6 +139,7 @@ public:
 	virtual void OnCollisionExit(const HitInfo& hit)  {}
 	virtual void OnTriggerEnter(const HitInfo& hit)   {}
 	virtual void OnTriggerExit(const HitInfo& hit)    {}
+	virtual void OnAnimationEvent(const AnimationEventInfo& event) {}
 
 	virtual YAML::Node encode() override{
 		YAML::Node node;

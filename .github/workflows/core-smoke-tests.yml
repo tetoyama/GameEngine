@@ -23,6 +23,8 @@ on:
       - "Tests/PlayerViewRefreshPolicySmokeTest.cpp"
       - "Tests/PhysicsQueryFilterSmokeTest.cpp"
       - "Tests/TemporalJitterSmokeTest.cpp"
+      - "Tests/AnimatorStateMachineSmokeTest.cpp"
+      - "Tests/AnimatorLayerPoseSmokeTest.cpp"
       - ".github/workflows/core-smoke-tests.yml"
   pull_request:
     branches: [develop]
@@ -46,6 +48,8 @@ on:
       - "Tests/PlayerViewRefreshPolicySmokeTest.cpp"
       - "Tests/PhysicsQueryFilterSmokeTest.cpp"
       - "Tests/TemporalJitterSmokeTest.cpp"
+      - "Tests/AnimatorStateMachineSmokeTest.cpp"
+      - "Tests/AnimatorLayerPoseSmokeTest.cpp"
       - ".github/workflows/core-smoke-tests.yml"
   workflow_dispatch:
 
@@ -89,7 +93,9 @@ jobs:
             "PlayerViewRefreshPolicySmokeTest",
             "PhysicsQueryFilterSmokeTest",
             "TemporalJitterSmokeTest",
-            "AssemblyArenaCoreSmokeTest"
+            "AssemblyArenaCoreSmokeTest",
+            "AnimatorStateMachineSmokeTest",
+            "AnimatorLayerPoseSmokeTest"
           )
 
           foreach ($name in $tests) {

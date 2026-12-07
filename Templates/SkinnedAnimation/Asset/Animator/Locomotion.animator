@@ -1,0 +1,59 @@
+FormatVersion: 1
+Name: Locomotion
+ApplyRootMotion: false
+RootMotionBone: mixamorig:Hips
+Parameters:
+  - {Name: Speed, Type: Float, Default: 0}
+  - {Name: Jump, Type: Trigger}
+Layers:
+  - Name: Base Layer
+    Weight: 1
+    Blending: Override
+    Mask: []
+    DefaultState: Locomotion
+    AnyStatePosition: [-260, 0]
+    States:
+      - Name: Locomotion
+        Position: [0, 0]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: true
+        Motion:
+          Type: BlendTree1D
+          ParameterX: Speed
+          Children:
+            - {Clip: Asset/Model/Akai_Idle.fbx, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/Akai_Run.fbx, Threshold: 1, Speed: 1}
+        Events:
+          - {Name: Footstep, Time: 0.25, Float: 0, Int: 0, String: left}
+          - {Name: Footstep, Time: 0.75, Float: 0, Int: 1, String: right}
+      - Name: Jump
+        Position: [280, 0]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: false
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/Jumping Up.fbx
+        Events:
+          - {Name: JumpApex, Time: 0.5, Float: 1.5, Int: 0, String: ""}
+    Transitions:
+      - From: Locomotion
+        To: Jump
+        Conditions:
+          - {Parameter: Jump, Mode: If, Threshold: 0}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.2
+        Offset: 0
+        Interruption: None
+        CanTransitionToSelf: false
+      - From: Jump
+        To: Locomotion
+        Conditions: []
+        HasExitTime: true
+        ExitTime: 0.9
+        Duration: 0.3
+        Offset: 0
+        Interruption: None
+        CanTransitionToSelf: false

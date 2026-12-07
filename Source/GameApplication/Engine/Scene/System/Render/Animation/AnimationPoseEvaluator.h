@@ -60,54 +60,62 @@ inline void UpdateMatrices(const ModelData& model,const aiNode* node,const aiMat
 	}
 	for(uint32_t i=0;i<node->mNumChildren;++i) UpdateMatrices(model,node->mChildren[i],childParent,bones);
 }
-inline bool Evaluate(const ModelData& model,const std::vector<AnimationBlend>& blends,float frame,std::vector<BONE>& outBones){
-	if(!model.AiScene || blends.empty() || model.m_Bones.empty()){
-		outBones.clear();
-		return false;
-	}
-	float totalWeight=0.0f;
-	for(const auto& blend:blends) if(blend.weight>0.0f) totalWeight+=blend.weight;
-	if(totalWeight<=0.0f){ outBones.clear(); return false; }
-
-	outBones=model.m_Bones;
-	const size_t count=outBones.size();
-	std::vector<aiQuaternion> rotations(count,aiQuaternion(0,0,0,0));
-	std::vector<aiVector3D> positions(count,aiVector3D(0,0,0));
-	std::vector<bool> hasRotation(count,false);
-	// Clip に Channel が無い Skin Bone (例: Mixamo Clip の指先) は、その Blend の重み分だけ Bind 時の Local 変換を使う。
-	// 以前は Identity 回転・Translation 0 として扱い、その Bone が親の原点へ潰れていた。
-	// m_BoneIndexMap は FBX Pivot の補助 Node ($AssimpFbx$_*) も含む。それらは Clip の Channel 側に変換が含まれるため
-	// 従来どおり Identity のままにする (Bind 変換を入れると二重に掛かる)。
-	std::vector<bool> isSkinBone(count,false);
+// Clip に Channel が無い Skin Bone (例: Mixamo Clip の指先) は、その Blend の重み分だけ Bind 時の Local 変換を使う。
+// 以前は Identity 回転・Translation 0 として扱い、その Bone が親の原点へ潰れていた。
+// m_BoneIndexMap は FBX Pivot の補助 Node ($AssimpFbx$_*) も含む。それらは Clip の Channel 側に変換が含まれるため
+// 従来どおり Identity のままにする (Bind 変換を入れると二重に掛かる)。
+struct SkinBindPose {
+	std::vector<bool> isSkinBone;
+	std::vector<aiQuaternion> rotations;
+	std::vector<aiVector3D> positions;
+};
+inline void BuildSkinBindPose(const ModelData& model,size_t count,SkinBindPose& out){
+	out.isSkinBone.assign(count,false);
+	out.rotations.assign(count,aiQuaternion());
+	out.positions.assign(count,aiVector3D(0,0,0));
 	for(unsigned int meshIndex=0;meshIndex<model.AiScene->mNumMeshes;++meshIndex){
 		const aiMesh* mesh=model.AiScene->mMeshes[meshIndex];
 		if(!mesh) continue;
 		for(unsigned int b=0;b<mesh->mNumBones;++b){
 			const auto found=model.m_BoneIndexMap.find(mesh->mBones[b]->mName.C_Str());
-			if(found!=model.m_BoneIndexMap.end() && found->second<count) isSkinBone[found->second]=true;
+			if(found!=model.m_BoneIndexMap.end() && found->second<count) out.isSkinBone[found->second]=true;
 		}
 	}
-	std::vector<aiQuaternion> bindRotations(count);
-	std::vector<aiVector3D> bindPositions(count,aiVector3D(0,0,0));
 	for(const auto& [boneName,boneIndex]:model.m_BoneIndexMap){
-		if(boneIndex>=count || !isSkinBone[boneIndex]) continue;
+		if(boneIndex>=count || !out.isSkinBone[boneIndex]) continue;
 		const aiNode* node=FindNodeByName(model.AiScene->mRootNode,boneName);
 		if(node){
 			aiVector3D scale;
-			node->mTransformation.Decompose(scale,bindRotations[boneIndex],bindPositions[boneIndex]);
+			node->mTransformation.Decompose(scale,out.rotations[boneIndex],out.positions[boneIndex]);
 		}
 	}
+}
+// Bone ごとの Local 変換 (正規化済み回転と位置)。hasRotation は「どれかの Blend が値を入れた」Bone。
+struct LocalPose {
+	std::vector<aiQuaternion> rotations;
+	std::vector<aiVector3D> positions;
+	std::vector<bool> hasRotation;
+};
+// blends を重み付きで合成した Local Pose。正の重みが 1 つも無ければ false。
+inline bool AccumulateLocalPose(const ModelData& model,const std::vector<AnimationBlend>& blends,float frame,
+	const SkinBindPose& bind,size_t count,LocalPose& pose){
+	float totalWeight=0.0f;
+	for(const auto& blend:blends) if(blend.weight>0.0f) totalWeight+=blend.weight;
+	if(totalWeight<=0.0f) return false;
+	pose.rotations.assign(count,aiQuaternion(0,0,0,0));
+	pose.positions.assign(count,aiVector3D(0,0,0));
+	pose.hasRotation.assign(count,false);
 	std::vector<bool> animatedInBlend(count,false);
 	auto accumulate=[&](size_t index,aiQuaternion rotation,const aiVector3D& position,float weight){
-		if(hasRotation[index] && Dot(rotations[index],rotation)<0.0f){
+		if(pose.hasRotation[index] && Dot(pose.rotations[index],rotation)<0.0f){
 			rotation.w=-rotation.w; rotation.x=-rotation.x; rotation.y=-rotation.y; rotation.z=-rotation.z;
 		}
-		rotations[index].x+=rotation.x*weight;
-		rotations[index].y+=rotation.y*weight;
-		rotations[index].z+=rotation.z*weight;
-		rotations[index].w+=rotation.w*weight;
-		hasRotation[index]=true;
-		positions[index]+=position*weight;
+		pose.rotations[index].x+=rotation.x*weight;
+		pose.rotations[index].y+=rotation.y*weight;
+		pose.rotations[index].z+=rotation.z*weight;
+		pose.rotations[index].w+=rotation.w*weight;
+		pose.hasRotation[index]=true;
+		pose.positions[index]+=position*weight;
 	};
 	for(const auto& blend:blends){
 		if(blend.weight<=0.0f) continue;
@@ -130,16 +138,141 @@ inline bool Evaluate(const ModelData& model,const std::vector<AnimationBlend>& b
 			animatedInBlend[index]=true;
 		}
 		for(size_t index=0;index<count;++index){
-			if(isSkinBone[index] && !animatedInBlend[index]) accumulate(index,bindRotations[index],bindPositions[index],weight);
+			if(bind.isSkinBone[index] && !animatedInBlend[index]) accumulate(index,bind.rotations[index],bind.positions[index],weight);
 		}
 	}
 	for(size_t i=0;i<count;++i){
-		aiQuaternion rotation=rotations[i];
-		if(hasRotation[i]) rotation.Normalize(); else rotation=aiQuaternion();
-		outBones[i].AnimationMatrix=aiMatrix4x4(aiVector3D(1,1,1),rotation,positions[i]);
+		if(pose.hasRotation[i]) pose.rotations[i].Normalize(); else pose.rotations[i]=aiQuaternion();
+	}
+	return true;
+}
+inline void ComposeBones(const ModelData& model,const LocalPose& pose,std::vector<BONE>& outBones){
+	outBones=model.m_Bones;
+	const size_t count=outBones.size();
+	for(size_t i=0;i<count;++i){
+		outBones[i].AnimationMatrix=aiMatrix4x4(aiVector3D(1,1,1),pose.rotations[i],pose.positions[i]);
 	}
 	const aiMatrix4x4 root(aiVector3D(1,1,1),aiQuaternion(DirectX::XM_PI,0,0),aiVector3D(0,0,0));
 	UpdateMatrices(model,model.AiScene->mRootNode,root,outBones);
+}
+inline bool Evaluate(const ModelData& model,const std::vector<AnimationBlend>& blends,float frame,std::vector<BONE>& outBones){
+	if(!model.AiScene || blends.empty() || model.m_Bones.empty()){
+		outBones.clear();
+		return false;
+	}
+	const size_t count=model.m_Bones.size();
+	SkinBindPose bind;
+	BuildSkinBindPose(model,count,bind);
+	LocalPose pose;
+	if(!AccumulateLocalPose(model,blends,frame,bind,count,pose)){ outBones.clear(); return false; }
+	ComposeBones(model,pose,outBones);
+	return true;
+}
+
+// ---- Animator (ISSUE-060) ----------------------------------------------------------------
+
+inline const std::string* FindBoneName(const ModelData& model,size_t boneIndex){
+	for(const auto& [name,index]:model.m_BoneIndexMap) if(index==boneIndex) return &name;
+	return nullptr;
+}
+// Bone の親までの Model 空間変換 (Animation Root の 180° yaw を含む)。localOf(boneIndex) が祖先 Bone の Local 行列を返す。
+// UpdateMatrices と同じ規則 (Bone Map に無い Node は掛けない、Scene Root は enableRootMotion の時だけ)。
+template<typename LocalOf>
+inline aiMatrix4x4 ParentChain(const ModelData& model,const aiNode* node,LocalOf&& localOf){
+	std::vector<const aiNode*> ancestors;
+	for(const aiNode* parent=node ? node->mParent : nullptr;parent;parent=parent->mParent) ancestors.push_back(parent);
+	aiMatrix4x4 chain(aiVector3D(1,1,1),aiQuaternion(DirectX::XM_PI,0,0),aiVector3D(0,0,0));
+	for(auto it=ancestors.rbegin();it!=ancestors.rend();++it){
+		const aiNode* ancestor=*it;
+		const auto found=model.m_BoneIndexMap.find(ancestor->mName.C_Str());
+		if(found==model.m_BoneIndexMap.end()) continue;
+		if(!model.enableRootMotion && ancestor==model.AiScene->mRootNode) continue;
+		chain=chain*localOf(found->second);
+	}
+	return chain;
+}
+// Root Motion 用: Clip の Channel を持たない祖先を Evaluate と同じ規則 (Skin Bone は Bind、他は Identity) で並べた親変換。
+inline aiMatrix4x4 BindParentChain(const ModelData& model,size_t boneIndex){
+	if(!model.AiScene) return aiMatrix4x4();
+	const std::string* name=FindBoneName(model,boneIndex);
+	const aiNode* node=name ? FindNodeByName(model.AiScene->mRootNode,*name) : nullptr;
+	if(!node) return aiMatrix4x4();
+	SkinBindPose bind;
+	BuildSkinBindPose(model,model.m_Bones.size(),bind);
+	return ParentChain(model,node,[&](uint32_t index){
+		if(index<bind.isSkinBone.size() && bind.isSkinBone[index]){
+			return aiMatrix4x4(aiVector3D(1,1,1),bind.rotations[index],bind.positions[index]);
+		}
+		return aiMatrix4x4();
+	});
+}
+// lockBone の Model 空間での水平位置 (x, z) を Bind 位置に揃える。高さ (y) と回転はそのまま。
+inline void LockRootMotionBone(const ModelData& model,int32_t lockBone,LocalPose& pose){
+	if(lockBone<0 || static_cast<size_t>(lockBone)>=pose.positions.size()) return;
+	const std::string* name=FindBoneName(model,static_cast<size_t>(lockBone));
+	const aiNode* node=name ? FindNodeByName(model.AiScene->mRootNode,*name) : nullptr;
+	if(!node) return;
+	const aiMatrix4x4 chain=ParentChain(model,node,[&](uint32_t index){
+		return aiMatrix4x4(aiVector3D(1,1,1),pose.rotations[index],pose.positions[index]);
+	});
+	aiVector3D scale; aiQuaternion bindRotation; aiVector3D bindPosition;
+	node->mTransformation.Decompose(scale,bindRotation,bindPosition);
+	const aiVector3D current=chain*pose.positions[lockBone];
+	const aiVector3D bindModel=chain*bindPosition;
+	aiMatrix4x4 inverse=chain;
+	inverse.Inverse();
+	pose.positions[lockBone]=inverse*aiVector3D(bindModel.x,current.y,bindModel.z);
+}
+// Base Layer (blends) の上に Animator の追加 Layer を重ね、Root Motion 固定を掛けて Bone 行列を作る。
+//   Override: Base を weight × mask[bone] の割合で Layer の Pose へ寄せる (Layer が値を持つ Bone だけ)。
+//   Additive: Layer の Pose と「同じ Clip の 0 秒の Pose」の差分を weight × mask[bone] だけ Base に掛ける。
+inline bool EvaluateLayered(const ModelData& model,const std::vector<AnimationBlend>& blends,float frame,
+	const std::vector<AnimationLayerBlend>& layers,int32_t rootMotionLockBone,std::vector<BONE>& outBones){
+	if(!model.AiScene || blends.empty() || model.m_Bones.empty()){
+		outBones.clear();
+		return false;
+	}
+	const size_t count=model.m_Bones.size();
+	SkinBindPose bind;
+	BuildSkinBindPose(model,count,bind);
+	LocalPose pose;
+	if(!AccumulateLocalPose(model,blends,frame,bind,count,pose)){ outBones.clear(); return false; }
+	LocalPose layerPose;
+	LocalPose referencePose;
+	for(const AnimationLayerBlend& layer:layers){
+		if(layer.weight<=0.0f || layer.blends.empty()) continue;
+		if(!AccumulateLocalPose(model,layer.blends,0.0f,bind,count,layerPose)) continue;
+		if(layer.additive){
+			std::vector<AnimationBlend> reference=layer.blends;
+			for(AnimationBlend& blend:reference) blend.animationStartTime=0.0f;
+			if(!AccumulateLocalPose(model,reference,0.0f,bind,count,referencePose)) continue;
+		}
+		for(size_t i=0;i<count;++i){
+			if(!layerPose.hasRotation[i]) continue;
+			const float mask=layer.boneMask.empty() ? 1.0f : (i<layer.boneMask.size() ? layer.boneMask[i] : 0.0f);
+			const float weight=std::clamp(layer.weight*mask,0.0f,1.0f);
+			if(weight<=0.0f) continue;
+			if(layer.additive){
+				aiQuaternion inverseReference=referencePose.rotations[i];
+				inverseReference.Conjugate();
+				const aiQuaternion delta=inverseReference*layerPose.rotations[i];
+				aiQuaternion weighted;
+				aiQuaternion::Interpolate(weighted,aiQuaternion(),delta,weight);
+				pose.rotations[i]=pose.rotations[i]*weighted;
+				pose.rotations[i].Normalize();
+				pose.positions[i]+=(layerPose.positions[i]-referencePose.positions[i])*weight;
+			} else {
+				aiQuaternion blended;
+				aiQuaternion::Interpolate(blended,pose.rotations[i],layerPose.rotations[i],weight);
+				blended.Normalize();
+				pose.rotations[i]=blended;
+				pose.positions[i]=pose.positions[i]*(1.0f-weight)+layerPose.positions[i]*weight;
+			}
+			pose.hasRotation[i]=true;
+		}
+	}
+	LockRootMotionBone(model,rootMotionLockBone,pose);
+	ComposeBones(model,pose,outBones);
 	return true;
 }
 

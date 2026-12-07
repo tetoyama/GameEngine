@@ -1,0 +1,22 @@
+FormatVersion: 1
+Name: RootMotion
+# Hips の水平移動を Pose から抜いて Entity の移動に回す。
+ApplyRootMotion: true
+RootMotionBone: mixamorig:Hips
+Parameters: []
+Layers:
+  - Name: Base Layer
+    Weight: 1
+    Blending: Override
+    Mask: []
+    DefaultState: Jump
+    AnyStatePosition: [-260, 0]
+    States:
+      - Name: Jump
+        Position: [0, 0]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: true
+        Motion: {Type: Clip, Clip: Asset/Model/Jumping Up.fbx}
+        Events: []
+    Transitions: []

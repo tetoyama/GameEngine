@@ -31,6 +31,8 @@
 #include "Component/PrefabComponent.h"
 #include "Component/followComponent.h"
 #include "Component/environmentMapComponent.h"
+#include "Component/AnimatorComponent.h"
+#include "Game/Verification/AnimatorTimelineDriver.h"
 
 #include "Config/SceneStorageConfig.h"
 #include "Storage/ComponentStorageStrategy.h"
@@ -204,4 +206,6 @@ struct ComponentStoragePreference<TransformComponent> {
     X(MiniGameCollection::Runtime::SheepRoundupEventTelegraphRuntime,COMPONENT_SPARSE)\
     X(NightApexCar,COMPONENT_SPARSE)    X(NightApexRace,COMPONENT_SPARSE)    X(ShardfallGame,COMPONENT_SPARSE)    X(PrismRunner,COMPONENT_SPARSE)    X(PrismRunGame,COMPONENT_SPARSE)    X(ToppleBall,COMPONENT_SPARSE)    X(ToppleYardGame,COMPONENT_SPARSE)    X(PrefabComponent,COMPONENT_SPARSE)\
     X(FollowComponent,COMPONENT_ARCHETYPE)\
+    X(AnimatorComponent,COMPONENT_SPARSE)\
+    X(AnimatorTimelineDriver,COMPONENT_SPARSE)\
     X(EnvironmentMapComponent,COMPONENT_ARCHETYPE)

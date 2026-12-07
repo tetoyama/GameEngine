@@ -19,3 +19,16 @@ Verification:
     Arguments: [--player-view-realtime, 1280x720, --taa, off]
     PerfFrames: 0
     PixelTolerance: 2
+  # ISSUE-060: Animator (.animator: 1D / 2D blend tree, transitions, events, layers, root motion).
+  # Scene は generate_skinned_animation.py --variant animator が作る。遷移・Event 受信・Layer・Root Motion をログで判定する。
+  - Name: animator
+    Scene: Asset/Scene/Animator.scene
+    GeneratorArguments: [--variant, animator]
+    CaptureView: player
+    CaptureFrame: 150
+    Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+    # 時刻は lockstep (1/60 秒刻み) の実測値。Trigger は設定した Fixed 更新で遷移し、Exit Time 0.9 の Jump (0.88 秒) は 0.8 秒後に戻る。
+    ExpectLog: ['.animator. .Locomotion. t=0\.02 ready layers=1 parameters=2 clips=3 state=Locomotion', '.animator. .Directional. t=0\.02 ready layers=1 parameters=2 clips=4 state=Move', '.animator. .Layers. t=0\.02 ready layers=3 parameters=1 clips=3 state=Idle Rest Sway', '.animator. .RootMotion. t=0\.02 ready layers=1 parameters=0 clips=1 state=Jump', '.animator-driver. .Locomotion. t=0\.50 received Footstep state=Locomotion layer=0 float=0\.00 int=0 seq=1', '.animator-driver. .Locomotion. t=1\.12 received Footstep state=Locomotion layer=0 float=0\.00 int=1 seq=2', '.animator. .Locomotion. t=1\.50 layer=0 transition Locomotion -> Jump', '.animator-driver. .Locomotion. t=1\.60 snapshot layer0=Jump transition=1 progress=0\.42', '.animator-driver. .Locomotion. t=1\.95 received JumpApex state=Jump layer=0 float=1\.50 int=0 seq=4', '.animator. .Locomotion. t=2\.30 layer=0 transition Jump -> Locomotion', '.animator-driver. .Directional. t=2\.00 snapshot layer0=Move transition=0 progress=0\.00', '.animator. .Layers. t=0\.50 layer=1 transition Rest -> Arms', '.animator-driver. .Layers. t=1\.00 snapshot layer0=Idle transition=0 progress=0\.00 layer1=Arms transition=0 progress=0\.00 layer2=Sway transition=0', '.animator. .RootMotion. root motion node=mixamorig:Hips clips with channel=1/1', '.animator. .RootMotion. t=2\.50 rootmotion distance=(0\.0*[1-9]|[1-9])']
+    RejectLog: ['FAILED', 'failed to load controller', 'clip not found']

@@ -89,6 +89,8 @@ void Scene::Initialize(SceneManagerContext* set){
 	m_SceneManagerContext->debug->LOG_INFO(("Scene[" + SceneName + "]を初期化中...").c_str());
 
 	m_SceneContext.system = m_SceneManagerContext->systemRegistry;
+	// ISSUE-060: Script DLL から同じ Entity の AnimatorComponent を操作する窓口。
+	m_SceneContext.scriptAnimator = AnimatorComponent::MakeScriptAPI(&m_SceneContext);
 	if(m_SceneManagerContext->input){
 		m_SceneContext.scriptInput = {
 			m_SceneManagerContext->input,

@@ -8,6 +8,19 @@ character standing still plays its `idleAnimation`):
 
 Cases: `play` (`--play`, lockstep, frame 150) and `bind-pose` (Edit mode, no skinning applied).
 
+Case `animator` (`--play`, lockstep, frame 150) uses `Asset/Scene/Animator.scene`, generated with
+`generate_skinned_animation.py --variant animator` (the other cases keep `Main.scene`). Four Y Bots, each with an
+`AnimatorComponent` (`.animator` asset in `Asset/Animator/`) and an `AnimatorTimelineDriver` that sets parameters at
+fixed times and logs snapshots, so transitions are deterministic in lockstep:
+- Locomotion: 1D blend tree Idle/Run on `Speed` with `Footstep` events, `Jump` trigger at t=1.5 → `Jump` (event
+  `JumpApex`, Float 1.5, received by the driver through `OnAnimationEvent`), exit time 0.9 back to `Locomotion`
+- Directional: 2D Freeform Directional blend tree on `MoveX` / `MoveY`
+- Layers: base Idle, "Upper Body" override layer masked to `mixamorig:Spine` (weight raised at t=0.5, `Wave` bool),
+  "Additive Sway" additive layer (weight 0.5)
+- RootMotion: `ApplyRootMotion: true`, the hips' horizontal motion moves the entity (logged as `rootmotion distance=`)
+
+The case checks the log (`ExpectLog` / `RejectLog` in `Template.yaml`) as well as the image.
+
 Notes:
 - Clips are bound per instance: `ModelData::AcquireAnimationClip(path)` imports a clip file once per model under a
   path-derived key, and each controller puts that key in its own blends.
