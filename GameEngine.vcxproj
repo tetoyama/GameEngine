@@ -2146,6 +2146,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\Schema\SchemaLaunchTools.h" />
     <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationInternal.h" />
     <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationSchema.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationAuthoring.h" />
     <ClInclude Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.h" />
     <ClInclude Include="Source\GameApplication\Engine\Diagnostics\Profiler\ProfilerMarkers.h" />
     <ClInclude Include="Source\GameApplication\Engine\Diagnostics\Profiler\ProfilerRecording.h" />
@@ -2968,6 +2969,8 @@
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationPhysicsMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationAssetMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationProfilerMethods.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationAuthoringMethods.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationProjectMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\BillBoard\RenderableBillBoard.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Mesh\RenderableMesh.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Model\RenderableModel.cpp" />

@@ -436,6 +436,16 @@ void SceneManager::SaveScenes(){
 	}
 }
 
+bool SceneManager::RenameActiveScene(const std::string& from, const std::string& to){
+	if(from == to) return true;
+	auto existing = m_activeScenes.find(from);
+	if(existing == m_activeScenes.end() || to.empty() || m_activeScenes.contains(to)) return false;
+	std::shared_ptr<Scene> scene = existing->second;
+	m_activeScenes.erase(existing);
+	m_activeScenes[to] = std::move(scene);
+	return true;
+}
+
 std::shared_ptr<Scene>  SceneManager::OpenFromYAMLFile(){
 	auto scene = std::make_shared<Scene>();
 

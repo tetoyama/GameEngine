@@ -73,6 +73,12 @@ Method groups (`rpc.discover` has the exact params and results):
 | assets (ISSUE-054) | `assets.hotReload.status`, `assets.hotReload.set` |
 | profiler (ISSUE-073) | `profiler.start`, `profiler.stop`, `profiler.status`, `profiler.save`, `profiler.load`, `profiler.frame` |
 | schema (ISSUE-100) | `schema.components`, `schema.systems`, `schema.validateScene` |
+| authoring (ISSUE-099) | `entity.create/delete/rename/reparent/duplicate`, `component.types/get/add/remove/set`, `script.attach` |
+| prefab (ISSUE-099) | `prefab.create`, `prefab.instantiate`, `prefab.apply`, `prefab.revert`, `prefab.status` |
+| scene (ISSUE-099) | `scene.new`, `scene.save`, `scene.saveAs` (open = core `scene.load`) |
+| assetdb (ISSUE-099) | `assets.search`, `assets.import`, `assets.create` (folder / material / scene), `assets.move`, `assets.rename` |
+| script (ISSUE-099) | `script.list`, `script.create`, `script.build`, `script.reload` |
+| build (ISSUE-099) | `project.export`, `job.status` |
 
 Notes the schemas cannot express:
 
@@ -91,6 +97,30 @@ Notes the schemas cannot express:
 - `schema.*` return the same data as `GameEngine.exe --export-schema` (committed in `Docs/Reference`) and
   `--validate-scene`: component field descriptors / JSON Schema, system tasks with reads / writes / ordering edges,
   and scene / prefab diagnostics (`schema.validateScene` takes an absolute `path` or YAML `text`).
+- Authoring (ISSUE-099): every mutating call (`entity.*`, `component.add/remove/set`, `script.attach`, `prefab.create/
+  instantiate/revert`, `assets.import/create/move/rename`, `script.create`) is **one undo step** (`editor.undo` /
+  `editor.redo`) and needs the stopped play state; reads work in any state. Results carry `undo` (the command's undo
+  description). Like the editor, `entity.delete` and `component.remove` clear the older undo history (the delete itself
+  stays undoable); `scene.new` / `scene.load` clear it; `prefab.apply` rewrites the Prefab asset and is not undoable.
+  `prefab.revert` is the editor's Revert All: only the root's TransformComponent (placement) is kept, so a root renamed
+  by `prefab.instantiate` gets the Prefab's name back. `prefab.apply` differs from the editor's Apply All
+  (`PrefabSystem::ApplyAll`, which also writes the root's name and Position / Rotation into the Prefab and so moves the
+  other instances): the root's name and placement stay instance overrides (`overrides` > 0 after an apply is normal).
+- **Entity ids change after undo / redo** of create / delete / duplicate / instantiate (the entity is recreated):
+  find the entity again by name (`entity.query`).
+- Component fields are the scene-file form produced by each component's own YAML encode / decode (`component.get`
+  shows them; vectors such as `Position` are maps `{x, y, z}`). `component.set` merges objects deeply and replaces arrays
+  and scalars; fields the component does not read are returned in `ignored` (`strict: true` fails instead).
+  `TransformComponent.Parent` cannot be set this way: use `entity.reparent` (keeps the local transform).
+- `script.attach` accepts scripts of the loaded `Script.dll` (`script.list`). A script made with `script.create` is
+  written to the engine's `Script/Script/` and added to `Script.vcxproj`; build it with `script.build` (MSBuild of
+  `Script.vcxproj`, Debug x64, found through vswhere; poll `job.status`), then `script.reload`. Without Visual Studio the
+  build returns -32000 "not available".
+- Asset mutations only touch the project's `Asset/` folder; moves and renames keep the `.meta` and so the GUID.
+  `.mat` files are data only (MaterialComponent fields) until the engine has a material importer.
+- `project.export` runs `GameEngineAssetPacker` (from `Tools/Portable/Build-PortablePlayer.ps1`, `params.packer` or
+  `GAMEENGINE_ASSET_PACKER`) in the background and copies the Portable Player next to the `.gepak`. Without a packer it
+  returns -32000 "project export is not available". Save the scene first.
 
 Component names are the names used in scene files, for example `TransformComponent`, `NameComponent`,
 `PlatformerCharacterController`. An unknown name in `entity.query` is an error.
@@ -117,7 +147,8 @@ const MethodGroupRegistration kFooGroup({ "foo", 50, kFooMethods, &DispatchFoo /
 
 - A new group is a new `.cpp` with a static `MethodGroupRegistration` (add it to `GameEngine.vcxproj` / `.filters`);
   no central list needs editing. Adding a method to an existing group is one table row plus its handler branch.
-  `order` sorts the groups in `rpc.discover` (core 0, editor 10, input 20, ui 30, physics 40, assets / profiler 50, schema 60).
+  `order` sorts the groups in `rpc.discover` (core 0, editor 10, input 20, ui 30, physics 40, assets / profiler 50,
+  schema 60, authoring 70, prefab 72, scene 74, assetdb 80, script 82, build 84).
 - Params schemas default to `type: object` with `additionalProperties: false`. The handler can rely on the types the
   schema checks; range and meaning checks stay in the handler.
 - Shared definitions: `vec3`, `entityId`, `sceneFilter`, `playState`, `transform`, `entitySummary`
@@ -213,6 +244,19 @@ that every method has a complete descriptor in the supported subset, engine-side
 method with matching `inputSchema` / `outputSchema` plus the 14 old names, then calls core, `editor.*`, `input.*`,
 `ui.*` and `physics.*` tools on generated CharacterPhysics (Joints, Cct) and PrismRun scenes and validates every
 `structuredContent` against the method's result schema. Also reads every resource and the prompts.
+
+```powershell
+python -I Tools/MCP/mcp_authoring_selftest.py [--build-script]
+```
+
+Authoring (ISSUE-099), through MCP tools only: copies `Templates/BlankProject` to `%TEMP%`, starts a hidden Debug
+engine on it and builds a small "Coin Garden" scene — camera, light, floor (model + box collider), a player with a
+sphere collider and the `Character` script, a Coin saved as `Asset/Prefab/Coin.prefab` and three instances under a
+`Coins` parent — plus a material, an imported PNG (renamed with its GUID kept) and a scene asset, then `scene_save_as` /
+`scene_save` / `scene_load` and reads everything back. Each edit is undone and redone; strict / invalid edits must fail.
+`script_create` + undo must restore `Script.vcxproj` byte for byte. `script_build` (MSBuild) only runs with
+`--build-script`; `project_export` is skipped with the reason when no packer is built. Ends with play start / stop and
+`engine_quit` (exit 0).
 
 ```powershell
 python -I Tools/MCP/automation_selftest.py

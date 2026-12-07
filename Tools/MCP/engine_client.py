@@ -191,5 +191,12 @@ def launch_engine(
             output.append(text.rstrip("\r\n"))
 
     threading.Thread(target=pump, daemon=True).start()
-    wait_for_port(port, startup_timeout, process)
+    try:
+        wait_for_port(port, startup_timeout, process)
+    except BaseException:
+        # Do not leave the check waiting in the queue (it would start an engine nobody talks to later).
+        if process.poll() is None:
+            subprocess.run(["taskkill", "/T", "/F", "/PID", str(process.pid)], stdout=subprocess.DEVNULL,
+                           stderr=subprocess.DEVNULL, creationflags=creation)
+        raise
     return EngineLaunch(process, port, output)

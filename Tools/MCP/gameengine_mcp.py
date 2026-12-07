@@ -64,7 +64,8 @@ LAUNCH_DESCRIPTION = (
 
 # Methods that only read state (MCP readOnlyHint). Everything else may change the engine.
 READ_ONLY_SUFFIXES = (".get", ".list", ".state", ".info", ".query", ".tail", ".snapshot", ".read", ".discover",
-                      ".actions", ".widgets", ".selected", ".events", ".joints", ".characters", ".common", ".values")
+                      ".actions", ".widgets", ".selected", ".events", ".joints", ".characters", ".common", ".values",
+                      ".types", ".search", ".status")
 
 
 def tool_name(method: str) -> str:
