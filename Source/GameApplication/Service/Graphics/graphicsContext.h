@@ -300,6 +300,14 @@ public:
 		ID3D11InputLayout** inputLayout
 	);
 
+	// CreateVertexShader と同じ Input Layout で、コンパイル済み bytecode から作る (ISSUE-054 Shader Hot Reload)。
+	bool CreateVertexShaderFromBytecode(
+		const void* bytecode,
+		size_t size,
+		ID3D11VertexShader** vertexShader,
+		ID3D11InputLayout** inputLayout
+	);
+
 	bool CreatePixelShader(
 		const char* fileName,
 		ID3D11PixelShader** pixelShader

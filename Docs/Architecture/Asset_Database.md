@@ -182,3 +182,4 @@ GameEngineAssetPacker --import --project Templates\StarterScene --engine-root . 
 - エディタ外 (Explorer / git) での移動は、`.meta` も一緒に動かせば参照は保たれる。資産だけを動かすと、新しい GUID が振られて参照が切れる (Unity と同じ)。
 - `Compression` (BC 圧縮) は予約。Player は Import 設定をまだ使わない。
 - 削除はゴミ箱を経由しない。
+- エディタ外での追加 / 移動 / 削除は、ファイル監視 (ISSUE-054、[Asset_Hot_Reload.md](Asset_Hot_Reload.md)) が Database を更新し、読み込み済みの資産は読み直す。

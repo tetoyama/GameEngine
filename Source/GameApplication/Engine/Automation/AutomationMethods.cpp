@@ -63,6 +63,8 @@ const std::vector<std::string>& MethodNames(){
 		list.insert(list.end(), uiNames.begin(), uiNames.end());
 		const std::vector<std::string>& physicsNames = PhysicsMethodNames();
 		list.insert(list.end(), physicsNames.begin(), physicsNames.end());
+		const std::vector<std::string>& assetNames = AssetMethodNames();
+		list.insert(list.end(), assetNames.begin(), assetNames.end());
 		return list;
 	}();
 	return names;
@@ -575,6 +577,9 @@ MethodResult AutomationService::Impl::Dispatch(const std::string& method, const 
 
 	if(std::optional<MethodResult> uiResult = DispatchUIMethod(scenes, method, params)){
 		return std::move(*uiResult);
+	}
+	if(std::optional<MethodResult> assetResult = DispatchAssetMethod(method, params)){
+		return std::move(*assetResult);
 	}
 
 	if(method == "engine.info"){

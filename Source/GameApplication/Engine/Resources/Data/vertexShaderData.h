@@ -24,4 +24,10 @@ public:
 
 	Microsoft::WRL::ComPtr<ID3D11VertexShader> m_VertexShader;
 	Microsoft::WRL::ComPtr<ID3D11InputLayout> m_VertexLayout;
+
+	// ISSUE-054 Hot Reload: 読み直した Shader と Input Layout を入れ替える (FilePath は保つ)。
+	void HotReloadSwap(VertexShaderData& fresh){
+		m_VertexShader.Swap(fresh.m_VertexShader);
+		m_VertexLayout.Swap(fresh.m_VertexLayout);
+	}
 };

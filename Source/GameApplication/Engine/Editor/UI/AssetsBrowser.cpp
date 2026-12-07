@@ -31,6 +31,7 @@
 #include "Resources/Loader/textureLoader.h"
 #include "Resources/Data/textureData.h"
 #include "Assets/AssetDatabase.h"
+#include "Assets/AssetHotReloadService.h"
 
 namespace {
 
@@ -105,6 +106,14 @@ void AssetsBrowser::Draw(const EditorDrawContext ctx){
 		return;
 	}
 
+	if(const assets::AssetDatabase* database = assets::ActiveAssetDatabase()){
+		const uint64_t revision = database->Revision();
+		if(m_listedDatabaseRevision != revision){
+			if(m_listedDatabaseRevision != UINT64_MAX) InvalidateFileSystemCache();
+			m_listedDatabaseRevision = revision;
+		}
+	}
+
 	if(m_fileSystemCacheInvalidationPending){
 		m_directoryCache.clear();
 		m_assetCache.clear();
@@ -130,6 +139,24 @@ void AssetsBrowser::Draw(const EditorDrawContext ctx){
 	ImGui::SetNextItemWidth(110.0f);
 	ImGui::Combo("##AssetTypeFilter", &m_importerFilter, kImporterFilters.data(), static_cast<int>(kImporterFilters.size()));
 	if(ImGui::IsItemHovered()) ImGui::SetTooltip("種類で絞り込む (プロジェクト全体)");
+	if(AssetHotReloadService* hotReload = AssetHotReloadService::Active()){
+		// ISSUE-054: ファイルの変更を自動で読み直す。無効の間の変更は溜めておき、Apply / 有効化で反映する。
+		ImGui::SameLine();
+		bool autoReload = hotReload->IsEnabled();
+		if(ImGui::Checkbox("Auto Reload", &autoReload)) hotReload->SetEnabled(autoReload);
+		if(ImGui::IsItemHovered()){
+			ImGui::SetTooltip("資産 (Texture / Model / .mtl / .meta) と Shader の変更を監視して、再起動せずに反映する");
+		}
+		const AssetHotReloadService::Status status = hotReload->GetStatus();
+		if(!status.enabled && status.pending > 0){
+			ImGui::SameLine();
+			if(MImGui::Button(("Apply " + std::to_string(status.pending) + "###ApplyHotReload").c_str(), ImVec2(0.0f, modernTheme.compactHeight),
+				MImGui::ButtonKind::Secondary)){
+				hotReload->ApplyPending();
+			}
+			if(ImGui::IsItemHovered()) ImGui::SetTooltip("無効の間に変わったファイルを今すぐ反映する");
+		}
+	}
 	if(!m_statusMessage.empty()){
 		ImGui::SameLine();
 		ImGui::AlignTextToFramePadding();

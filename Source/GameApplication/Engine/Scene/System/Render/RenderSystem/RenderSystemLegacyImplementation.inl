@@ -636,7 +636,7 @@ bool RenderSystem::decode(const YAML::Node& node){
 
 	// 登録済みマテリアルごとに専用PSを生成・ロードする
 	// (DeferredPSList / ForwardPSList / ForwardPSDebug を構築)
-	ReCompilePixelShaders();
+	LogShaderRecompileReport(ReCompilePixelShaders(), "config");
 	
 	return true;
 }
@@ -904,7 +904,7 @@ void RenderSystem::SystemSetting() {
 				}
 				ImGui::SameLine();
 				if(ImGui::Button("Recompile")){
-					ReCompilePixelShaders();
+					LogShaderRecompileReport(ReCompilePixelShaders(), "Recompile button");
 				}
 			} else{
 				ImGui::TextDisabled("No selection");
@@ -1086,9 +1086,35 @@ void RenderSystem::PlayerView(){
 	restoreMainRenderTarget();
 }
 
-void RenderSystem::ReCompilePixelShaders(){
+void RenderSystem::LogShaderRecompileReport(const ShaderRecompileReport& report, const char* trigger){
+	DebugLogService* debug = m_context ? m_context->debug : nullptr;
+	if(!debug) return;
+	// コンパイルエラーは Editor の Console へ。直前の Shader を使い続けていることも書く。
+	for(const std::string& error : report.errors){
+		debug->Log(LogLevel::Error, std::string("Material shader compile failed (") + trigger +
+			"), keeping the previous shader: " + error, "RenderSystem", __FILE__, __LINE__);
+	}
+	if(report.compiled > 0 || report.failed > 0){
+		debug->Info(std::string("Material shaders (") + trigger + "): compiled " + std::to_string(report.compiled) +
+			", failed " + std::to_string(report.failed), "RenderSystem");
+	}
+}
+
+RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 	namespace fs = std::filesystem;
 	using ShaderPtr = decltype(DeferredPSList)::value_type;
+	ShaderRecompileReport report;
+	// ISSUE-054: コンパイルに失敗した Shader は Cache に記録しない (次回もコンパイルし直してエラーを出す)。
+	// 添字で引く Sequence なので、失敗した位置には空の Map を置いて位置を保つ。
+	auto failedEntry = [](){
+		YAML::Node entry(YAML::NodeType::Map);
+		entry["failed"] = true;
+		return entry;
+		};
+	auto recordFailure = [&](const std::string& name, const std::string& materialPath, const std::string& errorText){
+		++report.failed;
+		report.errors.push_back(name + (materialPath.empty() ? std::string() : " (" + materialPath + ")") + ": " + errorText);
+		};
 
 	// Material Shaderの生成元 (Source/Shader) と生成先 (AutoGen) はEngine同梱。
 	const fs::path shaderDir =
@@ -1448,6 +1474,7 @@ void RenderSystem::ReCompilePixelShaders(){
 				deps
 			);
 
+			bool compileFailed = false;
 			if(canReuse && i < oldDeferred.size() && oldDeferred[i]){
 				DeferredPSList[i] = oldDeferred[i];
 			} else{
@@ -1469,14 +1496,19 @@ void RenderSystem::ReCompilePixelShaders(){
 						OutputDebugStringA(
 							(std::string("DeferredRenderingPS_") + std::to_string(i) + " compile failed\n" + errorText + "\n").c_str()
 						);
+						recordFailure("DeferredRenderingPS_" + std::to_string(i), materialPathStr, errorText);
+						compileFailed = true;
 						goto deferred_fallback;
 					}
-
-					m_context->resource->Unload<PixelShaderData>(csoKey.c_str());
+					++report.compiled;
 				}
 
 				{
-					auto newPS = m_context->resource->Load<PixelShaderData>(csoKey.c_str());
+					// 使用中でも読み直して中身を入れ替える (ISSUE-054。旧実装の Unload は使用中だと外れず、
+					// 古い Shader が返っていた)。Cache に無ければ通常の Load。
+					auto newPS = compiled
+						? m_context->resource->Reload<PixelShaderData>(csoKey)
+						: m_context->resource->Load<PixelShaderData>(csoKey.c_str());
 					if(newPS){
 						DeferredPSList[i] = newPS;
 					} else{
@@ -1490,8 +1522,10 @@ void RenderSystem::ReCompilePixelShaders(){
 				}
 			}
 
-			if(DeferredPSList[i]){
+			if(DeferredPSList[i] && !compileFailed){
 				deferredSeq.push_back(makeEntry(hlslPath, csoPath, mat.entryPoint, materialPathStr, shaderModel, deps));
+			} else{
+				deferredSeq.push_back(failedEntry());
 			}
 		}
 
@@ -1516,6 +1550,7 @@ void RenderSystem::ReCompilePixelShaders(){
 				deps
 			);
 
+			bool compileFailed = false;
 			if(canReuse && i < oldForward.size() && oldForward[i]){
 				ForwardPSList[i] = oldForward[i];
 			} else{
@@ -1537,14 +1572,19 @@ void RenderSystem::ReCompilePixelShaders(){
 						OutputDebugStringA(
 							(std::string("ForwardRenderingPS_") + std::to_string(i) + " compile failed\n" + errorText + "\n").c_str()
 						);
+						recordFailure("ForwardRenderingPS_" + std::to_string(i), materialPathStr, errorText);
+						compileFailed = true;
 						goto forward_fallback;
 					}
-
-					m_context->resource->Unload<PixelShaderData>(csoKey.c_str());
+					++report.compiled;
 				}
 
 				{
-					auto newPS = m_context->resource->Load<PixelShaderData>(csoKey.c_str());
+					// 使用中でも読み直して中身を入れ替える (ISSUE-054。旧実装の Unload は使用中だと外れず、
+					// 古い Shader が返っていた)。Cache に無ければ通常の Load。
+					auto newPS = compiled
+						? m_context->resource->Reload<PixelShaderData>(csoKey)
+						: m_context->resource->Load<PixelShaderData>(csoKey.c_str());
 					if(newPS){
 						ForwardPSList[i] = newPS;
 					} else{
@@ -1558,8 +1598,10 @@ void RenderSystem::ReCompilePixelShaders(){
 				}
 			}
 
-			if(ForwardPSList[i]){
+			if(ForwardPSList[i] && !compileFailed){
 				forwardSeq.push_back(makeEntry(hlslPath, csoPath, mat.entryPoint, materialPathStr, shaderModel, deps));
+			} else{
+				forwardSeq.push_back(failedEntry());
 			}
 		}
 	}
@@ -1601,9 +1643,10 @@ void RenderSystem::ReCompilePixelShaders(){
 				std::string errorText;
 				if(!compileHlslToCso(hlslPath, csoPath, "main", errorText)){
 					OutputDebugStringA(("DeferredRenderingPS_Debug compile failed\n" + errorText + "\n").c_str());
+					recordFailure("DeferredRenderingPS_Debug", "", errorText);
 				} else{
-					m_context->resource->Unload<PixelShaderData>(csoKey.c_str());
-					debugPS = m_context->resource->Load<PixelShaderData>(csoKey.c_str());
+					++report.compiled;
+					debugPS = m_context->resource->Reload<PixelShaderData>(csoKey);
 				}
 			} else{
 				debugPS = m_context->resource->Load<PixelShaderData>(csoKey.c_str());
@@ -1657,9 +1700,10 @@ void RenderSystem::ReCompilePixelShaders(){
 				std::string errorText;
 				if(!compileHlslToCso(hlslPath, csoPath, "main", errorText)){
 					OutputDebugStringA(("ForwardRenderingPS_Debug compile failed\n" + errorText + "\n").c_str());
+					recordFailure("ForwardRenderingPS_Debug", "", errorText);
 				} else{
-					m_context->resource->Unload<PixelShaderData>(csoKey.c_str());
-					debugPS = m_context->resource->Load<PixelShaderData>(csoKey.c_str());
+					++report.compiled;
+					debugPS = m_context->resource->Reload<PixelShaderData>(csoKey);
 				}
 			} else{
 				debugPS = m_context->resource->Load<PixelShaderData>(csoKey.c_str());
@@ -1691,6 +1735,7 @@ void RenderSystem::ReCompilePixelShaders(){
 	} catch(const std::exception& e){
 		OutputDebugStringA((std::string("ShaderCompileCache.yaml write failed: ") + e.what() + "\n").c_str());
 	}
+	return report;
 }
 void RenderSystem::EditorView(){
 

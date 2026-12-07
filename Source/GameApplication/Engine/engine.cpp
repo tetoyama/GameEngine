@@ -35,6 +35,9 @@
 #include "Module/ModuleRegistry.h"
 #include "Diagnostics/LaunchDiagnostics.h"
 #include "Automation/AutomationService.h"
+#include "Assets/AssetDatabaseService.h"
+#include "Assets/FileWatchService.h"
+#include "Assets/AssetHotReloadService.h"
 
 namespace {
 	bool FailInitialize(DebugLogService* debug, const char* reason){
@@ -203,6 +206,23 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 		scenes->Initialize(managerContext);
 	}
 
+#ifdef _EDITOR
+	// ISSUE-054: 資産のホットリロード。Scene / Resource / AssetDatabase の準備ができてから監視を始める。
+	if(editor){
+		auto hotReload = context->Get<AssetHotReloadService>();
+		if(hotReload){
+			AssetHotReloadService::Dependencies hotReloadDependencies{};
+			hotReloadDependencies.debug = debug.get();
+			hotReloadDependencies.resources = resources.get();
+			hotReloadDependencies.scenes = scenes.get();
+			hotReloadDependencies.database = context->Get<AssetDatabaseService>().get();
+			hotReloadDependencies.watch = context->Get<FileWatchService>().get();
+			hotReloadDependencies.graphics = graphics.get();
+			hotReload->Initialize(hotReloadDependencies);
+		}
+	}
+#endif
+
 	if(editor){
 		auto menu = editor->GetUI<MenuBar>();
 		if(menu){
@@ -345,6 +365,10 @@ void Engine::Run(EngineContext* context){
 	// --capture-frame / --perf-report (自動検証用)。要求が無ければ何もしない。
 	diagnostics::LaunchDiagnostics launchDiagnostics(launch);
 	auto automationServer = context->Get<automation::AutomationService>();
+#ifdef _EDITOR
+	auto fileWatch = context->Get<FileWatchService>();
+	auto hotReload = context->Get<AssetHotReloadService>();
+#endif
 
 	while(!mainWindow->ShouldClose()){
 		// 自動終了は通常の「ウィンドウを閉じる」と同じ経路 (WM_CLOSE → WM_DESTROY → WM_QUIT) を通す。
@@ -364,6 +388,11 @@ void Engine::Run(EngineContext* context){
 		++launchFrameCount;
 		// 外部 Automation 要求は Frame 先頭 (Update 前) の安全な境界でだけ実行する。
 		if(automationServer) automationServer->PumpFrameStart(launchFrameCount);
+#ifdef _EDITOR
+		// ISSUE-054: ファイル変更の反映も同じ境界 (前フレームの描画の後、Update の前) で行う。
+		if(fileWatch) fileWatch->Pump();
+		if(hotReload) hotReload->Update();
+#endif
 
 		// 非表示ウィンドウではPresentがVSyncで待たないため、CPU/GPUを空回りさせないよう約60fpsへ制限する。
 		if(launch.windowMode == project::WindowLaunchMode::Hidden && !launchDiagnostics.WantsUncappedFrames()){

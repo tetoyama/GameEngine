@@ -2109,6 +2109,10 @@
     <ClInclude Include="Source\GameApplication\Engine\Assets\AssetReferences.h" />
     <ClInclude Include="Source\GameApplication\Engine\Assets\AssetDatabase.h" />
     <ClInclude Include="Source\GameApplication\Engine\Assets\AssetDatabaseService.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\AssetHotReloadService.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\FileWatchDebounce.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\FileWatchService.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Assets\HotReloadRules.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\PlatformInterfaces.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\WaveFile.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\DebugOutput.h" />
@@ -2859,6 +2863,8 @@
     <ClCompile Include="Source\GameApplication\Engine\Assets\AssetReferences.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Assets\AssetDatabase.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Assets\AssetDatabaseService.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetHotReloadService.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Assets\FileWatchService.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Platform\Abstraction\StdFileSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Platform\Windows\Win32Platform.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\ModuleRegistry.cpp" />
@@ -2908,6 +2914,7 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsJoints.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsCharacterController.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationPhysicsMethods.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationAssetMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\BillBoard\RenderableBillBoard.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Mesh\RenderableMesh.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Model\RenderableModel.cpp" />

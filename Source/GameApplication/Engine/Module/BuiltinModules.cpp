@@ -43,6 +43,8 @@
 #include "Graphics/mainRenderer.h"
 #include "Resources/resourceService.h"
 #include "Assets/AssetDatabaseService.h"
+#include "Assets/FileWatchService.h"
+#include "Assets/AssetHotReloadService.h"
 #include "Audio/audioContext.h"
 #include "Config/ConfigSystem.h"
 #include "Project/ProjectPaths.h"
@@ -193,10 +195,14 @@ void RegisterBuiltinModules(ModuleRegistry& registry){
 	// Module Manager 自体が Editor 上にあるため、Editor ビルドでは無効化できない。
 	Add(registry,
 		Describe("engine.editor", "Editor", ModuleCategory::Editor, true,
-			"Editor UI: hierarchy, inspector, assets browser, module manager.",
-			{ "engine.core.imgui", "engine.core.scene", "engine.core.resource" }, { "editor" }),
+			"Editor UI: hierarchy, inspector, assets browser, module manager, and asset hot reload (file watching).",
+			{ "engine.core.imgui", "engine.core.scene", "engine.core.resource" }, { "editor", "hotreload" }),
 		[](EngineContext& context){
-			return Registered(context.Register<EditorService>(std::make_unique<EditorService>()));
+			// ISSUE-054: FileWatchService は汎用 (ISSUE-068 の Script 自動ビルドも購読する)。
+			// HotReload は Watch の後に登録し、先に終了させる (購読を外してから監視 Thread を止める)。
+			return Registered(context.Register<EditorService>(std::make_unique<EditorService>()))
+				&& Registered(context.Register<FileWatchService>(std::make_unique<FileWatchService>()))
+				&& Registered(context.Register<AssetHotReloadService>(std::make_unique<AssetHotReloadService>()));
 		});
 #endif
 

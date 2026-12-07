@@ -2519,6 +2519,15 @@
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationPhysicsMethods.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationAssetMethods.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Assets\AssetHotReloadService.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Assets\FileWatchService.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Service\Graphics\renderEffectSystem.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
