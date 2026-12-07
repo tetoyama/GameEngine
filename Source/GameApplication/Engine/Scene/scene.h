@@ -93,6 +93,12 @@ public:
 	std::string ScenePath = "";
 	bool isDestroy = false;
 
+	// ISSUE-056: Prefab 編集モード。Initialize 前に設定すると、既定 Scene / ファイルの代わりにこの Prefab を開く。
+	// Save はこの Prefab へ保存する (Scene ファイルは書かない)。
+	std::string prefabStagePath;
+	Entity prefabStageRoot{};
+	bool IsPrefabStage() const { return !prefabStagePath.empty(); }
+
 private:
 	// Scene::Initialize()はYAML decodeやResource loadを含み、途中で例外が
 	// 発生し得る。明示Shutdown前にshared_ptrが巻き戻された場合でも、登録済み
@@ -124,6 +130,7 @@ private:
 	bool SaveSceneFileDialog(std::wstring& outPath);
 	void RebuildTransformChildren();
 	void ApplyStorageConfig();
+	void BuildPrefabStage();
 
 	SceneManagerContext* m_SceneManagerContext = nullptr;
 	SceneContext m_SceneContext{};

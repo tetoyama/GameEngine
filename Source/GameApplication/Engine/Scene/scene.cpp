@@ -162,7 +162,9 @@ void Scene::Initialize(SceneManagerContext* set){
 	graphicsContext->SetDepthMode(DepthMode::Write);
 
 	// デフォルトのシーンを構築
-	if(ScenePath.empty()){
+	if(IsPrefabStage()){
+		BuildPrefabStage();
+	} else if(ScenePath.empty()){
 		BuildDefaultScene();
 	} else{
 		LoadSceneFromYAML(ScenePath);
@@ -399,6 +401,32 @@ void Scene::BuildDefaultScene(){
 	}
 }
 
+// ISSUE-056: Prefab 編集モードの Scene。照明だけを置き、Prefab を (入れ子は入れ子のまま) 開く。
+void Scene::BuildPrefabStage(){
+	{
+		Entity entity = m_entityRegistry->Create();
+		auto name = m_componentRegistry->AddComponent<NameComponent>(entity);
+		name->name = "Prefab Stage Light";
+		auto transform = m_componentRegistry->AddComponent<TransformComponent>(entity);
+		transform->position = Vector3(0.0f, 0.0f, 0.0f);
+		transform->scale = Vector3(1.0f, 1.0f, 1.0f);
+		transform->SetRotationEuler(Vector3(0.75f, 1.0f, 0.0f));
+		auto light = m_componentRegistry->AddComponent<LightComponent>(entity);
+		light->light.LightType = LIGHT_TYPE_DIRECTIONAL_CSM;
+		light->light.Diffuse = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+		light->light.Ambient = DirectX::XMFLOAT4(0.25f, 0.25f, 0.25f, 1.0f);
+		light->light.Param = DirectX::XMFLOAT4(500.0f, 0.00f, 0.00f, 0.02f);
+		light->light.CastShadow = true;
+	}
+	std::string error;
+	prefabStageRoot = PrefabSystem::OpenForEditing(&m_SceneContext, prefabStagePath, &error);
+	if(!prefabStageRoot){
+		m_SceneManagerContext->debug->LOG_ERROR(("Prefab を開けません: " + prefabStagePath + " " + error).c_str());
+		return;
+	}
+	m_SceneManagerContext->debug->LOG_INFO(("Prefab 編集モード: " + prefabStagePath).c_str());
+}
+
 bool Scene::LoadFromYAMLFile(){
 	SetTaskBarState(TBPF_INDETERMINATE); // タスクバーの状態をインジケーターに設定
 	std::string filepath = LoadSceneFileDialog();
@@ -415,6 +443,16 @@ bool Scene::LoadFromYAMLFile(){
 }
 
 void Scene::Save(){
+	// ISSUE-056: Prefab 編集モードでは Prefab へ保存し、依存するインスタンスへ伝搬する。
+	if(IsPrefabStage()){
+		std::string error;
+		if(PrefabSystem::SaveEditing(&m_SceneContext, prefabStageRoot, prefabStagePath, &error)){
+			m_SceneManagerContext->debug->LOG_INFO(("Prefab を保存しました: " + prefabStagePath).c_str());
+		} else {
+			m_SceneManagerContext->debug->LOG_ERROR(("Prefab を保存できません: " + prefabStagePath + " " + error).c_str());
+		}
+		return;
+	}
 	SetTaskBarState(TBPF_INDETERMINATE); // タスクバーの状態をインジケーターに設定
 	std::wstring savePath;
 
@@ -438,13 +476,21 @@ void Scene::Save(){
 	m_SceneManagerContext->debug->LOG_INFO(("Scene[" + SceneName + "]を保存します").c_str());
 	m_SceneManagerContext->debug->LOG_INFO(("保存対象エンティティ数: " + std::to_string(entities.size())).c_str());
 
+	// ISSUE-056: Prefab インスタンスはソースの GUID と差分 (Override) だけを書く。
+	PrefabSceneWriter prefabWriter(&m_SceneContext);
+	size_t prefabEntries = 0;
 	for (Entity e : entities) {
 		YAML::Node entityNode;
 		entityNode["Entity"] = static_cast<int>(e);
+		if(prefabWriter.Write(e, entityNode)){
+			entitiesNode.push_back(entityNode);
+			++prefabEntries;
+			continue;
+		}
 		YAML::Node componentsNode = YAML::Node(YAML::NodeType::Sequence);
 		for(ComponentView component : m_componentRegistry->GetAllComponentsOfEntitySorted(e)){
 			const std::string componentName = m_componentRegistry->GetComponentName(component);
-			if(componentName.empty()) continue;
+			if(componentName.empty() || componentName == "PrefabLinkComponent") continue;
 
 			YAML::Node componentNode;
 			componentNode["Component"] = componentName;
@@ -467,6 +513,9 @@ void Scene::Save(){
 	root["Entities"] = entitiesNode;
 	const assets::ReferenceStats references = assets::EncodeSceneDocument(root);
 	m_SceneManagerContext->debug->LOG_INFO(("資産参照を GUID で保存: " + std::to_string(references.converted) + " 件").c_str());
+	if(prefabEntries > 0){
+		m_SceneManagerContext->debug->LOG_INFO(("Prefab インスタンスを差分で保存: " + std::to_string(prefabEntries) + " Entity").c_str());
+	}
 
 	std::string utf8Path = std::filesystem::path(savePath).string();
 
@@ -565,6 +614,26 @@ void Scene::LoadSceneFromYAML(std::string path) {
 		}
 		for(const std::string& guid : references.unresolvedGuids){
 			m_SceneContext.manager->debug->LOG_WARNING(("GUID が見つからない資産参照 (保存時のパスで代用): " + guid).c_str());
+		}
+	}
+
+	// ISSUE-056: Prefab インスタンス (Source + Override) を全 Component を持つ Entity 列へ展開する。
+	// ディスクの Prefab が変わっていてもよいよう、読込のたびに Prefab のキャッシュを捨てる。
+	{
+		PrefabSystem::InvalidateCache();
+		const prefab::DocumentLoader loader = PrefabSystem::Loader(&m_SceneContext);
+		const prefab::FlattenStats prefabs = prefab::FlattenSceneDocument(root, loader);
+		if(prefabs.instances > 0 || prefabs.unresolved > 0){
+			m_SceneContext.manager->debug->LOG_INFO(("Prefab インスタンスを展開: " + std::to_string(prefabs.instances) +
+				" 件 (" + std::to_string(prefabs.entities) + " Entity)").c_str());
+		}
+		for(const std::string& warning : prefabs.warnings){
+			m_SceneContext.manager->debug->LOG_WARNING(("Prefab: " + warning).c_str());
+		}
+		// ISSUE-056 以前の Scene: インスタンスの子をソースと対応付ける (内容は変えない)。
+		const size_t relinked = prefab::RelinkLegacyInstances(root, loader);
+		if(relinked > 0){
+			m_SceneContext.manager->debug->LOG_INFO(("旧形式の Prefab インスタンスを再リンク: " + std::to_string(relinked) + " Entity").c_str());
 		}
 	}
 

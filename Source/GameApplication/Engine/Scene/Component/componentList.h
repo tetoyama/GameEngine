@@ -226,4 +226,5 @@ struct ComponentStoragePreference<TransformComponent> {
     X(UIScrollViewComponent,COMPONENT_SPARSE)\
     X(UILayoutGroupComponent,COMPONENT_SPARSE)\
     X(UICanvasScalerComponent,COMPONENT_SPARSE)\
-    X(AudioListenerComponent,COMPONENT_SPARSE)
+    X(AudioListenerComponent,COMPONENT_SPARSE)\
+    X(PrefabLinkComponent,COMPONENT_SPARSE)

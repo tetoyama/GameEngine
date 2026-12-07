@@ -140,7 +140,22 @@ public:
 	// プロセス終了時に削除する。保存と復元の内容・手順は対話起動と同じ。
 	static std::filesystem::path TempSaveDirectory();
 
+	// ---- ISSUE-056: Prefab 編集モード ----
+	// 開いている Scene を退避し、Prefab だけを置いた Scene に切り替える。要求は次の Update の先頭で処理する。
+	void RequestOpenPrefabStage(const std::string& prefabPath);
+	// save = true なら Prefab を保存してから閉じる。退避していた Scene に戻る。
+	void RequestClosePrefabStage(bool save);
+	bool IsPrefabStageOpen() const noexcept { return m_prefabStage != nullptr; }
+	const std::string& GetPrefabStagePath() const noexcept { return m_prefabStagePath; }
+	std::shared_ptr<Scene> GetPrefabStageScene() const noexcept { return m_prefabStage; }
+	// Active Scene と、Prefab 編集モード中に退避している Scene の SceneContext (ソース変更の伝搬に使う)。
+	std::vector<SceneContext*> GetAllSceneContexts();
+
 private:
+	void ProcessPrefabStageRequests();
+	void OpenPrefabStageNow(const std::string& prefabPath);
+	void ClosePrefabStageNow(bool save);
+
 	void TempSave();
 	void TempLoad();
 
@@ -155,4 +170,12 @@ private:
 	bool m_NeedSceneChange = false;
 	std::shared_ptr<Scene> m_NextScene;
 	std::vector<std::string> m_pendingAdditiveScenePaths;
+
+	// ISSUE-056: Prefab 編集モード
+	std::unordered_map<std::string, std::shared_ptr<Scene>> m_stashedScenes;
+	std::shared_ptr<Scene> m_prefabStage;
+	std::string m_prefabStagePath;
+	std::string m_pendingPrefabStageOpen;
+	bool m_pendingPrefabStageClose = false;
+	bool m_pendingPrefabStageCloseSave = false;
 };
