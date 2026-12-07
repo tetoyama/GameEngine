@@ -78,8 +78,8 @@ void TestScriptTables(){
 		Check(std::string(text) == "Hi x" && found->add(2, 3) == 5 && found->structSize == sizeof(HelloScriptAPI),
 			"table functions are callable through the C ABI");
 	}
-	Check(!registry.Register(HelloScriptAPI::kTableId, 1, &table, "other.module", &error) &&
-		error.find("already registered") != std::string::npos, "duplicate table id is rejected (" + error + ")");
+	const bool duplicateRejected = !registry.Register(HelloScriptAPI::kTableId, 1, &table, "other.module", &error);
+	Check(duplicateRejected && error.find("already registered") != std::string::npos, "duplicate table id is rejected (" + error + ")");
 	Check(registry.Find(HelloScriptAPI::kTableId, 2) == nullptr, "older table version than requested yields nullptr");
 	Check(!registry.Register("broken", 0, &table, "x", &error), "version 0 is rejected");
 	registry.UnregisterOwner("sample.hello");
@@ -294,9 +294,10 @@ int TestEngineLaunches(){
 	WriteText(project / "Project.geproject", ProjectManifest("\n  - Id: test.missing\n    Enabled: true"));
 	{
 		RunResult run = launch("missing", { L"--quit-after-frames", L"5", L"--module-path", mods.wstring() });
-		Check(run.started && !run.timedOut && run.exitCode != 0 && Contains(run.output, "native library not found") &&
-			Contains(run.output, "MissingNative.dll"), "enabled module with a missing native DLL fails startup with an error");
-		if(run.exitCode == 0 || run.timedOut) PrintTail(run);
+		// GameApplication::Run は起動失敗で -1 を返す。アクセス違反 (0xC0000005) などのクラッシュは失敗扱い。
+		Check(run.started && !run.timedOut && run.exitCode == 0xFFFFFFFFu && Contains(run.output, "native library not found") &&
+			Contains(run.output, "MissingNative.dll"), "enabled module with a missing native DLL fails startup with an error (exit -1, no crash)");
+		if(run.exitCode != 0xFFFFFFFFu || run.timedOut) PrintTail(run);
 	}
 
 	ReleaseMutex(queue);

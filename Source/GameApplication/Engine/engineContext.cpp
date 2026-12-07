@@ -71,7 +71,14 @@ std::unique_ptr<EngineContext> EngineContextBuilder::Build(const project::Projec
 		if(project::IsInteractiveLaunch()) MessageBoxA(nullptr, error.c_str(), "GameEngine", MB_OK | MB_ICONERROR);
 #endif
 		if(!project::IsInteractiveLaunch()) std::fprintf(stderr, "EngineContextBuilder::Build failed: %s\n", error.c_str());
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
+		// ここまでの Service は生成されただけで Engine::Initialize 前。Shutdown() は初期化済みを前提にするもの
+		// (ImGuiService は ImGui Context の破棄でアクセス違反) があるので呼ばず、破棄だけする。
+		// Module (External Module の DLL 不足など) の登録失敗で起動を止めたときに落ちないように (ISSUE-104)。
+		context.reset();
+#else
 		context->Shutdown();
+#endif
 		return nullptr;
 	}
 	if(!project::IsInteractiveLaunch()){
