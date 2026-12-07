@@ -36,8 +36,10 @@ namespace {
 
 namespace fs = std::filesystem;
 
-// Cache 形式 (Key の作り方・比較の内容) を変えたら進める。
-constexpr std::string_view kCacheFormat = "GE-ModelImportCache-1";
+// Cache 形式 (Key の作り方・ファイルの中身・比較の内容) を変えたら進める。
+// 2: assbin の後ろに名前の Trailer を付けた (この版の Assimp の assbin は aiMesh::mName と aiTexture::mFilename を保存しない)。
+constexpr std::string_view kCacheFormat = "GE-ModelImportCache-2";
+constexpr char kTrailerMagic[8] = { 'G', 'E', 'M', 'D', 'L', 'N', '0', '1' };
 
 uint64_t Fnv1a64(std::string_view text, uint64_t hash = 0xCBF29CE484222325ull){
 	for(unsigned char c : text){
@@ -120,6 +122,99 @@ bool WriteBytesAtomically(const fs::path& file, const void* data, size_t size){
 		return false;
 	}
 	return true;
+}
+
+// ---- 名前の Trailer ----------------------------------------------------------
+// Cache ファイル = [assbin][名前 (uint32 長さ + bytes) を Mesh 順、続けて Texture 順]
+//                  [uint32 Mesh 数][uint32 Texture 数][uint64 assbin のバイト数][kTrailerMagic]
+
+template<typename T>
+void AppendPod(std::vector<char>& out, const T& value){
+	const char* bytes = reinterpret_cast<const char*>(&value);
+	out.insert(out.end(), bytes, bytes + sizeof(T));
+}
+
+void AppendName(std::vector<char>& out, const aiString& name){
+	AppendPod(out, static_cast<uint32_t>(name.length));
+	out.insert(out.end(), name.data, name.data + name.length);
+}
+
+std::vector<char> BuildCacheFile(const aiScene* scene, const void* assbin, size_t assbinSize){
+	std::vector<char> out(static_cast<const char*>(assbin), static_cast<const char*>(assbin) + assbinSize);
+	for(unsigned int i = 0; i < scene->mNumMeshes; ++i) AppendName(out, scene->mMeshes[i]->mName);
+	for(unsigned int i = 0; i < scene->mNumTextures; ++i) AppendName(out, scene->mTextures[i]->mFilename);
+	AppendPod(out, static_cast<uint32_t>(scene->mNumMeshes));
+	AppendPod(out, static_cast<uint32_t>(scene->mNumTextures));
+	AppendPod(out, static_cast<uint64_t>(assbinSize));
+	out.insert(out.end(), kTrailerMagic, kTrailerMagic + sizeof(kTrailerMagic));
+	return out;
+}
+
+struct SplitCache {
+	size_t assbinSize = 0;
+	std::vector<std::string> meshNames;
+	std::vector<std::string> textureNames;
+};
+
+std::optional<SplitCache> SplitCacheFile(const std::vector<char>& bytes){
+	constexpr size_t kFooter = sizeof(uint32_t) * 2 + sizeof(uint64_t) + sizeof(kTrailerMagic);
+	if(bytes.size() < kFooter) return std::nullopt;
+	const char* footer = bytes.data() + bytes.size() - kFooter;
+	if(std::memcmp(footer + kFooter - sizeof(kTrailerMagic), kTrailerMagic, sizeof(kTrailerMagic)) != 0) return std::nullopt;
+	uint32_t meshCount = 0, textureCount = 0;
+	uint64_t assbinSize = 0;
+	std::memcpy(&meshCount, footer, sizeof(meshCount));
+	std::memcpy(&textureCount, footer + 4, sizeof(textureCount));
+	std::memcpy(&assbinSize, footer + 8, sizeof(assbinSize));
+	const size_t namesEnd = bytes.size() - kFooter;
+	if(assbinSize == 0 || assbinSize > namesEnd) return std::nullopt;
+	SplitCache split;
+	split.assbinSize = static_cast<size_t>(assbinSize);
+	size_t offset = split.assbinSize;
+	auto readName = [&](std::string& name){
+		uint32_t length = 0;
+		if(namesEnd - offset < sizeof(length)) return false;
+		std::memcpy(&length, bytes.data() + offset, sizeof(length));
+		offset += sizeof(length);
+		if(length >= MAXLEN || namesEnd - offset < length) return false;
+		name.assign(bytes.data() + offset, length);
+		offset += length;
+		return true;
+	};
+	split.meshNames.resize(meshCount);
+	split.textureNames.resize(textureCount);
+	for(std::string& name : split.meshNames) if(!readName(name)) return std::nullopt;
+	for(std::string& name : split.textureNames) if(!readName(name)) return std::nullopt;
+	if(offset != namesEnd) return std::nullopt;
+	return split;
+}
+
+void SetName(aiString& target, const std::string& name){
+	target.length = static_cast<ai_uint32>(name.size());
+	std::memcpy(target.data, name.data(), name.size());
+	target.data[name.size()] = '\0';
+}
+
+// assbin から読んだ aiScene に名前を戻す。数が合わなければ false (壊れた Cache)。
+bool RestoreNames(const aiScene* scene, const SplitCache& split){
+	if(scene->mNumMeshes != split.meshNames.size() || scene->mNumTextures != split.textureNames.size()) return false;
+	aiScene* writable = const_cast<aiScene*>(scene);
+	for(unsigned int i = 0; i < writable->mNumMeshes; ++i) SetName(writable->mMeshes[i]->mName, split.meshNames[i]);
+	for(unsigned int i = 0; i < writable->mNumTextures; ++i) SetName(writable->mTextures[i]->mFilename, split.textureNames[i]);
+	return true;
+}
+
+// 読み込み: Trailer を外して assbin を Import し、名前を戻す。
+const aiScene* ImportCacheBytes(const std::vector<char>& bytes){
+	const std::optional<SplitCache> split = SplitCacheFile(bytes);
+	if(!split) return nullptr;
+	const aiScene* scene = aiImportFileFromMemory(bytes.data(), static_cast<unsigned int>(split->assbinSize), 0, "assbin");
+	if(!scene) return nullptr;
+	if(!RestoreNames(scene, *split)){
+		aiReleaseImport(scene);
+		return nullptr;
+	}
+	return scene;
 }
 
 // ---- 読み戻した Cache と元の aiScene の比較 ------------------------------------
@@ -213,6 +308,17 @@ bool SameAnimation(const aiAnimation* a, const aiAnimation* b){
 	return true;
 }
 
+bool SameTexture(const aiTexture* a, const aiTexture* b){
+	if(!a || !b) return a == b;
+	if(a->mWidth != b->mWidth || a->mHeight != b->mHeight || !SameString(a->mFilename, b->mFilename) ||
+		std::strncmp(a->achFormatHint, b->achFormatHint, HINTMAXTEXTURELEN) != 0)
+		return false;
+	// mHeight == 0 は圧縮画像 (mWidth バイト)、それ以外は mWidth * mHeight 個の aiTexel。
+	const size_t bytes = a->mHeight == 0 ? a->mWidth : static_cast<size_t>(a->mWidth) * a->mHeight * sizeof(aiTexel);
+	if((a->pcData == nullptr) != (b->pcData == nullptr)) return false;
+	return !a->pcData || bytes == 0 || std::memcmp(a->pcData, b->pcData, bytes) == 0;
+}
+
 bool SameNode(const aiNode* a, const aiNode* b, int depth = 0){
 	if(!a || !b) return a == b;
 	if(depth > 1024) return false;
@@ -237,6 +343,7 @@ bool SameScene(const aiScene* a, const aiScene* b){
 	for(unsigned int i = 0; i < a->mNumMeshes; ++i) if(!SameMesh(a->mMeshes[i], b->mMeshes[i])) return false;
 	for(unsigned int i = 0; i < a->mNumMaterials; ++i) if(!SameMaterial(a->mMaterials[i], b->mMaterials[i])) return false;
 	for(unsigned int i = 0; i < a->mNumAnimations; ++i) if(!SameAnimation(a->mAnimations[i], b->mAnimations[i])) return false;
+	for(unsigned int i = 0; i < a->mNumTextures; ++i) if(!SameTexture(a->mTextures[i], b->mTextures[i])) return false;
 	return SameNode(a->mRootNode, b->mRootNode);
 }
 
@@ -295,7 +402,7 @@ void RemoveStaleEntries(const CacheKey& key){
 const aiScene* LoadCached(const fs::path& cacheFile){
 	std::vector<char> bytes;
 	if(!ReadBytes(cacheFile, bytes)) return nullptr;
-	return aiImportFileFromMemory(bytes.data(), static_cast<unsigned int>(bytes.size()), 0, "assbin");
+	return ImportCacheBytes(bytes);
 }
 
 // 元ファイルを Import して Cache を作る。Cache できなくても Import 結果は返す。
@@ -311,30 +418,26 @@ const aiScene* ImportAndCook(const std::string& path, unsigned int flags, float 
 		OutputDebugStringA(("ModelImportCache: not cached (" + std::string(reason) + "): " + path + "\n").c_str());
 	};
 
-	if(scene->mNumTextures > 0){
-		markNoCache("embedded textures");
-		return scene;
-	}
 	const aiExportDataBlob* blob = aiExportSceneToBlob(scene, "assbin", 0);
 	if(!blob || !blob->data || blob->size == 0 || blob->next){
 		if(blob) aiReleaseExportBlob(blob);
 		markNoCache("assbin export failed");
 		return scene;
 	}
-	// 読み戻して元と同じか確かめてから保存する。
-	const aiScene* roundTrip = aiImportFileFromMemory(static_cast<const char*>(blob->data), static_cast<unsigned int>(blob->size), 0, "assbin");
+	const std::vector<char> file = BuildCacheFile(scene, blob->data, blob->size);
+	aiReleaseExportBlob(blob);
+	// 保存するのと同じバイト列を読み戻し (名前の復元まで)、元と同じか確かめてから保存する。
+	const aiScene* roundTrip = ImportCacheBytes(file);
 	const bool same = roundTrip && SameScene(scene, roundTrip);
 	if(roundTrip) aiReleaseImport(roundTrip);
 	if(!same){
-		aiReleaseExportBlob(blob);
 		markNoCache("assbin round trip differs");
 		return scene;
 	}
-	if(WriteBytesAtomically(key.cacheFile, blob->data, blob->size)){
+	if(WriteBytesAtomically(key.cacheFile, file.data(), file.size())){
 		RemoveStaleEntries(key);
 		diagnostics::startup::AddValue("importCache.model.cooked", 1.0);
 	}
-	aiReleaseExportBlob(blob);
 	return scene;
 }
 
@@ -346,7 +449,10 @@ const aiScene* ImportScene(const std::string& path, unsigned int flags, float sc
 	if(!key) return ImportSource(path, flags, scale);
 
 	std::error_code ec;
-	if(fs::exists(key->noCacheFile, ec)) return ImportSource(path, flags, scale);
+	if(fs::exists(key->noCacheFile, ec)){
+		diagnostics::startup::AddValue("importCache.model.uncacheable", 1.0);
+		return ImportSource(path, flags, scale);
+	}
 	if(fs::exists(key->cacheFile, ec)){
 		if(const aiScene* cached = LoadCached(key->cacheFile)){
 			diagnostics::startup::AddValue("importCache.model.hits", 1.0);

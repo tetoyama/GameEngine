@@ -18,7 +18,8 @@
 //          作り直すときに同じ pathHash の古い Cache を消す
 //   - 作った直後に Cache を読み戻して元の aiScene と比べ (Mesh / Material / Bone / Animation / Node)、
 //     1 つでも違えば Cache を使わない印 (.nocache) を残して以後は毎回 Import する
-//   - 埋め込み Texture を持つ Model は Cache しない (assbin は aiTexture::mFilename を保存しないため)
+//   - この版の Assimp の assbin は aiMesh::mName と aiTexture::mFilename を保存しないので、
+//     assbin の後ろに名前の Trailer を付けて読み込み後に戻す (比較も戻した後の aiScene で行う)
 //   - Library/ は生成物 (.gitignore)。消せば次の起動で作り直す。環境変数 GE_DISABLE_IMPORT_CACHE=1 で無効
 //
 // Pack (.gepak) の形式は変えない (Portable Player は従来どおり元ファイルを Import する)。
