@@ -4,8 +4,9 @@ Two parts:
 
 - **`engine.automation`** (Engine Module, Editor category, off by default): a JSON-RPC 2.0 server inside
   `GameEngine.exe`. Source: `Source/GameApplication/Engine/Automation/`.
-- **`gameengine_mcp.py`**: a stdio MCP server (Python standard library only) that exposes the JSON-RPC methods as
-  MCP tools. It attaches to a running engine, or starts a hidden Debug engine through `Tools/Verify/Invoke-EngineCheck.ps1`.
+- **`gameengine_mcp.py`**: a stdio MCP server (Python standard library only) that exposes every JSON-RPC method as an
+  MCP tool, generated from the engine's `rpc.discover` descriptors. It attaches to a running engine, or starts a hidden
+  Debug engine through `Tools/Verify/Invoke-EngineCheck.ps1`.
 
 ## Starting the automation server
 
@@ -30,23 +31,57 @@ Errors use the JSON-RPC codes: `-32700` parse error, `-32600` invalid request, `
 Every request runs **on the main thread at the start of a frame**, before `Update`. `capture.view` runs just before
 Present of that frame, so it reads that frame's output.
 
-| Method | Params | Result |
-|---|---|---|
-| `engine.info` | — | `engineVersion`, `hasProject`, `projectName`, `projectRoot`, `engineRoot`, `modules`, `hidden`, `interactive`, `frame`, `playState`, `automationPort`, `processId`, `methods` |
-| `engine.quit` | — | Closes the main window (normal shutdown path) |
-| `rpc.discover` | — | `methods` |
-| `scene.list` | — | `scenes: [{name, path, entityCount}]`, `playState` |
-| `scene.load` | `path`, `additive?` | `{name, path, entityCount}`. Replaces the open scenes unless `additive`. **Stopped state only.** Relative paths resolve against the project root, then the engine root |
-| `play.start` / `play.stop` | — | `{requested, changed}`. The transition (TempSave → StartAll, or StopAll → TempLoad) happens in the next `Update`; poll `play.state` |
-| `play.state` | — | `{state: playing\|stopped\|paused\|step, transitioning, frame, time}` |
-| `entity.query` | `name?`, `contains?`, `component?`, `scene?`, `limit?` (200) | `entities: [{id, index, scene, name, transform: {position, rotationEuler, scale, worldPosition}}]`, `truncated` |
-| `entity.get` | `id`, `scene?` | Summary plus `components: {<Name>: <same fields as the scene file>}` |
-| `entity.setTransform` | `id`, `scene?`, `position?`, `rotationEuler?` (radians), `scale?` | Updated summary. A physics body may overwrite it on its next step while playing |
-| `capture.view` | `path` (absolute `.png`), `view?` = `player` \| `editor` \| `final` | `{path, view, summary, frame}`. Same capture code as `--capture-frame` (`LaunchDiagnostics::CaptureView`) |
-| `log.tail` | `since?` (0), `minLevel?` (2 = info; 0 trace … 5 critical), `limit?` (200) | `entries: [{seq, level, function, message, timeMs}]`, `last`. Pass `last` as the next `since`. The buffer keeps the last 4000 entries |
-| `physics.joints` | `scene?`, `id?` | `joints: [{id, index, scene, name, type, connected, created, broken, breakStep, force, forceMagnitude, torque, torqueMagnitude, anchor, connectedAnchor, distance, hingeAngleDeg, hingeVelocityDeg}]`. `connected` is the connected entity's scene index (0 = world); `force` / `torque` are the constraint force / torque of the last step (`PxConstraint::getForce`), frozen at the break for a broken joint |
-| `physics.characters` | `scene?`, `id?` | `characters: [{id, index, scene, name, ready, grounded, flags, position, velocity, pushCount}]` for `CharacterControllerComponent` (`flags`: 1 sides, 2 above, 4 below) |
-| `perf.snapshot` | — | `fps`, `fixedUpdateFps`, `deltaTime`, `totalTime`, `cpuMs` (update, framePacingWait, renderSchedule, editorUIBuild, imguiRender, present, total), `memoryMB` |
+### Method descriptors (`rpc.discover`)
+
+Every method declares a description, a **params JSON Schema**, a **result JSON Schema** and its app-level errors where
+it is registered (ISSUE-098). `rpc.discover` returns them:
+
+```json
+{"formatVersion": 1,
+ "methods": ["engine.info", "..."],
+ "descriptors": [{"name": "scene.load", "group": "core", "description": "...",
+                  "params": {"type": "object", "properties": {"path": {"type": "string", "minLength": 1}, "additive": {"type": "boolean"}},
+                             "required": ["path"], "additionalProperties": false},
+                  "result": {"type": "object", "properties": {"name": {"type": "string"}, "...": {}}, "required": ["..."]},
+                  "errors": [{"code": -32000, "when": "not in the stopped state ..."}]}],
+ "errorCodes": {"-32602": "invalid params ...", "...": "..."},
+ "problems": []}
+```
+
+- `methods` (the plain name list) is unchanged for older clients; `engine.info.methods` has the same names.
+  `rpc.discover {"method": "scene.load"}` returns one descriptor.
+- Schemas are fully expanded (no `$ref`) and use this subset: `type`, `properties`, `required`, `additionalProperties`,
+  `items`, `minItems`, `maxItems`, `enum`, `const`, `minimum`, `maximum`, `exclusiveMinimum`, `exclusiveMaximum`,
+  `minLength`, `anyOf`, `oneOf` (plus `description`).
+- **The engine validates params against the schema before running the method.** A mismatch returns `-32602` with the
+  path, for example `invalid params for entity.get: params.id: expected integer, got string` or
+  `invalid params for scene.load: params: unknown property 'addtive' (allowed: additive, path)`. Params schemas reject
+  unknown properties, so a misspelled parameter is an error instead of being silently ignored. Missing or `null` params
+  mean `{}`. Integers must be JSON integers (`1.0` is not an entity id).
+- `problems` lists schema registration errors (invalid JSON, unresolved `$ref`, duplicate names). It is empty in a
+  healthy build; the engine also logs them at start-up.
+
+Method groups (`rpc.discover` has the exact params and results):
+
+| Group | Methods |
+|---|---|
+| core | `engine.info`, `engine.quit`, `rpc.discover`, `scene.list`, `scene.load`, `play.start`, `play.stop`, `play.state`, `entity.query`, `entity.get`, `entity.setTransform`, `capture.view`, `log.tail`, `perf.snapshot` |
+| editor (ISSUE-055) | `editor.selection.get/set/delete/duplicate/parent`, `editor.sceneView.get/set`, `editor.transformSelection`, `editor.frameSelected`, `editor.camera.get/set`, `editor.inspector.common/values/set`, `editor.undo/redo` |
+| input (ISSUE-058) | `input.actions`, `input.action.read/press/hold/release`, `input.map.enable/switch`, `input.binding.set/reset`, `input.bindings.save/load` |
+| ui (ISSUE-059) | `ui.widgets`, `ui.click`, `ui.focus`, `ui.navigate`, `ui.selected`, `ui.value`, `ui.events`, `ui.pointer` |
+| physics (ISSUE-062) | `physics.joints`, `physics.characters` |
+
+Notes the schemas cannot express:
+
+- `scene.load` requires the stopped play state. Relative paths resolve against the project root, then the engine root.
+- `play.start` / `play.stop` only request the transition (TempSave → StartAll, or StopAll → TempLoad); it happens in
+  the next `Update`. Poll `play.state` until `transitioning` is false.
+- `entity.setTransform` is not an editor command (no undo); a physics body may overwrite it on its next step while
+  playing. The `editor.*` edits are undoable commands, each undone by one `editor.undo`.
+- `capture.view` uses the same capture code as `--capture-frame` (`LaunchDiagnostics::CaptureView`).
+- `log.tail`: pass the returned `last` as the next `since`. The buffer keeps the last 4000 entries.
+- `physics.joints`: `connected` is the connected entity's scene index (0 = world); `force` / `torque` are the constraint
+  force / torque of the last step (`PxConstraint::getForce`), frozen at the break for a broken joint.
 
 Component names are the names used in scene files, for example `TransformComponent`, `NameComponent`,
 `PlatformerCharacterController`. An unknown name in `entity.query` is an error.
@@ -54,15 +89,68 @@ Entity ids belong to one scene's registry, so results always carry `scene`. `id`
 In Edit mode the player view refreshes about once per second, so a capture right after `scene.load` can fail with
 "no output"; retry after a moment.
 
-## MCP tools
+### Adding a method
 
-`engine_info`, `scene_list`, `scene_load`, `play_start`, `play_stop`, `play_state`, `entity_query`, `entity_get`,
-`entity_set_transform`, `capture_view` (also returns the PNG inline), `log_tail`, `perf_snapshot`, `engine_quit`,
-and `engine_launch` (start a hidden Debug engine and attach).
+Register it in the `MethodSpec` table next to its handler (`AutomationInternal.h` describes the format):
+
+```cpp
+namespace {
+const MethodSpec kFooMethods[] = {
+    { "foo.bar", "What it does (shown to MCP clients).",
+      R"json({"properties": {"id": {"$ref": "#/$defs/entityId"}}, "required": ["id"]})json",          // params
+      R"json({"type": "object", "properties": {"ok": {"type": "boolean"}}, "required": ["ok"]})json", // result
+      R"json([{"code": -32000, "when": "the entity does not exist"}])json" },                         // errors (optional)
+};
+std::optional<MethodResult> DispatchFoo(const AutomationContext& context, const std::string& method, const Json& params);
+const MethodGroupRegistration kFooGroup({ "foo", 50, kFooMethods, &DispatchFoo /*, optional group $defs */ });
+}
+```
+
+- A new group is a new `.cpp` with a static `MethodGroupRegistration` (add it to `GameEngine.vcxproj` / `.filters`);
+  no central list needs editing. Adding a method to an existing group is one table row plus its handler branch.
+  `order` sorts the groups in `rpc.discover` (core 0, editor 10, input 20, ui 30, physics 40).
+- Params schemas default to `type: object` with `additionalProperties: false`. The handler can rely on the types the
+  schema checks; range and meaning checks stay in the handler.
+- Shared definitions: `vec3`, `entityId`, `sceneFilter`, `playState`, `transform`, `entitySummary`
+  (`AutomationRegistry.cpp`), plus group `$defs` (`selection` / `sceneViewSettings` / `editorCamera` in editor,
+  `actionState` in input, `widget` in ui). `{"$ref": ..., "properties": {...}, "required": [...]}` adds to the referenced object.
+- The MCP bridge picks the method up automatically (tool `foo_bar`). `mcp_schema_selftest.py` fails when a descriptor
+  is incomplete or uses keywords outside the subset; extend it to call the new method.
+
+## MCP bridge
+
+The bridge reads `rpc.discover` when it attaches and turns **every method into a tool**:
+
+- Tool name = method name with dots → underscores and camelCase → snake_case: `entity.setTransform` →
+  `entity_set_transform`, `editor.sceneView.set` → `editor_scene_view_set`. The 14 tool names of the first bridge
+  (`engine_info`, `scene_load`, `capture_view`, …) follow the same rule, so existing configurations keep working. The
+  dotted method name (`entity.setTransform`) is also accepted by `tools/call`.
+- `inputSchema` is the params schema and `outputSchema` the result schema. Results come back as JSON text and, for MCP
+  2025-06-18 and later, as `structuredContent`. `capture_view` also returns the PNG inline. Engine errors are tool errors
+  (`isError`) carrying the JSON-RPC code, e.g. `engine error -32602: invalid params for ...`.
+- Tool annotations (MCP 2025-03-26 and later): `readOnlyHint` for methods that only read state (`*.get`, `*.list`,
+  `*.query`, `*.state`, …).
+- `engine_launch` (local): start a hidden Debug engine and attach.
+- Protocol version: the bridge answers with the client's `protocolVersion` when it supports it (`2025-11-25`,
+  `2025-06-18`, `2025-03-26`, `2024-11-05`), otherwise with the newest.
+
+**No engine running**: with `--port` (default 47811 without `--launch`) the bridge starts anyway and keeps watching the
+port. Until an engine answers it lists `engine_launch` (whose description says why nothing is attached and how to start
+the engine) plus the tools of the last engine it saw (cached in `%TEMP%/GameEngineMCP/`; `--cache <file>`, `--no-cache`).
+Calling an engine tool then returns that explanation as a tool error. When the engine appears, the bridge attaches and
+sends `notifications/tools/list_changed` if the tool set changed. With `--launch` the first engine tool call starts the engine.
+
+**Resources** (`application/json`): `gameengine://methods` (the descriptors), `gameengine://engine/info`,
+`gameengine://scenes`, `gameengine://log/tail` (newest 200 entries), `gameengine://perf`, and the templates
+`gameengine://entity/{id}` (entity.get) and `gameengine://methods/{name}` (one descriptor).
+
+**Prompts**: `playtest_scene` (`scene`, `seconds?`: load, play, check log / capture / perf, stop) and
+`inspect_entity` (`name`).
 
 ### Client configuration
 
-Attach to an engine you started (`--automation-port 47811`, or a project with the module on):
+Attach to an engine you started (`--automation-port 47811`, or a project with the module on). The engine may also be
+started after the bridge:
 
 ```json
 {
@@ -102,8 +190,20 @@ Claude Code: `claude mcp add gameengine -- python -I C:/path/to/GameEngine/Tools
 ## Python client
 
 `engine_client.py` has `AutomationClient(port).call(method, params)` and `launch_engine(...)` for scripts.
+`schema_check.py` validates a value against a descriptor schema (the same subset as the engine).
 
-## Self-test
+## Self-tests
+
+```powershell
+python -I Tools/MCP/mcp_schema_selftest.py
+```
+
+Descriptors and generated tools (ISSUE-098): starts the bridge with no engine (only `engine_launch`, with the reason),
+then a hidden Debug engine on the bridge's port (the bridge attaches by itself and sends `tools/list_changed`). Checks
+that every method has a complete descriptor in the supported subset, engine-side `-32602` validation, one tool per
+method with matching `inputSchema` / `outputSchema` plus the 14 old names, then calls core, `editor.*`, `input.*`,
+`ui.*` and `physics.*` tools on generated CharacterPhysics (Joints, Cct) and PrismRun scenes and validates every
+`structuredContent` against the method's result schema. Also reads every resource and the prompts.
 
 ```powershell
 python -I Tools/MCP/automation_selftest.py
@@ -124,6 +224,8 @@ Scene view tools (ISSUE-055) through the `editor.*` methods on a scene generated
 generic YAML edits, delete / duplicate / parent — each undone by one `editor.undo` — and Frame Selected (camera rotation
 kept, selection center straight ahead). Rectangle selection needs the mouse and is not covered.
 
-`editor.*` methods: `editor.selection.get/set/delete/duplicate/parent`, `editor.sceneView.get/set`,
-`editor.transformSelection`, `editor.frameSelected`, `editor.camera.get/set`, `editor.inspector.common/values/set`,
-`editor.undo/redo`.
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTest.ps1 -Test AutomationSchemaSmokeTest
+```
+
+The schema validator and `$ref` expansion without the engine (also in the `ci` suite).
