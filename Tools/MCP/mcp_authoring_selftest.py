@@ -267,7 +267,8 @@ def build_coins(a: Author) -> None:
     reverted = a.call("prefab_revert", id=a.one("CoinProbe")["id"])
     root = reverted["root"]
     after = a.call("component_get", id=root["id"], component="ColliderComponent")["components"]["ColliderComponent"]
-    check(reverted["overrides"] == 0 and root["name"] == "Coin" and after["colliders"][0]["isTrigger"] is True
+    # Only the kept placement (Position) can remain an override.
+    check(reverted["overrides"] <= 1 and root["name"] == "Coin" and after["colliders"][0]["isTrigger"] is True
           and close(root["transform"]["position"][2], -3),
           "prefab_revert restored the prefab values and name, kept the placement")
     a.undo()
