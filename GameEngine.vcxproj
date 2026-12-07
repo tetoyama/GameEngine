@@ -2117,6 +2117,11 @@
     <ClInclude Include="Source\GameApplication\Engine\Module\EngineModule.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\ModuleRegistry.h" />
     <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationService.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Schema\ComponentSchema.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Schema\SchemaValidation.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Schema\ComponentSchemaCatalog.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Schema\SchemaExport.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Schema\SchemaLaunchTools.h" />
     <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationInternal.h" />
     <ClInclude Include="Source\GameApplication\Engine\Diagnostics\LaunchDiagnostics.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ModuleManagerPanel.h" />
@@ -2907,6 +2912,11 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsSceneQuery.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsJoints.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsCharacterController.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\Schema\SchemaValidation.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\Schema\ComponentSchemaCatalog.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\Schema\SchemaExport.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\Schema\SchemaLaunchTools.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationSchemaMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationPhysicsMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\BillBoard\RenderableBillBoard.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\Renderable\Mesh\RenderableMesh.cpp" />

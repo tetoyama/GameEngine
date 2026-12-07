@@ -156,6 +156,15 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		if(auto value = next()) options.perfFrames = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
 	} else if(is("--perf-warmup")){
 		if(auto value = next()) options.perfWarmupFrames = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
+	} else if(is("--export-schema")){
+		// 相対パスは起動時のカレントディレクトリ基準 (--project でカレントが移る前に確定する)。
+		if(auto value = next()) options.schemaExportDirectory = std::filesystem::absolute(toPath(*value));
+		options.windowMode = WindowLaunchMode::Hidden;
+	} else if(is("--validate-scene")){
+		if(auto value = next()) options.validateScenePaths.push_back(std::filesystem::absolute(toPath(*value)));
+		options.windowMode = WindowLaunchMode::Hidden;
+	} else if(is("--validate-output")){
+		if(auto value = next()) options.validateOutputPath = std::filesystem::absolute(toPath(*value));
 	} else {
 		return false;
 	}

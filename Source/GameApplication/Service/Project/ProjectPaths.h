@@ -69,6 +69,13 @@ struct ProjectLaunchOptions {
 	// `--imgui-ini <path>`: 非対話起動で読み込む固定レイアウト (読み込みのみ、保存しない)。
 	// 非対話起動では Asset/imgui.ini を読みも書きもしないので、未指定なら ImGui の既定レイアウトになる。
 	std::filesystem::path imguiIniPath;
+
+	// Schema系 (Engine/Scene/Schema/SchemaLaunchTools.h、ISSUE-100)。どちらかがあれば非表示で起動し、処理後に終了する。
+	// `--export-schema <dir>`: Component / System の JSON Schema と Markdown リファレンスを書き出す。
+	std::filesystem::path schemaExportDirectory;
+	// `--validate-scene <file|dir>` (複数可) `[--validate-output <file.json>]`: Scene / Prefab YAML を検査する。
+	std::vector<std::filesystem::path> validateScenePaths;
+	std::filesystem::path validateOutputPath;
 };
 
 // コマンドライン (WinMainのlpCmdLine / argv) から `--project <path>` を取り出す。

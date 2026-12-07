@@ -126,5 +126,8 @@ std::optional<MethodResult> DispatchUIMethod(SceneManager* scenes, const std::st
 // AutomationPhysicsMethods.cpp: physics.* (Joint / Character Controller の状態, ISSUE-062)。physics.* 以外は nullopt。
 const std::vector<std::string>& PhysicsMethodNames();
 std::optional<MethodResult> DispatchPhysicsMethod(SceneManager* scenes, const std::string& method, const Json& params);
+// AutomationSchemaMethods.cpp: schema.* (Component / System の記述と Scene 検査, ISSUE-100)。schema.* 以外は nullopt。
+const std::vector<std::string>& SchemaMethodNames();
+std::optional<MethodResult> DispatchSchemaMethod(SceneManager* scenes, const std::string& method, const Json& params);
 
 } // namespace automation

@@ -34,6 +34,7 @@
 #include "Audio/audioContext.h"
 #include "Module/ModuleRegistry.h"
 #include "Diagnostics/LaunchDiagnostics.h"
+#include "Scene/Schema/SchemaLaunchTools.h"
 #include "Automation/AutomationService.h"
 
 namespace {
@@ -344,6 +345,8 @@ void Engine::Run(EngineContext* context){
 	bool launchQuitRequested = false;
 	// --capture-frame / --perf-report (自動検証用)。要求が無ければ何もしない。
 	diagnostics::LaunchDiagnostics launchDiagnostics(launch);
+	// --export-schema / --validate-scene (ISSUE-100)。要求が無ければ何もしない。
+	schema::SchemaLaunchTools schemaTools(launch);
 	auto automationServer = context->Get<automation::AutomationService>();
 
 	while(!mainWindow->ShouldClose()){
@@ -352,7 +355,8 @@ void Engine::Run(EngineContext* context){
 		// WndProc内で解放済みImGui等へ触れてクラッシュするため。
 		if(!launchQuitRequested){
 			const bool frameLimit = (launch.quitAfterFrames != 0 && launchFrameCount >= launch.quitAfterFrames) ||
-				launchDiagnostics.Completed(); // 要求された診断を書き終えたら待たずに終了する
+				launchDiagnostics.Completed() || // 要求された診断を書き終えたら待たずに終了する
+				schemaTools.Completed();
 			const bool timeLimit = launch.quitAfterSeconds > 0.0 &&
 				std::chrono::duration<double>(std::chrono::steady_clock::now() - launchStartTime).count() >= launch.quitAfterSeconds;
 			if(frameLimit || timeLimit){
@@ -364,6 +368,7 @@ void Engine::Run(EngineContext* context){
 		++launchFrameCount;
 		// 外部 Automation 要求は Frame 先頭 (Update 前) の安全な境界でだけ実行する。
 		if(automationServer) automationServer->PumpFrameStart(launchFrameCount);
+		schemaTools.Update(launchFrameCount, scenes.get());
 
 		// 非表示ウィンドウではPresentがVSyncで待たないため、CPU/GPUを空回りさせないよう約60fpsへ制限する。
 		if(launch.windowMode == project::WindowLaunchMode::Hidden && !launchDiagnostics.WantsUncappedFrames()){

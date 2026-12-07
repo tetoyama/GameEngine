@@ -10,6 +10,7 @@
 #include "Backends/ImGuiFunc.h"
 #include "Backends/YAMLConverters.h"
 #include <functional>
+#include <typeinfo>
 struct SceneContext;
 
 // 移行期間中のComponent基底。
@@ -133,6 +134,8 @@ struct FieldInfo {
 	std::function<void(YAML::Node&, IComponent*, void*)> encodeFunc;
 	std::function<void(const YAML::Node&, IComponent*, void*)> decodeFunc;
 	int flags;
+	// 値の型 (ComponentSchemaCatalog がYAMLの型へ対応付ける。ISSUE-100)。
+	const std::type_info* valueType = nullptr;
 };
 
 // ===========================================
@@ -168,7 +171,8 @@ public: \
                         Type* field = reinterpret_cast<Type*>(reinterpret_cast<char*>(c) + offsetof(ThisType, Name)); \
                         FieldHandler<Type>::Decode(node, c, *field, #Name); \
                     }, \
-                    REFLECT_ALL \
+                    REFLECT_ALL, \
+                    &typeid(Type) \
                 }); \
                 registered = true; \
             } \
@@ -195,7 +199,8 @@ public: \
                         Type* field = reinterpret_cast<Type*>(reinterpret_cast<char*>(c) + offsetof(ThisType, Name)); \
                         FieldHandler<Type>::Decode(node, c, *field, #Name); \
                     }, \
-                    Flags \
+                    Flags, \
+                    &typeid(Type) \
                 }); \
                 registered = true; \
             } \

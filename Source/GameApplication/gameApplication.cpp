@@ -14,6 +14,7 @@
 #include "engineContext.h"
 #include "Module/ModuleRegistry.h"
 #include "Project/ProjectPaths.h"
+#include "Scene/Schema/SchemaLaunchTools.h"
 
 #include <cstdio>
 
@@ -105,6 +106,8 @@ int GameApplication::Run(HINSTANCE hInstance, int nCmdShow){
 
 	engine.Shutdown(context.get());
 	context.reset();
+	// --export-schema / --validate-scene の結果 (問題があれば非0)。
+	if(exitCode == 0) exitCode = schema::SchemaLaunchTools::ExitCode();
 
 	CoUninitialize();
 	return exitCode;
