@@ -157,9 +157,7 @@ AnimatorComponent* FindLiveAnimator(EditorService* editor){
 		return NormalizePath(animator->GetResolvedControllerPath()) == ours ? animator : nullptr;
 	};
 	if(editor){
-		if(Hierarchy* hierarchy = editor->GetUI<Hierarchy>()){
-			if(AnimatorComponent* animator = check(hierarchy->sceneContext, hierarchy->selectedEntity)) return animator;
-		}
+		if(AnimatorComponent* animator = check(editor->selection.Context(), editor->selection.Active())) return animator;
 	}
 	return nullptr;
 }
