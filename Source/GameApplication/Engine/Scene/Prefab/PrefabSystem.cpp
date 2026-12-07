@@ -385,6 +385,25 @@ bool CheckNoCycle(SceneContext* context, const std::vector<Entity>& nestedRoots,
 	return true;
 }
 
+// GetExpanded のキャッシュを書き換え用に複製する。YAML::Node の代入は同じ実体を指すだけなので、
+// Component を YAML::Clone しないと ApplyOverrides などの変更がキャッシュ (他のインスタンスの baseline) に漏れる。
+prefab::Expanded CloneExpanded(const prefab::Expanded& source){
+	prefab::Expanded copy;
+	copy.rootId = source.rootId;
+	copy.dependencies = source.dependencies;
+	copy.warnings = source.warnings;
+	copy.entities.reserve(source.entities.size());
+	for(const prefab::ExpandedEntity& entity : source.entities){
+		prefab::ExpandedEntity& cloned = copy.entities.emplace_back();
+		cloned.id = entity.id;
+		cloned.parent = entity.parent;
+		// 既存の Node へ代入すると共有先を書き換えるので、新しい Node を push_back する。
+		cloned.components.reserve(entity.components.size());
+		for(const YAML::Node& component : entity.components) cloned.components.push_back(YAML::Clone(component));
+	}
+	return copy;
+}
+
 void ClearUndoHistory(SceneContext* context){
 	if(context && context->manager && context->manager->editor){
 		context->manager->editor->commandManager.Clear();
@@ -669,7 +688,7 @@ bool PrefabSystem::ModifySourceWithHook(SceneContext* context, const std::string
 		if(!instance) continue;
 		auto baseline = GetExpanded(item.context, instance->filePath);
 		if(!baseline) continue;
-		prefab::Expanded desired = *baseline;
+		prefab::Expanded desired = CloneExpanded(*baseline);
 		prefab::ApplyOverrides(desired, item.overrides);
 		const SyncStats stats = SyncInstance(item.context, item.root, desired);
 		total.created += stats.created;
@@ -773,7 +792,7 @@ bool PrefabSystem::RevertAll(SceneContext* context, Entity root, std::string* er
 	if(!baseline) return false;
 	RebuildTransformChildren(context->component);
 	// ルートの Transform (位置など) は Scene 上の配置なので残す。
-	prefab::Expanded target = *baseline;
+	prefab::Expanded target = CloneExpanded(*baseline);
 	const prefab::Expanded current = CaptureInstance(context, root, *baseline);
 	if(prefab::ExpandedEntity* targetRoot = target.Find(target.rootId)){
 		const prefab::ExpandedEntity* currentRoot = current.Find(current.rootId);
@@ -825,7 +844,7 @@ bool PrefabSystem::RevertOverrides(SceneContext* context, Entity root, const pre
 		}
 	}
 
-	prefab::Expanded desired = *baseline;
+	prefab::Expanded desired = CloneExpanded(*baseline);
 	prefab::ApplyOverrides(desired, keep);
 	const SyncStats stats = SyncInstance(context, root, desired);
 	if(stats.created > 0 || stats.destroyed > 0) ClearUndoHistory(context);

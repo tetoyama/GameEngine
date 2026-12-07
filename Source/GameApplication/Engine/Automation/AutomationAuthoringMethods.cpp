@@ -861,8 +861,6 @@ MethodResult DispatchPrefab(SceneManager* scenes, const std::string& method, con
 		holdBack("NameComponent", { "Name" });
 		holdBack("TransformComponent", { "Position", "Rotation" });
 		const bool applied = PrefabSystem::ApplyAll(context, root, &error);
-		// ApplyAll / RevertAll は展開キャッシュの YAML を共有したまま書き換える (浅いコピー)。キャッシュを捨てて読み直させる。
-		PrefabSystem::InvalidateCache();
 		for(const Kept& item : kept){
 			if(!context->entity->IsAlive(root)) break;
 			if(const ComponentView view = registry->GetComponentByID(root, item.type)){
@@ -880,14 +878,11 @@ MethodResult DispatchPrefab(SceneManager* scenes, const std::string& method, con
 		const std::shared_ptr<const prefab::Expanded> baseline = PrefabSystem::GetExpanded(context, sourcePath, &error);
 		if(!baseline) return MethodResult::AppError("cannot read prefab " + sourcePath + ": " + error);
 		auto before = std::make_shared<prefab::Expanded>(PrefabSystem::CaptureInstance(context, root, *baseline));
-		const bool reverted = PrefabSystem::RevertAll(context, root, &error);
-		PrefabSystem::InvalidateCache();
-		if(!reverted) return MethodResult::AppError("revert failed: " + error);
+		if(!PrefabSystem::RevertAll(context, root, &error)) return MethodResult::AppError("revert failed: " + error);
 		PrefabInspectorPanel::Invalidate();
 		editor->commandManager.Push(std::make_unique<FunctionCommand>("Prefab に戻す",
 			[context, root](){
 				if(context->entity && context->entity->IsAlive(root)) PrefabSystem::RevertAll(context, root);
-				PrefabSystem::InvalidateCache();
 				PrefabInspectorPanel::Invalidate();
 			},
 			[context, root, before](){
