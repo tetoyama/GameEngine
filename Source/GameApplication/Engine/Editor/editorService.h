@@ -12,6 +12,7 @@
 #include "Runtime/TimeService/timeService.h"
 #include "Graphics/GpuFrameTiming.h"
 #include "UI/ModernImGui/EditorIconLibrary.h"
+#include "Selection/EditorSelection.h"
 
 struct EditorDrawContext;
 class EditorService;
@@ -63,6 +64,8 @@ public:
 	AnalyzerManager* analyzer = nullptr;
 	CommandManager commandManager;
 	EditorIconLibrary icons;
+	// 選択集合 (ISSUE-055)。Hierarchy / Inspector / Editor View / 自動化 API が共有する。
+	EditorSelection selection;
 
 private:
 	struct EditorUIPanelEntry {

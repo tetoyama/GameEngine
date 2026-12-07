@@ -183,11 +183,7 @@ void Scene::Shutdown(){
 	}
 
 	if(managerContext->editor){
-		auto hierarchy = managerContext->editor->GetUI<Hierarchy>();
-		if(hierarchy && hierarchy->sceneContext == &m_SceneContext){
-			hierarchy->sceneContext = nullptr;
-			hierarchy->selectedEntity = 0;
-		}
+		managerContext->editor->selection.OnSceneDestroyed(&m_SceneContext);
 	}
 
 	// Registryを破棄する前にContext IDを無効化する。

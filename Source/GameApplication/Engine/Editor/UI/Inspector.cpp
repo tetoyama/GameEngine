@@ -29,6 +29,7 @@
 #include "Scene/Component/PrefabComponent.h"
 #include "Hierarchy.h"
 #include "InputActionsInspector.h"
+#include "Editor/Selection/SelectionOperations.h"
 
 namespace {
 
@@ -89,9 +90,10 @@ void Inspector::Draw(const EditorDrawContext ctx){
 	ImGui::SetNextWindowClass(&windowClass);
 
 	bool* showInspector = &m_editor->GetUI<MenuBar>()->showInspector;
-	Hierarchy* hierarchy = m_editor->GetUI<Hierarchy>();
-	Entity selectedEntity = hierarchy->selectedEntity;
-	SceneContext* context = hierarchy->sceneContext;
+	EditorSelection& selection = m_editor->selection;
+	selection.Prune();
+	Entity selectedEntity = selection.Active();
+	SceneContext* context = selection.Context();
 
 	if(!showInspector || !*showInspector) return;
 
@@ -115,8 +117,8 @@ void Inspector::Draw(const EditorDrawContext ctx){
 		return;
 	}
 
-	if(!context->entity->IsAlive(selectedEntity)){
-		hierarchy->selectedEntity = {};
+	if(selection.IsMulti()){
+		DrawMulti();
 		ImGui::End();
 		return;
 	}
@@ -240,22 +242,7 @@ void Inspector::Draw(const EditorDrawContext ctx){
 	ImGui::PopID();
 
 	if(deleteEntity){
-		auto command = std::make_unique<EntityDeleteCommand>(
-			context,
-			selectedEntity,
-			[hierarchy, selectedEntity](){
-				if(hierarchy && hierarchy->selectedEntity == selectedEntity){
-					hierarchy->selectedEntity = {};
-				}
-			},
-			[hierarchy](Entity entity, SceneContext* restoredContext){
-				if(hierarchy){
-					hierarchy->selectedEntity = entity;
-					hierarchy->sceneContext = restoredContext;
-				}
-			}
-		);
-		m_editor->commandManager.Execute(std::move(command));
+		SelectionOperations::DeleteSelection(m_editor);
 		ImGui::End();
 		return;
 	}

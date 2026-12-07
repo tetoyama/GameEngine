@@ -14,6 +14,7 @@
 #include "Automation/AutomationInternal.h"
 
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <psapi.h>
@@ -29,6 +30,11 @@
 #include "Diagnostics/LaunchDiagnostics.h"
 #include "Module/ModuleRegistry.h"
 #include "Project/ProjectPaths.h"
+#include "Editor/editorService.h"
+#include "Editor/Selection/MultiEdit.h"
+#include "Editor/Selection/SelectionOperations.h"
+#include "Editor/UI/SceneViewTools.h"
+#include "Editor/UI/ViewWindow.h"
 
 #pragma comment(lib, "psapi.lib")
 
@@ -42,6 +48,14 @@ const std::vector<std::string>& MethodNames(){
 			"play.start", "play.stop", "play.state",
 			"entity.query", "entity.get", "entity.setTransform",
 			"capture.view", "log.tail", "perf.snapshot",
+			// エディタのシーンビュー操作 (ISSUE-055)
+			"editor.selection.get", "editor.selection.set",
+			"editor.selection.delete", "editor.selection.duplicate", "editor.selection.parent",
+			"editor.sceneView.get", "editor.sceneView.set",
+			"editor.transformSelection", "editor.frameSelected",
+			"editor.camera.get", "editor.camera.set",
+			"editor.inspector.common", "editor.inspector.values", "editor.inspector.set",
+			"editor.undo", "editor.redo",
 		};
 		const std::vector<std::string>& inputNames = InputMethodNames();
 		list.insert(list.end(), inputNames.begin(), inputNames.end());
@@ -192,6 +206,352 @@ std::filesystem::path ResolveScenePath(const std::string& requested, std::string
 	}
 	*error = "scene file not found: " + requested;
 	return {};
+}
+
+// ---------------------------------------------------------------------
+// editor.* (ISSUE-055): 選択集合・シーンビュー設定・一括編集・Undo
+// ---------------------------------------------------------------------
+
+std::string SceneNameOf(SceneManager* scenes, const SceneContext* context){
+	if(!context) return {};
+	for(const auto& [name, scene] : scenes->GetActiveScenes()){
+		if(scene && scene->GetSceneContext() == context) return name;
+	}
+	return {};
+}
+
+Json SelectionJson(SceneManager* scenes, EditorService* editor){
+	EditorSelection& selection = editor->selection;
+	selection.Prune();
+	Json ids = Json::array();
+	Json entities = Json::array();
+	SceneContext* context = selection.Context();
+	const std::string sceneName = SceneNameOf(scenes, context);
+	std::shared_ptr<Scene> scene;
+	for(const auto& [name, candidate] : scenes->GetActiveScenes()){
+		if(candidate && candidate->GetSceneContext() == context) scene = candidate;
+	}
+	for(Entity entity : selection.Entities()){
+		ids.push_back(PackedId(entity));
+		if(context) entities.push_back(EntitySummary(EntityRef{ scene, entity, context->entity, context->component }));
+	}
+	return Json{
+		{ "scene", sceneName },
+		{ "count", selection.Count() },
+		{ "active", selection.Active() ? Json(PackedId(selection.Active())) : Json(nullptr) },
+		{ "ids", ids },
+		{ "entities", entities },
+	};
+}
+
+// params.ids を 1 つの Scene の Entity 一覧にする。
+bool ResolveIds(SceneManager* scenes, const Json& params, SceneContext** context, std::vector<Entity>* entities, std::string* error){
+	*context = nullptr;
+	entities->clear();
+	const Json ids = params.value("ids", Json::array());
+	if(!ids.is_array()){
+		*error = "params.ids must be an array of entity ids";
+		return false;
+	}
+	const std::string sceneFilter = params.value("scene", "");
+	for(const Json& item : ids){
+		if(!item.is_number_integer()){
+			*error = "params.ids must contain integer entity ids";
+			return false;
+		}
+		const Entity entity = UnpackId(item.get<std::uint64_t>());
+		SceneContext* found = nullptr;
+		for(const auto& [name, scene] : scenes->GetActiveScenes()){
+			if(!scene || (!sceneFilter.empty() && name != sceneFilter)) continue;
+			SceneContext* candidate = scene->GetSceneContext();
+			if(candidate && candidate->entity && candidate->entity->IsAlive(entity)){
+				found = candidate;
+				break;
+			}
+		}
+		if(!found){
+			*error = "entity " + std::to_string(item.get<std::uint64_t>()) + " not found";
+			return false;
+		}
+		if(*context && *context != found){
+			*error = "all ids must belong to one scene (selection is per scene)";
+			return false;
+		}
+		*context = found;
+		entities->push_back(entity);
+	}
+	return true;
+}
+
+Json SceneViewJson(const SceneViewTools::Settings& settings){
+	return Json{
+		{ "operation", SceneViewTools::OperationName(settings.operation) },
+		{ "space", SceneViewTools::SpaceName(settings.space) },
+		{ "pivot", SceneViewTools::PivotName(settings.pivot) },
+		{ "snapEnabled", settings.snapEnabled },
+		{ "translateSnap", settings.translateSnap },
+		{ "rotateSnap", settings.rotateSnap },
+		{ "scaleSnap", settings.scaleSnap },
+		{ "showGrid", settings.showGrid },
+		{ "gridSpacing", settings.gridSpacing },
+	};
+}
+
+Json CameraJson(const ViewWindow* view){
+	return Json{
+		{ "position", Vec3(view->m_EditorCameraPosition) },
+		{ "rotationEuler", Vec3(view->m_editorCameraRotation) },
+	};
+}
+
+// "a.b[0].c" → PathElement 列
+bool ParseYamlPath(const std::string& text, MultiEdit::YamlPath* path){
+	path->clear();
+	std::string key;
+	for(std::size_t index = 0; index < text.size(); ++index){
+		const char character = text[index];
+		if(character == '.'){
+			if(!key.empty()) path->push_back({ key, -1 });
+			key.clear();
+		} else if(character == '['){
+			if(!key.empty()) path->push_back({ key, -1 });
+			key.clear();
+			const std::size_t close = text.find(']', index);
+			if(close == std::string::npos) return false;
+			const std::string number = text.substr(index + 1, close - index - 1);
+			char* end = nullptr;
+			const long value = std::strtol(number.c_str(), &end, 10);
+			if(number.empty() || !end || *end != '\0' || value < 0) return false;
+			path->push_back({ std::string{}, static_cast<int>(value) });
+			index = close;
+		} else{
+			key += character;
+		}
+	}
+	if(!key.empty()) path->push_back({ key, -1 });
+	return !path->empty();
+}
+
+std::string JsonToScalar(const Json& value){
+	if(value.is_boolean()) return value.get<bool>() ? "true" : "false";
+	if(value.is_number_integer()) return std::to_string(value.get<long long>());
+	if(value.is_number()){
+		char buffer[64]{};
+		std::snprintf(buffer, sizeof(buffer), "%.9g", value.get<double>());
+		return buffer;
+	}
+	if(value.is_string()) return value.get<std::string>();
+	return value.dump();
+}
+
+MethodResult DispatchEditor(SceneManager* scenes, const std::string& method, const Json& params){
+	SceneManagerContext* managerContext = scenes->GetContext();
+	EditorService* editor = managerContext ? managerContext->editor : nullptr;
+	if(!editor) return MethodResult::AppError("the editor is not available in this build");
+	ViewWindow* view = editor->GetUI<ViewWindow>();
+	EditorSelection& selection = editor->selection;
+
+	if(method == "editor.selection.get"){
+		return MethodResult::Ok(SelectionJson(scenes, editor));
+	}
+
+	if(method == "editor.selection.set"){
+		const std::string mode = params.value("mode", "replace");
+		if(mode == "clear"){
+			selection.Clear();
+			return MethodResult::Ok(SelectionJson(scenes, editor));
+		}
+		SceneContext* context = nullptr;
+		std::vector<Entity> entities;
+		std::string error;
+		if(!ResolveIds(scenes, params, &context, &entities, &error)) return MethodResult::InvalidParams(error);
+		Entity active{};
+		if(params.contains("active") && params["active"].is_number_integer()){
+			active = UnpackId(params["active"].get<std::uint64_t>());
+		}
+		if(mode == "replace" || mode == "add"){
+			if(context) selection.SetMany(context, entities, mode == "add", active);
+			else if(mode == "replace") selection.Clear();
+		} else if(mode == "toggle"){
+			for(Entity entity : entities) selection.Toggle(context, entity);
+		} else if(mode == "remove"){
+			for(Entity entity : entities) selection.Remove(context, entity);
+		} else{
+			return MethodResult::InvalidParams("mode must be replace | add | toggle | remove | clear");
+		}
+		return MethodResult::Ok(SelectionJson(scenes, editor));
+	}
+
+	if(method == "editor.selection.delete"){
+		const std::size_t count = SelectionOperations::DeleteSelection(editor);
+		Json result = SelectionJson(scenes, editor);
+		result["deleted"] = count;
+		return MethodResult::Ok(std::move(result));
+	}
+
+	if(method == "editor.selection.duplicate"){
+		const std::size_t count = SelectionOperations::DuplicateSelection(editor);
+		Json result = SelectionJson(scenes, editor);
+		result["duplicated"] = count;
+		return MethodResult::Ok(std::move(result));
+	}
+
+	if(method == "editor.selection.parent"){
+		Entity parent{};
+		if(params.contains("parent") && params["parent"].is_number_integer()){
+			parent = UnpackId(params["parent"].get<std::uint64_t>());
+		}
+		const std::size_t count = SelectionOperations::ParentSelection(editor, parent);
+		Json result = SelectionJson(scenes, editor);
+		result["changed"] = count;
+		return MethodResult::Ok(std::move(result));
+	}
+
+	if(method == "editor.sceneView.get"){
+		if(!view) return MethodResult::AppError("Editor View is unavailable");
+		return MethodResult::Ok(SceneViewJson(view->sceneView));
+	}
+
+	if(method == "editor.sceneView.set"){
+		if(!view) return MethodResult::AppError("Editor View is unavailable");
+		SceneViewTools::Settings& settings = view->sceneView;
+		if(params.contains("operation") && !SceneViewTools::ParseOperation(params.value("operation", "").c_str(), &settings.operation)){
+			return MethodResult::InvalidParams("operation must be universal | translate | rotate | scale");
+		}
+		if(params.contains("space") && !SceneViewTools::ParseSpace(params.value("space", "").c_str(), &settings.space)){
+			return MethodResult::InvalidParams("space must be local | global");
+		}
+		if(params.contains("pivot") && !SceneViewTools::ParsePivot(params.value("pivot", "").c_str(), &settings.pivot)){
+			return MethodResult::InvalidParams("pivot must be pivot | center");
+		}
+		auto readPositive = [&params](const char* key, float* target){
+			if(!params.contains(key)) return true;
+			if(!params[key].is_number()) return false;
+			const float value = params[key].get<float>();
+			if(!(value > 0.0f) || !std::isfinite(value)) return false;
+			*target = value;
+			return true;
+		};
+		if(!readPositive("translateSnap", &settings.translateSnap) ||
+		   !readPositive("rotateSnap", &settings.rotateSnap) ||
+		   !readPositive("scaleSnap", &settings.scaleSnap) ||
+		   !readPositive("gridSpacing", &settings.gridSpacing)){
+			return MethodResult::InvalidParams("snap values and gridSpacing must be positive numbers");
+		}
+		if(params.contains("snapEnabled")) settings.snapEnabled = params.value("snapEnabled", settings.snapEnabled);
+		if(params.contains("showGrid")) settings.showGrid = params.value("showGrid", settings.showGrid);
+		return MethodResult::Ok(SceneViewJson(settings));
+	}
+
+	if(method == "editor.transformSelection"){
+		if(!view) return MethodResult::AppError("Editor View is unavailable");
+		Vector3 translation(0.0f, 0.0f, 0.0f), rotation(0.0f, 0.0f, 0.0f), scale(1.0f, 1.0f, 1.0f);
+		if(params.contains("translation") && !ReadVec3(params["translation"], translation)) return MethodResult::InvalidParams("translation must be [x, y, z]");
+		if(params.contains("rotationDegrees") && !ReadVec3(params["rotationDegrees"], rotation)) return MethodResult::InvalidParams("rotationDegrees must be [x, y, z]");
+		if(params.contains("scale") && !ReadVec3(params["scale"], scale)) return MethodResult::InvalidParams("scale must be [x, y, z]");
+		// snap 省略時はギズモと同じ規則 (設定の snapEnabled)。Ctrl を押した操作の代わりに snap: true を渡す。
+		const bool snap = params.value("snap", view->sceneView.snapEnabled);
+		if(!SceneViewTools::ApplyDelta(editor, view->sceneView, translation, rotation, scale, snap)){
+			return MethodResult::AppError("nothing selected (or the selection has no Transform)");
+		}
+		Json result = SelectionJson(scenes, editor);
+		result["snap"] = snap;
+		result["undo"] = editor->commandManager.PeekUndoDescription();
+		return MethodResult::Ok(std::move(result));
+	}
+
+	if(method == "editor.frameSelected"){
+		if(!view) return MethodResult::AppError("Editor View is unavailable");
+		Vector3 center;
+		float radius = 0.0f;
+		const bool hasBounds = SceneViewTools::ComputeSelectionBounds(editor, &center, &radius);
+		const bool framed = view->FrameSelected();
+		Json result{ { "framed", framed }, { "camera", CameraJson(view) } };
+		if(hasBounds){
+			result["center"] = Vec3(center);
+			result["radius"] = radius;
+			result["distance"] = (view->m_EditorCameraPosition - center).length();
+		}
+		return MethodResult::Ok(std::move(result));
+	}
+
+	if(method == "editor.camera.get"){
+		if(!view) return MethodResult::AppError("Editor View is unavailable");
+		return MethodResult::Ok(CameraJson(view));
+	}
+
+	if(method == "editor.camera.set"){
+		if(!view) return MethodResult::AppError("Editor View is unavailable");
+		Vector3 position = view->m_EditorCameraPosition, rotation = view->m_editorCameraRotation;
+		if(params.contains("position") && !ReadVec3(params["position"], position)) return MethodResult::InvalidParams("position must be [x, y, z]");
+		if(params.contains("rotationEuler") && !ReadVec3(params["rotationEuler"], rotation)) return MethodResult::InvalidParams("rotationEuler must be [x, y, z] (radians)");
+		view->m_EditorCameraPosition = position;
+		view->m_editorCameraRotation = rotation;
+		return MethodResult::Ok(CameraJson(view));
+	}
+
+	if(method == "editor.inspector.common"){
+		Json names = Json::array();
+		for(const std::string& name : MultiEdit::CommonComponentNames(editor)) names.push_back(name);
+		return MethodResult::Ok(Json{ { "components", names }, { "count", selection.Count() } });
+	}
+
+	if(method == "editor.inspector.values"){
+		const std::string component = params.value("component", "");
+		MultiEdit::YamlPath path;
+		if(component.empty() || !ParseYamlPath(params.value("path", ""), &path)){
+			return MethodResult::InvalidParams("params.component and params.path (for example \"Position.x\") are required");
+		}
+		const std::vector<std::string> values = MultiEdit::ReadComponentValues(editor, component, path);
+		bool mixed = false;
+		for(const std::string& value : values) if(value != values.front()) mixed = true;
+		return MethodResult::Ok(Json{ { "values", values }, { "mixed", mixed } });
+	}
+
+	if(method == "editor.inspector.set"){
+		const std::string component = params.value("component", "");
+		if(component.empty() || !params.contains("value")) return MethodResult::InvalidParams("params.component and params.value are required");
+		std::size_t changed = 0;
+		if(component == "TransformComponent" && params.contains("field")){
+			// Inspector の Transform 欄と同じ経路 (TransformChangeCommand)。Rotation は度。
+			const std::string field = params.value("field", "");
+			MultiEdit::TransformField transformField;
+			if(field == "Position") transformField = MultiEdit::TransformField::Position;
+			else if(field == "Rotation") transformField = MultiEdit::TransformField::RotationEuler;
+			else if(field == "Scale") transformField = MultiEdit::TransformField::Scale;
+			else return MethodResult::InvalidParams("field must be Position | Rotation | Scale");
+			const int axis = params.value("axis", -1);
+			if(!params["value"].is_number()) return MethodResult::InvalidParams("value must be a number");
+			changed = MultiEdit::SetTransformField(editor, transformField, axis, params["value"].get<float>());
+		} else{
+			MultiEdit::YamlPath path;
+			if(!ParseYamlPath(params.value("path", ""), &path)){
+				return MethodResult::InvalidParams("params.path (for example \"Mass\" or \"colliders[0].radius\") is required");
+			}
+			changed = MultiEdit::SetComponentValue(editor, component, path, JsonToScalar(params["value"]));
+		}
+		Json result = SelectionJson(scenes, editor);
+		result["changed"] = changed;
+		result["undo"] = editor->commandManager.PeekUndoDescription();
+		return MethodResult::Ok(std::move(result));
+	}
+
+	if(method == "editor.undo" || method == "editor.redo"){
+		const bool undo = method == "editor.undo";
+		CommandManager& commands = editor->commandManager;
+		const bool possible = undo ? commands.CanUndo() : commands.CanRedo();
+		const std::string description = undo ? commands.PeekUndoDescription() : commands.PeekRedoDescription();
+		if(possible){
+			if(undo) commands.Undo(); else commands.Redo();
+		}
+		selection.Prune();
+		Json result = SelectionJson(scenes, editor);
+		result[undo ? "undone" : "redone"] = possible;
+		result["description"] = description;
+		return MethodResult::Ok(std::move(result));
+	}
+
+	return MethodResult::Fail(-32601, "method not found: " + method);
 }
 
 } // namespace
@@ -384,6 +744,10 @@ MethodResult AutomationService::Impl::Dispatch(const std::string& method, const 
 		if(params.contains("rotationEuler")) transform->SetRotationEuler(euler);
 		// 注意: Playing中の RigidBody は物理側の姿勢が次の Step で上書きする場合がある。
 		return MethodResult::Ok(EntitySummary(*ref));
+	}
+
+	if(method.rfind("editor.", 0) == 0){
+		return DispatchEditor(scenes, method, params);
 	}
 
 	if(method == "log.tail"){

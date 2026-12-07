@@ -70,6 +70,8 @@ void EditorService::Initialize(EditorServiceContext context) {
 void EditorService::Draw(EditorDrawContext ctx) {
 	ctx.EditorPanelTimings = &m_CompletedPanelTimings;
 	m_CurrentPanelTimings.clear();
+	// 破棄された Entity を選択から外す (Undo や Play 停止で消えた Entity)。
+	selection.Prune();
 
 	using Clock = std::chrono::steady_clock;
 	for (auto& panel : UIs) {
@@ -86,8 +88,7 @@ void EditorService::Draw(EditorDrawContext ctx) {
 		diagnostics::SetPerfCounter(std::string("editor.") + panel.name + "Ms", seconds * 1000.0);
 	}
 
-	Hierarchy* hierarchy = GetUI<Hierarchy>();
-	if(!hierarchy || !hierarchy->selectedEntity || !hierarchy->sceneContext){
+	if(selection.Empty()){
 		MImGui::DrawInspectorEmptyState(icons);
 	}
 

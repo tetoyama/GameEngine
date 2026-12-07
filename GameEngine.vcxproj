@@ -2050,6 +2050,12 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\Analysis\sourceAnalyzer.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\ICommand.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\CommandManager.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\Selection\EditorSelection.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\Selection\SelectionOperations.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\Selection\MultiEdit.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\Command\CompositeCommand.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\Command\ComponentYamlChangeCommand.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\SceneViewTools.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\PropertyChangeCommand.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\EntityCommand.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\ComponentCommand.h" />
@@ -2784,6 +2790,11 @@
     <ClCompile Include="Source\GameApplication\Engine\Editor\Analysis\analyzerManager.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\Analysis\sourceAnalyzer.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\Command\CommandManager.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\Selection\EditorSelection.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\Selection\SelectionOperations.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\Selection\MultiEdit.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\InspectorMulti.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\SceneViewTools.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\editorService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\assetsBrowser.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\BRAIN\BRAIN.cpp" />

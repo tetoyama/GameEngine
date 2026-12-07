@@ -1,0 +1,39 @@
+// =======================================================================
+//
+// SelectionOperations.h
+//
+// 選択集合に対する編集操作 (ISSUE-055)。どれも 1 回の Undo で戻せる 1 つのコマンドにする。
+// Hierarchy / Inspector / Editor View / 自動化 API が同じ関数を使う。
+//
+// =======================================================================
+#pragma once
+
+#include <cstddef>
+#include <string>
+#include <vector>
+
+#include "Entity/Entity.h"
+
+class EditorService;
+struct SceneContext;
+
+namespace SelectionOperations {
+
+// 選択中の Entity (祖先が選択されているものは祖先ごと) を削除する。削除した数を返す。
+std::size_t DeleteSelection(EditorService* editor);
+
+// 選択中の Entity を複製し、複製を選択する。複製した数を返す。
+std::size_t DuplicateSelection(EditorService* editor);
+
+// 選択中の Entity を newParent の子にする (0 なら親を外す)。
+// newParent 自身・その祖先にあたる Entity は対象外。変更した数を返す。
+std::size_t ParentSelection(EditorService* editor, Entity newParent);
+
+// 選択中の Entity に DisabledComponent / StaticEntityComponent などのタグを付け外しする。
+// componentName は登録名。変更した数を返す。
+std::size_t SetTagOnSelection(EditorService* editor, const std::string& componentName, bool shouldExist);
+
+// 祖先をたどって ancestor に当たるか (循環しても止まる)。
+bool IsDescendantOf(SceneContext* context, Entity entity, Entity ancestor);
+
+} // namespace SelectionOperations
