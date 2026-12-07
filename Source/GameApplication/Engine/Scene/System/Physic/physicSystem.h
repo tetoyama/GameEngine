@@ -11,6 +11,8 @@
 #include "System/Physic/HitInfo.h"
 #include "System/Physic/PhysicsQuery.h"
 #include "System/Physic/ScriptCollisionEvent.h"
+#include "System/Physic/JointBreakInfo.h"
+#include "System/Physic/PhysicsGizmoLines.h"
 
 #include <algorithm>
 #include <atomic>
@@ -33,6 +35,30 @@ class ModelRendererComponent;
 class TransformComponent;
 class Vector3;
 class PhysicsSimulationCallback;
+class PhysicsJointComponent;
+class CharacterControllerComponent;
+class PhysicsCharacterHitReport;
+class PhysicsCharacterQueryFilter;
+
+//======================================================================
+// Joint state snapshot (automation physics.joints, Inspector, tests)
+//======================================================================
+struct PhysicsJointState {
+	SceneContext*    context = nullptr;
+	Entity           entity{};
+	uint32_t         connectedEntity = 0;   // scene entity index, 0 = world
+	PhysicsJointType type = PhysicsJointType::Fixed;
+	bool             created = false;       // a PxJoint exists (Playing, both bodies present)
+	bool             broken = false;
+	uint64_t         breakStep = 0;
+	Vector3          force;                 // last constraint force (N)
+	Vector3          torque;                // last constraint torque (N*m)
+	Vector3          worldAnchor;           // anchor on this body (world)
+	Vector3          connectedWorldAnchor;  // anchor on the connected body / world
+	float            distance = 0.0f;       // |worldAnchor - connectedWorldAnchor|
+	float            hingeAngle = 0.0f;     // Hinge: rad (PxRevoluteJoint::getAngle)
+	float            hingeVelocity = 0.0f;  // Hinge: rad/s
+};
 
 //======================================================================
 // アクターとエンティティを関連付けるユーザーデータ
@@ -189,6 +215,34 @@ public:
 	void ReleaseColliderRuntime(ColliderComponent* collider);
 	void ReleaseColliderShapeRuntime(ColliderComponent* collider, size_t shapeIndex);
 
+	//------------------------------------------------------------------
+	// Joints (PhysicsJoints.cpp, ISSUE-062)
+	//
+	// PxJoints are created in Start / Scene.Upload once both actors exist and
+	// released on Stop. A PhysX break is staged inside fetchResults and
+	// published by Collision.Dispatch: the component is marked broken, the
+	// event is logged ("[Physics] step N Joint Break ...") and delivered to
+	// CustomScriptComponent::OnJointBreak on both entities.
+	//------------------------------------------------------------------
+	void ReleaseJointRuntime(PhysicsJointComponent* joint);
+	// Breaks published since the current frame began (same lifetime as GetContactEvents()).
+	std::span<const JointBreakInfo> GetJointBreakEvents() const {
+		return { m_jointBreakEvents.data(), m_jointBreakEvents.size() };
+	}
+	void QueryJointStates(std::vector<PhysicsJointState>& out) const;
+
+	//------------------------------------------------------------------
+	// Character controllers (PhysicsCharacterController.cpp, ISSUE-062)
+	// Call from the main thread outside the in-flight step (script
+	// OnFixedUpdate / OnUpdate). Returns PhysicsCharacterCollisionFlags.
+	//------------------------------------------------------------------
+	uint8_t MoveCharacter(CharacterControllerComponent& character, const Vector3& displacement, float dt);
+	void TeleportCharacter(CharacterControllerComponent& character, const Vector3& position);
+	void ReleaseCharacterRuntime(CharacterControllerComponent* character);
+
+	// Joint / character gizmos for PhysXDebugPass (Edit and Play mode).
+	void CollectGizmoLines(std::vector<PhysicsGizmoLine>& out) const;
+
 	float Gravity = -9.0f;
 
 	int FindLayerIndex(uint32_t bit) const;
@@ -222,6 +276,8 @@ public:
 
 private:
 	friend class PhysicsSimulationCallback;
+	friend class PhysicsCharacterHitReport;
+	friend class PhysicsCharacterQueryFilter;
 
 	struct PhysicsSceneResource {};
 	struct PhysicsEventResource {};
@@ -240,6 +296,34 @@ private:
 	void ClearContactEvents();
 	void LogLastStepContactEvents() const;
 	void MarkContactFrame();
+
+	// Joints (PhysicsJoints.cpp)
+	struct JointOwner {
+		SceneContext* context = nullptr;
+		Entity        entity{};
+	};
+	void UpdateJoints();
+	void DownloadJoints();
+	void ReleaseAllJoints();
+	void ReleaseJointsOnActor(const physx::PxRigidActor* actor);
+	void StageJointBreak(physx::PxJoint* joint);
+	void PublishJointBreaks();
+	bool CreateJoint(SceneContext* context, Entity entity, PhysicsJointComponent& joint);
+	void ApplyJointParameters(PhysicsJointComponent& joint);
+	physx::PxRigidActor* FindEntityActor(SceneContext* context, uint32_t entityIndex, Entity* outEntity = nullptr) const;
+	std::unordered_map<const physx::PxJoint*, JointOwner> m_jointOwners;
+	std::vector<physx::PxJoint*> m_stagedJointBreaks;   // guarded by m_collisionEventMutex
+	std::vector<JointBreakInfo> m_jointBreakEvents;     // published, frame-stable (main thread)
+	bool m_jointBreakFrameReset = true;
+
+	// Character controllers (PhysicsCharacterController.cpp)
+	void UpdateCharacterControllers();
+	void DownloadCharacterControllers();
+	void ReleaseAllCharacters();
+	bool CreateCharacter(SceneContext* context, Entity entity, CharacterControllerComponent& character);
+	physx::PxControllerManager* m_controllerManager = nullptr;
+	std::unique_ptr<PhysicsCharacterHitReport> m_characterHitReport;
+	std::unique_ptr<PhysicsCharacterQueryFilter> m_characterQueryFilter;
 
 	SceneManagerContext* m_context = nullptr;
 	PhysicSystem* m_filterOwner = nullptr;

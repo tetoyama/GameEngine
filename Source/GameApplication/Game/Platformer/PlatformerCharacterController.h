@@ -3,6 +3,7 @@
 #include "Engine/Scene/Component/CustomScriptComponent.h"
 #include "Engine/Scene/Component/TransformComponent.h"
 #include "Engine/Scene/Component/ColliderComponent.h"
+#include "Engine/Scene/Component/CharacterControllerComponent.h"
 #include "Engine/Scene/Component/CameraComponent.h"
 #include "Game/Platformer/PlatformerMovementSettings.h"
 #include "Game/Platformer/PlatformerSceneAccess.h"
@@ -134,6 +135,14 @@ public:
 		auto* colliderComponent = collider.TryGet();
 		physx::PxRigidDynamic* rigid = colliderComponent ? colliderComponent->pRigidbodyDynamic : nullptr;
 		if(rigid) rigid->setActorFlag(physx::PxActorFlag::eDISABLE_GRAVITY, true);
+		// ISSUE-062: an entity with a CharacterControllerComponent (and no dynamic capsule)
+		// is moved by the PhysX character controller instead of a rigid body.
+		CharacterControllerComponent* character = nullptr;
+		if(!rigid) {
+			if(!characterController.IsValid()) characterController = GetComponentRef<CharacterControllerComponent>();
+			character = characterController.TryGet();
+			if(character && !character->IsReady()) character = nullptr;
+		}
 
 		Vector3 velocity = fallbackVelocity;
 		if(rigid) {
@@ -197,6 +206,16 @@ public:
 		if(rigid) {
 			rigid->setLinearVelocity(physx::PxVec3(velocity.x, velocity.y, velocity.z));
 			rigid->wakeUp();
+		} else if(character) {
+			// Move sweeps the capsule (steps, slopes, pushes) and writes the Transform.
+			const uint8_t flags = character->Move(velocity * dt, dt);
+			if((flags & PhysicsCharacterCollision_Above) && velocity.y > 0.0f) velocity.y = 0.0f;
+			if(flags & PhysicsCharacterCollision_Sides) {
+				// Keep only the horizontal speed the capsule could actually travel (walls).
+				velocity.x = character->GetVelocity().x;
+				velocity.z = character->GetVelocity().z;
+			}
+			fallbackVelocity = velocity;
 		} else {
 			// Scene start can precede PhysX actor creation by one or more ticks.
 			// Preserve responsive controls until the actor becomes available.
@@ -700,6 +719,7 @@ private:
 	PlatformerMovementSettings settings;
 	ComponentRef<TransformComponent> transform;
 	ComponentRef<ColliderComponent> collider;
+	ComponentRef<CharacterControllerComponent> characterController;
 	ComponentRef<TransformComponent> cameraTransform;
 	Vector3 checkpointPosition;
 	Vector3 groundNormal = Vector3(0.0f, 1.0f, 0.0f);

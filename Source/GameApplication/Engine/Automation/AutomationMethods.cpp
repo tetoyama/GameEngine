@@ -45,6 +45,8 @@ const std::vector<std::string>& MethodNames(){
 		};
 		const std::vector<std::string>& inputNames = InputMethodNames();
 		list.insert(list.end(), inputNames.begin(), inputNames.end());
+		const std::vector<std::string>& physicsNames = PhysicsMethodNames();
+		list.insert(list.end(), physicsNames.begin(), physicsNames.end());
 		return list;
 	}();
 	return names;
@@ -204,6 +206,9 @@ MethodResult AutomationService::Impl::Dispatch(const std::string& method, const 
 
 	if(std::optional<MethodResult> inputResult = DispatchInputMethod(context.input, method, params)){
 		return std::move(*inputResult);
+	}
+	if(std::optional<MethodResult> physicsResult = DispatchPhysicsMethod(scenes, method, params)){
+		return std::move(*physicsResult);
 	}
 
 	if(method == "engine.info"){

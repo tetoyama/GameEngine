@@ -120,4 +120,8 @@ const std::vector<std::string>& MethodNames();
 const std::vector<std::string>& InputMethodNames();
 std::optional<MethodResult> DispatchInputMethod(InputService* service, const std::string& method, const Json& params);
 
+// AutomationPhysicsMethods.cpp: physics.* (Joint / Character Controller の状態, ISSUE-062)。physics.* 以外は nullopt。
+const std::vector<std::string>& PhysicsMethodNames();
+std::optional<MethodResult> DispatchPhysicsMethod(SceneManager* scenes, const std::string& method, const Json& params);
+
 } // namespace automation

@@ -76,7 +76,9 @@ public:
 		if(componentName == "TransformComponent"){
 			return Get(EditorIcon::Transform);
 		}
-		if(componentName == "ColliderComponent"){
+		if(componentName == "ColliderComponent" ||
+		   componentName == "PhysicsJointComponent" ||
+		   componentName == "CharacterControllerComponent"){
 			return Get(EditorIcon::Collider);
 		}
 		return Get(EditorIcon::Component);

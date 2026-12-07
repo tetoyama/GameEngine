@@ -58,7 +58,7 @@ Verification:
 | PostEffects | Test | all | SSAO → SSR → Bloom → Fog → DOF のグラフ |
 | ClusteredLightsStress | Test | gpu (+perf), bruteforce, heatmap | 512 灯のクラスタードライティング |
 | RenderTest | Test | gpu, cpu | StaticBatch の GPU / CPU カリング |
-| CharacterPhysics | Test | autopilot | `--play` でキャラクターを固定入力で走らせ、接地・接触・トリガーをログで判定 (`ExpectLog`) |
+| CharacterPhysics | Test | autopilot, joints, cct | `--play` でキャラクターを固定入力で走らせ、接地・接触・トリガーをログで判定 (`ExpectLog`)。joints はジョイント (振り子・ロープ・鎖・モーター・D6・破断)、cct は PhysX キャラクターコントローラ (段差・坂・押し出し) |
 | SkinnedAnimation | Test | play, bind-pose | GPU スキニングとクリップ / ブレンド |
 | EffectsShowcase | Test | showcase, perf (+perf) | Effekseer の全描画タイプ（`--play`）と、画面内外の多数インスタンス |
 | AssemblyArena | Sample | build, drive, showcase | 組み立て式車両のデモ。ガレージ編集・部位破壊・構造分離・重心再計算を `--play` のオートパイロットとログ (`ExpectLog`) で判定し、ネオンのアリーナを撮影 |

@@ -44,6 +44,8 @@ Present of that frame, so it reads that frame's output.
 | `entity.setTransform` | `id`, `scene?`, `position?`, `rotationEuler?` (radians), `scale?` | Updated summary. A physics body may overwrite it on its next step while playing |
 | `capture.view` | `path` (absolute `.png`), `view?` = `player` \| `editor` \| `final` | `{path, view, summary, frame}`. Same capture code as `--capture-frame` (`LaunchDiagnostics::CaptureView`) |
 | `log.tail` | `since?` (0), `minLevel?` (2 = info; 0 trace … 5 critical), `limit?` (200) | `entries: [{seq, level, function, message, timeMs}]`, `last`. Pass `last` as the next `since`. The buffer keeps the last 4000 entries |
+| `physics.joints` | `scene?`, `id?` | `joints: [{id, index, scene, name, type, connected, created, broken, breakStep, force, forceMagnitude, torque, torqueMagnitude, anchor, connectedAnchor, distance, hingeAngleDeg, hingeVelocityDeg}]`. `connected` is the connected entity's scene index (0 = world); `force` / `torque` are the constraint force / torque of the last step (`PxConstraint::getForce`), frozen at the break for a broken joint |
+| `physics.characters` | `scene?`, `id?` | `characters: [{id, index, scene, name, ready, grounded, flags, position, velocity, pushCount}]` for `CharacterControllerComponent` (`flags`: 1 sides, 2 above, 4 below) |
 | `perf.snapshot` | — | `fps`, `fixedUpdateFps`, `deltaTime`, `totalTime`, `cpuMs` (update, framePacingWait, renderSchedule, editorUIBuild, imguiRender, present, total), `memoryMB` |
 
 Component names are the names used in scene files, for example `TransformComponent`, `NameComponent`,
