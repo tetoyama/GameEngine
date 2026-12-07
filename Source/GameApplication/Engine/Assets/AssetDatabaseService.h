@@ -32,4 +32,5 @@ private:
 
 	assets::AssetDatabase m_database;
 	DebugLogService* m_log = nullptr;
+	bool m_reportedToStderr = false;
 };
