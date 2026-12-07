@@ -31,6 +31,7 @@ on:
       - "Tests/FileWatchDebounceSmokeTest.cpp"
       - "Source/GameApplication/Engine/Assets/FileWatchDebounce.h"
       - "Source/GameApplication/Engine/Assets/HotReloadRules.h"
+      - "Tests/PrefabSmokeTest.cpp"
       - "Source/GameApplication/Service/Audio/**"
       - ".github/workflows/core-smoke-tests.yml"
   pull_request:
@@ -63,6 +64,7 @@ on:
       - "Tests/FileWatchDebounceSmokeTest.cpp"
       - "Source/GameApplication/Engine/Assets/FileWatchDebounce.h"
       - "Source/GameApplication/Engine/Assets/HotReloadRules.h"
+      - "Tests/PrefabSmokeTest.cpp"
       - "Source/GameApplication/Service/Audio/**"
       - ".github/workflows/core-smoke-tests.yml"
   workflow_dispatch:
@@ -114,7 +116,13 @@ jobs:
             "AnimatorLayerPoseSmokeTest",
             "TransformDirtyPropagationSmokeTest",
             "AudioSmokeTest",
-            "FileWatchDebounceSmokeTest"
+            "FileWatchDebounceSmokeTest",
+            "PrefabSmokeTest"
+          )
+
+          # yaml-cpp を使うテストは、リポジトリの yaml-cppd.lib (/MDd) とリンクする。
+          $yamlTests = @(
+            "PrefabSmokeTest"
           )
 
           foreach ($name in $tests) {
@@ -122,14 +130,21 @@ jobs:
             $source = "Tests/$name.cpp"
             $exe = "$name.exe"
 
-            & cl /nologo /utf-8 /std:c++20 /EHsc /W4 /MTd `
+            $crt = "/MTd"
+            $extraLibs = @()
+            if ($yamlTests -contains $name) {
+              $crt = "/MDd"
+              $extraLibs = @("Source/GameApplication/Backends/yaml-cpp/yaml-cppd.lib")
+            }
+
+            & cl /nologo /utf-8 /std:c++20 /EHsc /W4 $crt `
               /I Source `
               /I Source/GameApplication `
               /I Source/GameApplication/Backends `
               /I Source/GameApplication/Engine `
               /I Source/GameApplication/Engine/Scene `
               /I Source/GameApplication/Service `
-              $source d3d11.lib dxgi.lib user32.lib "/Fe:$exe"
+              $source d3d11.lib dxgi.lib user32.lib @extraLibs "/Fe:$exe"
 
             if ($LASTEXITCODE -ne 0) {
               throw "Compile failed: $name"

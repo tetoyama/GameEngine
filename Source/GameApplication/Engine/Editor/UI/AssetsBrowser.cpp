@@ -32,6 +32,8 @@
 #include "Resources/Data/textureData.h"
 #include "Assets/AssetDatabase.h"
 #include "Assets/AssetHotReloadService.h"
+#include "Prefab/PrefabSystem.h"
+#include "PrefabInspectorPanel.h"
 
 namespace {
 
@@ -46,6 +48,12 @@ constexpr std::array<const char*, 3> kUpAxisModes{ "Auto", "Y", "Z" };
 std::string ToUtf8(const std::filesystem::path& path){
 	const std::u8string text = path.generic_u8string();
 	return std::string(text.begin(), text.end());
+}
+
+bool IsPrefabFile(const std::filesystem::path& path){
+	std::string extension = path.extension().string();
+	std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char c){ return static_cast<char>(std::tolower(c)); });
+	return extension == ".prefab";
 }
 
 std::filesystem::path FromUtf8(const std::string& text){
@@ -464,6 +472,11 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 					AnimatorEditorPanel::Open(std::string(path.begin(), path.end()));
 				}
 			}
+			// ISSUE-056: .prefab をダブルクリックすると Prefab 編集モードで開く。
+			if(IsPrefabFile(entry.path) && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)){
+				m_editor->sceneManager->RequestOpenPrefabStage(ToUtf8(entry.path));
+				PrefabInspectorPanel::Invalidate();
+			}
 			if(ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)){
 				const std::string fullPath = entry.path.string();
 				ImGui::SetDragDropPayload("ASSET_PATH", fullPath.c_str(), fullPath.size() + 1);
@@ -547,6 +560,28 @@ void AssetsBrowser::DrawAssetContextMenu(const CachedAssetEntry& entry){
 		AfterAssetOperation(copy.has_value(), copy ? "複製: " + *copy : "複製に失敗: " + error);
 	}
 	if(ImGui::MenuItem("削除")) RequestDelete(entry.path);
+	if(!entry.isDirectory && IsPrefabFile(entry.path)){
+		// ISSUE-056: Prefab の編集モードと Variant。
+		ImGui::Separator();
+		if(ImGui::MenuItem("Prefab を開く")){
+			m_editor->sceneManager->RequestOpenPrefabStage(ToUtf8(entry.path));
+			PrefabInspectorPanel::Invalidate();
+		}
+		if(ImGui::MenuItem("Prefab Variant を作成")){
+			const std::filesystem::path directory = entry.path.parent_path();
+			const std::string stem = ToUtf8(entry.path.stem());
+			std::filesystem::path variant = directory / FromUtf8(stem + " Variant.prefab");
+			for(int number = 2; std::filesystem::exists(variant) && number < 1000; ++number){
+				variant = directory / FromUtf8(stem + " Variant " + std::to_string(number) + ".prefab");
+			}
+			std::vector<SceneContext*> contexts;
+			if(m_editor->sceneManager) contexts = m_editor->sceneManager->GetAllSceneContexts();
+			SceneContext* context = contexts.empty() ? nullptr : contexts.front();
+			std::string error;
+			const bool ok = PrefabSystem::CreateVariant(context, ToUtf8(entry.path), ToUtf8(variant), &error);
+			AfterAssetOperation(ok, ok ? "Prefab Variant を作成: " + ToUtf8(variant) : "Prefab Variant の作成に失敗: " + error);
+		}
+	}
 	ImGui::Separator();
 	if(!entry.isDirectory){
 		const auto record = database ? database->FindByPath(ToUtf8(entry.path)) : std::nullopt;

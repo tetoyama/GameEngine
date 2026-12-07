@@ -113,6 +113,18 @@ void SceneManager::Initialize(SceneManagerContext sceneContext){
 
 void SceneManager::Update(float deltaTime){
 
+	// ISSUE-056: Prefab 編集モード中は Play しない (編集中の Prefab と退避中の Scene を守る)。
+	if(m_prefabStage && OldState == SceneManagerState::Stopped &&
+		(State == SceneManagerState::Playing || State == SceneManagerState::Step)){
+		if(m_SceneContext.debug){
+			m_SceneContext.debug->LOG_WARNING("Prefab 編集モード中は Play できません。Prefab を閉じてください。");
+		}
+		State = SceneManagerState::Stopped;
+	}
+	if(State == SceneManagerState::Stopped && OldState == SceneManagerState::Stopped){
+		ProcessPrefabStageRequests();
+	}
+
 	if (OldState != State) {
 		if (State == SceneManagerState::Paused) {
 
@@ -263,6 +275,16 @@ void SceneManager::Shutdown(){
 		m_SceneContext.debug->LOG_INFO("SceneManager を終了します");
 	}
 
+	// Prefab 編集モード中に退避している Scene も終了する。
+	for(auto& [name, scene] : m_stashedScenes){
+		if(scene){
+			scene->Shutdown();
+			scene.reset();
+		}
+	}
+	m_stashedScenes.clear();
+	m_prefabStage.reset();
+
 	for(auto& [name, scene] : m_activeScenes){
 		if(scene){
 			scene->Shutdown();
@@ -371,6 +393,10 @@ void SceneManager::LoadScene(std::shared_ptr<Scene> scene){
 	// シーン全置換前に CommandManager をクリアする（ダングリングポインタ防止）
 	if (m_SceneContext.editor) {
 		m_SceneContext.editor->commandManager.Clear();
+	}
+	// Prefab 編集モード中なら (保存せず) 閉じ、退避していた Scene も含めて置き換える。
+	if(m_prefabStage){
+		ClosePrefabStageNow(false);
 	}
 	
 	for (auto& [name, scene] : m_activeScenes) {
@@ -671,4 +697,92 @@ void SceneManager::TempLoad() {
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_TRACE("シーンの一時復元が完了しました");
 	}
+}
+
+// ---- ISSUE-056: Prefab 編集モード ------------------------------------------
+
+void SceneManager::RequestOpenPrefabStage(const std::string& prefabPath){
+	m_pendingPrefabStageOpen = prefabPath;
+}
+
+void SceneManager::RequestClosePrefabStage(bool save){
+	m_pendingPrefabStageClose = true;
+	m_pendingPrefabStageCloseSave = save;
+}
+
+std::vector<SceneContext*> SceneManager::GetAllSceneContexts(){
+	std::vector<SceneContext*> contexts;
+	for(auto* scenes : { &m_activeScenes, &m_stashedScenes }){
+		for(auto& [name, scene] : *scenes){
+			if(scene && scene->GetSceneContext() && scene->GetSceneContext()->component){
+				contexts.push_back(scene->GetSceneContext());
+			}
+		}
+	}
+	return contexts;
+}
+
+void SceneManager::ProcessPrefabStageRequests(){
+	if(m_pendingPrefabStageClose){
+		m_pendingPrefabStageClose = false;
+		if(m_prefabStage) ClosePrefabStageNow(m_pendingPrefabStageCloseSave);
+	}
+	if(!m_pendingPrefabStageOpen.empty()){
+		const std::string path = m_pendingPrefabStageOpen;
+		m_pendingPrefabStageOpen.clear();
+		OpenPrefabStageNow(path);
+	}
+}
+
+void SceneManager::OpenPrefabStageNow(const std::string& prefabPath){
+	// 別の Prefab を開いていれば保存して閉じる。
+	if(m_prefabStage) ClosePrefabStageNow(true);
+
+	if(m_SceneContext.editor){
+		m_SceneContext.editor->commandManager.Clear();
+	}
+	auto stage = std::make_shared<Scene>();
+	stage->SceneName = "Prefab: " + std::filesystem::path(prefabPath).stem().string();
+	stage->prefabStagePath = prefabPath;
+
+	// 開いている Scene は終了せずに退避する (描画・更新の対象から外れるだけ)。
+	m_stashedScenes.swap(m_activeScenes);
+	m_activeScenes[stage->SceneName] = stage;
+	try {
+		stage->Initialize(&m_SceneContext);
+	} catch(const std::exception& exception){
+		if(m_SceneContext.debug){
+			m_SceneContext.debug->LOG_ERROR((std::string("Prefab 編集モードを開けません: ") + exception.what()).c_str());
+		}
+	}
+	if(!stage->prefabStageRoot){
+		stage->Shutdown();
+		m_activeScenes.clear();
+		m_activeScenes.swap(m_stashedScenes);
+		return;
+	}
+	m_prefabStage = stage;
+	m_prefabStagePath = prefabPath;
+	if(m_SceneContext.debug){
+		m_SceneContext.debug->LOG_INFO(("Prefab 編集モードを開きました: " + prefabPath).c_str());
+	}
+}
+
+void SceneManager::ClosePrefabStageNow(bool save){
+	if(!m_prefabStage) return;
+	if(save) m_prefabStage->Save();
+	if(m_SceneContext.editor){
+		m_SceneContext.editor->commandManager.Clear();
+	}
+	// 編集モード中に追加された Scene があれば一緒に終了する (Stage 自身も含む)。
+	for(auto& [name, scene] : m_activeScenes){
+		if(scene) scene->Shutdown();
+	}
+	m_prefabStage.reset();
+	m_activeScenes.clear();
+	m_activeScenes.swap(m_stashedScenes);
+	if(m_SceneContext.debug){
+		m_SceneContext.debug->LOG_INFO(("Prefab 編集モードを閉じました: " + m_prefabStagePath).c_str());
+	}
+	m_prefabStagePath.clear();
 }
