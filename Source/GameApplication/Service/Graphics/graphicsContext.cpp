@@ -1190,8 +1190,12 @@ void GraphicsContext::EndGpuFrameTiming(){
 bool GraphicsContext::CreateVertexShader(const char* fileName, ID3D11VertexShader** vertexShader, ID3D11InputLayout** inputLayout){
 	std::vector<char> buffer;
 	if(!ReadFileToBuffer(fileName, buffer)) return false;
+	return CreateVertexShaderFromBytecode(buffer.data(), buffer.size(), vertexShader, inputLayout);
+}
 
-	HRESULT hr = m_Device->CreateVertexShader(buffer.data(), buffer.size(), nullptr, vertexShader);
+bool GraphicsContext::CreateVertexShaderFromBytecode(const void* bytecode, size_t size, ID3D11VertexShader** vertexShader, ID3D11InputLayout** inputLayout){
+	if(!m_Device || !bytecode || size == 0) return false;
+	HRESULT hr = m_Device->CreateVertexShader(bytecode, size, nullptr, vertexShader);
 	if(FAILED(hr)) return false;
 
 	D3D11_INPUT_ELEMENT_DESC layout[] =
@@ -1206,7 +1210,7 @@ bool GraphicsContext::CreateVertexShader(const char* fileName, ID3D11VertexShade
 
 	hr = m_Device->CreateInputLayout(
 		layout, numElements,
-		buffer.data(), buffer.size(),
+		bytecode, size,
 		inputLayout);
 
 	return SUCCEEDED(hr);

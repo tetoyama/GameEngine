@@ -165,6 +165,12 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		options.windowMode = WindowLaunchMode::Hidden;
 	} else if(is("--validate-output")){
 		if(auto value = next()) options.validateOutputPath = std::filesystem::absolute(toPath(*value));
+	} else if(is("--profile-record")){
+		if(auto value = next()) options.profileRecordPath = toPath(*value);
+	} else if(is("--profile-frames")){
+		if(auto value = next()) options.profileFrames = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
+	} else if(is("--profile-start")){
+		if(auto value = next()) options.profileStartFrame = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
 	} else {
 		return false;
 	}

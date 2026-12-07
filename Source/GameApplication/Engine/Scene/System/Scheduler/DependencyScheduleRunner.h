@@ -6,7 +6,9 @@
 #pragma once
 
 #include "DependencyScheduleState.h"
+#include "Diagnostics/Profiler/ProfilerMarkers.h"
 
+#include <iterator>
 #include <memory>
 
 namespace DependencyScheduleDetail {

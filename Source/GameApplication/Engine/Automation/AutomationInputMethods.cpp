@@ -75,16 +75,156 @@ const char* PartName(const input::InputBinding& binding, int part){
 	return input::CompositePartName(binding.composite, part);
 }
 
-} // namespace
+// ---------------------------------------------------------------------
+// input.* の登録 (ISSUE-098)。Handler は下の DispatchInputMethod。
+// ---------------------------------------------------------------------
+constexpr const char* kInputDefs = R"json({
+	"actionName": {"type": "string", "minLength": 1, "description": "\"Map/Action\" or \"Action\" (input.actions lists them)"},
+	"actionState": {
+		"type": "object",
+		"properties": {
+			"held": {"type": "boolean"},
+			"pressed": {"type": "boolean", "description": "Went down this frame"},
+			"released": {"type": "boolean", "description": "Went up this frame"},
+			"value": {"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2, "description": "[x, y]"},
+			"magnitude": {"type": "number"}
+		},
+		"required": ["held", "pressed", "released", "value", "magnitude"]
+	},
+	"actionResult": {
+		"type": "object",
+		"properties": {
+			"action": {"type": "string"},
+			"state": {"$ref": "#/$defs/actionState"},
+			"frame": {"type": "integer", "description": "Input frame counter"}
+		},
+		"required": ["action", "state", "frame"]
+	},
+	"bindingPart": {
+		"type": ["string", "integer"], "minimum": -2, "maximum": 3,
+		"description": "Path (default), Modifier, a composite part (Up / Down / Left / Right, Negative / Positive), or -2 Modifier, -1 Path, 0..3 part index"
+	},
+	"bindingsFile": {
+		"type": "object",
+		"properties": {"path": {"type": "string"}, "overrides": {"type": "integer", "description": "Binding overrides now active"}},
+		"required": ["path", "overrides"]
+	}
+})json";
 
-const std::vector<std::string>& InputMethodNames(){
-	static const std::vector<std::string> names = {
-		"input.actions", "input.action.read", "input.action.press", "input.action.hold", "input.action.release",
-		"input.map.enable", "input.map.switch", "input.binding.set", "input.binding.reset",
-		"input.bindings.save", "input.bindings.load",
-	};
-	return names;
-}
+#define INPUT_UNAVAILABLE R"json({"code": -32000, "when": "the input service is unavailable"})json"
+
+const MethodSpec kInputMethods[] = {
+	{ "input.actions",
+	  "Action maps, actions, their bindings (after rebinds) and current states.",
+	  nullptr,
+	  R"json({"type": "object", "properties": {
+		"maps": {"type": "array", "items": {"type": "object", "properties": {
+			"name": {"type": "string"},
+			"enabled": {"type": "boolean"},
+			"actions": {"type": "array", "items": {"type": "object", "properties": {
+				"name": {"type": "string"},
+				"type": {"type": "string", "enum": ["Button", "Value", "Vector2"]},
+				"bindings": {"type": "array", "items": {"type": "object", "properties": {
+					"index": {"type": "integer"},
+					"composite": {"type": "string", "enum": ["None", "1DAxis", "2DVector"]},
+					"path": {"type": "string", "description": "Control path (non-composite bindings)"},
+					"parts": {"type": "object", "additionalProperties": {"type": "string"}, "description": "Part name -> control path (composites)"},
+					"modifier": {"type": "string"}
+				}, "required": ["index", "composite"]}},
+				"state": {"$ref": "#/$defs/actionState"}
+			}, "required": ["name", "type", "bindings", "state"]}}
+		}, "required": ["name", "enabled", "actions"]}},
+		"overrides": {"type": "integer", "description": "Active binding overrides (rebinds)"},
+		"userBindingsPath": {"type": "string"},
+		"rebinding": {"type": "boolean", "description": "An interactive rebind is waiting for input"}
+	  }, "required": ["maps", "overrides", "userBindingsPath", "rebinding"]})json",
+	  "[" INPUT_UNAVAILABLE "]" },
+	{ "input.action.read", "State of one action this frame.",
+	  R"json({"properties": {"action": {"$ref": "#/$defs/actionName"}}, "required": ["action"]})json",
+	  R"json({"$ref": "#/$defs/actionResult"})json",
+	  "[" INPUT_UNAVAILABLE R"json(, {"code": -32000, "when": "unknown action"}])json" },
+	{ "input.action.press",
+	  "Press an action from the next frame for frames frames, then release it (a tap). Injected input goes through the action, not a key.",
+	  R"json({"properties": {
+		"action": {"$ref": "#/$defs/actionName"},
+		"frames": {"type": "integer", "minimum": 1, "description": "Frames to hold (default 1)"}
+	  }, "required": ["action"]})json",
+	  R"json({"$ref": "#/$defs/actionResult"})json",
+	  "[" INPUT_UNAVAILABLE R"json(, {"code": -32000, "when": "unknown action"}])json" },
+	{ "input.action.hold",
+	  "Hold an action until input.action.release. value is a number (Value) or [x, y] (Vector2); x / y may be given separately. "
+	  "Default 1. The larger of the injected and device values wins.",
+	  R"json({"properties": {
+		"action": {"$ref": "#/$defs/actionName"},
+		"value": {"anyOf": [
+			{"type": "number"},
+			{"type": "array", "items": {"type": "number"}, "minItems": 2, "maxItems": 2}
+		]},
+		"x": {"type": "number"},
+		"y": {"type": "number"}
+	  }, "required": ["action"]})json",
+	  R"json({"$ref": "#/$defs/actionResult"})json",
+	  "[" INPUT_UNAVAILABLE R"json(, {"code": -32000, "when": "unknown action"}])json" },
+	{ "input.action.release", "Stop injecting an action, or every injected action when action is omitted.",
+	  R"json({"properties": {"action": {"$ref": "#/$defs/actionName"}}})json",
+	  R"json({"type": "object", "description": "{released: \"all\"} without action, otherwise {action, state, frame}", "properties": {
+		"released": {"type": "string", "const": "all"},
+		"action": {"type": "string"},
+		"state": {"$ref": "#/$defs/actionState"},
+		"frame": {"type": "integer"}
+	  }})json",
+	  "[" INPUT_UNAVAILABLE R"json(, {"code": -32000, "when": "unknown action"}])json" },
+	{ "input.map.enable", "Enable or disable an action map.",
+	  R"json({"properties": {
+		"map": {"type": "string", "minLength": 1},
+		"enabled": {"type": "boolean", "description": "Default true"}
+	  }, "required": ["map"]})json",
+	  R"json({"type": "object", "properties": {"map": {"type": "string"}, "enabled": {"type": "boolean"}}, "required": ["map", "enabled"]})json",
+	  "[" INPUT_UNAVAILABLE R"json(, {"code": -32000, "when": "unknown action map"}])json" },
+	{ "input.map.switch", "Enable only this action map (all others are disabled).",
+	  R"json({"properties": {"map": {"type": "string", "minLength": 1}}, "required": ["map"]})json",
+	  R"json({"type": "object", "properties": {"map": {"type": "string"}, "enabled": {"type": "boolean"}}, "required": ["map", "enabled"]})json",
+	  "[" INPUT_UNAVAILABLE R"json(, {"code": -32000, "when": "unknown action map"}])json" },
+	{ "input.binding.set",
+	  "Rebind one binding (or one composite part / its modifier) to a control path such as <Keyboard>/space. "
+	  "An empty path unbinds it. Overrides are kept until input.binding.reset and can be saved with input.bindings.save.",
+	  R"json({"properties": {
+		"map": {"type": "string", "minLength": 1},
+		"action": {"type": "string", "minLength": 1, "description": "Action name within map"},
+		"binding": {"type": "integer", "minimum": 0, "description": "Binding index (default 0)"},
+		"part": {"$ref": "#/$defs/bindingPart"},
+		"path": {"type": "string", "description": "Control path, e.g. <Keyboard>/space or <Gamepad>/buttonSouth; empty unbinds"}
+	  }, "required": ["map", "action"]})json",
+	  R"json({"type": "object", "properties": {
+		"map": {"type": "string"}, "action": {"type": "string"}, "binding": {"type": "integer"},
+		"part": {"type": "integer", "description": "-2 Modifier, -1 Path, 0..3 composite part"},
+		"path": {"type": "string", "description": "Effective path after the rebind"}
+	  }, "required": ["map", "action", "binding", "part", "path"]})json",
+	  "[" INPUT_UNAVAILABLE R"json(, {"code": -32602, "when": "bad part or unknown control path"},
+		{"code": -32000, "when": "no such map / action / binding / part"}])json" },
+	{ "input.binding.reset", "Remove one binding override, or every override when map is omitted.",
+	  R"json({"properties": {
+		"map": {"type": "string"},
+		"action": {"type": "string"},
+		"binding": {"type": "integer", "minimum": 0},
+		"part": {"$ref": "#/$defs/bindingPart"}
+	  }})json",
+	  R"json({"type": "object", "description": "{cleared: \"all\"} without map, otherwise {removed}", "properties": {
+		"cleared": {"type": "string", "const": "all"},
+		"removed": {"type": "boolean"}
+	  }})json",
+	  "[" INPUT_UNAVAILABLE "]" },
+	{ "input.bindings.save", "Save the binding overrides to a file (default: the user settings file).",
+	  R"json({"properties": {"path": {"type": "string", "minLength": 1}}})json",
+	  R"json({"$ref": "#/$defs/bindingsFile"})json",
+	  "[" INPUT_UNAVAILABLE R"json(, {"code": -32000, "when": "no path in a non-interactive launch, or the file cannot be written"}])json" },
+	{ "input.bindings.load", "Load binding overrides from a file (default: the user settings file), replacing the current ones.",
+	  R"json({"properties": {"path": {"type": "string", "minLength": 1}}})json",
+	  R"json({"$ref": "#/$defs/bindingsFile"})json",
+	  "[" INPUT_UNAVAILABLE R"json(, {"code": -32000, "when": "no path in a non-interactive launch, or the file cannot be read"}])json" },
+};
+
+#undef INPUT_UNAVAILABLE
 
 std::optional<MethodResult> DispatchInputMethod(InputService* service, const std::string& method, const Json& params){
 	if(method.rfind("input.", 0) != 0) return std::nullopt;
@@ -215,5 +355,13 @@ std::optional<MethodResult> DispatchInputMethod(InputService* service, const std
 
 	return MethodResult::Fail(-32601, "method not found: " + method);
 }
+
+std::optional<MethodResult> DispatchInputGroup(const AutomationContext& context, const std::string& method, const Json& params){
+	return DispatchInputMethod(context.input, method, params);
+}
+
+const MethodGroupRegistration kInputGroup({ "input", 20, kInputMethods, &DispatchInputGroup, kInputDefs });
+
+} // namespace
 
 } // namespace automation

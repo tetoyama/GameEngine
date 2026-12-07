@@ -60,6 +60,11 @@ public:
 		return m_moduleAPI;
 	}
 
+	// 読み込み中の Script DLL (Profiler window のメモリ内訳、ISSUE-073)。未読み込みなら nullptr。
+	HMODULE GetScriptModule() const {
+		return m_scriptModule;
+	}
+
 	void Destroy(IScriptComponent* script) const {
 		if(script && m_moduleAPI.destroy){
 			m_moduleAPI.destroy(script);

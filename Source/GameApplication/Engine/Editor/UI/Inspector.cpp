@@ -28,6 +28,7 @@
 #include "Scene/Component/CullingComponent.h"
 #include "Scene/Component/PrefabComponent.h"
 #include "Hierarchy.h"
+#include "PrefabInspectorPanel.h"
 #include "InputActionsInspector.h"
 #include "Editor/Selection/SelectionOperations.h"
 
@@ -311,6 +312,11 @@ void Inspector::Draw(const EditorDrawContext ctx){
 
 	ImGui::PopID();
 
+	// ISSUE-056: Prefab インスタンスの情報と Apply / Revert。
+	const PrefabInspectorPanel::EntityOverrides& prefabState =
+		PrefabInspectorPanel::Query(context, selectedEntity);
+	PrefabInspectorPanel::DrawInstanceSection(m_editor, prefabState);
+
 	ImGui::Dummy(ImVec2(0.0f, 6.0f));
 	ImGui::BeginChild(
 		"Child",
@@ -340,6 +346,7 @@ void Inspector::Draw(const EditorDrawContext ctx){
 			actionWidth - ImGui::GetStyle().ItemSpacing.x
 		);
 
+		const ImVec2 headerMin = ImGui::GetCursorScreenPos();
 		MImGui::IconSectionHeader(
 			"ComponentHeader",
 			componentName.c_str(),
@@ -348,6 +355,19 @@ void Inspector::Draw(const EditorDrawContext ctx){
 			headerWidth
 		);
 		sectionStorage->SetBool(openStateID, open);
+		const bool componentOverridden =
+			PrefabInspectorPanel::IsComponentOverridden(prefabState, componentName);
+		if(componentOverridden){
+			// Override がある Component はヘッダーの左端にアクセントの縦線を付ける。
+			ImGui::GetWindowDrawList()->AddRectFilled(
+				headerMin,
+				ImVec2(headerMin.x + 3.0f, headerMin.y + modernTheme.controlHeight),
+				ImGui::GetColorU32(modernTheme.accent)
+			);
+			if(ImGui::IsItemHovered()){
+				ImGui::SetTooltip("Prefab から Override されています");
+			}
+		}
 
 		ImGui::SameLine();
 		if(MImGui::Button(
@@ -373,11 +393,16 @@ void Inspector::Draw(const EditorDrawContext ctx){
 		if(open){
 			ImGui::Indent(8.0f);
 			ImGui::Dummy(ImVec2(0.0f, 4.0f));
+			if(componentOverridden){
+				PrefabInspectorPanel::DrawComponentOverrides(m_editor, prefabState, componentName);
+			}
 			registry->InspectComponent(component, context);
 			ImGui::Unindent(8.0f);
 		}
 		ImGui::Dummy(ImVec2(0.0f, 8.0f));
 	}
+
+	PrefabInspectorPanel::DrawRemovedComponents(m_editor, prefabState);
 
 	for(ComponentView component : componentsToRemove){
 		auto command = std::make_unique<ComponentRemoveCommand>(

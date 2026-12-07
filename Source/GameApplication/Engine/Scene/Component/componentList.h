@@ -34,6 +34,8 @@
 #include "Component/PrefabComponent.h"
 #include "Component/followComponent.h"
 #include "Component/environmentMapComponent.h"
+#include "Component/LODGroupComponent.h"
+#include "Component/LightProbeComponents.h"
 #include "Component/UIComponents.h"
 #include "Component/AnimatorComponent.h"
 #include "Game/Verification/AnimatorTimelineDriver.h"
@@ -217,6 +219,9 @@ struct ComponentStoragePreference<TransformComponent> {
     X(AnimatorComponent,COMPONENT_SPARSE)\
     X(AnimatorTimelineDriver,COMPONENT_SPARSE)\
     X(EnvironmentMapComponent,COMPONENT_ARCHETYPE)\
+    X(LODGroupComponent,COMPONENT_SPARSE)\
+    X(LightProbeGroupComponent,COMPONENT_SPARSE)\
+    X(ReflectionProbeComponent,COMPONENT_SPARSE)\
     X(UIRectComponent,COMPONENT_SPARSE)\
     X(UIImageComponent,COMPONENT_SPARSE)\
     X(UITextComponent,COMPONENT_SPARSE)\
@@ -226,4 +231,5 @@ struct ComponentStoragePreference<TransformComponent> {
     X(UIScrollViewComponent,COMPONENT_SPARSE)\
     X(UILayoutGroupComponent,COMPONENT_SPARSE)\
     X(UICanvasScalerComponent,COMPONENT_SPARSE)\
-    X(AudioListenerComponent,COMPONENT_SPARSE)
+    X(AudioListenerComponent,COMPONENT_SPARSE)\
+    X(PrefabLinkComponent,COMPONENT_SPARSE)

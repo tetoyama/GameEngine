@@ -19,6 +19,7 @@
 #include <Effekseer.h>
 #include <EffekseerRendererCommon/EffekseerRenderer.Renderer.h>
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -133,6 +134,14 @@ public:
 	// Managerへのアクセス（更新Job / Main Threadの描画 / Componentの再生操作）を直列化する。
 	std::recursive_mutex& Mutex() noexcept { return m_mutex; }
 
+	// ---- Random Seed ----
+	// Effekseer は Play 毎に Manager の RandFunc から Instance の Seed を取る。既定の RandFunc は CRT の rand() で、
+	// MSVC では Thread 毎の状態（Loop の再 Play は更新 Job の Worker Thread で起きる）かつ他のコードとも共有されるため、
+	// 同じ操作でも Seed が実行毎に変わっていた。Manager 専用の決定的な列に置き換え、Play 開始時に巻き戻す。
+	// 同じ順で Play すれば同じ Seed になる（--play lockstep の Capture が実行毎に一致する）。
+	static constexpr uint32_t kDefaultRandomSeed = 0x5EEDu;
+	void ResetRandomSeed(uint32_t seed = kDefaultRandomSeed) noexcept;
+
 	// ---- Culling ----
 	// 直近に描いたViewのどれかに入っているか（Viewがまだ無ければtrue）。
 	bool IsVisible(const EffekseerFloat3& center, float radius) const;
@@ -163,9 +172,14 @@ private:
 	bool m_rendererFailed = false;
 	bool m_recordedDraws = false;
 	mutable std::recursive_mutex m_mutex;
+	std::atomic<uint32_t> m_randomBase{kDefaultRandomSeed};
+	std::atomic<uint32_t> m_randomCounter{0};
 
 	std::vector<Frustum> m_recordedViews;   // このFrameに描いたView
 	std::vector<Frustum> m_cullingViews;    // 更新が使うView（前Frame）
 	std::vector<EffekseerInstanceInfo> m_instances;
 	std::vector<uint32_t> m_drawOrder;      // 再利用（Frame毎の確保を避ける）
+	struct DrawGroup { uint32_t first; uint32_t begin; uint32_t end; };   // 同じ Effect のまとまり（m_drawOrder 上の範囲）
+	std::vector<DrawGroup> m_drawGroups;      // 再利用
+	std::vector<uint32_t> m_drawOrderScratch; // 再利用
 };

@@ -59,7 +59,7 @@ struct AssetGuidHash {
 	}
 };
 
-// Importer 名 ("Texture", "Model", "Audio", "Effect", "Scene", "Prefab", "Material", "Font", "Data")。
+// Importer 名 ("Texture", "Model", "Audio", "Effect", "Scene", "Prefab", "Material", "Font", "Data", "BakedLighting")。
 std::string_view ImporterForPath(std::string_view path);
 // GUID を振る資産か。論理パス ("Asset/...") で判定する。
 //   - 拡張子が既知の資産 (画像 / モデル / 音 / Scene / Prefab / YAML / Effekseer / Font)

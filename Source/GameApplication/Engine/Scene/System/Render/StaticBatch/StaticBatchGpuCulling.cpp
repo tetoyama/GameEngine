@@ -20,6 +20,7 @@
 #include "Scene/Component/CullingComponent.h"
 #include "System/Render/RenderSystem/RenderPacket/RenderPacketBuffer.h"
 #include "System/Render/StaticBatch/StaticBatchGeometryBindingCache.h"
+#include "System/Render/Lod/LodRuntime.h"
 
 namespace {
 
@@ -43,8 +44,13 @@ struct CullConstants {
 	std::uint32_t hzbMipCount;
 	float viewportSize[2];
 	std::uint32_t hzbMip0Size[2];
+	// ISSUE-064: xyz = Camera 位置、w = projectionScale (LodViewParams)。
+	float lodCamera[4];
+	// x = bias, y = orthographic, z = forcedLevel (-1 = なし), w = valid
+	float lodParams[4];
 };
 static_assert(sizeof(CullConstants) % 16 == 0);
+static_assert(sizeof(CullConstants) == 224);
 
 struct SmallConstants {
 	std::uint32_t values[4];
@@ -543,6 +549,11 @@ bool StaticBatchGpuCullingResources::RefreshBounds(
 			data.flags = FlagAlwaysVisible;
 			data.boundsMin = {};
 			data.boundsMax = {};
+			data.lodCenter = {};
+			data.lodSize = 0.0f;
+			data.lodMinHeight = -1.0f;
+			data.lodMaxHeight = 3.0e38f;
+			data.lodInfo = 0;
 
 			if(!cachedContext || cachedContextID != instance.sceneContextID){
 				cachedContext = sceneManager.GetContextFromID(instance.sceneContextID);
@@ -552,6 +563,14 @@ bool StaticBatchGpuCullingResources::RefreshBounds(
 			// CullingComponent or no valid bounds => always rendered.
 			if(cachedContext && cachedContext->component && instance.entityIndex != 0){
 				const Entity entity(instance.entityIndex, instance.entityGeneration);
+				LodRuntime::GpuMemberRange lod;
+				if(LodRuntime::ResolveGpuMember(instance.sceneContextID, entity, lod)){
+					data.lodCenter = {lod.center[0], lod.center[1], lod.center[2]};
+					data.lodSize = lod.size;
+					data.lodMinHeight = lod.minHeight;
+					data.lodMaxHeight = lod.maxHeight;
+					data.lodInfo = (lod.levelMask & 0xffu) | ((lod.levelCount & 0xffu) << 8);
+				}
 				const CullingComponent* culling =
 					cachedContext->component->GetComponent<CullingComponent>(entity);
 				if(culling && culling->boundsValid && culling->worldBounds.IsValid()){
@@ -566,6 +585,7 @@ bool StaticBatchGpuCullingResources::RefreshBounds(
 		}
 	}
 	m_boundsPending = unbounded != 0;
+	m_lodRevision = LodRuntime::Revision();
 	m_telemetry.unboundedInstanceCount = unbounded;
 	++m_telemetry.boundsRefreshCount;
 	return true;
@@ -628,7 +648,8 @@ bool StaticBatchGpuCullingResources::Synchronize(
 		m_sourceRevision = source.SourceRevision();
 		++m_telemetry.sourceUploadCount;
 		argsDirty = true;
-	}else if(m_boundsPending){
+	}else if(m_boundsPending || m_lodRevision != LodRuntime::Revision()){
+		// ISSUE-064: LOD Group の構成 / 閾値 / 中心が変わったときも Instance データを作り直す。
 		if(RefreshBounds(frame, sceneManager)){
 			D3D11_BOX cullBox{0, 0, 0, static_cast<UINT>(m_cpuCullData.size() * sizeof(InstanceCullData)), 1, 1};
 			context->UpdateSubresource(m_cullData.Get(), 0, &cullBox, m_cpuCullData.data(), 0, 0);
@@ -686,6 +707,16 @@ void StaticBatchGpuCullingResources::Dispatch(
 		constants.hzbMip0Size[0] = desc.hzb->Mip0Width();
 		constants.hzbMip0Size[1] = desc.hzb->Mip0Height();
 	}
+	const LodGlobalParams& lodSettings = LodRuntime::Settings();
+	constants.lodCamera[0] = desc.lod.cameraPosition[0];
+	constants.lodCamera[1] = desc.lod.cameraPosition[1];
+	constants.lodCamera[2] = desc.lod.cameraPosition[2];
+	constants.lodCamera[3] = desc.lod.projectionScale;
+	constants.lodParams[0] = lodSettings.bias;
+	constants.lodParams[1] = desc.lod.orthographic ? 1.0f : 0.0f;
+	constants.lodParams[2] = static_cast<float>(
+		lodSettings.forcedLevel >= 0 ? lodSettings.forcedLevel : (lodSettings.enabled ? -1 : 0));
+	constants.lodParams[3] = desc.lod.valid ? 1.0f : 0.0f;
 	WriteConstants(context, m_cullConstants.Get(), constants);
 
 	// The output stream may still be bound as an instance VB from a draw.

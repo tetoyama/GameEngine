@@ -120,6 +120,10 @@ struct IComponentStorage {
 	virtual uint32_t GetComponentGeneration(Entity entity) const = 0;
 	virtual uint64_t GetStructureVersion() const noexcept = 0;
 
+	// 確保済みメモリの概算 (Byte)。Profiler window のメモリ内訳 (ISSUE-073) 用。
+	// 既存の仮想関数の並びを変えないよう末尾に置く。
+	virtual size_t ApproximateMemoryBytes() const noexcept { return 0; }
+
 private:
 	bool m_runtimeGrowthAllowed = true;
 };
@@ -228,6 +232,13 @@ public:
 	std::span<Entity> Entities() noexcept { return m_entities; }
 	std::span<const Entity> Entities() const noexcept { return m_entities; }
 
+	size_t ApproximateMemoryBytes() const noexcept override {
+		return m_components.capacity() * sizeof(T) +
+			m_entities.capacity() * sizeof(Entity) +
+			m_sparseIndices.capacity() * sizeof(uint32_t) +
+			m_componentGenerations.capacity() * sizeof(uint32_t);
+	}
+
 private:
 	void EnsureIndexCapacity(uint32_t entityIndex){
 		const size_t requiredSize = static_cast<size_t>(entityIndex) + 1;
@@ -333,6 +344,14 @@ public:
 	}
 	uint64_t GetStructureVersion() const noexcept override {
 		return m_structureVersion;
+	}
+	size_t ApproximateMemoryBytes() const noexcept override {
+		// unordered_map の Node (値 + next pointer + hash) と Bucket 配列の概算。
+		constexpr size_t nodeOverhead = sizeof(void*) * 2;
+		return m_components.size() * (sizeof(std::pair<const Entity, T>) + nodeOverhead) +
+			m_components.bucket_count() * sizeof(void*) +
+			m_componentGenerations.size() * (sizeof(std::pair<const uint32_t, uint32_t>) + nodeOverhead) +
+			m_componentGenerations.bucket_count() * sizeof(void*);
 	}
 
 private:

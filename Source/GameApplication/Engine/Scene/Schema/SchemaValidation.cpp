@@ -436,6 +436,177 @@ void ValidateComponentFields(
 	}
 }
 
+namespace {
+
+void ReportComponent(std::vector<Diagnostic>& out, Severity severity, const char* code, std::string message,
+	const std::string& path, const std::string& component, const std::string& field, const YAML::Node& node){
+	Report(out, severity, code, std::move(message), path, node);
+	out.back().component = component;
+	out.back().field = field;
+}
+
+// {Component: <名前>, ...} の名前を引く。無い / 未知なら診断を出して nullptr。
+const ComponentDesc* ResolveComponentEntry(
+	const ComponentSchemaSet& schemas,
+	const YAML::Node& componentNode,
+	const std::string& componentPath,
+	std::vector<Diagnostic>& out
+){
+	if(!componentNode.IsMap() || !componentNode["Component"] || !componentNode["Component"].IsScalar()){
+		Report(out, Severity::Error, "missing-component-type", "component entry has no 'Component' name (skipped by the loader)", componentPath, componentNode);
+		return nullptr;
+	}
+	const std::string name = componentNode["Component"].Scalar();
+	const ComponentDesc* component = schemas.Find(name);
+	if(!component){
+		ReportComponent(out, Severity::Error, "unknown-component", "unknown component '" + name + "' (skipped by the loader)",
+			componentPath, name, {}, componentNode["Component"]);
+	}
+	return component;
+}
+
+bool IsScalarString(const YAML::Node& node){ return node && node.IsScalar(); }
+
+// PrefabInstance (ISSUE-056): Source / Parent と Override (Modifications / RemovedComponents / AddedComponents / RemovedEntities)。
+// Target は展開後の ID (ソース Prefab 側) なので、この文書の中では確かめない。
+void ValidatePrefabInstance(
+	const ComponentSchemaSet& schemas,
+	const YAML::Node& block,
+	const std::string& path,
+	const std::unordered_set<long long>& ids,
+	bool isPrefab,
+	SceneValidationResult& result
+){
+	std::vector<Diagnostic>& out = result.diagnostics;
+	if(!block.IsMap()){
+		Report(out, Severity::Error, "type-mismatch", "PrefabInstance must be a map", path, block);
+		return;
+	}
+	for(auto it = block.begin(); it != block.end(); ++it){
+		const std::string key = it->first.as<std::string>();
+		const YAML::Node value = it->second;
+		const std::string keyPath = path + "." + key;
+		if(key == "Source"){
+			if(!IsScalarString(value) && !IsGuidReference(value)){
+				Report(out, Severity::Error, "type-mismatch", "Source must be a prefab path or {guid, path}", keyPath, value);
+			}
+		} else if(key == "Parent"){
+			long long parent = 0;
+			if(!value.IsScalar() || !ParseInteger(value.Scalar(), parent) || parent < 0){
+				Report(out, Severity::Error, "type-mismatch", "Parent must be an Entity number (0 = none)", keyPath, value);
+			} else if(parent != 0 && !isPrefab && !ids.contains(parent)){
+				Report(out, Severity::Warning, "unresolved-entity-ref", "Parent " + std::to_string(parent) + " is not an Entity in this file", keyPath, value);
+			}
+		} else if(key == "Modifications"){
+			if(!value.IsSequence()){ Report(out, Severity::Error, "type-mismatch", "Modifications must be a sequence", keyPath, value); continue; }
+			for(std::size_t index = 0; index < value.size(); ++index){
+				const YAML::Node item = value[index];
+				const std::string itemPath = keyPath + "[" + std::to_string(index) + "]";
+				if(!item.IsMap() || !IsScalarString(item["Target"]) || !IsScalarString(item["Component"]) || !IsScalarString(item["Property"]) || !item["Value"]){
+					Report(out, Severity::Error, "type-mismatch", "modification needs Target, Component, Property and Value", itemPath, item);
+					continue;
+				}
+				const std::string name = item["Component"].Scalar();
+				const std::string property = item["Property"].Scalar();
+				const ComponentDesc* component = schemas.Find(name);
+				if(!component){
+					ReportComponent(out, Severity::Error, "unknown-component", "modification of unknown component '" + name + "'",
+						itemPath + ".Component", name, {}, item["Component"]);
+					continue;
+				}
+				const FieldDesc* field = component->Find(property);
+				if(!field){
+					for(const FieldDesc& candidate : component->fields){
+						for(const std::string& alias : candidate.aliases) if(alias == property) field = &candidate;
+					}
+				}
+				if(!field && component->dynamicField) field = &*component->dynamicField;
+				if(!field){
+					ReportComponent(out, Severity::Warning, "unknown-field", "modification of unknown field '" + property + "' of " + name + " (ignored)",
+						itemPath + ".Property", name, property, item["Property"]);
+					continue;
+				}
+				const std::size_t first = out.size();
+				ValidateValue(*field, item["Value"], itemPath + ".Value", out);
+				for(std::size_t d = first; d < out.size(); ++d){ out[d].component = name; out[d].field = property; }
+			}
+		} else if(key == "RemovedComponents"){
+			if(!value.IsSequence()){ Report(out, Severity::Error, "type-mismatch", "RemovedComponents must be a sequence", keyPath, value); continue; }
+			for(std::size_t index = 0; index < value.size(); ++index){
+				const YAML::Node item = value[index];
+				const std::string itemPath = keyPath + "[" + std::to_string(index) + "]";
+				if(!item.IsMap() || !IsScalarString(item["Target"]) || !IsScalarString(item["Component"])){
+					Report(out, Severity::Error, "type-mismatch", "removed component needs Target and Component", itemPath, item);
+					continue;
+				}
+				const std::string name = item["Component"].Scalar();
+				if(!schemas.Find(name)){
+					ReportComponent(out, Severity::Warning, "unknown-component", "removal of unknown component '" + name + "'",
+						itemPath + ".Component", name, {}, item["Component"]);
+				}
+			}
+		} else if(key == "AddedComponents"){
+			if(!value.IsSequence()){ Report(out, Severity::Error, "type-mismatch", "AddedComponents must be a sequence", keyPath, value); continue; }
+			for(std::size_t index = 0; index < value.size(); ++index){
+				const YAML::Node item = value[index];
+				const std::string itemPath = keyPath + "[" + std::to_string(index) + "]";
+				if(!item.IsMap() || !IsScalarString(item["Target"]) || !item["Data"]){
+					Report(out, Severity::Error, "type-mismatch", "added component needs Target and Data", itemPath, item);
+					continue;
+				}
+				const std::string dataPath = itemPath + ".Data";
+				if(const ComponentDesc* component = ResolveComponentEntry(schemas, item["Data"], dataPath, out)){
+					++result.componentCount;
+					ValidateComponentFields(*component, item["Data"], dataPath, out);
+				}
+			}
+		} else if(key == "RemovedEntities"){
+			if(!value.IsSequence()){ Report(out, Severity::Error, "type-mismatch", "RemovedEntities must be a sequence of IDs", keyPath, value); continue; }
+			for(std::size_t index = 0; index < value.size(); ++index){
+				if(!value[index].IsScalar()){
+					Report(out, Severity::Error, "type-mismatch", "RemovedEntities items must be IDs", keyPath + "[" + std::to_string(index) + "]", value[index]);
+				}
+			}
+		} else {
+			Report(out, Severity::Warning, "unknown-field", "unknown PrefabInstance key '" + key + "' (ignored by the loader)", keyPath, it->first);
+		}
+	}
+	if(!block["Source"]){
+		Report(out, Severity::Error, "type-mismatch", "PrefabInstance has no Source", path, block);
+	}
+}
+
+// PrefabMember (ISSUE-056): {Instance: <インスタンスのルートの Entity>, Id: <展開後の ID>}。
+void ValidatePrefabMember(
+	const YAML::Node& block,
+	const std::string& path,
+	const std::unordered_set<long long>& ids,
+	std::vector<Diagnostic>& out
+){
+	if(!block.IsMap()){
+		Report(out, Severity::Error, "type-mismatch", "PrefabMember must be a map {Instance, Id}", path, block);
+		return;
+	}
+	long long instance = 0;
+	const YAML::Node instanceNode = block["Instance"];
+	if(!instanceNode || !instanceNode.IsScalar() || !ParseInteger(instanceNode.Scalar(), instance) || instance <= 0){
+		Report(out, Severity::Error, "type-mismatch", "PrefabMember.Instance must be the Entity number of the instance root", path + ".Instance", block);
+	} else if(!ids.contains(instance)){
+		Report(out, Severity::Warning, "unresolved-entity-ref", "PrefabMember.Instance " + std::to_string(instance) + " is not an Entity in this file", path + ".Instance", instanceNode);
+	}
+	if(!IsScalarString(block["Id"])){
+		Report(out, Severity::Error, "type-mismatch", "PrefabMember.Id must be the expanded entity ID", path + ".Id", block);
+	}
+	for(auto it = block.begin(); it != block.end(); ++it){
+		const std::string key = it->first.as<std::string>();
+		if(key != "Instance" && key != "Id"){
+			Report(out, Severity::Warning, "unknown-field", "unknown PrefabMember key '" + key + "' (ignored by the loader)", path + "." + key, it->first);
+		}
+	}
+}
+
+} // namespace
+
 SceneValidationResult ValidateSceneDocument(
 	const ComponentSchemaSet& schemas,
 	const YAML::Node& root,
@@ -522,12 +693,22 @@ SceneValidationResult ValidateSceneDocument(
 			const std::string key = it->first.as<std::string>();
 			if(key == "Entity" || key == "LocalID" || key == "Components") continue;
 			if(key == "PrefabParent"){
+				// 入れ子 Prefab の中の Entity は "5/1" のようなパスで書かれる (ISSUE-056)。先頭の Entry ID を確かめる。
+				const std::string text = it->second.IsScalar() ? it->second.Scalar() : std::string();
 				long long parent = 0;
-				if(!it->second.IsScalar() || !ParseInteger(it->second.Scalar(), parent)){
-					Report(out, Severity::Error, "type-mismatch", "PrefabParent must be an integer LocalID", path + ".PrefabParent", it->second);
+				if(text.empty() || !ParseInteger(text.substr(0, text.find('/')), parent)){
+					Report(out, Severity::Error, "type-mismatch", "PrefabParent must be a LocalID (or an \"<entry>/<id>\" path into a nested prefab)", path + ".PrefabParent", it->second);
 				} else if(!ids.contains(parent)){
-					Report(out, Severity::Warning, "unresolved-entity-ref", "PrefabParent " + std::to_string(parent) + " does not match any LocalID", path + ".PrefabParent", it->second);
+					Report(out, Severity::Warning, "unresolved-entity-ref", "PrefabParent " + text + " does not match any LocalID", path + ".PrefabParent", it->second);
 				}
+				continue;
+			}
+			if(key == "PrefabInstance"){
+				ValidatePrefabInstance(schemas, it->second, path + ".PrefabInstance", ids, isPrefab, result);
+				continue;
+			}
+			if(key == "PrefabMember"){
+				ValidatePrefabMember(it->second, path + ".PrefabMember", ids, out);
 				continue;
 			}
 			Report(out, Severity::Warning, "unknown-field", "unknown entity key '" + key + "' (ignored by the loader)", path + "." + key, it->first);
@@ -543,25 +724,10 @@ SceneValidationResult ValidateSceneDocument(
 		for(std::size_t componentIndex = 0; componentIndex < components.size(); ++componentIndex){
 			const YAML::Node componentNode = components[componentIndex];
 			const std::string componentPath = path + ".Components[" + std::to_string(componentIndex) + "]";
-			if(!componentNode.IsMap() || !componentNode["Component"] || !componentNode["Component"].IsScalar()){
-				Report(out, Severity::Error, "missing-component-type", "component entry has no 'Component' name (skipped by the loader)", componentPath, componentNode);
-				continue;
-			}
-			++result.componentCount;
-			const std::string name = componentNode["Component"].Scalar();
-			const ComponentDesc* component = schemas.Find(name);
-			if(!component){
-				Diagnostic diagnostic;
-				diagnostic.severity = Severity::Error;
-				diagnostic.code = "unknown-component";
-				diagnostic.message = "unknown component '" + name + "' (skipped by the loader)";
-				diagnostic.path = componentPath;
-				diagnostic.component = name;
-				const YAML::Mark mark = componentNode["Component"].Mark();
-				if(mark.line >= 0){ diagnostic.line = mark.line + 1; diagnostic.column = mark.column + 1; }
-				out.push_back(std::move(diagnostic));
-				continue;
-			}
+			const ComponentDesc* component = ResolveComponentEntry(schemas, componentNode, componentPath, out);
+			if(componentNode.IsMap() && componentNode["Component"] && componentNode["Component"].IsScalar()) ++result.componentCount;
+			if(!component) continue;
+			const std::string name = component->name;
 			if(!seen.insert(name).second){
 				Diagnostic diagnostic;
 				diagnostic.severity = Severity::Warning;

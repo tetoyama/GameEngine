@@ -105,11 +105,27 @@ bool RenderEffectSystem::Initialize(EffekseerSystemDesc desc){
 		Log("Effekseer: manager creation failed");
 		return false;
 	}
+	// Play 毎の Instance Seed（既定の CRT rand() は Thread 毎・共有の状態なので実行毎に変わる）。
+	ResetRandomSeed();
+	manager->SetRandFunc([this]() -> int {
+		// splitmix32: 連番を混ぜて 31bit の非負値にする（RandObject::SetSeed の LCG は int32 の非負域で回る）。
+		uint32_t z = m_randomBase.load(std::memory_order_relaxed) +
+			m_randomCounter.fetch_add(1, std::memory_order_relaxed) * 0x9E3779B9u;
+		z = (z ^ (z >> 16)) * 0x85EBCA6Bu;
+		z = (z ^ (z >> 13)) * 0xC2B2AE35u;
+		z ^= z >> 16;
+		return static_cast<int>(z & 0x7FFFFFFFu);
+	});
 	manager->SetCurveLoader(Effekseer::MakeRefPtr<Effekseer::CurveLoader>(m_desc.fileInterface));
 	if(m_desc.fileInterface != nullptr){
 		manager->SetEffectLoader(Effekseer::MakeRefPtr<Effekseer::DefaultEffectLoader>(m_desc.fileInterface));
 	}
 	return true;
+}
+
+void RenderEffectSystem::ResetRandomSeed(uint32_t seed) noexcept {
+	m_randomBase.store(seed, std::memory_order_relaxed);
+	m_randomCounter.store(0, std::memory_order_relaxed);
 }
 
 bool RenderEffectSystem::EnsureRenderer(){
@@ -269,6 +285,26 @@ EffekseerDrawStats RenderEffectSystem::RecordView(const EffekseerViewDraw& draw)
 			const void* kb = m_instances[b].effectKey;
 			return ka != kb ? ka < kb : a < b;
 		});
+		// 上の並びは Key（Heap上のアドレス）順なので Effect 同士の描画順が実行毎に変わり、重なった半透明 /
+		// Distortion の結果が揺れる（ISSUE-051）。まとまりはそのままに、各まとまりを先頭 Instance の登録順
+		// （= EffectSystem の Entity 走査順で決定的）に並べ直す。Buffer は再利用する。
+		m_drawGroups.clear();
+		const uint32_t total = static_cast<uint32_t>(m_drawOrder.size());
+		for(uint32_t i = 0; i < total; ++i){
+			if(i == 0 || m_instances[m_drawOrder[i]].effectKey != m_instances[m_drawOrder[i - 1]].effectKey){
+				if(!m_drawGroups.empty()) m_drawGroups.back().end = i;
+				// first: まとまり内の最小 Index（同じ Key の中は Index 順なので先頭）。
+				m_drawGroups.push_back({m_drawOrder[i], i, total});
+			}
+		}
+		if(m_drawGroups.size() > 1){
+			std::sort(m_drawGroups.begin(), m_drawGroups.end(), [](const DrawGroup& a, const DrawGroup& b){ return a.first < b.first; });
+			m_drawOrderScratch.clear();
+			for(const DrawGroup& group : m_drawGroups){
+				m_drawOrderScratch.insert(m_drawOrderScratch.end(), m_drawOrder.begin() + group.begin, m_drawOrder.begin() + group.end);
+			}
+			m_drawOrder.swap(m_drawOrderScratch);
+		}
 	}
 	if(m_drawOrder.empty()) return stats;
 

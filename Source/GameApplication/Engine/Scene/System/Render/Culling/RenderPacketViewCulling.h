@@ -14,6 +14,7 @@
 #include "CullingContentRevision.h"
 #include "CullingFrustumRuntime.h"
 #include "CullingVisibilityBuilder.h"
+#include "Scene/System/Render/Lod/LodRuntime.h"
 #include "Scene/System/Render/RenderSystem/RenderPacket/RenderPacketBuffer.h"
 
 struct RenderPacketCullingView {
@@ -24,6 +25,11 @@ struct RenderPacketCullingView {
 	// CPU Frustum Near/Far-plane culling policy. This is independent from the
 	// GPU rasterizer's DepthClipEnable state.
 	bool depthClipEnabled = true;
+	// ISSUE-064: LOD 判定の視点。valid=false なら LOD Group は LOD0 (または Preview Level) を描く。
+	LodViewParams lod{};
+	// true: Dither Cross-fade 用に Fade 中の両 Level を通す (GBuffer 通常経路だけ)。
+	// false: Fade 帯の中央で切り替える Hard switch。
+	bool lodDither = false;
 };
 
 namespace RenderPacketViewCulling {
@@ -150,6 +156,11 @@ inline bool ShouldRender(
 ){
 	SceneContext* context = packet.bindings.sceneContext;
 	if(!context || !context->component) return false;
+	if(LodRuntime::HasGroups()){
+		const LodMath::MemberDraw lod =
+			LodRuntime::Evaluate(packet.sceneContextID, packet.entity, view.lod);
+		if(!(view.lodDither ? lod.visible : lod.dominant)) return false;
+	}
 	if(!HasStableViewIdentity(view)) return true;
 
 	return CullingVisibilityBuilder::ShouldRender(

@@ -48,6 +48,8 @@ struct ComponentStorageTelemetryEntry {
 	ECSStorage::ComponentStorageStrategy strategy =
 		ECSStorage::ComponentStorageStrategy::SparseStable;
 	ComponentStorageTelemetry telemetry;
+	// 確保済みメモリの概算 (IComponentStorage::ApproximateMemoryBytes、ISSUE-073)。
+	size_t approximateBytes = 0;
 };
 
 class ComponentType {
@@ -656,6 +658,7 @@ public:
 				entry.strategy = strategyIterator->second;
 			}
 			entry.telemetry = storage->Telemetry();
+			entry.approximateBytes = storage->ApproximateMemoryBytes();
 			entries.push_back(std::move(entry));
 		}
 		std::sort(

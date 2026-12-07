@@ -11,6 +11,13 @@ inline void Runner::Execute(
 ) {
 	ValidateSchedule(schedule);
 
+	// Profiler window (ISSUE-073): Schedule 全体を1つの Scope にする (記録中のみ)。
+	static constexpr const char* kScheduleScopeNames[] = {
+		"Schedule.Fixed", "Schedule.Frame", "Schedule.Editor", "Schedule.Render"
+	};
+	const size_t domainIndex = static_cast<size_t>(schedule.domain);
+	PROFILE_SCOPE(domainIndex < std::size(kScheduleScopeNames) ? kScheduleScopeNames[domainIndex] : "Schedule");
+
 	std::shared_ptr<SystemScheduleProfileSession> profileSession =
 		profiler
 			? profiler->Begin(schedule.domain, jobs.WorkerCount(), jobs.IsRunning())

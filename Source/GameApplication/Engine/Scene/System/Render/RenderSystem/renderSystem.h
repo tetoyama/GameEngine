@@ -199,7 +199,23 @@ public:
 		true, true, true, true, true, true,
 	};
 
-	void ReCompilePixelShaders();
+	// Material ごとの Pixel Shader を (変わったものだけ) 生成・コンパイルし直す。
+	// 失敗した Shader は直前のものを使い続け、errors にコンパイラの出力を返す (ISSUE-054)。
+	struct ShaderRecompileReport {
+		size_t compiled = 0;
+		size_t failed = 0;
+		std::vector<std::string> errors;
+	};
+	ShaderRecompileReport ReCompilePixelShaders();
+	// errors を Console (Error) へ、件数を Info へ書く。trigger はログ用 ("hot reload" など)。
+	void LogShaderRecompileReport(const ShaderRecompileReport& report, const char* trigger);
+
+	// ISSUE-054 Hot Reload: 資産の中身を差し替えた後、次の Frame で描画 Packet と
+	// GPU Runtime (Model Geometry / Skinning) を作り直させる (Stop と同じ)。
+	// Frame の境界 (Update の前) でだけ呼ぶ。
+	void InvalidateRenderStateForAssetReload(){ Stop(); }
+
+	const std::string& GetMaterialShaderOutputPath() const noexcept { return ShaderPath; }
 
 	const std::vector<std::shared_ptr<PixelShaderData>>& GetDeferredPSList() const{
 		return DeferredPSList;
@@ -282,13 +298,19 @@ public:
 		m_renderWorld.PrepareView(view);
 	}
 
-	void PrepareRenderPacketView(const RenderPassContext& context){
+	// ISSUE-064: Pass Context から Culling View (LOD 視点込み) を作る。
+	static RenderPacketCullingView MakeCullingView(const RenderPassContext& context){
 		RenderPacketCullingView view;
 		view.camera = context.cameraData.ref.GetEntityID();
 		view.kind = context.cullingViewKind;
 		view.instanceID = context.cullingViewInstanceID;
 		view.viewProjection = context.viewMatrix * context.projectionMatrix;
-		PrepareRenderPacketView(view);
+		view.lod = LodRuntime::MakeView(context.CameraPosition, context.projectionMatrix);
+		return view;
+	}
+
+	void PrepareRenderPacketView(const RenderPassContext& context){
+		PrepareRenderPacketView(MakeCullingView(context));
 	}
 
 	bool ShouldRenderPacket(
@@ -302,12 +324,7 @@ public:
 		const RenderPassContext& context,
 		const RenderPacket& packet
 	) const {
-		RenderPacketCullingView view;
-		view.camera = context.cameraData.ref.GetEntityID();
-		view.kind = context.cullingViewKind;
-		view.instanceID = context.cullingViewInstanceID;
-		view.viewProjection = context.viewMatrix * context.projectionMatrix;
-		return ShouldRenderPacket(view, packet);
+		return ShouldRenderPacket(MakeCullingView(context), packet);
 	}
 
 	const CullingVisibilitySet& GetCullingVisibility() const noexcept {

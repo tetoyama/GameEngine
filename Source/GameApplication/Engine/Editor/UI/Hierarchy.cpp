@@ -37,6 +37,7 @@
 #include <Component/PrefabComponent.h>
 #include "Scene/Component/EntityStateComponents.h"
 #include "Prefab/PrefabSystem.h"
+#include "Editor/UI/PrefabInspectorPanel.h"
 #include "Service/Config/configSystem.h"
 
 namespace {
@@ -208,6 +209,9 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 	}
 
 	const MImGui::Theme& modernTheme = MImGui::GetTheme();
+
+	// ISSUE-056: Prefab 編集モード中は上端に保存 / 閉じるのバナーを出す。
+	PrefabInspectorPanel::DrawStageBanner(m_editor);
 
 	// 名前変更中の Entity が選択から外れた (消えた・別の行を選んだ) ら名前変更をやめる。
 	if(pendingRenameEntity != 0 && m_editor->selection.Active() != pendingRenameEntity){
@@ -687,8 +691,11 @@ bool Hierarchy::DrawHierarchyRow(
 	const bool selected = selection.Contains(context, entity);
 	const bool inRenameMode = pendingRenameEntity != 0 &&
 		pendingRenameEntity == entity && selection.Active() == entity && selected;
+	// ISSUE-056: インスタンスのルートだけでなくメンバー (子) も Prefab の色で表示する。
+	const Entity prefabRoot = PrefabSystem::FindInstanceRoot(context, entity);
 	const bool isPrefab =
-		registry->GetComponent<PrefabComponent>(entity) != nullptr;
+		registry->GetComponent<PrefabComponent>(entity) != nullptr ||
+		(prefabRoot && registry->HasComponent<PrefabLinkComponent>(entity));
 	const bool active =
 		!registry->HasComponent<DisabledComponent>(entity);
 
@@ -829,13 +836,14 @@ bool Hierarchy::DrawHierarchyRow(
 		}
 
 		if(ImGui::BeginMenu("Prefab")){
-			if(ImGui::MenuItem("Prefabとして保存") && context->prefab){
+			const bool savesVariant = registry->GetComponent<PrefabComponent>(entity) != nullptr;
+			if(ImGui::MenuItem(savesVariant ? "Prefab Variant として保存" : "Prefabとして保存") && context->prefab){
 				auto* nameComponent =
 					registry->GetComponent<NameComponent>(entity);
 				const std::string defaultName =
 					((nameComponent && !nameComponent->name.empty())
 						? nameComponent->name
-						: "Entity") + ".prefab";
+						: "Entity") + (savesVariant ? " Variant.prefab" : ".prefab");
 				char saveFile[MAX_PATH] = {};
 				std::strncpy(saveFile, defaultName.c_str(), MAX_PATH - 1);
 
@@ -854,29 +862,47 @@ bool Hierarchy::DrawHierarchyRow(
 					if(!directory.empty()){
 						std::filesystem::create_directories(directory);
 					}
-					context->prefab->SavePrefab(
+					std::string error;
+					if(!context->prefab->SavePrefab(
 						EntityRef(entity, context),
-						std::string(saveFile)
-					);
+						std::string(saveFile),
+						&error
+					) && m_editor->debugLogSystem){
+						m_editor->debugLogSystem->LOG_ERROR(("Prefab の保存に失敗しました: " + error).c_str());
+					}
+					PrefabInspectorPanel::Invalidate();
 				}
 			}
 
-			auto* prefabComponent =
-				registry->GetComponent<PrefabComponent>(entity);
+			// ISSUE-056: インスタンス (ルートでもメンバーでも) への操作。
+			const PrefabComponent* prefabComponent =
+				prefabRoot ? registry->GetComponent<PrefabComponent>(prefabRoot) : nullptr;
 			const bool hasPrefabSource =
 				prefabComponent && !prefabComponent->filePath.empty();
-			if(ImGui::MenuItem(
-				"Prefabを上書き",
-				nullptr,
-				false,
-				hasPrefabSource
-			)){
-				if(hasPrefabSource && context->prefab){
-					context->prefab->SavePrefab(
-						EntityRef(entity, context),
-						prefabComponent->filePath
-					);
+			ImGui::Separator();
+			if(ImGui::MenuItem("Prefab を開く", nullptr, false, hasPrefabSource)){
+				m_editor->sceneManager->RequestOpenPrefabStage(prefabComponent->filePath);
+			}
+			if(ImGui::MenuItem("Apply All (Prefab へ反映)", nullptr, false, hasPrefabSource)){
+				std::string error;
+				if(!PrefabSystem::ApplyAll(context, prefabRoot, &error) && m_editor->debugLogSystem){
+					m_editor->debugLogSystem->LOG_ERROR(("Apply All に失敗しました: " + error).c_str());
 				}
+				PrefabInspectorPanel::Invalidate();
+			}
+			if(ImGui::MenuItem("Revert All (Prefab に戻す)", nullptr, false, hasPrefabSource)){
+				std::string error;
+				if(!PrefabSystem::RevertAll(context, prefabRoot, &error) && m_editor->debugLogSystem){
+					m_editor->debugLogSystem->LOG_ERROR(("Revert All に失敗しました: " + error).c_str());
+				}
+				PrefabInspectorPanel::Invalidate();
+			}
+			if(ImGui::MenuItem("Unpack", nullptr, false, prefabComponent != nullptr)){
+				PrefabSystem::Unpack(context, prefabRoot);
+				PrefabInspectorPanel::Invalidate();
+			}
+			if(prefabRoot && prefabRoot != entity && ImGui::MenuItem("インスタンスのルートを選択")){
+				selection.Select(context, prefabRoot);
 			}
 			ImGui::EndMenu();
 		}
@@ -900,7 +926,7 @@ bool Hierarchy::DrawHierarchyRow(
 		ImGui::TextDisabled("Entity ID: %u", entity.GetIndex());
 		if(isPrefab){
 			if(const auto* prefab =
-				registry->GetComponent<PrefabComponent>(entity)){
+				registry->GetComponent<PrefabComponent>(prefabRoot)){
 				if(!prefab->filePath.empty()){
 					ImGui::TextDisabled("%s", prefab->filePath.c_str());
 				}

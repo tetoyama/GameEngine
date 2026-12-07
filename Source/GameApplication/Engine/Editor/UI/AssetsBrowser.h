@@ -81,6 +81,8 @@ private:
 	CachedEntryList m_searchResults;
 	std::string m_searchKey;
 	uint64_t m_searchRevision = UINT64_MAX;
+	// ISSUE-054: Hot Reload が Database を走査し直したら、フォルダ表示も読み直す。
+	uint64_t m_listedDatabaseRevision = UINT64_MAX;
 	// Import 設定の編集中の値 (選択した資産の GUID ごと)
 	assets::AssetGuid m_editGuid;
 	assets::TextureImportSettings m_editTexture;

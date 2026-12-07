@@ -23,6 +23,8 @@
 #include "Component/materialComponent.h"
 #include "System/Render/Culling/CullingVisibilityBuilder.h"
 #include "System/Render/Culling/RenderPacketViewCulling.h"
+#include "System/Render/Lod/LodRuntime.h"
+#include "Diagnostics/PerfCounters.h"
 #include "System/Render/RenderSystem/Renderable/Model/RenderableModel.h"
 #include "System/Render/RenderSystem/Renderable/Terrain/RenderableTerrain.h"
 #include "System/Render/RenderSystem/Renderable/Wave/RenderableWave.h"
@@ -343,12 +345,8 @@ void GBufferPass::Execute(const RenderPassContext& context){
 			return;
 		}
 
-		RenderPacketCullingView cullingView;
-		cullingView.camera = passContext.cameraData.ref.GetEntityID();
-		cullingView.kind = passContext.cullingViewKind;
-		cullingView.instanceID = passContext.cullingViewInstanceID;
-		cullingView.viewProjection =
-			passContext.viewMatrix * passContext.projectionMatrix;
+		const RenderPacketCullingView cullingView =
+			RenderSystem::MakeCullingView(passContext);
 
 		const CullingVisibilitySet& visibility =
 			m_renderSystem->GetCullingVisibility();
@@ -386,6 +384,14 @@ void GBufferPass::Execute(const RenderPassContext& context){
 						instance.sceneContextID,
 						cullingView
 					);
+				// ISSUE-064: Static Batch は Dither できないため Hard switch。
+				if(!LodRuntime::IsDominantVisible(
+					instance.sceneContextID,
+					entity,
+					cullingView.lod
+				)){
+					return false;
+				}
 				return CullingVisibilityBuilder::ShouldRender(
 					visibility,
 					viewKey,
@@ -615,13 +621,35 @@ void GBufferPass::Execute(const RenderPassContext& context){
 	deviceContext->OMSetRenderTargets(targetCount, targets, pDepthTarget->dsv.Get());
 	deviceContext->OMSetDepthStencilState(m_materialStencilWriteState.Get(), 0);
 
+	// ISSUE-064: 通常経路は LOD の Cross-fade を Dither で描く (Fade 中は両 Level を通す)。
+	RenderPacketCullingView regularView = RenderSystem::MakeCullingView(passContext);
+	regularView.lodDither = true;
+	const bool lodActive = LodRuntime::HasGroups();
+	std::uint32_t lodFadingDraws = 0;
+	std::uint32_t lodCulledDraws = 0;
+	std::uint32_t regularDraws = 0;
+	std::uint32_t stagedLodFade = 0;
+
 	for(std::size_t packetIndex = 0;
 		packetIndex < packetBuffer.Packets().size();
 		++packetIndex){
 		if(replacements.Contains(packetIndex)) continue;
 		const RenderPacket& packet = packetBuffer.Packets()[packetIndex];
 		if(!HasRenderPacketPass(packet.passMask, RenderPacketPassMask::GBuffer)) continue;
-		if(!m_renderSystem->ShouldRenderPacket(passContext, packet)) continue;
+		std::uint32_t lodFade = 0;
+		if(lodActive){
+			const LodMath::MemberDraw lod = LodRuntime::Evaluate(
+				packet.sceneContextID,
+				packet.entity,
+				regularView.lod
+			);
+			if(!lod.visible){
+				if(LodRuntime::FindMember(packet.sceneContextID, packet.entity)) ++lodCulledDraws;
+				continue;
+			}
+			lodFade = lod.fadeCode;
+		}
+		if(!m_renderSystem->ShouldRenderPacket(regularView, packet)) continue;
 		if(packet.bindings.material &&
 			packet.bindings.material->Material.BaseColor.w < 0.999f){
 			continue;
@@ -643,11 +671,28 @@ void GBufferPass::Execute(const RenderPassContext& context){
 		objectInfo.ObjectID = packet.entity;
 		objectInfo.ShaderID = static_cast<int>(packet.materialKey);
 		m_context->graphics->StageObjectInfo(objectInfo);
+		if(lodFade != stagedLodFade){
+			m_context->graphics->StageLodFade(lodFade);
+			stagedLodFade = lodFade;
+		}
+		if(lodFade != 0) ++lodFadingDraws;
+		++regularDraws;
 		deviceContext->OMSetDepthStencilState(
 			m_materialStencilWriteState.Get(),
 			ResolveMaterialStencilRef(packet.materialKey)
 		);
 		renderable->Execute(passContext, packet);
+	}
+	if(stagedLodFade != 0) m_context->graphics->StageLodFade(0);
+
+	// ISSUE-064: Perf Report 用 (--perf-report の counters)。View ごとに上書き = 最後の View の値。
+	if(passContext.cullingViewKind != CullingViewKind::Custom || passContext.cameraData.ref.GetEntityID()){
+		LodRuntime::SetMainView(regularView.lod);
+		diagnostics::SetPerfCounter("render.gbuffer.regularDraws", static_cast<double>(regularDraws));
+		diagnostics::SetPerfCounter("render.lod.fadingDraws", static_cast<double>(lodFadingDraws));
+		diagnostics::SetPerfCounter("render.lod.culledDraws", static_cast<double>(lodCulledDraws));
+		diagnostics::SetPerfCounter("render.lod.groups", static_cast<double>(LodRuntime::GetStatistics().groupCount));
+		diagnostics::SetPerfCounter("render.staticBatch.gbufferInstances", static_cast<double>(m_staticBatchTelemetry.submittedInstanceCount));
 	}
 
 	graphics->SetDepthMode(DepthMode::Write);

@@ -369,3 +369,6 @@ Asset/imgui.ini
 /Asset/BRAIN/model
 Asset/imgui.ini
 /Script/.hotreload
+# ISSUE-054 hot_reload_selftest.py (removed after the test)
+/Source/Shader/AutoGenHotReloadTest/
+/Source/Shader/Material/HotReloadProbe.hlsli

@@ -362,6 +362,39 @@ public:
 	}
 
 	// ----------------------------
+	// Profiler (ISSUE-073)
+	// ----------------------------
+	// Engine の Profiler window の CPU Timeline / Call Tree に Script の区間を出す。
+	// 記録していない時は関数ポインタを1回呼んで戻るだけ。
+	//
+	//   void OnUpdate(float dt) override {
+	//       SCRIPT_PROFILE_SCOPE("Enemy AI");
+	//       ...
+	//   }
+	class ProfileScope {
+	public:
+		ProfileScope(const ScriptProfilerAPI* api, const char* name)
+			: m_api(api && name && api->beginScope(api->owner, name) != 0 ? api : nullptr) {
+		}
+		~ProfileScope() {
+			if(m_api) m_api->endScope(m_api->owner);
+		}
+		ProfileScope(const ProfileScope&) = delete;
+		ProfileScope& operator=(const ProfileScope&) = delete;
+	private:
+		const ScriptProfilerAPI* m_api = nullptr;
+	};
+
+	ProfileScope BeginProfileScope(const char* name) const {
+		return ProfileScope(GetProfilerAPI(), name);
+	}
+
+	bool IsProfilerRecording() const {
+		const ScriptProfilerAPI* api = GetProfilerAPI();
+		return api && api->isRecording(api->owner) != 0;
+	}
+
+	// ----------------------------
 	// Life cycle
 	// ----------------------------
 	void Start() {
@@ -470,6 +503,13 @@ protected:
 			: nullptr;
 	}
 
+	const ScriptProfilerAPI* GetProfilerAPI() const {
+		SceneContext* context = ref.GetScene();
+		return context && context->scriptProfiler.IsValid()
+			? &context->scriptProfiler
+			: nullptr;
+	}
+
 private:
 	struct UISubscription {
 		std::string widget;
@@ -516,6 +556,12 @@ protected:
 	bool isInitialized = false;
 	std::vector<ScriptParam> params;
 };
+
+// Script のメンバ関数内で使う Profiler Scope (ISSUE-073)。name は文字列 (呼び出し後に破棄してよい)。
+#define SCRIPT_PROFILE_DETAIL_CONCAT_INNER(a, b) a##b
+#define SCRIPT_PROFILE_DETAIL_CONCAT(a, b) SCRIPT_PROFILE_DETAIL_CONCAT_INNER(a, b)
+#define SCRIPT_PROFILE_SCOPE(name) \
+	const auto SCRIPT_PROFILE_DETAIL_CONCAT(scriptProfileScope_, __LINE__) = this->BeginProfileScope(name)
 
 // ================================
 // Reflection system

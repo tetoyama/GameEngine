@@ -213,6 +213,11 @@ public:
 		m_CbPerObjectData.ShaderID = objectInfo.ShaderID;
 	}
 
+	// ISSUE-064: GBuffer の LOD Cross-fade Dither 符号を CPU ミラーへ置く (次の SetPerObjectConstants で転送)。
+	void StageLodFade(uint32_t code) noexcept {
+		m_CbPerObjectData.LodFade = code;
+	}
+
 	// M-5 Phase 1: 関連フィールドをCPUミラーへまとめて反映し、
 	// 定数バッファ全体のUploadを1回に集約する。
 	// 既存の個別Setterは即時Upload契約を維持する。
@@ -296,6 +301,14 @@ public:
 
 	bool CreateVertexShader(
 		const char* fileName,
+		ID3D11VertexShader** vertexShader,
+		ID3D11InputLayout** inputLayout
+	);
+
+	// CreateVertexShader と同じ Input Layout で、コンパイル済み bytecode から作る (ISSUE-054 Shader Hot Reload)。
+	bool CreateVertexShaderFromBytecode(
+		const void* bytecode,
+		size_t size,
 		ID3D11VertexShader** vertexShader,
 		ID3D11InputLayout** inputLayout
 	);

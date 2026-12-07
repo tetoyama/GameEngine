@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 #include <sstream>
+#include <type_traits>
 
 #include "Service/IService.h"
 #include "Service/DebugTools/DebugSystem.h"
@@ -86,8 +87,36 @@ public:
         }
     }
 
+    // ISSUE-054 Hot Reload: 型ごとの Loader (Cache の列挙・読み直し)。未登録なら nullptr。
+    template<typename T>
+    ResourceLoader<T>* GetLoader() {
+        auto it = m_Loaders.find(std::type_index(typeid(T)));
+        return it != m_Loaders.end() ? static_cast<ResourceLoader<T>*>(it->second.get()) : nullptr;
+    }
+
+    // Load と同じ key の要素を読み直す (HotReloadSwap を持つ型は中身を入れ替える)。
+    // Cache に無ければ Load と同じ。読み直しに失敗したら今の要素を返す。
+    template<typename T, typename... Args>
+    std::shared_ptr<T> Reload(const std::string& path, Args&&... args) {
+        ResourceLoader<T>* loader = GetLoader<T>();
+        return loader ? loader->Reload(path, std::forward<Args>(args)...) : nullptr;
+    }
+
     GraphicsContext* GetGraphicsContext() const {
         return m_Graphics;
+    }
+
+    // T 型のキャッシュ中リソースを列挙する (Profiler window のメモリ内訳、ISSUE-073)。
+    // function は Loader の Mutex を保持したまま呼ばれる。
+    template<typename T, typename Fn>
+    void ForEachCached(Fn&& function) const {
+        auto it = m_Loaders.find(std::type_index(typeid(T)));
+        if (it == m_Loaders.end() || !it->second) return;
+        it->second->VisitCached(
+            [](void* user, const void* resource) {
+                (*static_cast<std::remove_reference_t<Fn>*>(user))(*static_cast<const T*>(resource));
+            },
+            const_cast<void*>(static_cast<const void*>(&function)));
     }
 
 private:

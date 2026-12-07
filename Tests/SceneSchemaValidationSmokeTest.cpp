@@ -153,6 +153,35 @@ Entities:
 		Expect(result.ErrorCount() == 0, "prefab has no errors");
 	}
 
+	// ISSUE-056 prefab instances: PrefabInstance overrides are validated against the component schemas.
+	{
+		const YAML::Node root = YAML::Load(R"yaml(
+FormatVersion: 2
+Entities:
+  - Entity: 12
+    PrefabInstance:
+      Source: {guid: 0123456789abcdef0123456789abcdef, path: Asset/Prefab/Enemy.prefab}
+      Parent: 0
+      Modifications:
+        - {Target: "1", Component: LightComponent, Property: Intensity, Value: 3}
+        - {Target: "1", Component: LightComponent, Property: Type, Value: 9}
+        - {Target: "1", Component: LightComponent, Property: Nope, Value: 1}
+      RemovedComponents: [{Target: "1", Component: TransformComponent}]
+      AddedComponents: [{Target: "0", Data: {Component: LightComponent, Type: 0, Intensity: 1, Color: [1, 1, 1]}}]
+      RemovedEntities: ["2"]
+  - Entity: 13
+    PrefabMember: {Instance: 12, Id: "1"}
+  - Entity: 14
+    PrefabMember: {Instance: 99, Id: "2"}
+)yaml");
+		const schema::SceneValidationResult result = schema::ValidateSceneDocument(schemas, root, "instances.scene");
+		Expect(HasCode(result, "invalid-enum", "Type"), "modification value checked against the field");
+		Expect(HasCode(result, "unknown-field", "Nope"), "modification of an unknown property");
+		Expect(HasCode(result, "unresolved-entity-ref"), "PrefabMember.Instance 99");
+		Expect(result.ErrorCount() == 1, "only the bad enum is an error");
+		Expect(result.componentCount == 1, "added component counted");
+	}
+
 	// Not a scene.
 	{
 		const YAML::Node root = YAML::Load("Name: not a scene\n");
