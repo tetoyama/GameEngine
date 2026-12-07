@@ -9,6 +9,7 @@
 #include <cmath>
 #include <functional>
 #include <unordered_map>
+#include <unordered_set>
 #include <yaml-cpp/yaml.h>
 
 namespace player {
@@ -99,6 +100,8 @@ std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::strin
 	}
 	PlayerScene scene;
 	std::vector<EntityData> list;
+	// ISSUE-064: Portable Player は LOD 選択を持たないので、LODGroup の Level 1 以降の Renderer を描かず Level 0 だけ描く。
+	std::unordered_set<int> lodHiddenRenderers;
 	for(const YAML::Node& entityNode : entities){
 		EntityData entity;
 		entity.id = I(entityNode, "Entity", 0);
@@ -202,6 +205,18 @@ std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::strin
 					spatial.coneOuterAngle = F(component, "ConeOuterAngle", 360.0f);
 					spatial.coneOuterGain = F(component, "ConeOuterVolume", 1.0f);
 					if(!source.filePath.empty()) entity.audio = std::move(source);
+				} else if(type == "LODGroupComponent"){
+					const YAML::Node levels = component["Levels"];
+					if(levels && levels.IsSequence()){
+						for(size_t level = 1; level < levels.size(); ++level){
+							const YAML::Node renderers = levels[level]["Renderers"];
+							if(!renderers || !renderers.IsSequence()) continue;
+							for(const YAML::Node& renderer : renderers){
+								try { lodHiddenRenderers.insert(renderer.as<int>()); } catch(...) {}
+							}
+						}
+					}
+					++scene.unsupportedComponents["LODGroupComponent(level 0 only)"];
 				} else if(!type.empty()){
 					++scene.unsupportedComponents[type];
 				}
@@ -237,7 +252,7 @@ std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::strin
 	for(size_t i = 0; i < list.size(); ++i){
 		EntityData& entity = list[i];
 		const Matrix& matrix = resolve(i);
-		if(entity.object){
+		if(entity.object && !lodHiddenRenderers.contains(entity.id)){
 			entity.object->world = matrix;
 			scene.objects.push_back(std::move(*entity.object));
 		}
