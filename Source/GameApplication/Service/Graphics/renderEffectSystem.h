@@ -179,4 +179,7 @@ private:
 	std::vector<Frustum> m_cullingViews;    // 更新が使うView（前Frame）
 	std::vector<EffekseerInstanceInfo> m_instances;
 	std::vector<uint32_t> m_drawOrder;      // 再利用（Frame毎の確保を避ける）
+	struct DrawGroup { uint32_t first; uint32_t begin; uint32_t end; };   // 同じ Effect のまとまり（m_drawOrder 上の範囲）
+	std::vector<DrawGroup> m_drawGroups;      // 再利用
+	std::vector<uint32_t> m_drawOrderScratch; // 再利用
 };
