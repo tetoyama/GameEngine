@@ -454,6 +454,10 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTes
       history records `extraSources`.
     - Verified: a copy of `CullingBoundsSourcePrioritySmokeTest` with its four `#include "Backends/ImGui/imgui*.cpp"`
       lines replaced by this directive builds and passes.
+    - `// smoke: memory <MB>` and `// smoke: timeout <seconds>` raise the Job memory limit / timeout for that test
+      (lower bounds; a larger `-MemoryLimitMB` / `-TimeoutSeconds` wins). Used by `OptInModuleSmokeTest`, which
+      launches `GameEngine.exe --hidden` itself (serialized on `Global\GameEngineVerifyQueue`; skipped when the engine
+      is not built, as in CI).
   - `-ExtraCompileArgs` adds sources, `/D`, or libraries. Tests that need engine TUs (`ComponentType::s_nextID`,
     `project::ResolveAssetFsPath`, ImGui, ...) still fail to link standalone; that is tracked separately.
   - MSVC is found with vswhere, and the `vcvars64` environment is cached in `%LOCALAPPDATA%\GameEngineVerify\bin`. Output goes to

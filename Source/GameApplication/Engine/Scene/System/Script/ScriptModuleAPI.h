@@ -461,7 +461,6 @@ static_assert(std::is_trivially_copyable_v<ScriptAudioAPI>);
 
 // =======================================================================
 // Script -> Engine profiler API (ISSUE-073)
-// ================================================================
 // =======================================================================
 
 // Script の処理区間を Engine の Profiler (階層付き CPU Marker) へ記録する。
@@ -484,7 +483,8 @@ struct ScriptProfilerAPI {
 };
 
 static_assert(std::is_trivially_copyable_v<ScriptProfilerAPI>);
-=======
+
+// =======================================================================
 // Engine -> Script editor GUI API (ISSUE-069)
 // =======================================================================
 
@@ -522,6 +522,36 @@ struct ScriptEditorGUIAPI {
 
 static_assert(std::is_trivially_copyable_v<ScriptEditorGUIAPI>);
 static_assert(std::is_trivially_copyable_v<ScriptEditorItemData>);
+
+// =======================================================================
+// Opt-in module API tables (ISSUE-104)
+// =======================================================================
+// scriptInput / scriptAnimator / scriptUI / scriptAudio のように SceneContext の末尾へ
+// Table を 1 つずつ足していく方式を、id で引く 1 つの窓口にまとめたもの。
+// Module (Builtin / External DLL) は Engine 側の module::ScriptModuleTableRegistry に Table を登録し、
+// Script は IScriptComponent::GetModuleTable<T>() で引く。Module が無効なら nullptr。
+//
+// Table 型 T の約束:
+//   static constexpr const char* kTableId;       例: "sample.hello"
+//   static constexpr uint32_t kTableVersion;     要求する最小 version
+//   先頭メンバーは uint32_t structSize (以後は末尾への追加だけで拡張)
+// owner は SceneContext*。Scene 依存の処理が必要な Table 関数は引数で Scene を受け取る。
+using ScriptFindModuleTableFunction = const void*(*)(void* owner, const char* tableId, uint32_t minVersion);
+
+struct ScriptModuleTablesAPI {
+	void* owner = nullptr;
+	ScriptFindModuleTableFunction find = nullptr;
+
+	bool IsValid() const { return find != nullptr; }
+};
+
+static_assert(std::is_trivially_copyable_v<ScriptModuleTablesAPI>);
+
+template<typename Table>
+const Table* FindScriptModuleTable(const ScriptModuleTablesAPI& api) {
+	if(!api.IsValid()) return nullptr;
+	return static_cast<const Table*>(api.find(api.owner, Table::kTableId, Table::kTableVersion));
+}
 
 static_assert(std::is_standard_layout_v<ScriptParameterData>);
 static_assert(std::is_trivially_copyable_v<ScriptParameterData>);

@@ -13,6 +13,7 @@
 #include "engine.h"
 #include "engineContext.h"
 #include "Module/ModuleRegistry.h"
+#include "Module/ExternalModules.h"
 #include "Project/ProjectPaths.h"
 #include "Scene/Schema/SchemaLaunchTools.h"
 #include "Diagnostics/StartupTimeline.h"
@@ -93,6 +94,11 @@ int GameApplication::Run(HINSTANCE hInstance, int nCmdShow){
 	if(!projectOk){
 		CoUninitialize();
 		return -1;
+	}
+	// --list-module-deployment: Project の有効 Module から配布物へ同梱するファイル一覧を書いて終了 (ISSUE-104)。
+	if(auto code = module::TryRunModuleDeploymentList()){
+		CoUninitialize();
+		return *code;
 	}
 
 	EngineContextBuilder builder;

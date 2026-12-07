@@ -125,6 +125,7 @@ ModuleResolution ModuleRegistry::Resolve(const project::ProjectManifest& manifes
 	const std::vector<std::string>& launchDisabled,
 	const std::vector<std::string>& launchEnabled) const {
 	ModuleResolution result;
+	result.warnings = m_loadWarnings;
 
 	if(auto cycle = FindCycle()){
 		result.errors.push_back("Module dependency cycle: " + *cycle);
@@ -298,7 +299,11 @@ bool ModuleRegistry::RegisterServices(EngineContext& context, const ModuleResolu
 		platform::DebugOutput(("ModuleRegistry: registering module " + id + "\n").c_str());
 		diagnostics::startup::Scope moduleScope("module." + id);
 		if(!module->RegisterServices(context)){
-			if(error) *error = "Module '" + id + "' failed to register its services";
+			if(error){
+				*error = "Module '" + id + "' failed to register its services";
+				const std::string detail = module->LastError();
+				if(!detail.empty()) *error += ": " + detail;
+			}
 			return false;
 		}
 	}
@@ -330,6 +335,25 @@ bool ModuleRegistry::WriteCatalog(const std::filesystem::path& outputPath, std::
 		writeList(out, descriptor->dependencies);
 		out << YAML::Key << "Capabilities" << YAML::Value;
 		writeList(out, descriptor->capabilities);
+		// ISSUE-104: オプトインModuleの情報。古いHubは未知のキーとして読み飛ばす。
+		out << YAML::Key << "Source" << YAML::Value << (descriptor->source == ModuleSource::External ? "External" : "Builtin");
+		if(descriptor->source == ModuleSource::External){
+			const std::u8string directory = descriptor->directory.generic_u8string();
+			out << YAML::Key << "Directory" << YAML::Value << std::string(directory.begin(), directory.end());
+		}
+		if(!descriptor->library.empty()) out << YAML::Key << "Library" << YAML::Value << descriptor->library;
+		out << YAML::Key << "NativeLibraries" << YAML::Value;
+		writeList(out, descriptor->nativeLibraries);
+		out << YAML::Key << "ScriptTables" << YAML::Value << YAML::Flow << YAML::BeginSeq;
+		for(const ScriptTableDescriptor& table : descriptor->scriptTables){
+			out << YAML::BeginMap << YAML::Key << "Id" << YAML::Value << table.id
+				<< YAML::Key << "Version" << YAML::Value << table.version << YAML::EndMap;
+		}
+		out << YAML::EndSeq;
+		out << YAML::Key << "Ship" << YAML::Value << YAML::Flow << YAML::BeginMap
+			<< YAML::Key << "Player" << YAML::Value << descriptor->shipInPlayer
+			<< YAML::Key << "Portable" << YAML::Value << descriptor->shipInPortable
+			<< YAML::EndMap;
 		out << YAML::EndMap;
 	}
 	out << YAML::EndSeq;
@@ -353,6 +377,103 @@ bool ModuleRegistry::WriteCatalog(const std::filesystem::path& outputPath, std::
 		return false;
 	}
 	return true;
+}
+
+// -----------------------------------------------------------------------
+// Deployment (ISSUE-104)
+
+const char* ToString(DeployTarget target){
+	return target == DeployTarget::Portable ? "Portable" : "Player";
+}
+
+ModuleDeployment CollectModuleDeployment(const ModuleRegistry& registry, const ModuleResolution& resolution,
+	const project::ProjectManifest& manifest, bool hasProject, DeployTarget target){
+	ModuleDeployment deployment;
+	deployment.target = target;
+	for(const ModuleDescriptor* descriptor : registry.Descriptors()){
+		if(descriptor->source != ModuleSource::External) continue;
+		ModuleDeploymentEntry entry;
+		entry.id = descriptor->id;
+		const project::ModuleReference* reference = hasProject ? manifest.FindModule(descriptor->id) : nullptr;
+		const bool shippable = target == DeployTarget::Portable ? descriptor->shipInPortable : descriptor->shipInPlayer;
+		if(!resolution.Contains(descriptor->id)){
+			entry.reason = "disabled";
+		} else if(!shippable){
+			entry.reason = std::string("module cannot ship to ") + ToString(target);
+		} else if(reference && !reference->ship){
+			entry.reason = "excluded by the project (Ship: false)";
+		} else{
+			entry.included = true;
+			// Engine Root 基準の配置をそのまま再現する: Modules/<module dir name>/...
+			const std::filesystem::path relativeDirectory =
+				std::filesystem::path("Modules") / descriptor->directory.filename();
+			auto add = [&](const std::filesystem::path& relative){
+				const std::filesystem::path source = (descriptor->directory / relative).lexically_normal();
+				std::error_code ec;
+				if(!std::filesystem::is_regular_file(source, ec)){
+					const std::u8string text = source.u8string();
+					deployment.errors.push_back("Module '" + descriptor->id + "': file not found: " + std::string(text.begin(), text.end()));
+				}
+				entry.files.push_back(ModuleDeploymentFile{ source, (relativeDirectory / relative).lexically_normal() });
+			};
+			add("module.yaml");
+			for(const std::string& library : descriptor->nativeLibraries){
+				add(std::filesystem::path(std::u8string(library.begin(), library.end())));
+			}
+			if(!descriptor->library.empty()){
+				add(std::filesystem::path(std::u8string(descriptor->library.begin(), descriptor->library.end())));
+			}
+		}
+		deployment.modules.push_back(std::move(entry));
+	}
+	return deployment;
+}
+
+bool WriteModuleDeployment(const ModuleDeployment& deployment, const std::filesystem::path& outputPath, std::string* error){
+	auto utf8 = [](const std::filesystem::path& path){
+		const std::u8string text = path.generic_u8string();
+		return std::string(text.begin(), text.end());
+	};
+	YAML::Emitter out;
+	out << YAML::BeginMap;
+	out << YAML::Key << "FormatVersion" << YAML::Value << 1;
+	out << YAML::Key << "Target" << YAML::Value << ToString(deployment.target);
+	out << YAML::Key << "Modules" << YAML::Value << YAML::BeginSeq;
+	for(const ModuleDeploymentEntry& entry : deployment.modules){
+		out << YAML::BeginMap;
+		out << YAML::Key << "Id" << YAML::Value << entry.id;
+		out << YAML::Key << "Included" << YAML::Value << entry.included;
+		if(!entry.reason.empty()) out << YAML::Key << "Reason" << YAML::Value << entry.reason;
+		if(!entry.files.empty()){
+			out << YAML::Key << "Files" << YAML::Value << YAML::BeginSeq;
+			for(const ModuleDeploymentFile& file : entry.files){
+				out << YAML::BeginMap
+					<< YAML::Key << "Source" << YAML::Value << utf8(file.source)
+					<< YAML::Key << "Destination" << YAML::Value << utf8(file.destination)
+					<< YAML::EndMap;
+			}
+			out << YAML::EndSeq;
+		}
+		out << YAML::EndMap;
+	}
+	out << YAML::EndSeq;
+	out << YAML::Key << "Errors" << YAML::Value << YAML::BeginSeq;
+	for(const std::string& message : deployment.errors) out << message;
+	out << YAML::EndSeq;
+	out << YAML::EndMap;
+	if(!out.good()){
+		if(error) *error = std::string("YAML emit failed: ") + out.GetLastError();
+		return false;
+	}
+	std::error_code ec;
+	if(outputPath.has_parent_path()) std::filesystem::create_directories(outputPath.parent_path(), ec);
+	std::ofstream stream(outputPath, std::ios::binary | std::ios::trunc);
+	if(!stream){
+		if(error) *error = "Cannot open deployment output file";
+		return false;
+	}
+	stream << out.c_str() << '\n';
+	return static_cast<bool>(stream);
 }
 
 // -----------------------------------------------------------------------

@@ -2134,6 +2134,10 @@
     <ClInclude Include="Source\GameApplication\Service\Project\ProjectAssetPaths.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\EngineModule.h" />
     <ClInclude Include="Source\GameApplication\Engine\Module\ModuleRegistry.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Module\ModuleManifest.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Module\ExternalModules.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Module\ModulePluginAPI.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Module\ScriptModuleTables.h" />
     <ClInclude Include="Source\GameApplication\Engine\Automation\AutomationService.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Schema\ComponentSchema.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Schema\SchemaValidation.h" />
@@ -2907,6 +2911,8 @@
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\ProfilerWindow.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Diagnostics\StartupTimeline.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\BuiltinModules.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Module\ModuleManifest.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Module\ExternalModules.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationRegistry.cpp" />

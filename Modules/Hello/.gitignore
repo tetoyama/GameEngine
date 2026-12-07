@@ -1,0 +1,7 @@
+# Build output of HelloModule.vcxproj (OutDir is this directory so the DLL sits next to module.yaml).
+*.dll
+*.pdb
+*.exp
+*.lib
+*.ilk
+obj/

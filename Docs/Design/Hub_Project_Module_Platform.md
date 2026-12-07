@@ -83,6 +83,8 @@ Modules:
 | `--quit-after-frames <n>` | nフレーム後に確認なしで正常終了 |
 | `--quit-after-seconds <s>` | s秒後に確認なしで正常終了 |
 | `--dump-module-catalog <path>` | Module catalogを書き出して即終了 (engine-modules) |
+| `--module-path <dir>` | `<EngineRoot>/Modules` に加えて External Module を探す (複数可, ISSUE-104) |
+| `--list-module-deployment <out.yaml> [--deploy-target player\|portable]` | 有効な External Module の同梱ファイル一覧を書き出して終了 (ISSUE-104) |
 
 `--background` / `--hidden` (= 非対話起動, `project::IsInteractiveLaunch() == false`) では次を抑止する。
 
@@ -98,6 +100,35 @@ Modules:
 ```powershell
 GameEngine.exe --project <root> --hidden --quit-after-seconds 10
 ```
+
+## オプトイン Module (ISSUE-104)
+
+通信・ML・ローカルLLM・オーディオなどを Project 単位で後から足すための仕組み。Engine 本体を再ビルドせずに足せる
+**External Module** と、Engine に組み込む Builtin Module の両方が同じ `ModuleRegistry` / `Project.geproject` / Hub に乗る。
+
+```text
+<EngineRoot>/Modules/<dir>/module.yaml      宣言 (Module/ModuleManifest.h に書式)
+<EngineRoot>/Modules/<dir>/<Library>.dll    Module本体。ModulePluginAPI.h の C ABI だけで Engine と話す
+<EngineRoot>/Modules/<dir>/<Native>.dll     依存DLL (NativeLibraries)
+```
+
+- 起動時に `module.yaml` だけを読んで Registry に登録する (DLL は読まない)。依存が解決できない / 循環する
+  External Module は警告にして登録しない (無効な Module の不備で起動を止めない)。
+- Project で有効なときだけ `NativeLibraries` → `Library` の順に Module ディレクトリから `LoadLibraryEx`
+  (`LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR`) し、`GameEngineModule_Startup(host)` を呼ぶ。無効なら DLL が無くても起動できる。
+  有効なのに DLL が無ければ、理由付きのエラーで起動を中止する。
+- Builtin Module が `/DELAYLOAD` した依存DLLも `module::LoadModuleNativeLibraries` で同じ規則で先読みできる。
+- スクリプトAPI: Module は `host->registerScriptTable(id, version, table)` で Table を登録し、Script は
+  `IScriptComponent::GetModuleTable<T>()` (= `SceneContext::scriptModules`) で引く。無効なら nullptr。
+  `scriptInput` / `scriptAudio` のように SceneContext 末尾へ Table を足していく方式は `scriptModules` で打ち止めにし、
+  以後の Module は id で引く (既存メンバーの位置は不変)。Table は先頭 `uint32_t structSize`、末尾追加で拡張し version を上げる。
+  Builtin Module も `module::ScriptModuleTableRegistry::Instance().Register` で同じ窓口に出せる。
+- 同梱: `module.yaml` の `Ship: {Player, Portable}` が「その配布先に出せるか」、`Project.geproject` の Module 項目の
+  `Ship: false` が「この Project では Editor だけで使う」。`--list-module-deployment` が両方を見てコピーするファイル一覧を出す。
+  Portable Player はまだ External Module を読まない (`Ship.Portable` は将来用)。
+- Hub の Modules 画面と Editor の Module Manager で追加・削除・同梱の切り替えができる (catalog に `Source` / `Library` /
+  `NativeLibraries` / `ScriptTables` / `Ship` を追加。古い Hub は無視する)。
+- 見本: `Modules/Hello` (`sample.hello`、`HelloModule.vcxproj`)。検証: `Tests/OptInModuleSmokeTest.cpp`。
 
 ## 将来: Automation / MCP
 

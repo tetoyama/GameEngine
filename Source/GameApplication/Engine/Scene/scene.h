@@ -57,6 +57,10 @@ struct SceneContext{
 	ScriptAudioAPI scriptAudio{};
 	// Script DLL 用の Profiler 窓口 (ISSUE-073、Scene::Initialize で設定)。同じく末尾に追加。
 	ScriptProfilerAPI scriptProfiler{};
+	// オプトイン Module の API Table 窓口 (ISSUE-104、Scene::Initialize で設定)。
+	// 以後 Module ごとの Table はここに id で登録し、SceneContext へメンバーを足さない。
+	// 末尾に置くのは既存 Script.dll とメンバー位置を変えないため。
+	ScriptModuleTablesAPI scriptModules{};
 };
 
 // シーンの生成・読み込み・保存・破棄を行うクラス

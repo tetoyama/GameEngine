@@ -174,13 +174,18 @@ function Get-FileIncludeInfo([string]$path) {
 # テストファイル内のディレクティブ (コメント) で、単体ビルドに必要な追加 TU / ライブラリを宣言できる:
 #   // smoke: sources Source/GameApplication/Backends/ImGui/imgui*.cpp Source/.../Foo.cpp   (リポジトリ相対、ワイルドカード可)
 #   // smoke: libs foo.lib
+#   // smoke: memory 3072     (Job のメモリ上限 MB の下限。テストが GameEngine.exe を起動する場合など。-MemoryLimitMB の方が大きければそちら)
+#   // smoke: timeout 900     (タイムアウト秒の下限。同上)
 function Get-SmokeDirectives([string]$source) {
     $sources = New-Object System.Collections.Generic.List[string]
     $libs = New-Object System.Collections.Generic.List[string]
     $missing = New-Object System.Collections.Generic.List[string]
+    $memoryMB = 0; $timeoutSeconds = 0
     foreach ($line in [IO.File]::ReadLines($source)) {
-        $m = [regex]::Match($line, '^\s*//\s*smoke:\s*(sources|libs)\s+(.+?)\s*$')
+        $m = [regex]::Match($line, '^\s*//\s*smoke:\s*(sources|libs|memory|timeout)\s+(.+?)\s*$')
         if (-not $m.Success) { continue }
+        if ($m.Groups[1].Value -eq 'memory') { $memoryMB = [int]$m.Groups[2].Value; continue }
+        if ($m.Groups[1].Value -eq 'timeout') { $timeoutSeconds = [int]$m.Groups[2].Value; continue }
         foreach ($item in ($m.Groups[2].Value -split '\s+' | Where-Object { $_ })) {
             if ($m.Groups[1].Value -eq 'libs') { $libs.Add($item); continue }
             $resolved = @(Get-ChildItem -Path (Join-Path $RepositoryRoot $item) -File -ErrorAction SilentlyContinue | Sort-Object FullName)
@@ -188,7 +193,7 @@ function Get-SmokeDirectives([string]$source) {
             foreach ($file in $resolved) { if (-not $sources.Contains($file.FullName)) { $sources.Add($file.FullName) } }
         }
     }
-    return [pscustomobject]@{ Sources = $sources.ToArray(); Libraries = $libs.ToArray(); Missing = $missing.ToArray() }
+    return [pscustomobject]@{ Sources = $sources.ToArray(); Libraries = $libs.ToArray(); Missing = $missing.ToArray(); MemoryMB = $memoryMB; TimeoutSeconds = $timeoutSeconds }
 }
 
 function Get-TestDependencies([string]$source) {
@@ -214,7 +219,7 @@ function Get-TestDependencies([string]$source) {
     $crt = if ($explicitCrt.Count -gt 0) { '/' + $explicitCrt[0].Substring(1) } elseif ($yaml) { '/MDd' } else { '/MTd' }
     $libs += $directives.Libraries
     return [pscustomobject]@{ Crt = $crt; Libraries = $libs; Yaml = $yaml; D3DCompiler = $d3dcompiler; ScannedFiles = $visited.Count
-        ExtraSources = $directives.Sources; MissingSources = $directives.Missing }
+        ExtraSources = $directives.Sources; MissingSources = $directives.Missing; MemoryMB = $directives.MemoryMB; TimeoutSeconds = $directives.TimeoutSeconds }
 }
 
 function Invoke-Compile([string]$source, [string]$name, [string]$compileLog, $deps) {
@@ -294,12 +299,16 @@ try {
                 $options.Arguments = ''
                 $options.WorkingDirectory = $RepositoryRoot
                 $options.LogPath = $runLog
-                $options.MemoryLimitBytes = [int64]$MemoryLimitMB * 1MB
-                $options.TimeoutMs = $TimeoutSeconds * 1000
+                # テスト内の `// smoke: memory|timeout` は下限として扱う (-NoBuild 時もファイルから読む)。
+                $testDirectives = if ($deps) { $deps } else { Get-SmokeDirectives $source }
+                $testMemoryMB = [math]::Max($MemoryLimitMB, [int]$testDirectives.MemoryMB)
+                $testTimeoutSeconds = [math]::Max($TimeoutSeconds, [int]$testDirectives.TimeoutSeconds)
+                $options.MemoryLimitBytes = [int64]$testMemoryMB * 1MB
+                $options.TimeoutMs = $testTimeoutSeconds * 1000
                 $options.AllowVisible = [bool]$AllowVisible
                 $run = [GameEngineVerify.Runner]::Run($options)
-                if ($run.MemoryLimitHit) { $failures.Add("memoryLimit: $MemoryLimitMB MB reached, killed") }
-                if ($run.TimedOut) { $failures.Add("timeout: exceeded $TimeoutSeconds s, killed") }
+                if ($run.MemoryLimitHit) { $failures.Add("memoryLimit: $testMemoryMB MB reached, killed") }
+                if ($run.TimedOut) { $failures.Add("timeout: exceeded $testTimeoutSeconds s, killed") }
                 if ($run.FocusViolation) { $failures.Add('focusViolation: a test window took the foreground') }
                 if ($run.VisibleWindow -and -not $AllowVisible) { $failures.Add('visibleWindow: a test window became visible (dialog?)') }
                 if (-not $run.TimedOut -and -not $run.MemoryLimitHit -and $run.EngineExitCode -ne 0) { $failures.Add(('exit: 0x{0:X8} ({1})' -f [int64]$run.EngineExitCode, [int64]$run.EngineExitCode)) }

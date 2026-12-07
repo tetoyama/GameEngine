@@ -36,6 +36,15 @@ struct CatalogModule {
 	bool enabledByDefault = true;
 	std::vector<std::string> dependencies;
 	std::vector<std::string> capabilities;
+
+	// ---- オプトインModule (ISSUE-104)。古い catalog には無いので既定値は Builtin 相当 ----
+	bool external = false;           // Source: External (<EngineRoot>/Modules/<dir>/module.yaml)
+	std::string directory;           // External のディレクトリ (UTF-8)
+	std::string library;             // Module DLL
+	std::vector<std::string> nativeLibraries;
+	std::vector<std::string> scriptTables;  // "id@version"
+	bool shipInPlayer = true;
+	bool shipInPortable = true;
 };
 
 struct ModuleCatalog {

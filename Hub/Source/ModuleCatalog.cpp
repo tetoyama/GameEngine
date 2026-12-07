@@ -121,6 +121,24 @@ std::optional<ModuleCatalog> ParseCatalogNode(const YAML::Node& root, std::strin
 			module.enabledByDefault = ReadBool(entry, "EnabledByDefault", true);
 			module.dependencies = ReadList(entry, "Dependencies");
 			module.capabilities = ReadList(entry, "Capabilities");
+			module.external = ReadString(entry, "Source") == "External";
+			module.directory = ReadString(entry, "Directory");
+			module.library = ReadString(entry, "Library");
+			module.nativeLibraries = ReadList(entry, "NativeLibraries");
+			if(const YAML::Node tables = entry["ScriptTables"]; tables && tables.IsSequence()){
+				for(const YAML::Node& table : tables){
+					if(table.IsMap()){
+						const std::string id = ReadString(table, "Id");
+						if(!id.empty()) module.scriptTables.push_back(id + "@" + ReadString(table, "Version", "1"));
+					} else if(table.IsScalar()){
+						module.scriptTables.push_back(table.as<std::string>());
+					}
+				}
+			}
+			if(const YAML::Node ship = entry["Ship"]; ship && ship.IsMap()){
+				module.shipInPlayer = ReadBool(ship, "Player", true);
+				module.shipInPortable = ReadBool(ship, "Portable", true);
+			}
 			catalog.modules.push_back(std::move(module));
 		}
 	} catch(const YAML::Exception& exception){

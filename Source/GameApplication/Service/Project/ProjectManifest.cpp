@@ -102,6 +102,9 @@ std::optional<ProjectManifest> ParseManifest(std::string_view text, std::string*
 				if(const YAML::Node enabled = entry["Enabled"]; enabled && enabled.IsScalar()){
 					module.enabled = enabled.as<bool>();
 				}
+				if(const YAML::Node ship = entry["Ship"]; ship && ship.IsScalar()){
+					module.ship = ship.as<bool>(true);
+				}
 			}
 			if(!module.id.empty() && !manifest.FindModule(module.id)){
 				manifest.modules.push_back(std::move(module));
@@ -125,6 +128,7 @@ ManifestResult SaveManifest(const ProjectManifest& manifest, const std::filesyst
 		out << YAML::Key << "Id" << YAML::Value << module.id;
 		if(!module.version.empty()) out << YAML::Key << "Version" << YAML::Value << module.version;
 		out << YAML::Key << "Enabled" << YAML::Value << module.enabled;
+		if(!module.ship) out << YAML::Key << "Ship" << YAML::Value << false;
 		out << YAML::EndMap;
 	}
 	out << YAML::EndSeq;

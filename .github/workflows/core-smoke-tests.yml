@@ -40,6 +40,9 @@ on:
       - "Source/GameApplication/Service/Audio/**"
       - "Tests/ProfilerSmokeTest.cpp"
       - "Source/GameApplication/Engine/Diagnostics/Profiler/**"
+      - "Tests/OptInModuleSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Module/**"
+      - "Modules/**"
       - ".github/workflows/core-smoke-tests.yml"
   pull_request:
     branches: [develop]
@@ -80,6 +83,9 @@ on:
       - "Source/GameApplication/Service/Audio/**"
       - "Tests/ProfilerSmokeTest.cpp"
       - "Source/GameApplication/Engine/Diagnostics/Profiler/**"
+      - "Tests/OptInModuleSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Module/**"
+      - "Modules/**"
       - ".github/workflows/core-smoke-tests.yml"
   workflow_dispatch:
 
@@ -136,7 +142,8 @@ jobs:
             "AutomationSchemaSmokeTest",
             "LodProbeBakeSmokeTest",
             "SceneSchemaValidationSmokeTest",
-            "ScriptReflectionSmokeTest"
+            "ScriptReflectionSmokeTest",
+            "OptInModuleSmokeTest"
           )
 
           # yaml-cpp を使うテストは、リポジトリの yaml-cppd.lib (/MDd) とリンクする。
