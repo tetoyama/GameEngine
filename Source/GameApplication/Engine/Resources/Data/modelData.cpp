@@ -11,6 +11,7 @@
 
 #include "Graphics/graphicsContext.h"
 #include "Project/ProjectAssetPaths.h"
+#include "modelImportCache.h"
 
 aiQuaternion InterpolateRotation(
 	float time,
@@ -241,7 +242,7 @@ void ModelData::LoadAnimation(const char* FileName, const char* Name){
 	FileName = resolvedPath.c_str();
 
 	const aiScene* primaryScene =
-		aiImportFile(FileName, aiProcess_ConvertToLeftHanded);
+		model_import_cache::ImportScene(FileName, aiProcess_ConvertToLeftHanded);
 	if(!primaryScene){
 		OutputDebugStringA(
 			("Failed to load animation file: " + std::string(FileName) + "\n").c_str()
@@ -276,7 +277,7 @@ void ModelData::LoadAnimation(const char* FileName, const char* Name){
 		}
 
 		const aiScene* additionalScene =
-			aiImportFile(FileName, aiProcess_ConvertToLeftHanded);
+			model_import_cache::ImportScene(FileName, aiProcess_ConvertToLeftHanded);
 		if(!additionalScene || index >= additionalScene->mNumAnimations ||
 			!additionalScene->mAnimations[index]){
 			if(additionalScene){

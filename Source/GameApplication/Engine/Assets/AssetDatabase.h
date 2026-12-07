@@ -18,8 +18,12 @@
 // =======================================================================
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <future>
+#include <mutex>
 #include <optional>
 #include <shared_mutex>
 #include <string>
@@ -66,6 +70,12 @@ public:
 	std::vector<Root> Roots() const;
 
 	AssetRefreshReport Refresh(bool createMissingMeta);
+	// ISSUE-096: Refresh を別スレッドで始める (起動時に Device 作成などと重ねる)。終わるまで
+	// AddRoot / Roots 以外の公開関数は完了を待つので、呼び出し側から見た結果は Refresh と同じ。
+	// onComplete は背景スレッドで呼ばれる。起動時に 1 回だけ使う (2 回目以降は前回の完了を待ってから始める)。
+	void RefreshInBackground(bool createMissingMeta, std::function<void(const AssetRefreshReport&)> onComplete = {});
+	// 背景の Refresh の完了を待って結果を返す。始めていなければ nullopt。
+	std::optional<AssetRefreshReport> WaitBackgroundRefresh();
 
 	std::optional<AssetRecord> FindByGuid(const AssetGuid& guid) const;
 	// 論理パス / 絶対パス / '\\' 区切り / 大文字小文字違い / セッション中に移動した旧パス のどれでもよい。
@@ -97,6 +107,11 @@ public:
 	uint64_t Revision() const;
 
 private:
+	AssetRefreshReport RefreshNow(bool createMissingMeta);
+	void AwaitBackground() const;
+	std::shared_lock<std::shared_mutex> ReadLock() const;
+	std::unique_lock<std::shared_mutex> WriteLock() const;
+
 	struct Located { size_t root; std::string logical; std::filesystem::path file; };
 	std::optional<std::string> ToLogicalPathUnlocked(std::string_view anyPath) const;
 	std::optional<Located> LocateUnlocked(std::string_view anyPath) const;
@@ -111,6 +126,8 @@ private:
 	std::unordered_map<std::string, AssetGuid> m_byPath;     // AssetLookupKey(論理パス) → GUID
 	std::unordered_map<std::string, AssetGuid> m_aliases;    // 移動前の旧パス → GUID (セッション中のみ)
 	uint64_t m_revision = 0;
+	std::shared_future<AssetRefreshReport> m_background;
+	std::atomic<bool> m_backgroundPending{ false };
 };
 
 // Engine 実行中の Database (AssetDatabaseService が登録する)。Loader など Service を持たないコード用。

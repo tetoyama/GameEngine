@@ -11,6 +11,7 @@
 #include <filesystem>
 
 #include "Resources/Data/modelData.h"
+#include "Resources/Data/modelImportCache.h"
 #include "Graphics/graphicsContext.h"
 
 #include "Backends/DirectX11/DirectXTex.h"
@@ -42,14 +43,8 @@ inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, boo
 	model->SetTexture = false;
 	model->isBlender = isBlender;
 	constexpr unsigned int kImportFlags = aiProcessPreset_TargetRealtime_MaxQuality | aiProcess_ConvertToLeftHanded /* | aiProcess_GenBoundingBoxes */;
-	if(import.scale > 0.0f && import.scale != 1.0f){
-		aiPropertyStore* properties = aiCreatePropertyStore();
-		aiSetImportPropertyFloat(properties, AI_CONFIG_GLOBAL_SCALE_FACTOR_KEY, import.scale);
-		model->AiScene = aiImportFileExWithProperties(path.c_str(), kImportFlags | aiProcess_GlobalScale, nullptr, properties);
-		aiReleasePropertyStore(properties);
-	} else {
-		model->AiScene = aiImportFile(path.c_str(), kImportFlags);
-	}
+	// ISSUE-096: 後処理済みの aiScene を Library/ImportCache に保存し、次回からはそれを読む (modelImportCache.h)。
+	model->AiScene = model_import_cache::ImportScene(path, kImportFlags, import.scale);
 
 	if(!model->AiScene){
 		model.reset();
@@ -201,6 +196,7 @@ inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, boo
 		}
 
 		//変形後頂点データ初期化
+		model->m_DeformVertex[m].reserve(mesh->mNumVertices);
 		for (unsigned int v = 0; v < mesh->mNumVertices; v++) {
 			DEFORM_VERTEX deformVertex;
 			deformVertex.Position = mesh->mVertices[v];

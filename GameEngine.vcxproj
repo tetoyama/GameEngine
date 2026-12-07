@@ -2179,6 +2179,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\audioData.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\effectData.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\modelData.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Resources\Data\modelImportCache.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\pixelShaderData.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\prefabData.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\shaderData.h" />
@@ -2928,6 +2929,7 @@
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Service\Platform\WindowSystem\windowSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Resources\Data\modelData.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Resources\Data\modelImportCache.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Runtime\TimeService\timeService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\Registry\componentRegistry.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\scene.cpp" />

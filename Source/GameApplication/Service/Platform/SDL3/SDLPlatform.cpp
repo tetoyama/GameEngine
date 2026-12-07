@@ -295,8 +295,8 @@ public:
 // ---------------------------------------------------------------- Platform
 class SDLPlatform final : public IPlatform {
 public:
-	SDLPlatform(Uint32 subsystems, std::unique_ptr<IAudioDevice> audio, std::filesystem::path userData, std::filesystem::path base)
-		: m_subsystems(subsystems), m_audio(std::move(audio)), m_files(CreateStdFileSystem(std::move(userData), std::move(base))) {}
+	SDLPlatform(Uint32 subsystems, Uint32 deferredSubsystems, std::unique_ptr<IAudioDevice> audio, std::filesystem::path userData, std::filesystem::path base)
+		: m_subsystems(subsystems), m_deferredSubsystems(deferredSubsystems), m_audio(std::move(audio)), m_files(CreateStdFileSystem(std::move(userData), std::move(base))) {}
 	~SDLPlatform() override {
 		m_window.reset();
 		m_audio.reset();
@@ -321,6 +321,10 @@ public:
 		return m_window.get();
 	}
 	void PumpEvents() override {
+		if(m_deferredSubsystems != 0 && ++m_pumpCount >= 2){
+			if(SDL_InitSubSystem(m_deferredSubsystems)) m_subsystems |= m_deferredSubsystems;
+			m_deferredSubsystems = 0;
+		}
 		m_input->BeginFrame();
 		SDL_Event event;
 		while(SDL_PollEvent(&event)){
@@ -332,6 +336,8 @@ public:
 	}
 private:
 	Uint32 m_subsystems;
+	Uint32 m_deferredSubsystems = 0;
+	int m_pumpCount = 0;
 	std::unique_ptr<SDLWindow> m_window;
 	std::unique_ptr<SDLInput> m_input = std::make_unique<SDLInput>();
 	std::unique_ptr<IAudioDevice> m_audio;
@@ -344,7 +350,11 @@ private:
 std::unique_ptr<IPlatform> CreateSDLPlatform(const SDLPlatformDesc& desc, std::string* error){
 	SDL_SetMainReady();
 	Uint32 subsystems = SDL_INIT_VIDEO | SDL_INIT_EVENTS;
-	if(desc.enableGamepad) subsystems |= SDL_INIT_GAMEPAD;
+	Uint32 deferred = 0;
+	if(desc.enableGamepad){
+		if(desc.deferGamepad) deferred |= SDL_INIT_GAMEPAD;
+		else subsystems |= SDL_INIT_GAMEPAD;
+	}
 	if(!SDL_Init(subsystems)){
 		if(error) *error = SDL_GetError();
 		return nullptr;
@@ -363,7 +373,7 @@ std::unique_ptr<IPlatform> CreateSDLPlatform(const SDLPlatformDesc& desc, std::s
 	}
 	std::filesystem::path base;
 	if(const char* basePath = SDL_GetBasePath()) base = std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(basePath)));
-	return std::make_unique<SDLPlatform>(subsystems, std::move(audio), std::move(userData), std::move(base));
+	return std::make_unique<SDLPlatform>(subsystems, deferred, std::move(audio), std::move(userData), std::move(base));
 }
 
 } // namespace platform

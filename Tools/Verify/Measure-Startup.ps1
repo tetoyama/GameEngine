@@ -218,7 +218,7 @@ foreach ($name in $Scenario) {
             $total = $stats["stage:$stage"]
             Write-Host ("[startup]   {0,-46} {1,10} {2,10} {3,10}" -f $stage, $stats[$selfKey].median, $total.median, $total.p90)
         }
-        $interesting = @($valueStats.Keys | Where-Object { $_ -match '^(shader|assetDatabase|scene)\.' -or ($_ -like 'resource.*.ms') })
+        $interesting = @($valueStats.Keys | Where-Object { $_ -match '^(shader|assetDatabase|scene|importCache)\.' -or ($_ -like 'resource.*.ms') })
         if ($interesting.Count -gt 0) {
             Write-Host ''
             foreach ($key in $interesting) { Write-Host ("[startup]   {0,-46} median {1}" -f $key, $valueStats[$key].median) }

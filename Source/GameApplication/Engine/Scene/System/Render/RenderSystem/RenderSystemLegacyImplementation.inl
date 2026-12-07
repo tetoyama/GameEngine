@@ -13,6 +13,8 @@
 #include <shellapi.h>
 #include <queue>
 #include <thread>
+#include <future>
+#include <unordered_map>
 
 #include <DirectXMath.h>
 
@@ -1169,7 +1171,9 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 	// 依存ファイルの stamp はファイル内容のハッシュ (FNV-1a 64bit) とする。
 	// 更新時刻はgit checkout / worktree作成で変わるため、時刻を使うと
 	// コミット済みキャッシュが常に外れて起動のたびに全Shaderを再コンパイルしていた。
-	auto getStamp = [&](const fs::path& p) -> long long{
+	// ISSUE-096: 共通 Header は Permutation ごとに同じファイルを読むので 1 回の呼び出しの中で覚えておく。
+	std::unordered_map<std::wstring, long long> stampMemo;
+	auto hashFile = [&](const fs::path& p) -> long long{
 		std::ifstream file(p, std::ios::binary);
 		if(!file){
 			return -1;
@@ -1184,6 +1188,13 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 			}
 		}
 		return static_cast<long long>(hash);
+		};
+	auto getStamp = [&](const fs::path& p) -> long long{
+		const std::wstring key = p.lexically_normal().wstring();
+		if(auto found = stampMemo.find(key); found != stampMemo.end()) return found->second;
+		const long long stamp = hashFile(p);
+		stampMemo.emplace(key, stamp);
+		return stamp;
 		};
 
 	// キャッシュに記録するパスは Engine Root からの相対パスにする。
@@ -1212,6 +1223,49 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 		};
 
 	YAML::Node cacheRoot = readCache();
+
+	// ISSUE-096: 全 Permutation が Cache どおりなら ShaderCompileCache.yaml を書き直さない (Debug の YAML 出力が重い)。
+	bool cacheDirty = true;
+	{
+		const YAML::Node& root = cacheRoot;
+		try{
+			cacheDirty = !(root["Version"] && root["Version"].as<int>() == 2 &&
+				root["Deferred"] && root["Deferred"].IsSequence() && root["Deferred"].size() == ShaderMaterials.size() &&
+				root["Forward"] && root["Forward"].IsSequence() && root["Forward"].size() == ShaderMaterials.size());
+		} catch(const std::exception&){
+			cacheDirty = true;
+		}
+	}
+
+	// ISSUE-096: 起動時 (まだ 1 つも Pixel Shader を持っていない) は既存の .cso を並列に読み込んで
+	// Pixel Shader を作っておく (Driver の Shader 変換が 1 個あたり数 ms かかる)。下の通常経路の
+	// Load は Resource Cache に当たる。.cso が古くて作り直す場合は従来どおり Reload で入れ替わる。
+	if(oldDeferred.empty() && oldForward.empty() && !oldForwardDebug){
+		std::vector<std::string> preloadKeys;
+		auto addPreload = [&](const fs::path& csoPath){
+			std::error_code ec;
+			if(fs::is_regular_file(csoPath, ec)) preloadKeys.push_back(csoPath.string());
+			};
+		for(size_t i = 0; i < ShaderMaterials.size(); ++i){
+			addPreload(shaderDir / ("DeferredRenderingPS_" + std::to_string(i) + ".cso"));
+			addPreload(shaderDir / ("ForwardRenderingPS_" + std::to_string(i) + ".cso"));
+		}
+		addPreload(shaderDir / "DeferredRenderingPS_Debug.cso");
+		addPreload(shaderDir / "ForwardRenderingPS_Debug.cso");
+		ResourceService* resourceService = m_context->resource;
+		std::vector<std::future<void>> preloads;
+		preloads.reserve(preloadKeys.size());
+		for(const std::string& key : preloadKeys){
+			try{
+				preloads.push_back(std::async(std::launch::async, [resourceService, key](){
+					resourceService->Load<PixelShaderData>(key);
+				}));
+			} catch(const std::exception&){
+				break; // スレッドを作れなければ通常経路で 1 つずつ読む
+			}
+		}
+		for(std::future<void>& preload : preloads) preload.wait();
+	}
 
 	auto getSeqEntry = [](const YAML::Node& seq, size_t index) -> YAML::Node{
 		if(seq && seq.IsSequence() && index < seq.size()){
@@ -1508,6 +1562,7 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 			);
 
 			bool compileFailed = false;
+			if(!canReuse) cacheDirty = true;
 			if(canReuse && i < oldDeferred.size() && oldDeferred[i]){
 				DeferredPSList[i] = oldDeferred[i];
 			} else{
@@ -1559,6 +1614,7 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 				deferredSeq.push_back(makeEntry(hlslPath, csoPath, mat.entryPoint, materialPathStr, shaderModel, deps));
 			} else{
 				deferredSeq.push_back(failedEntry());
+				cacheDirty = true;
 			}
 		}
 
@@ -1584,6 +1640,7 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 			);
 
 			bool compileFailed = false;
+			if(!canReuse) cacheDirty = true;
 			if(canReuse && i < oldForward.size() && oldForward[i]){
 				ForwardPSList[i] = oldForward[i];
 			} else{
@@ -1635,6 +1692,7 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 				forwardSeq.push_back(makeEntry(hlslPath, csoPath, mat.entryPoint, materialPathStr, shaderModel, deps));
 			} else{
 				forwardSeq.push_back(failedEntry());
+				cacheDirty = true;
 			}
 		}
 	}
@@ -1660,6 +1718,7 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 		);
 
 		ShaderPtr debugPS;
+		if(!canReuse) cacheDirty = true;
 		if(canReuse && oldDeferredDebug){
 			debugPS = oldDeferredDebug;
 		} else{
@@ -1693,6 +1752,8 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 		if(debugPS){
 			DeferredPSList.push_back(debugPS);
 			newCache["DeferredDebug"] = makeEntry(hlslPath, csoPath, "", "", shaderModel, deps);
+		} else{
+			cacheDirty = true;
 		}
 	}
 
@@ -1717,6 +1778,7 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 		);
 
 		ShaderPtr debugPS;
+		if(!canReuse) cacheDirty = true;
 		if(canReuse && oldForwardDebug){
 			debugPS = oldForwardDebug;
 		} else{
@@ -1750,7 +1812,13 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 		if(debugPS){
 			ForwardPSDebug = debugPS;
 			newCache["ForwardDebug"] = makeEntry(hlslPath, csoPath, "", "", shaderModel, deps);
+		} else{
+			cacheDirty = true;
 		}
+	}
+
+	if(!cacheDirty){
+		return report;
 	}
 
 	newCache["Version"] = 2;

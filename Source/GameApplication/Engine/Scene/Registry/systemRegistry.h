@@ -55,6 +55,9 @@ public:
 
 	void StartAll() {
 		for(auto& system : m_systems) {
+			// 起動計測 (ISSUE-096): `--play` の最初の Frame (Script / Physics の開始) の内訳。
+			const char* name = system->GetSystemName();
+			diagnostics::startup::Scope scope(std::string("system.start.") + (name ? name : "unnamed"));
 			system->Start();
 		}
 	}

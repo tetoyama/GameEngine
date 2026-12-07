@@ -238,7 +238,102 @@ std::string SerializeMeta(const AssetMeta& meta){
 	return text;
 }
 
+namespace {
+
+// SerializeMeta が書く形だけを YAML を使わずに読む (ISSUE-096: 起動時に全 .meta を yaml-cpp で
+// 解析するのが Debug で数百 ms かかっていた)。読んだ結果を SerializeMeta に戻して入力と一字一句
+// 同じときだけ採用するので、手で書いた .meta や CRLF など少しでも違う形は従来の YAML 解析に回る。
+bool PlainScalarIsSafe(std::string_view value){
+	// YAML が文字列の Scalar として読まないもの (null / Sequence / 複雑な Key) や、空白の扱いが違うもの。
+	if(value.empty() || value == "~" || value == "null" || value == "Null" || value == "NULL" || value == "-" || value == "?") return false;
+	if(value.size() >= 2 && (value[0] == '-' || value[0] == '?') && value[1] == ' ') return false;
+	for(char c : value) if(c == '\t' || c == '\r') return false;
+	return true;
+}
+
+// 1 つの Scalar (QuoteScalar の出力) を text[pos] から読む。stopAtColon: Key (": " の手前まで)。
+std::optional<std::string> ReadScalar(std::string_view text, size_t& pos, bool stopAtColon){
+	if(pos < text.size() && text[pos] == '\''){
+		std::string result;
+		for(size_t i = pos + 1; i < text.size(); ++i){
+			if(text[i] == '\''){
+				if(i + 1 < text.size() && text[i + 1] == '\''){ result += '\''; ++i; continue; }
+				pos = i + 1;
+				return result;
+			}
+			if(text[i] == '\n') return std::nullopt;
+			result += text[i];
+		}
+		return std::nullopt;
+	}
+	size_t end = stopAtColon ? text.find(": ", pos) : text.find('\n', pos);
+	if(end == std::string_view::npos) return std::nullopt;
+	const std::string_view value = text.substr(pos, end - pos);
+	if(!PlainScalarIsSafe(value) || value.find('\n') != std::string_view::npos) return std::nullopt;
+	pos = end;
+	return std::string(value);
+}
+
+bool Expect(std::string_view text, size_t& pos, std::string_view literal){
+	if(text.substr(pos, literal.size()) != literal) return false;
+	pos += literal.size();
+	return true;
+}
+
+std::optional<AssetMeta> ParseCanonicalMeta(std::string_view text){
+	AssetMeta meta;
+	size_t pos = 0;
+	if(!Expect(text, pos, "FormatVersion: ")) return std::nullopt;
+	const size_t versionEnd = text.find('\n', pos);
+	if(versionEnd == std::string_view::npos) return std::nullopt;
+	const auto [versionPtr, versionError] = std::from_chars(text.data() + pos, text.data() + versionEnd, meta.formatVersion);
+	if(versionError != std::errc() || versionPtr != text.data() + versionEnd) return std::nullopt;
+	pos = versionEnd + 1;
+
+	if(!Expect(text, pos, "Guid: ") || pos + 33 > text.size() || text[pos + 32] != '\n') return std::nullopt;
+	const auto guid = AssetGuid::Parse(text.substr(pos, 32));
+	if(!guid) return std::nullopt;
+	meta.guid = *guid;
+	pos += 33;
+
+	if(!Expect(text, pos, "Importer: ")) return std::nullopt;
+	auto importer = ReadScalar(text, pos, false);
+	if(!importer || !Expect(text, pos, "\n")) return std::nullopt;
+	meta.importer = std::move(*importer);
+
+	if(Expect(text, pos, "Settings: {}\n")){
+		// 設定なし
+	} else {
+		if(!Expect(text, pos, "Settings:\n")) return std::nullopt;
+		while(pos < text.size()){
+			if(!Expect(text, pos, "  ")) return std::nullopt;
+			auto key = ReadScalar(text, pos, true);
+			if(!key || !Expect(text, pos, ": ")) return std::nullopt;
+			auto value = ReadScalar(text, pos, false);
+			if(!value || !Expect(text, pos, "\n")) return std::nullopt;
+			meta.settings.Set(*key, std::move(*value));
+		}
+	}
+	if(pos != text.size()) return std::nullopt;
+	if(SerializeMeta(meta) != text) return std::nullopt;
+	return meta;
+}
+
+} // namespace
+
 std::optional<AssetMeta> ParseMeta(std::string_view text, std::string* error){
+	// git の autocrlf で CRLF になった .meta も同じ形として扱う (YAML でも改行は同じ意味)。
+	if(text.find('\r') != std::string_view::npos){
+		std::string normalized;
+		normalized.reserve(text.size());
+		for(size_t i = 0; i < text.size(); ++i){
+			if(text[i] == '\r' && i + 1 < text.size() && text[i + 1] == '\n') continue;
+			normalized += text[i];
+		}
+		if(auto canonical = ParseCanonicalMeta(normalized)) return canonical;
+	} else if(auto canonical = ParseCanonicalMeta(text)){
+		return canonical;
+	}
 	try{
 		const YAML::Node root = YAML::Load(std::string(text));
 		if(!root.IsMap()){
