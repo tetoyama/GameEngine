@@ -26,7 +26,10 @@
 #endif
 
 // ISSUE-064: Bake 済み Light / Reflection Probe (b5 / t23 / t24 / s4)。
-#include "ProbeLighting.hlsli"
+// Runtime の D3DCompileFromFile (標準 Include) は AutoGen/ からの相対で解決するため "../Material/" 形式にする。
+#ifndef PROBE_LIGHTING_HLSLI
+#include "../Material/ProbeLighting.hlsli"
+#endif
 
 // ===== Clustered local lights (b4 / t20-t22) =====
 // ClusterMode == CLUSTER_MODE_OFF (also when nothing is bound: the CB reads 0)
