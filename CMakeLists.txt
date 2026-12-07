@@ -161,6 +161,7 @@ add_executable(GameEnginePlayer
   "${GE_APP}/Service/Audio/AudioMixerYaml.cpp"
   "${GE_APP}/Engine/engineContext.cpp"
   "${GE_APP}/Engine/Module/ModuleRegistry.cpp"
+  "${GE_APP}/Engine/Diagnostics/StartupTimeline.cpp"
   "${GE_APP}/Service/Project/ProjectPaths.cpp"
   "${GE_APP}/Service/Platform/Abstraction/StdFileSystem.cpp"
   "${GE_APP}/Service/Platform/InputSystem/InputActions.cpp"

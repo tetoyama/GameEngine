@@ -162,6 +162,8 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		if(auto value = next()) options.profileFrames = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
 	} else if(is("--profile-start")){
 		if(auto value = next()) options.profileStartFrame = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
+	} else if(is("--startup-report")){
+		if(auto value = next()) options.startupReportPath = toPath(*value);
 	} else {
 		return false;
 	}

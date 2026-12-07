@@ -22,6 +22,7 @@
 #include <cstdlib>
 #include <crtdbg.h>
 #include "GameApplication/Service/Project/ProjectPaths.h"
+#include "GameApplication/Engine/Diagnostics/StartupTimeline.h"
 
 // 致命的エラーの通知。--hidden / --background 起動ではダイアログで停止させず、
 // デバッガ出力とstderrへ書いて終了コードで知らせる。
@@ -52,6 +53,8 @@ static void SuppressSystemDialogsIfNonInteractive() {
 // Windowsアプリケーションのエントリーポイント
 // -----------------------------------------------------------------------
 int WINAPI WinMain(_In_ HINSTANCE hInstance, _In_opt_ HINSTANCE hPrevInstance, _In_ LPSTR lpCmdLine, _In_ int nCmdShow) {
+    // 起動計測 (ISSUE-095): ここまでがプロセス生成からの DLL ロードと静的初期化。
+    diagnostics::startup::Mark("main");
 
     #ifdef _DEBUG_BUILD
     // メモリリークチェックを有効にする（アプリ終了時にリークを報告）

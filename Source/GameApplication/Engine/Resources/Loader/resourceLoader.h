@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #pragma once
+#include <chrono>
 #include <unordered_map>
 #include <string>
 #include <memory>
@@ -19,6 +20,7 @@
 
 #include "IResourceLoader.h"
 #include "Project/ProjectAssetPaths.h"
+#include "Diagnostics/StartupTimeline.h"
 
 // ISSUE-054 Hot Reload: T が `void HotReloadSwap(T& fresh)` を持てば、読み直した中身を
 // 既存オブジェクトへ入れ替える (参照している shared_ptr はそのまま新しい中身を見る)。
@@ -66,7 +68,11 @@ public:
             // Projectに無い相対パスはEngine同梱資産へフォールバックする。
             // Cache keyとData側のFilePathは論理パス (Scene保存用) のまま保つ。
             const std::string loadPath = project::ResolveAssetPathWithFallback(path);
+            // 起動計測 (ISSUE-095): 型ごとの読み込み回数と時間 ("resource.<Type>.loads" / ".ms")。interactive 以降は無視される。
+            const auto loadStart = std::chrono::steady_clock::now();
             auto result = m_LoadFunc(loadPath, argsTuple);
+            diagnostics::startup::RecordResourceLoad(typeid(T).name(),
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - loadStart).count());
             if (result && loadPath != path) {
                 if constexpr (requires { result->FilePath = path; }) result->FilePath = path;
                 if constexpr (requires { result->filePath = path; }) result->filePath = path;

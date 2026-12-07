@@ -7,6 +7,7 @@
 //
 // =======================================================================
 #include "Player/PlayerApplication.h"
+#include "Diagnostics/StartupTimeline.h"
 
 #include <cstdio>
 #include <cstdlib>
@@ -42,6 +43,7 @@ void SuppressCrtDialogs(int argc, char** argv){
 } // namespace
 
 int main(int argc, char** argv){
+	diagnostics::startup::Mark("main"); // 起動計測 (ISSUE-095): ここまでが DLL ロードと静的初期化
 	SuppressCrtDialogs(argc, argv);
 	try {
 		return player::RunPlayer(argc, argv);

@@ -30,6 +30,7 @@
 #include "Backends/myMath.h"
 
 #include "DebugTools/debugSystem.h"
+#include "Diagnostics/StartupTimeline.h"
 
 #include "Resources/Data/modelData.h"
 
@@ -1133,6 +1134,18 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 		report.errors.push_back(name + (materialPath.empty() ? std::string() : " (" + materialPath + ")") + ": " + errorText);
 		};
 
+	// 起動計測 (ISSUE-095): 再コンパイルした Permutation 数。0 なら Cache が効いた Warm 起動。
+	struct StartupShaderStats {
+		diagnostics::startup::Scope scope{ "render.materialShaders" };
+		double compiled = 0.0;
+		double permutations = 0.0;
+		~StartupShaderStats(){
+			diagnostics::startup::AddValue("shader.material.compiled", compiled);
+			diagnostics::startup::AddValue("shader.material.permutations", permutations);
+		}
+	} startupShaderStats;
+	startupShaderStats.permutations = static_cast<double>(ShaderMaterials.size() * 2 + 2); // Deferred / Forward + Debug 2 種
+
 	// Material Shaderの生成元 (Source/Shader) と生成先 (AutoGen) はEngine同梱。
 	const fs::path shaderDir =
 		project::PathFromEngineString(project::EngineAssetPath(ShaderPath));
@@ -1397,6 +1410,7 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 								const fs::path& csoPath,
 								const std::string& entryPoint,
 								std::string& errorOut) -> bool{
+									startupShaderStats.compiled += 1.0;
 									UINT flags = D3DCOMPILE_ENABLE_STRICTNESS;
 								#if defined(_DEBUG)
 									flags |= D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION;
