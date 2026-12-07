@@ -5,6 +5,7 @@
 // =======================================================================
 #include "physicSystem.h"
 #include "PhysicsBackendConversion.h"
+#include "PhysicsCharacterCallbacks.h"
 #include <mutex>
 #include <Scene/scene.h>
 #include <Scene/sceneManager.h>
@@ -26,6 +27,7 @@
 #pragma comment(lib, "PhysXCommon_64.lib")
 #pragma comment(lib, "PhysXCooking_64.lib")
 #pragma comment(lib, "PhysXExtensions_static_64.lib")
+#pragma comment(lib, "PhysXCharacterKinematic_static_64.lib")
 #pragma comment(lib, "PhysXFoundation_64.lib")
 #pragma comment(lib, "PhysXPvdSDK_static_64.lib")
 #pragma comment(lib, "PhysXTask_static_64.lib")
@@ -47,6 +49,19 @@ physx::PxFilterFlags PhysicsFilterShader(
 	const int layerB = owner->FindLayerIndex(data1.word0);
 	if(layerA < 0 || layerB < 0 || !owner->GetCollisionEnabled(layerA, layerB)){
 		return physx::PxFilterFlag::eSUPPRESS;
+	}
+	// The scene keeps kinematic-static pairs (staticKineFilteringMode = eKEEP) only so a
+	// character controller capsule can enter static triggers. Every other kinematic-static
+	// pair stays suppressed, as with PhysX's default mode.
+	const bool kinematic0 = physx::PxFilterObjectIsKinematic(attr0);
+	const bool kinematic1 = physx::PxFilterObjectIsKinematic(attr1);
+	const bool static0 = physx::PxGetFilterObjectType(attr0) == physx::PxFilterObjectType::eRIGID_STATIC;
+	const bool static1 = physx::PxGetFilterObjectType(attr1) == physx::PxFilterObjectType::eRIGID_STATIC;
+	if((kinematic0 && static1) || (kinematic1 && static0)){
+		const bool character = (kinematic0 && data0.word1 == kCharacterFilterWord1) ||
+			(kinematic1 && data1.word1 == kCharacterFilterWord1);
+		const bool trigger = physx::PxFilterObjectIsTrigger(attr0) || physx::PxFilterObjectIsTrigger(attr1);
+		if(!character || !trigger) return physx::PxFilterFlag::eSUPPRESS;
 	}
 	if(physx::PxFilterObjectIsTrigger(attr0) || physx::PxFilterObjectIsTrigger(attr1)){
 		pairFlags = physx::PxPairFlag::eTRIGGER_DEFAULT;
@@ -173,7 +188,15 @@ public:
 		}
 	}
 
-	void onConstraintBreak(physx::PxConstraintInfo*, physx::PxU32) override {}
+	// Joint breaks (ISSUE-062): only stage the PxJoint here; Collision.Dispatch
+	// marks the component, logs and calls OnJointBreak on the main thread.
+	void onConstraintBreak(physx::PxConstraintInfo* constraints, physx::PxU32 count) override {
+		if (!m_active) return;
+		for (physx::PxU32 i = 0; i < count; ++i) {
+			if (constraints[i].type != physx::PxConstraintExtIDs::eJOINT || !constraints[i].externalReference) continue;
+			m_owner.StageJointBreak(static_cast<physx::PxJoint*>(constraints[i].externalReference));
+		}
+	}
 	void onWake(physx::PxActor**, physx::PxU32) override {}
 	void onSleep(physx::PxActor**, physx::PxU32) override {}
 	void onAdvance(const physx::PxRigidBody* const*, const physx::PxTransform*, physx::PxU32) override {}
@@ -587,6 +610,8 @@ void PhysicSystem::Initialize(){
 	scene_desc.filterShaderData = &m_filterOwner;
 	scene_desc.filterShaderDataSize = sizeof(m_filterOwner);
 	scene_desc.cpuDispatcher = g_pDispatcher;
+	// See PhysicsFilterShader: needed for character controllers entering static triggers.
+	scene_desc.staticKineFilteringMode = physx::PxPairFilteringMode::eKEEP;
 	m_simCallback = std::make_unique<PhysicsSimulationCallback>(*this);
 	scene_desc.simulationEventCallback = m_simCallback.get();
 
@@ -601,6 +626,11 @@ void PhysicSystem::Initialize(){
 			pvd_client->setScenePvdFlag(physx::PxPvdSceneFlag::eTRANSMIT_CONTACTS, true);
 			pvd_client->setScenePvdFlag(physx::PxPvdSceneFlag::eTRANSMIT_SCENEQUERIES, true);
 		}
+
+		// Character controllers (ISSUE-062). One manager per PxScene.
+		m_controllerManager = PxCreateControllerManager(*g_pScene);
+		m_characterHitReport = std::make_unique<PhysicsCharacterHitReport>(*this);
+		m_characterQueryFilter = std::make_unique<PhysicsCharacterQueryFilter>(*this);
 	}
 }
 
@@ -609,6 +639,9 @@ void PhysicSystem::Finalize(){
 	if(m_simCallback) m_simCallback->m_active = false;
 	DrainSimulation("Finalize");
 	ClearContactEvents();
+	// Joints reference actors and controllers own kinematic actors: release both first.
+	ReleaseAllJoints();
+	ReleaseAllCharacters();
 
 	if(m_context && m_context->sceneManager){
 		for(auto& [name, scene] : m_context->sceneManager->GetActiveScenes()){
@@ -626,6 +659,11 @@ void PhysicSystem::Finalize(){
 		}
 	}
 	m_actorEntityInfos.clear();
+
+	if(m_controllerManager){
+		m_controllerManager->release();
+		m_controllerManager = nullptr;
+	}
 
 	if(g_pScene){
 		OutputDebugStringA(("Finalize Release Scene: " + std::to_string((uintptr_t)g_pScene) + "\n").c_str());
@@ -693,6 +731,8 @@ void PhysicSystem::Stop(){
 	if(m_simCallback) m_simCallback->m_active = false;
 	DrainSimulation("Stop");
 	ClearContactEvents();
+	ReleaseAllJoints();
+	ReleaseAllCharacters();
 
 	if(m_context && m_context->sceneManager){
 		for(auto& [name, scene] : m_context->sceneManager->GetActiveScenes()){
@@ -1023,6 +1063,10 @@ void PhysicSystem::Start(){
 		}
 	}
 	UpdateCollider();
+	// Create joints / controllers before the first script FixedUpdate so Move()
+	// and OnJointBreak work from the first step.
+	UpdateJoints();
+	UpdateCharacterControllers();
 }
 
 void PhysicSystem::UpdateCollider() {

@@ -22,6 +22,7 @@ on:
       - "Tests/D3D11RHIBackendSmokeTest.cpp"
       - "Tests/PlayerViewRefreshPolicySmokeTest.cpp"
       - "Tests/PhysicsQueryFilterSmokeTest.cpp"
+      - "Tests/PhysicsJointSmokeTest.cpp"
       - "Tests/TemporalJitterSmokeTest.cpp"
       - "Tests/RuntimeUISmokeTest.cpp"
       - ".github/workflows/core-smoke-tests.yml"
@@ -46,6 +47,7 @@ on:
       - "Tests/D3D11RHIBackendSmokeTest.cpp"
       - "Tests/PlayerViewRefreshPolicySmokeTest.cpp"
       - "Tests/PhysicsQueryFilterSmokeTest.cpp"
+      - "Tests/PhysicsJointSmokeTest.cpp"
       - "Tests/TemporalJitterSmokeTest.cpp"
       - "Tests/RuntimeUISmokeTest.cpp"
       - ".github/workflows/core-smoke-tests.yml"
@@ -90,6 +92,7 @@ jobs:
             "D3D11RHIBackendSmokeTest",
             "PlayerViewRefreshPolicySmokeTest",
             "PhysicsQueryFilterSmokeTest",
+            "PhysicsJointSmokeTest",
             "TemporalJitterSmokeTest",
             "AssemblyArenaCoreSmokeTest",
             "RuntimeUISmokeTest"

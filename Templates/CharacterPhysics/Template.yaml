@@ -19,3 +19,31 @@ Verification:
     # ISSUE-006: the only support loss on the course is the 0.9 m drop off Step 3 (x ~ 19.6).
     # Slope crest and 0.3 m step edges must stay grounded; the jump buffer fires on landing there.
     ExpectLog: ['.autopilot. t=[0-9.]+ grounded grounded=1', '.autopilot. t=4.[0-9]+ airborne grounded=0 pos=.19.[5-9]', '.autopilot. t=4.[0-9]+ jump grounded=0', 'Trigger Begin', '.autopilot. t=7.0[0-9] done airborneChanges=1 grounded=1']
+  # ISSUE-062: joint gallery (generate_character_physics.py --variant Joints). PhysicsProbe logs once a second.
+  - Name: joints
+    Scene: Asset/Scene/Joints.scene
+    GeneratorArguments: [--variant, Joints]
+    CaptureView: player
+    CaptureFrame: 400
+    Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 600
+    # Bob / rope / chain stay on their joints for 6 s, the motor keeps turning the 0.75 m paddle, the D6 drive
+    # settles on its target (x + 0.8), and only the Fixed joint breaks (when the 20 kg ball lands on it).
+    ExpectLog: ['.probe. Pendulum t=6.00 done .* dist=(1.99[0-9]|2.00[0-9]) joint=active', '.probe. Rope t=6.00 done .* dist=1.50[0-9] joint=active', '.probe. ChainTip t=6.00 done .* joint=active', '.probe. Wheel t=6.00 done .* dist=0.75[0-9] joint=active', '.probe. Slider t=6.00 done pos=.-5.(19|20|21).* dist=0.0[0-2][0-9] joint=active', 'Joint Break Fixed A=[0-9]+ B=[0-9]+', '.probe. Breakable OnJointBreak type=Fixed', '.probe. Breakable t=6.00 done .* joint=broken']
+    RejectLog: ['Joint Break (Hinge|Distance|Spherical|D6)', 'joint on entity .* not created', '.probe. (Pendulum|Rope|ChainTip|Wheel|Slider) .* joint=(none|pending|broken)', '.probe. Rope .* dist=(1.5[3-9]|1.[6-9]|[2-9].)']
+  # ISSUE-062: PhysX character controller on the course with 0.3 m steps (--variant Cct).
+  - Name: cct
+    Scene: Asset/Scene/Cct.scene
+    GeneratorArguments: [--variant, Cct]
+    CaptureView: player
+    CaptureFrame: 800
+    Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 600
+    # Up the 20 deg slope onto the plateau (y 1.8), down the 0.3 m steps, push the crate into the end wall, then back
+    # up the steps and down the slope to the start, grounded the whole way (no airborne change).
+    ExpectLog: ['.autopilot. t=3.[0-9]+ tick grounded=1 pos=.1[2-5].[0-9]+.1.80', '.autopilot. t=4.[0-9]+ tick grounded=1 pos=.2[0-9].[0-9]+.0.00', '.autopilot. t=9.[0-9]+ tick grounded=1 pos=.1[0-9].[0-9]+.1.80', '.probe. Crate t=13.0[0-9] done pos=.3[3-9].', '.autopilot. t=13.0[0-9] done airborneChanges=0 grounded=1 pos=.-?[0-2].']
+    RejectLog: ['.autopilot. t=[0-9.]+ airborne', 'CharacterControllerComponent: invalid']

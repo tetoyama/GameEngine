@@ -26,6 +26,8 @@
 #include "Component/waveComponent.h"
 #include "Component/EffectComponent.h"
 #include "Component/ColliderComponent.h"
+#include "Component/PhysicsJointComponent.h"
+#include "Component/CharacterControllerComponent.h"
 #include "Component/materialComponent.h"
 #include "Component/scriptComponent.h"
 #include "Component/PrefabComponent.h"
@@ -41,6 +43,7 @@
 #include "Script/ScoreSprite.h"
 #include "Script/PlayerController.h"
 #include "Script/CharacterController.h"
+#include "Script/PhysicsProbe.h"
 #include "Script/GameTimeManager.h"
 #include "Script/TimerSprite.h"
 #include "Script/BallController.h"
@@ -136,6 +139,8 @@ struct ComponentStoragePreference<TransformComponent> {
     X(CullingComponent,COMPONENT_DENSE)\
     X(CustomScriptComponent,COMPONENT_SPARSE)\
     X(ColliderComponent,COMPONENT_SPARSE)\
+    X(PhysicsJointComponent,COMPONENT_SPARSE)\
+    X(CharacterControllerComponent,COMPONENT_SPARSE)\
     X(AudioComponent,COMPONENT_SPARSE)\
     X(RenderLayerComponent,COMPONENT_ARCHETYPE)\
     X(OrderInLayerComponent,COMPONENT_ARCHETYPE)\
@@ -159,6 +164,7 @@ struct ComponentStoragePreference<TransformComponent> {
     X(ScoreSprite,COMPONENT_SPARSE)\
     X(PlayerController,COMPONENT_SPARSE)\
     X(CharacterController,COMPONENT_SPARSE)\
+    X(PhysicsProbe,COMPONENT_SPARSE)\
     X(GameTimeManager,COMPONENT_SPARSE)\
     X(TimerSprite,COMPONENT_SPARSE)\
     X(CameraController,COMPONENT_SPARSE)\

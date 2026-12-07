@@ -1,6 +1,6 @@
 """Generate the CharacterPhysics scene (Asset/Scene/Main.scene).
 
-Usage:  python generate_character_physics.py [--out <path>]
+Usage:  python generate_character_physics.py [--out <path>] [--variant Main|Cct|Joints]
 
 A side-view platformer course along +x (all values fixed): flat start -> 20 degree slope ->
 plateau -> three 0.3 m steps down -> flat run-out with a trigger volume, plus a vertically moving
@@ -12,6 +12,15 @@ The controller logs `[autopilot] ...` lines (grounded / airborne changes, a tick
 contact / trigger Begin and End. The Verification case asserts on those lines (ExpectLog).
 Camera at (14.5, 3.6, -15.5) looking at (14.5, 1, 0), transform rotation identity, so input X = +x.
 Standard library only; the verifier runs it as `python -I ... --out <path>` when the scene is missing.
+
+Variants (ISSUE-062):
+  Main    the course above with the scripted controller on a dynamic capsule (the `autopilot` case).
+  Cct     the same course, but the 0.9 m drop is a staircase of 0.3 m steps and the player uses a
+          CharacterControllerComponent (PhysX PxController) that PlatformerCharacterController drives:
+          run right (slope up, steps down, push a crate), then back left up the steps and down the slope.
+  Joints  a joint gallery: hinge pendulum, distance rope, spherical chain, motorised hinge wheel,
+          D6 slider with a linear drive, and a fixed joint that a falling ball breaks.
+          PhysicsProbe scripts log positions / distances / OnJointBreak as `[probe] ...`.
 """
 import argparse
 import math
@@ -170,10 +179,11 @@ def sphere(scene, name, position, radius, color, metallic=0.0, roughness=0.5, sh
 
 # ColliderComponent: type 0 box, 1 sphere, 2 capsule, 3 mesh. Sizes are in the entity's local units (scaled by Scale).
 def collider(dynamic=False, shape=0, size=(1, 1, 1), offset=(0, 0, 0), rotation_offset=(0, 0, 0), radius=0.5,
-             height=1.0, friction=(0.8, 0.6), layer=0, trigger=False, lock_rotation=False):
+             height=1.0, friction=(0.8, 0.6), layer=0, trigger=False, lock_rotation=False, mass=None):
     lock = str(lock_rotation).lower()
+    auto_mass = "true" if mass is None else "false"
     return ("      - Component: ColliderComponent\n"
-            f"        isDynamic: {str(dynamic).lower()}\n        autoMass: true\n        Mass: 1\n"
+            f"        isDynamic: {str(dynamic).lower()}\n        autoMass: {auto_mass}\n        Mass: {fmt(mass or 1)}\n"
             "        colliders:\n"
             f"          - type: {shape}\n"
             f"            size: [{', '.join(fmt(v) for v in size)}]\n"
@@ -209,7 +219,7 @@ def solid_box(scene, name, position, size, color=(0.8, 0.8, 0.8), roughness=0.8,
 
 
 def character(scene, name, position, controller_fields=None, autopilot=None, animation_fields=None, yaw=0.0,
-              color=(0.94, 0.96, 1.0)):
+              color=(0.94, 0.96, 1.0), cct=False):
     """Y Bot (scale 0.01) with the PlatformerCharacterController capsule from PlatformerTechDemo.scene."""
     fields = {"maxGroundSpeed": 7, "killY": -14, "maxHealth": 3, "SelfLayerBit": 10,
               "Checkpoint": v3(*position)}
@@ -222,13 +232,51 @@ def character(scene, name, position, controller_fields=None, autopilot=None, ani
                  "jumpUpAnimation": "Asset/Model/Jumping Up.fbx", "fallAnimation": "Asset/Model/Jumping Down.fbx",
                  "blendSpeed": 8, "runPlaybackScale": 1, "squashAmount": 0}
     animation.update(animation_fields or {})
+    # The scripted controller moves a dynamic capsule (radius 0.25, total height 1.5, center 0.75 above the feet).
+    # With cct=True the same capsule is a PhysX character controller (world units; the skin width is added to
+    # the center so the visible feet stay on the ground).
+    body = (character_controller(0.25, 1.5, (0, 0.77, 0)) if cct else
+            collider(dynamic=True, shape=2, offset=(0, 75, 0), rotation_offset=(0, 0, -90), radius=25, height=100,
+                     friction=(0, 0), layer=1, lock_rotation=True))
     return scene.add(name, position, yaw_rotation(yaw), (0.01, 0.01, 0.01), components=(
-        collider(dynamic=True, shape=2, offset=(0, 75, 0), rotation_offset=(0, 0, -90), radius=25, height=100,
-                 friction=(0, 0), layer=1, lock_rotation=True),
+        body,
         material(RIM_TOON, color, 0.05, 0.62), texture(),
         model("Asset/Model\\Y Bot.fbx"),
         script("PlatformerCharacterController", fields, extra),
         script("PlatformerAnimationController", animation)))
+
+
+def joint(kind, connected=0, anchor=(0, 0, 0), axis=(1, 0, 0), auto=True, connected_anchor=(0, 0, 0),
+          break_force=0.0, break_torque=0.0, limits=None, motor=None, spring=None, d6=None):
+    """PhysicsJointComponent (ISSUE-062). anchor is local to the entity (scaled by its Scale);
+    connected is a scene entity id (0 = world, connected_anchor is then a world position)."""
+    lines = ["      - Component: PhysicsJointComponent", f"        Type: {kind}", f"        ConnectedEntity: {connected}",
+             f"        Anchor: {v3(*anchor)}", f"        Axis: {v3(*axis)}",
+             f"        AutoConfigureConnectedAnchor: {str(auto).lower()}",
+             f"        ConnectedAnchor: {v3(*connected_anchor)}", "        EnableCollision: false",
+             f"        BreakForce: {fmt(break_force)}", f"        BreakTorque: {fmt(break_torque)}"]
+    for key, block in (("Limits", limits), ("Motor", motor), ("Spring", spring), ("D6", d6)):
+        if block:
+            lines.append(f"        {key}:")
+            for name, value in block.items():
+                lines.append(f"          {name}: {value}")
+    return "\n".join(lines)
+
+
+def probe(label, reference=(0, 0, 0), interval=1.0, duration=6.0):
+    return script("PhysicsProbe", {"label": label, "reference": v3(*reference), "logInterval": fmt(interval),
+                                   "duration": fmt(duration)})
+
+
+def character_controller(radius, height, center, step_offset=0.35, slope_limit=50.0, skin=0.02, layer=1,
+                         push_force=60.0):
+    """CharacterControllerComponent (ISSUE-062): PhysX capsule in world units."""
+    return ("      - Component: CharacterControllerComponent\n"
+            f"        Radius: {fmt(radius)}\n        Height: {fmt(height)}\n        Center: {v3(*center)}\n"
+            f"        StepOffset: {fmt(step_offset)}\n        SlopeLimit: {fmt(slope_limit)}\n"
+            f"        SkinWidth: {fmt(skin)}\n        MinMoveDistance: 0\n        SlideOnSteepSlopes: false\n"
+            f"        CollisionLayer: {layer}\n        PushRigidbodies: true\n        PushForce: {fmt(push_force)}\n"
+            "        UseGravity: true")
 
 
 def moving_platform(scene, name, position, size, offset, cycle, phase=0.0, color=(0.9, 0.7, 0.3)):
@@ -250,9 +298,11 @@ AUTOPILOT = [
 ]
 
 
-def build():
+def build(cct=False):
     scene = Scene()
-    scene.add("Camera", (14.5, 3.6, -15.5), components=(camera((14.5, 1.0, 0), fov=0.9, far=1024),))
+    # Cct ends back at the start, so its camera frames the start, slope, plateau and steps instead.
+    camera_x = 9.0 if cct else 14.5
+    scene.add("Camera", (camera_x, 3.6, -15.5), components=(camera((camera_x, 1.0, 0), fov=0.9, far=1024),))
     sun_dir = (0.35, -0.7, 0.62)
     scene.add("Sun (CSM)", (0, 30, 0), look_rotation(*sun_dir), components=(
         light(4, color=(1.3, 1.25, 1.15), ambient=(0.22, 0.23, 0.27), direction=sun_dir, range_=500, bias=0.002,
@@ -269,7 +319,8 @@ def build():
               (length, 0.4, 4), color=(0.55, 0.75, 0.55),
               rotation=(0, 0, math.sin(theta / 2), math.cos(theta / 2)))
     solid_box(scene, "Plateau", (13.5, PLATEAU_Y / 2 - 0.25, 0), (5, PLATEAU_Y + 0.5, 4), color=lane)
-    for i in range(3):
+    # Cct: two more 0.3 m steps replace the 0.9 m drop, so the way back is climbable without a jump.
+    for i in range(5 if cct else 3):
         top = PLATEAU_Y - 0.3 * (i + 1)
         solid_box(scene, f"Step {i + 1}", (16.6 + 1.2 * i, top / 2 - 0.25, 0), (1.2, top + 0.5, 4),
                   color=(0.6, 0.62, 0.8))
@@ -288,17 +339,126 @@ def build():
     # moving platform behind the lane (vertical, 2 s cycle)
     moving_platform(scene, "Moving Platform", (22.0, 0.6, 2.2), (2.5, 0.3, 1.6), (0, 2.0, 0), 2.0)
 
-    character(scene, "Player", (0.0, 0.05, 0.0), autopilot=AUTOPILOT, yaw=90)
+    if cct:
+        # A crate on the run-out that the character controller pushes (PushRigidbodies).
+        scene.add("Crate", (28.5, 0.3, 0.0), (0, 0, 0, 1), (0.6, 0.6, 0.6), components=(
+            collider(dynamic=True, friction=(0.4, 0.3), mass=2.0),
+            material(PBR, (0.75, 0.5, 0.25), 0.0, 0.7), texture(), model("Asset\\Model\\cube.obj"),
+            probe("Crate", (28.5, 0.3, 0.0), 1.0, CCT_AUTOPILOT[-1][0])))
+        character(scene, "Player", (0.0, 0.05, 0.0), autopilot=CCT_AUTOPILOT, yaw=90, cct=True)
+    else:
+        character(scene, "Player", (0.0, 0.05, 0.0), autopilot=AUTOPILOT, yaw=90)
+    return scene
+
+
+# Cct: run right (slope up, 0.3 m steps down, push the crate), stop, then run back left up the steps and down the
+# slope onto the start ground.
+CCT_AUTOPILOT = [
+    (0.0, 0, 0, 0),
+    (0.8, 1, 0, 0),
+    (5.8, 0, 0, 0),
+    (6.6, -1, 0, 0),
+    (11.6, 0, 0, 0),
+    (13.0, 0, 0, 0),
+]
+
+
+def build_joints():
+    """Joint gallery (all in the z = 0 plane, camera looking at +z). Every probe logs once a second for 6 s."""
+    scene = Scene()
+    scene.add("Camera", (1.5, 4.2, -15.0), components=(camera((1.5, 3.8, 0.0), fov=0.9, far=1024),))
+    sun_dir = (0.35, -0.7, 0.62)
+    scene.add("Sun (CSM)", (0, 30, 0), look_rotation(*sun_dir), components=(
+        light(4, color=(1.3, 1.25, 1.15), ambient=(0.22, 0.23, 0.27), direction=sun_dir, range_=500, bias=0.002,
+              csm={"CascadeCount": 3}),))
+    sky(scene)
+    solid_box(scene, "Ground", (1.5, -0.5, 0), (30, 1, 8), color=(0.72, 0.72, 0.75),
+              texture_path="Asset\\Texture\\mesh.png", uv=0.25)
+    solid_box(scene, "Back Wall", (1.5, 4.0, 3.5), (30, 9, 0.5), color=(0.82, 0.8, 0.76), roughness=0.9)
+    pivot_color, body_color = (0.35, 0.35, 0.4), (0.3, 0.6, 0.95)
+    bob_scale = 0.3 / BALL_RADIUS   # 0.3 m balls
+
+    # 1. Hinge pendulum: bob released horizontally 2 m beside a world pivot; hinge axis = world z.
+    pivot, bob = (-6.0, 6.0, 0.0), (-4.0, 6.0, 0.0)
+    box(scene, "Pendulum Pivot", pivot, (0.2, 0.2, 0.2), color=pivot_color)
+    scene.add("Pendulum", bob, (0, 0, 0, 1), (bob_scale,) * 3, components=(
+        collider(dynamic=True, shape=1, radius=BALL_RADIUS, friction=(0.5, 0.5)),
+        material(PBR, body_color, 0.2, 0.4), texture(), model("Asset\\Model\\ball.fbx"),
+        joint("Hinge", anchor=((pivot[0] - bob[0]) / bob_scale, 0, 0), axis=(0, 0, 1)),
+        probe("Pendulum", pivot)))
+
+    # 2. Distance rope: at most 1.5 m from a world hook, released 1.5 m to the side.
+    hook, rope_bob = (-2.0, 6.0, 0.0), (-0.5, 6.0, 0.0)
+    box(scene, "Rope Hook", hook, (0.2, 0.2, 0.2), color=pivot_color)
+    scene.add("Rope Bob", rope_bob, (0, 0, 0, 1), (bob_scale,) * 3, components=(
+        collider(dynamic=True, shape=1, radius=BALL_RADIUS, friction=(0.5, 0.5)),
+        material(PBR, (0.95, 0.55, 0.3), 0.2, 0.4), texture(), model("Asset\\Model\\ball.fbx"),
+        joint("Distance", connected_anchor=hook, limits={"Enabled": "true", "MinDistance": 0, "MaxDistance": 1.5}),
+        probe("Rope", hook)))
+
+    # 3. Spherical chain: 5 links of 0.5 m laid out horizontally from a static block; it falls and swings.
+    chain_anchor = (1.0, 7.0, 0.0)
+    previous = scene.add("Chain Anchor", chain_anchor, (0, 0, 0, 1), (0.3, 0.3, 0.3), components=(
+        collider(), material(PBR, pivot_color, 0.0, 0.6), texture(), model("Asset\\Model\\cube.obj")))
+    link_length = 0.5
+    for i in range(5):
+        center = (chain_anchor[0] + 0.15 + link_length * (i + 0.5), chain_anchor[1], 0.0)
+        components = [
+            collider(dynamic=True, friction=(0.5, 0.5)),
+            material(PBR, (0.8, 0.8, 0.35), 0.6, 0.35), texture(), model("Asset\\Model\\cube.obj"),
+            # Anchor = the link's left end (cube.obj spans -0.5..0.5 and is scaled by the link size).
+            joint("Spherical", connected=previous, anchor=(-0.5, 0, 0))]
+        if i == 4:
+            components.append(probe("ChainTip", chain_anchor))
+        previous = scene.add(f"Chain Link {i + 1}", center, (0, 0, 0, 1), (link_length, 0.12, 0.12),
+                             components=tuple(components))
+
+    # 4. Motorised hinge wheel: a paddle hinged at its left end, driven at 90 deg/s about world z.
+    wheel_pivot, paddle = (5.0, 6.5, 0.0), (5.75, 6.5, 0.0)
+    box(scene, "Wheel Pivot", wheel_pivot, (0.2, 0.2, 0.2), color=pivot_color)
+    scene.add("Wheel", paddle, (0, 0, 0, 1), (1.5, 0.2, 0.2), components=(
+        collider(dynamic=True, friction=(0.5, 0.5)),
+        material(PBR, (0.4, 0.85, 0.5), 0.3, 0.4), texture(), model("Asset\\Model\\cube.obj"),
+        joint("Hinge", anchor=(-0.5, 0, 0), axis=(0, 0, 1),
+              motor={"Enabled": "true", "Velocity": 90, "ForceLimit": 0, "FreeSpin": "false"}),
+        probe("Wheel", wheel_pivot)))
+
+    # 5. D6 slider: only linear X moves (limited to +-1 m); a linear drive pulls it 0.8 m along +x.
+    slider = (-6.0, 1.5, 0.0)
+    box(scene, "Slider Rail", (slider[0] + 0.4, 1.5, 0.3), (2.6, 0.05, 0.05), color=pivot_color)
+    scene.add("Slider", slider, (0, 0, 0, 1), (0.4, 0.4, 0.4), components=(
+        collider(dynamic=True, friction=(0.5, 0.5)),
+        material(PBR, (0.85, 0.4, 0.85), 0.3, 0.4), texture(), model("Asset\\Model\\cube.obj"),
+        joint("D6", limits={"Enabled": "true", "Linear": 1.0},
+              d6={"Motion": "[Limited, Locked, Locked, Locked, Locked, Locked]", "LinearStiffness": 60,
+                  "LinearDamping": 12, "AngularStiffness": 0, "AngularDamping": 0, "ForceLimit": 0,
+                  "TargetPosition": v3(0.8, 0, 0), "TargetVelocity": v3(0, 0, 0)}),
+        probe("Slider", (slider[0] + 0.8, slider[1], slider[2]))))
+
+    # 6. Breaking fixed joint: a 1 kg box hangs from a static bracket (its weight is far below the 60 N
+    #    threshold); a 20 kg ball dropped onto it breaks the joint. OnJointBreak reaches the box's probe.
+    bracket = scene.add("Bracket", (9.45, 5.0, 0.0), (0, 0, 0, 1), (0.3, 0.3, 0.6), components=(
+        collider(), material(PBR, pivot_color, 0.0, 0.6), texture(), model("Asset\\Model\\cube.obj")))
+    scene.add("Breakable", (9.0, 5.0, 0.0), (0, 0, 0, 1), (0.6, 0.6, 0.6), components=(
+        collider(dynamic=True, friction=(0.5, 0.5), mass=1.0),
+        material(PBR, (0.95, 0.35, 0.3), 0.0, 0.5), texture(), model("Asset\\Model\\cube.obj"),
+        joint("Fixed", connected=bracket, anchor=(0.5, 0, 0), break_force=60.0, break_torque=60.0),
+        probe("Breakable", (9.0, 5.0, 0.0))))
+    scene.add("Heavy Ball", (8.9, 8.0, 0.0), (0, 0, 0, 1), (bob_scale,) * 3, components=(
+        collider(dynamic=True, shape=1, radius=BALL_RADIUS, friction=(0.5, 0.5), mass=20.0),
+        material(PBR, (0.2, 0.2, 0.22), 0.8, 0.3), texture(), model("Asset\\Model\\ball.fbx")))
     return scene
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--out", default=os.path.join(
-        os.path.dirname(os.path.abspath(__file__)), "Asset", "Scene", "Main.scene"))
+    parser.add_argument("--out", default=None)
+    parser.add_argument("--variant", default="Main", choices=["Main", "Cct", "Joints"])
     args = parser.parse_args()
-    scene = build()
-    path = scene.write(args.out)
+    out = args.out or os.path.join(os.path.dirname(os.path.abspath(__file__)), "Asset", "Scene",
+                                   f"{args.variant}.scene")
+    scene = build_joints() if args.variant == "Joints" else build(cct=args.variant == "Cct")
+    path = scene.write(out)
     print(f"Wrote {path}: {scene.next_id - 1} entities")
 
 

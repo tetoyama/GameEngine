@@ -3,6 +3,8 @@
 #include "Scene/scene.h"
 #include "Scene/sceneManager.h"
 #include "Scene/Component/ColliderComponent.h"
+#include "Scene/Component/PhysicsJointComponent.h"
+#include "Scene/Component/CharacterControllerComponent.h"
 #include "Scene/Component/CustomScriptComponent.h"
 #include "Scene/Component/transformComponent.h"
 #include "Scene/Registry/componentRegistry.h"
@@ -52,6 +54,8 @@ inline void PhysicSystem::ReleaseColliderRuntime(ColliderComponent* collider){
 	// the non-owning alias and erases the corresponding unique_ptr exactly once.
 	auto releaseActor = [this](auto*& actor){
 		if(!actor) return;
+		// Joints keep raw actor pointers: release them before their actor.
+		ReleaseJointsOnActor(actor);
 		DetachActorEntityInfo(actor);
 		actor->release();
 		actor = nullptr;
@@ -81,6 +85,8 @@ inline void PhysicSystem::RegisterTasks(SystemScheduleBuilder& builder){
 	uploadAccess
 		.ReadComponent<TransformComponent>()
 		.WriteComponent<ColliderComponent>()
+		.WriteComponent<PhysicsJointComponent>()
+		.WriteComponent<CharacterControllerComponent>()
 		.WriteResource<PhysicsSceneResource>()
 		.WriteResource<PhysicsSceneQueryResource>();
 
@@ -132,6 +138,8 @@ inline void PhysicSystem::RegisterTasks(SystemScheduleBuilder& builder){
 	SystemAccess downloadAccess;
 	downloadAccess
 		.ReadComponent<ColliderComponent>()
+		.WriteComponent<PhysicsJointComponent>()
+		.WriteComponent<CharacterControllerComponent>()
 		.WriteComponent<TransformComponent>()
 		.WriteResource<PhysicsSceneResource>();
 	builder.AddTask(
@@ -185,6 +193,9 @@ inline void PhysicSystem::RegisterTasks(SystemScheduleBuilder& builder){
 inline void PhysicSystem::PhysicsUpload(){
 	if(!g_pScene || !g_pPhysics) return;
 	UpdateCollider();
+	// After the actors: joints need both bodies, controllers need the scene.
+	UpdateJoints();
+	UpdateCharacterControllers();
 }
 
 inline void PhysicSystem::PhysicsBegin(float fixedDeltaTime){
@@ -307,6 +318,9 @@ inline void PhysicSystem::PhysicsDownload(){
 			));
 		}
 	}
+
+	DownloadJoints();
+	DownloadCharacterControllers();
 }
 
 //======================================================================
@@ -327,14 +341,18 @@ inline void PhysicSystem::ClearContactEvents(){
 	{
 		std::scoped_lock lock(m_collisionEventMutex);
 		m_stagedContactEvents.clear();
+		m_stagedJointBreaks.clear();
 	}
 	m_contactEvents.clear();
+	m_jointBreakEvents.clear();
+	m_jointBreakFrameReset = true;
 	m_lastStepContactBegin = 0;
 	m_contactFrameMarked.store(true, std::memory_order_release);
 }
 
 inline void PhysicSystem::MarkContactFrame(){
 	m_contactFrameMarked.store(true, std::memory_order_release);
+	m_jointBreakFrameReset = true;
 }
 
 inline void PhysicSystem::PublishStagedContactEvents(){
@@ -475,6 +493,8 @@ inline void PhysicSystem::DispatchScriptCollisionEvents(
 
 inline void PhysicSystem::CollisionEventDispatch(){
 	PublishStagedContactEvents();
+	// Joint breaks of this step: mark components, log, OnJointBreak (PhysicsJoints.cpp).
+	PublishJointBreaks();
 	// Copy the step slice: a script callback may legally query physics, but
 	// must not be able to invalidate the span we are iterating.
 	const std::vector<PhysicsContactEvent> stepEvents(

@@ -30,6 +30,7 @@
 #include "Platform/InputSystem/InputSystem.h"
 #include "Platform/InputSystem/InputActionsYaml.h"
 #include "../System/Physic/HitInfo.h"
+#include "../System/Physic/JointBreakInfo.h"
 
 class ComponentRegistry;
 
@@ -109,6 +110,10 @@ public:
 		if(isInitialized) OnTriggerExit(hit);
 	}
 
+	void JointBreak(const JointBreakInfo& info){
+		if(isInitialized) OnJointBreak(info);
+	}
+
 	virtual void OnInitialize() {}
 	virtual void OnStart() {}
 	virtual void OnUpdate(float dt){}
@@ -133,6 +138,8 @@ public:
 	virtual void OnCollisionExit(const HitInfo& hit)  {}
 	virtual void OnTriggerEnter(const HitInfo& hit)   {}
 	virtual void OnTriggerExit(const HitInfo& hit)    {}
+	// A PhysicsJointComponent on this entity, or one connected to it, broke (ISSUE-062).
+	virtual void OnJointBreak(const JointBreakInfo& info) {}
 
 	virtual YAML::Node encode() override{
 		YAML::Node node;

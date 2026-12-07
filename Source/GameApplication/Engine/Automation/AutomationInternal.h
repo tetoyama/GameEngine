@@ -123,5 +123,8 @@ std::optional<MethodResult> DispatchInputMethod(InputService* service, const std
 // AutomationUIMethods.cpp: ui.* (Runtime UI の Widget を名前で Click / Focus、ISSUE-059)。ui.* 以外は nullopt。
 const std::vector<std::string>& UIMethodNames();
 std::optional<MethodResult> DispatchUIMethod(SceneManager* scenes, const std::string& method, const Json& params);
+// AutomationPhysicsMethods.cpp: physics.* (Joint / Character Controller の状態, ISSUE-062)。physics.* 以外は nullopt。
+const std::vector<std::string>& PhysicsMethodNames();
+std::optional<MethodResult> DispatchPhysicsMethod(SceneManager* scenes, const std::string& method, const Json& params);
 
 } // namespace automation

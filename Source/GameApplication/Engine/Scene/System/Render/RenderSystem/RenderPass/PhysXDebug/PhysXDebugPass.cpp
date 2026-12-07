@@ -139,6 +139,20 @@ void PhysXDebugPass::Execute(const RenderPassContext& ctx){
 			vertices.push_back(v0);
 			vertices.push_back(v1);
 		}
+	
+		// Joint / character controller gizmos (ISSUE-062). Built from component settings,
+		// so they also show in Edit mode before any PxJoint exists.
+		std::vector<PhysicsGizmoLine> gizmos;
+		physics->CollectGizmoLines(gizmos);
+		for (const PhysicsGizmoLine& line : gizmos) {
+			VERTEX_3D v0{};
+			v0.Position = DirectX::XMFLOAT3(line.from.x, line.from.y, line.from.z);
+			v0.Diffuse = ConvertColor(line.color);
+			VERTEX_3D v1 = v0;
+			v1.Position = DirectX::XMFLOAT3(line.to.x, line.to.y, line.to.z);
+			vertices.push_back(v0);
+			vertices.push_back(v1);
+		}
 	}
 
 	if (vertices.empty() || vertices.size() >= static_cast<size_t>(maxLineCount)) return;
