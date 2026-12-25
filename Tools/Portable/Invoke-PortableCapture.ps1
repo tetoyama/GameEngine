@@ -2,7 +2,7 @@
 .SYNOPSIS
   Portable Player (SDL_GPU) で Template の Scene を .gepak から描画・Capture し、D3D11 の Baseline と比べる。
 .DESCRIPTION
-  1. Templates/<Template> を作業フォルダへコピーし (リポジトリは触らない)、Scene が無ければ generate_*.py で生成する。
+  1. Templates/<Template> を作業フォルダへコピーし (リポジトリは触らない)。
   2. GameEngineAssetPacker で Scene が参照する資産だけを集めた .gepak を作る (Project → Engine Root の順に解決)。
   3. Tools/Verify/Invoke-EngineCheck.ps1 -Executable GameEnginePlayer.exe で起動する
      (hidden / 直列キュー / Job Object のメモリ制限 / 窓検出は Editor の検証と同じ)。
@@ -64,14 +64,7 @@ foreach ($name in $Template) {
     $manifest = Get-Content (Join-Path $work 'Project.geproject') -Raw
     $startScene = if ($manifest -match '(?m)^StartScene:\s*(.+?)\s*$') { $Matches[1] } else { 'Asset/Scene/Main.scene' }
     $scenePath = Join-Path $work $startScene
-    # Store 版 Python は %LOCALAPPDATA% 配下のスクリプトを読めないことがあるので、リポジトリ側の generator を使う。
-    $generator = Get-ChildItem $source -Filter 'generate*.py' | Select-Object -First 1
-    if (-not (Test-Path $scenePath) -and $generator) {
-        $temp = Join-Path $env:TEMP "ge-portable-$name.scene"
-        & python -I $generator.FullName --out $temp | Out-Null
-        New-Item -ItemType Directory -Force (Split-Path $scenePath -Parent) | Out-Null
-        Move-Item -Force $temp $scenePath
-    }
+    if (-not (Test-Path $scenePath)) { [Console]::Error.WriteLine("[portable] $name has no $startScene"); exit 2 }
     # Baseline の Case 名と Capture Frame は Template.yaml の最初の Verification Case に合わせる。
     $templateCase = $Case; $templateFrame = $CaptureFrame
     $templateYaml = Join-Path $source 'Template.yaml'

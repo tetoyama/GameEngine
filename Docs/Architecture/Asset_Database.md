@@ -142,7 +142,7 @@ GameEngineAssetPacker --import --project . --migrate
 GameEngineAssetPacker --import --project Templates\StarterScene --engine-root . --migrate
 ```
 
-生成スクリプトが作るシーン (`Templates/*/generate_*.py`、git 管理外) は旧形式のまま。読込時にパスとして扱われる。
+`Tools/TemplateScenes` が書き出すテンプレートのシーンは旧形式のまま。読込時にパスとして扱われる。
 
 ## エディタ操作 (Asset Browser)
 

@@ -16,13 +16,13 @@ Status: **設計 → 実装中**
 ## 共通の作り (Source/GameApplication/Game/DemoGames/Common)
 
 - **1 ゲーム = 1 つの管理 Component** (`CustomScriptComponent` 派生、header-only、`componentList.h` の X-macro で登録)。
-  シーン (`generate_*.py` が生成) は見た目と剛体を全部持ち、Component は名前でそれを探して動かす。
-  実行中に Entity を生成しない (プールを生成スクリプトで用意する) ので、生成順や Command Buffer に依存しない。
+  シーン は見た目と剛体を全部持ち、Component は名前でそれを探して動かす。
+  実行中に Entity を生成しない (プールをシーンに用意しておく) ので、生成順や Command Buffer に依存しない。
 - **セッション**: `Title → Countdown (3-2-1-GO) → Playing → Result` (`DemoSession`)。Title は Space / Enter で開始、
   Result は R でリトライ。オートパイロット時は Title を 0.5 秒で抜ける。
 - **Runtime UI**: `MiniGameRuntimeUi` (D2D の矩形と文字、1280x720 基準の uniform-fit 座標) を `OnDraw` で使う。
   エディタの ImGui は使わない。
-- **音**: 既存の `Asset/Audio/*.wav` と Platformer の効果音 `Asset/Game/Platformer/Sound/*.wav` を使い、
+- **音**: `Tools/Sounds` が作る曲と効果音 `Asset/Audio/Synth/*.wav` を使い、
   エンジン音やビープなど足りない音は実行時にメモリ上で合成した PCM (`DemoProceduralAudio`) を `AudioComponent` に渡す
   (ファイルは作らない)。シーンに `Sfx 0..N` の AudioComponent を置き、ラウンドロビンで鳴らす。
 - **エフェクト**: シーンに Effekseer の `EffectComponent` プール (`PlayOnStart: false`) を置き、Transform を動かして

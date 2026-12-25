@@ -7,7 +7,7 @@
   ケースごとに:
     1. Template フォルダを作業ディレクトリへコピー (リポジトリの Template は汚さない)。
     2. Invoke-EngineCheck.ps1 で実行 (Debug 専用・非表示・直列キュー・低メモリ)。
-       Scene / CaptureView / CaptureFrame / Arguments / PerfFrames はケースから。生成シーンは generate_*.py で自動生成。
+       Scene / CaptureView / CaptureFrame / Arguments / PerfFrames はケースから。
     3. %LOCALAPPDATA%\GameEngineVerify\baselines\<Template>\<Case>\ と比較:
          capture.png  … Compare-Capture.ps1 (PixelTolerance、異なる画素が -MaxDifferentPercent を超えたら回帰)
          perf.json    … Compare-PerfReport.ps1 -Judge PassP50 (Pass 別 GPU p50 だけで判定)
@@ -16,7 +16,7 @@
         (ベースライン / 今回 / 差分の画像を横並び、Pass 別タイミング表)。summary.json も書く。
 
   ケースの追加キー: ExpectLog [regex...] (各正規表現がエンジンの [log] 行のどれかに一致すること)、RejectLog [regex...]
-  (どれにも一致しないこと)、GeneratorArguments [...] (generate_*.py へ渡す。生成先はケースの Scene)。
+  (どれにも一致しないこと)。
   ログ判定の失敗は status=fail (-Accept でもベースラインにしない)。
 
   終了コード: 0 全ケース pass / new / accepted、1 回帰 / 失敗 / エラーがある、2 使い方の誤り (Template / ケースが見つからない等)
@@ -191,10 +191,6 @@ foreach ($dir in $templateDirs) {
             return @($value | ForEach-Object { [string]$_ })
         }
         $arguments = Get-ListValue 'Arguments'
-        $generatorArguments = Get-ListValue 'GeneratorArguments'
-        if ($generatorArguments.Count -gt 0 -and -not (Get-Value $entry 'Scene' '')) {
-            Fail-Usage "$($dir.Name)/${caseName}: GeneratorArguments needs Scene (each variant is generated into its own scene file)"
-        }
         # ExpectLog / RejectLog は1要素でも文字列として読まれるので、そのまま正規表現として扱う (空白で分割しない)。
         $expectLog = @(Get-Value $entry 'ExpectLog' @() | ForEach-Object { [string]$_ } | Where-Object { $_ })
         $rejectLog = @(Get-Value $entry 'RejectLog' @() | ForEach-Object { [string]$_ } | Where-Object { $_ })
@@ -202,7 +198,6 @@ foreach ($dir in $templateDirs) {
             try { [void][regex]::new($pattern) } catch { Fail-Usage "$($dir.Name)/${caseName}: invalid log regex '$pattern': $($_.Exception.InnerException.Message)" }
         }
         $cases.Add([pscustomobject]@{
-            GeneratorArguments = $generatorArguments
             # ケースごとのタイムアウト (秒)。省略時は -TimeoutSeconds (既定 300)。長い --play ケース用。
             TimeoutSeconds = [int](Get-Value $entry 'TimeoutSeconds' $TimeoutSeconds)
             ExpectLog      = $expectLog
@@ -259,7 +254,6 @@ foreach ($c in $cases) {
         if ($perfPath) { $parts += @('-PerfReport', (Format-PsArg $perfPath), '-PerfFrames', $c.PerfFrames) }
         $engineArguments = @($c.Arguments) + @($ExtraArguments)
         if ($engineArguments.Count -gt 0) { $parts += @('-ExtraArguments', ('@(' + (($engineArguments | ForEach-Object { Format-PsArg $_ }) -join ',') + ')')) }
-        if ($c.GeneratorArguments.Count -gt 0) { $parts += @('-GeneratorArguments', ('@(' + (($c.GeneratorArguments | ForEach-Object { Format-PsArg $_ }) -join ',') + ')')) }
         return ($parts -join ' ') + '; exit $LASTEXITCODE'
     }
     function Invoke-Check([string]$command) {
@@ -272,11 +266,6 @@ foreach ($c in $cases) {
         return [pscustomobject]@{ Output = $out; Exit = $exitCode; Result = $parsed }
     }
     $command = New-CheckCommand $capture $(if ($c.PerfFrames -gt 0) { $perfJson } else { '' }) ''
-    if ($c.GeneratorArguments.Count -gt 0) {
-        # ケース固有のバリアント: コピー元に生成済みのシーンがあっても使わず、このケースの引数で生成し直させる。
-        $variantScene = Join-Path $work ($c.Scene -replace '/', '\')
-        if (Test-Path -LiteralPath $variantScene) { Remove-Item -Force -LiteralPath $variantScene }
-    }
 
     Write-Host "[regression] $id ..."
     $clock = [Diagnostics.Stopwatch]::StartNew()
@@ -406,7 +395,7 @@ foreach ($c in $cases) {
         New-Item -ItemType Directory -Force -Path $baseDir | Out-Null
         Copy-Item -Force -LiteralPath $capture -Destination $baseCapture
         if ($c.PerfFrames -gt 0) { Copy-Item -Force -LiteralPath $perfJson -Destination $basePerf }
-        [ordered]@{ acceptedAt = (Get-Date).ToString('o'); commit = $commit; repository = $RepositoryRoot; case = $id; arguments = $c.Arguments; generatorArguments = $c.GeneratorArguments; captureView = $c.CaptureView; captureFrame = $c.CaptureFrame } |
+        [ordered]@{ acceptedAt = (Get-Date).ToString('o'); commit = $commit; repository = $RepositoryRoot; case = $id; arguments = $c.Arguments; captureView = $c.CaptureView; captureFrame = $c.CaptureFrame } |
             ConvertTo-Json -Depth 4 | Set-Content -Encoding UTF8 -Path (Join-Path $baseDir 'baseline.json')
         $notes.Add("accepted as baseline (was: $status)")
         $status = 'accepted'
@@ -418,7 +407,7 @@ foreach ($c in $cases) {
     $results.Add([pscustomobject]@{
         id = $id; template = $c.Template; case = $c.Name; displayName = $c.DisplayName; status = $status
         image = $imageStatus; imageSummary = $imageSummary; perf = $perfStatus; perfRegressions = $perfRegressions; perfRows = $perfRows
-        log = $logStatus; logMissing = $logMissing; logRejected = $logRejected; generatorArguments = $c.GeneratorArguments
+        log = $logStatus; logMissing = $logMissing; logRejected = $logRejected
         notes = @($notes); seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1); checkExit = $checkExit
         capture = $(if (Test-Path -LiteralPath $capture) { $capture } else { '' }); baseline = $baselineCopy; diff = $diffPath
         arguments = $c.Arguments; captureView = $c.CaptureView; captureFrame = $c.CaptureFrame; perfFrames = $c.PerfFrames
@@ -464,7 +453,7 @@ foreach ($r in $results) {
 [void]$html.Append('</table></div>')
 foreach ($r in $results) {
     [void]$html.Append("<div class=""card"" id=""$(ConvertTo-HtmlText $r.id)""><h2 style=""font-size:16px;margin:0"">$(ConvertTo-HtmlText $r.id) <span class=""badge $($r.status)"">$(ConvertTo-HtmlText $r.status)</span></h2>")
-    [void]$html.Append("<div class=""muted"">$(ConvertTo-HtmlText $r.displayName) · view <code>$(ConvertTo-HtmlText $r.captureView)</code> · frame $($r.captureFrame) · args <code>$(ConvertTo-HtmlText ($r.arguments -join ' '))</code>$(if (@($r.generatorArguments).Count) { " · generator <code>$(ConvertTo-HtmlText ($r.generatorArguments -join ' '))</code>" })$(if ($r.perfFrames) { " · perf $($r.perfFrames) frames" }) · engine run $($r.runSeconds)s · peak private $($r.peakPrivateMB) MB</div>")
+    [void]$html.Append("<div class=""muted"">$(ConvertTo-HtmlText $r.displayName) · view <code>$(ConvertTo-HtmlText $r.captureView)</code> · frame $($r.captureFrame) · args <code>$(ConvertTo-HtmlText ($r.arguments -join ' '))</code>$(if ($r.perfFrames) { " · perf $($r.perfFrames) frames" }) · engine run $($r.runSeconds)s · peak private $($r.peakPrivateMB) MB</div>")
     foreach ($n in $r.notes) { [void]$html.Append("<div class=""bad"">$(ConvertTo-HtmlText $n)</div>") }
     [void]$html.Append('<div class="imgs">')
     foreach ($pair in @(@('Baseline', $r.baseline), @('Current', $r.capture), @('Diff (red = differs)', $r.diff))) {
@@ -487,7 +476,7 @@ foreach ($r in $results) {
 [void]$html.Append('</body></html>')
 $reportPath = Join-Path $OutputDirectory 'report.html'
 [IO.File]::WriteAllText($reportPath, $html.ToString(), (New-Object Text.UTF8Encoding($false)))
-$results | Select-Object id, status, image, imageSummary, perf, perfRegressions, log, logMissing, logRejected, generatorArguments, notes, seconds, queueSeconds, engineSeconds, checkExit, capture, baseline, diff |
+$results | Select-Object id, status, image, imageSummary, perf, perfRegressions, log, logMissing, logRejected, notes, seconds, queueSeconds, engineSeconds, checkExit, capture, baseline, diff |
     ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 -Path (Join-Path $OutputDirectory 'summary.json')
 Remove-Item -Recurse -Force -LiteralPath (Join-Path $OutputDirectory 'work') -ErrorAction SilentlyContinue
 

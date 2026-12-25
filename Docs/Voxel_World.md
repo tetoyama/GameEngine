@@ -1,0 +1,270 @@
+# ブロックの世界
+
+Status: **Canonical — 2026-12-25**
+
+`VoxelWorldComponent` を Entity に付けると、1 m のブロックでできた、どこまでも続く世界になる。見本は `Templates/VoxelWorld`。
+大陸・山脈・川・湖・気候・24 のバイオーム・洞窟・地下の湖と川・溶岩・鉱石・木・構造物を、`Asset/Voxel/Default` の YAML から作る。
+
+## 1. しくみ
+
+世界は **16 × 16 × 16 の立方体** ごとに作る。高さにも深さにも決まった上限は無い。
+深さは `bottomLevel` (奈落の岩) を下げるほど増え、空には何 km でも積める。
+
+| 層 | 場所 | すること |
+|---|---|---|
+| 地形 | `Engine/Voxel/VoxelTerrain.h` | 大陸・山脈・侵食・川・湖・緯度・気候を、縦の列ごとの高さと気候にする |
+| マスの中身 | `VoxelForm.h` | ブロック + 形 + 液体の 2 バイト。形の一覧と、面・光・当たりが使う小さな箱の表 |
+| 決まり | `VoxelRules.h` | YAML を読む。間違いは「どのファイルの何が」をコンソールに出し、読めた分で続ける |
+| 生成 | `VoxelWorld.h` | 立方体の中身。どの順で、どのスレッドで作っても同じになる |
+| 面と光 | `VoxelMesh.h` | 空の光、光るブロックの色つきの光、角の陰。同じ見た目の面はまとめる |
+| 視線と設置 | `VoxelEdit.h` | 本当の形に当たる視線、置く場所と形の決定、水の中かの判定 |
+| 保存 | `VoxelSave.h` | 変更だけを 1 本のデータにする / 戻す |
+| 読み込み | `VoxelStreamer.h` | 見る場所の周りを別スレッドで作る。物理と描画には依存しない |
+| 表示・当たり判定 | `Scene/System/Voxel`、`Scene/System/Render/Features/Voxel` | GPU と PhysX へつなぐ |
+
+読み込むのは次の立方体だけ。
+
+- **外から見える高さ**: 地表、木、崖、空の光が届く穴の底まで。`View Distance` の範囲の、すべての列。
+- **カメラの近く** (横 128 m、上下 64 m): 地下の洞窟も。
+
+その先は `Far Distance` まで、高さと色と木だけの遠景になる。空の光は、間がどれだけ離れていても真上の物に遮られる
+(高さ 3000 m に屋根を置けば、地上に影が落ちる)。
+
+### マスの中身
+
+1 マスは **ブロックの番号 1 バイト + 状態 1 バイト** (`voxel::Cell`)。状態は形 (6 bit) と、同じマスに入っている液体 (2 bit)。
+
+- 形は、丸ごと / 下のスラブ / 上のスラブ / 階段 (4 方向 × 上下 × 角 5 種)。どれもマスを 2 × 2 × 2 に分けた箱の集まりで、
+  面・光・当たり判定・視線は箱の表 (`Octants`) だけを見る。形を足す時は、番号を **後ろへ** 足して表に 1 行書く。
+- 形をブロックの番号に混ぜない (「石のスラブ」という別のブロックを作らない) ので、cube のブロックは全部、そのままスラブにも階段にもなる。
+- 液体は形と別に持つ。スラブ・階段・草花は水の中へ置けば水に浸かり、壊せば水が残る。使える液体は 3 種類まで (1 番は `water`)。
+- 状態がすべて 0 の立方体は、状態の配列を持たない。丸ごとのブロックだけの所は、メモリも面を作る計算も前と同じ道を通る。
+- 階段の角 (出っ張り・へこみ) は、隣の階段を見て自動で決まる。
+
+## 2. 使い方
+
+Component の項目は [Components.md](Reference/Components.md)。
+
+- 世界の座標 0 が Entity の位置に来る。Entity を動かすと、世界の別の場所から始められる (x と z は 16 m 単位)。
+  `y` を −112 にすると、海面が Scene の 0 になる。
+- 当たり判定は、`CharacterControllerComponent` と Dynamic な Collider の周りだけに、遊んでいる間できる。
+- 1 ブロックの段を跳ばずに上がらせるには、`CharacterControllerComponent` の `Step Offset` を 1.05 にする。
+- 掘ったり置いたりした変更は、遊び終えると元に戻る。残すには、下の `Save` / `Load` を使う。
+- 半分の高さの当たり判定もある。スラブと階段は `Step Offset` 0.55 でも上がれる。
+- `ThirdPersonCharacter` の `Fall Height` は、世界の底より低くする (既定の −10 のままだと、谷や洞窟で始めの場所へ戻される)。
+
+### スクリプト
+
+```cpp
+#include "Scene/System/Voxel/VoxelScriptAPI.h"
+
+const VoxelAPI voxel(GetModuleTable<ScriptVoxelAPI>(), ref);
+if(const auto hit = voxel.Raycast(eye, forward, 6.0f)){    // スラブや階段の、本当の形に当たる
+	voxel.Break(hit.block);                                // 見ているブロックを壊す。中の水は残る
+	if(const auto cell = voxel.Aim(hit, forward, voxel.Find("planks"), VoxelBuild::Stairs)) voxel.SetCell(*cell);   // その手前に置く
+}
+const float ground = voxel.SurfaceHeight(x, z);            // 立てる一番上の高さ (スラブの上なら .5)
+const bool swimming = voxel.LiquidAt(chest) != 0;          // 水に浸かったスラブの上の隙間も、水の中
+const char* biome = voxel.Biome(x, z);
+```
+
+`Aim` は、置いた後の中身を返すだけで、まだ置かない (置く前の見本を出す時にも使える)。スラブはねらった面と高さで上下が決まり、
+同じブロックのスラブ 2 枚は丸ごとの 1 つになる。階段は見ている向きへ上る。水の中なら水に浸かる。
+形を自分で決める時は `voxel.SetCell({position, id, voxel::MakeStairs({voxel::Facing::North})})`。
+
+```cpp
+game.Save("world", voxel.Save());                              // 変えたマスだけが入る
+if(const auto data = game.Load("world")) voxel.Load(*data);    // 今の変更と入れ替わる
+```
+
+データはブロックを **名前** で覚えるので、`Blocks.yaml` を並べ替えても壊れない。無くなったブロックのマスは元の地形に戻り、
+コンソールに名前が出る。別の種の世界のデータは読まない。形の無かった版 1 のデータも読める。
+
+種から新しい世界を始める:
+
+```cpp
+const int32_t seed = voxel.SeedOf(typed);                      // 整数はその数、ほかの文字は文字から決まる数
+voxel.Open(seed, {0, -112, 0});                                // この種の、手つかずの世界に替える。海面が Scene の 0
+const auto feet = voxel.FindStart(0, 0);                       // 平らで乾いた、頭の上の空いた陸 (1 秒ほど)
+```
+
+`Open` の 2 つ目は、世界の座標 0 を Scene のどこに置くか。始める場所が原点に近くなるように、もう 1 度 `Open` で動かすとよい
+(同じ種なら、作り直さずに動くだけ)。`Open` は変更を消すので、セーブの続きなら、その後に `Load` する。
+埋まったキャラクターを上げるのはシーンの始まりだけで、`Open` の後はしない (洞窟の中のセーブが地表に出ないように)。
+
+見本は `Script/Script/VoxelBuilder.cpp` (掘る・置く) と `VoxelMenu.cpp` (世界の一覧・シード値・セーブ)。読み込んでいない所のブロックは読めず (`IsLoaded`)、変えられない。
+
+## 3. 世界を変える
+
+`Asset/Voxel/Default` を丸ごと写し、Component の `World` に新しい `World.yaml` を指定する。`include` で分けたファイルは、
+パスも書き換える。同じ `World.yaml` のままでも、`Seed` を変えれば別の世界になる。
+
+### terrain と caves (World.yaml)
+
+| 項目 | 意味 |
+|---|---|
+| `seed` | 世界の種 |
+| `seaLevel`, `topLevel`, `bottomLevel`, `deepLevel` | 海面、山頂の限り、奈落、深い岩に変わる高さ |
+| `continentScale`, `landAmount` | 大陸の間隔 (m) と陸の多さ (−0.5 〜 0.5) |
+| `poleDistance`, `originLatitude` | 赤道から極まで (m) と、座標 0 の緯度 (度)。+Z が北 |
+| `plateScale`, `mountainHeight`, `hillHeight`, `erosion` | 山脈の間隔、山と丘の高さ、侵食の強さ |
+| `riverSpacing`, `riverWidth` | 川の間隔 (m) と太さ |
+| `climateScale`, `temperature`, `humidity` | 気候の広さと、全体の気温・湿り気 |
+| `caves.amount`, `caves.ravines` | 洞窟と地割れの多さ。0 で無し |
+| `caves.water`, `caves.lavaLevel` | 地下水の多さと、溶岩で満ちる高さ |
+
+### slabs (World.yaml): 斜面をなだらかにする
+
+自然の斜面の 1 m の段の手前に、半分の段を挟む。地面の本当の高さの端数が 0.5 以上で、すぐ先に高い所がある列に置くので、
+立方体の継ぎ目でもずれず、いつ作っても同じになる。地表のブロックはそのバイオームの物になり、水面より下では水に浸かる。
+
+| 項目 | 意味 |
+|---|---|
+| `slabs.amount` | 0 で無し、1 で挟める所すべて |
+| `slabs.maxSlope` | これより急な斜面と崖には置かない (高さ / 距離) |
+| `slabs.reach` | 段から何 m 手前まで。大きいほど、なだらかな所にも広がる |
+
+バイオームの `slabs` は、その多さに掛ける数 (0 で無し)。草花はスラブの上に立ち、木と構造物の下では取り除かれる。
+階段は自然の地形には出ない。構造物 (`form`) と手で置く時だけ。
+
+地下水は海面の近くより下で 128 m ごとの階に分かれ、階ごとに別の湖と川がある。
+
+### blocks
+
+`stone` と `water` は必須。`deepslate`、`bedrock`、`lava`、`ice` は、あれば使われる。253 種類まで。
+
+```yaml
+textures: {Rock: Asset/Texture/Voxel/Rock.png}    # 同じ名前の _normal / _orm / _emissive があれば一緒に使う
+blocks:
+  stone: {texture: Rock}
+  grass: {top: Grass, side: GrassSide, bottom: Dirt, tint: grass}    # tint: 気候で色が変わる (grass / foliage)
+  lamp: {texture: Crystal, light: 4.5}
+  fern: {shape: cross, texture: PlantFern}                           # shape: cube / leaves / cross / liquid
+```
+
+`tile` と `sideTile` は、画像 1 枚を何ブロックに広げるか。広げた画像は、向きを変えた絵と混ぜて繰り返しを隠す。レンガのように向きのある絵では `turn: false` にする。`mapColor` は地図の色。
+
+### テクスチャの接続 (connect)
+
+隣に仲間のブロックがあるかどうかで、出す絵を変える。立方体の継ぎ目をまたいでも正しくつながる。
+
+```yaml
+seaweed: {shape: cross, texture: PlantSeaweed, connect: {type: column, bottom: PlantSeaweedRoot, middle: PlantSeaweedMiddle, top: PlantSeaweedTip}}
+glow_vine: {shape: cross, texture: PlantGlowVine, connect: {type: column, group: vine, hang: true, bottom: PlantGlowVineEnd}}
+framed_brick: {texture: Bricks, connect: {type: frame, texture: Sandstone, width: 0.14}}
+grass: {top: Grass, side: GrassSide, bottom: Dirt, tint: grass, connect: {type: slope}}
+```
+
+| `type` | すること | 使える形 |
+|---|---|---|
+| `column` | 縦に続く間、一番下 (`bottom`)・途中 (`middle`)・一番上 (`top`) の絵に分ける。書かない所は `side` の絵。草花では、向き・場所・揺れも根元から先まで 1 本につながり、水の中ではうねる (水面を越えても切れない) | cross, cube |
+| `frame` | 仲間のいない側の縁にだけ、`texture` の枠を `width` (m) の太さで付ける。へこんだ角にも付く | cube |
+| `slope` | 1 段下の手前にも仲間がいる段では、横の面にも上面の絵を出す。草の斜面に土のしまが出ない。崖には土が見える | cube |
+
+- `group`: 同じ名前のブロックどうしもつながる (つるの途中と、光る先)。書かなければ自分だけ。
+- `hang: true`: 上から垂れる物。付け根が動かず、先ほど大きく揺れる。
+- `column` の絵は、上下の縁で茎の場所と太さをそろえておく (`Tools/SurfaceTextures/voxel_blocks.inl` の `DrawStrand`)。1 マスだけの時は `texture` の絵になる。
+- `column` と `frame` のブロックは面を 1 マスずつ出すので、地形の大部分を占めるブロックには使わない。
+
+### biomes
+
+条件に合う中で、`temperature` (−1 氷 〜 1 砂漠) と `humidity` (0 〜 1) が一番近い物になる。
+
+```yaml
+biomes:
+  taiga:
+    conditions: {temperature: -0.12, humidity: 0.62, maxMountain: 0.85}   # ほかに minHeight / maxHeight、minSlope / maxSlope、minMountain、minHard、water
+    size: {average: 220, min: 70, max: 600, distribution: perlin}         # voronoi なら角ばった区切り
+    rarity: {weight: 1.3}
+    blocks:
+      layers: [{block: dirt, thickness: 4}, {block: grass, thickness: 1}] # 下から順。最後が地表
+      cliff: {block: stone, slope: 1.05}                                  # 急な斜面に出る岩
+    algorithms: [{type: boulders, params: {chance: 0.07, block: stone, moss: mossy_stone}}]
+    structures: [{structureName: ruined_tower, algorithm: grid, params: {spacing: 400}}]
+    trees: [spruce_a, spruce_b]
+    plants: [fern]
+    density: {trees: 4.2, plants: 34}                                     # 16 × 16 m あたりの数
+```
+
+- `layers` には、決まった高さに混ぜる `{block: packed_ice, fill: {minY: 60, maxY: 65}, randomChance: 0.5}` も書ける。
+- 構造物の `algorithm` は `scatter` (`count`)、`grid` (`spacing`, `chance`)、`random_cluster` (`chance`, `radius`, `count`)。
+
+| 地形のアルゴリズム | 数値 |
+|---|---|
+| `ice_polygons` 凍った割れ目 | `block`, `base_radius`, `radius_variation`, `depth_scaling` |
+| `surface_patch` 地表の一部を替える | `block`, `scale`, `amount`, `depth` |
+| `strata` 色の違う地層 | `blocks` (空白で区切る), `depth`, `skip`, `bend` |
+| `boulders` 大きな岩 | `chance`, `block`, `moss`, `min_radius`, `max_radius` |
+| `rock_spires` 岩の柱 | `chance`, `block`, `min_height`, `max_height` |
+
+### structures / trees / plants / decorations
+
+`data` は下の段から上の段へ、段の中は奥行き → 幅の順。1 文字が 1 ブロックで、番号は `blocks` の `id` (0〜9、a〜z)。
+空気は「何もしない」で、`carve: true` なら地面を消す。`blocks` に `form: stairs_east` と書けば、その形で置く
+(`slab`、`top_slab`、`stairs_east` / `north` / `west` / `south`、逆さは `top_stairs_…`。`rotation` で一緒に回り、角は自動)。48 × 128 × 48 まで。1 ブロックだけなら `block: fern`。
+
+`sink` (埋める段数)、`rotation`、`rarity`、`randomChance`、`minY` / `maxY`、`positionType` (`ground` / `water` / `underground`)、
+`biomeConstraints` を書ける。`structures` だけは、置く時に形を変える `algorithms` を持てる:
+`hollow` (`minY`, `maxY`)、`add_icicles` (`block`, `count`, `length`)、`weather` (`chance`, `moss`, `mossChance`)。
+
+`spawnEntities` と `lootTables` は名前を読むだけ。敵や宝を出す処理は、まだエンジンに無い。
+
+### 構造物と地形の合わせ方 (ground)
+
+構造物に `ground:` を書く。`ground: blend` のように合わせ方だけでも、下のように細かくでもよい。
+バイオームの `structures` の項目にも書けて、書いた物だけが構造物の側の決まりに勝つ (平原では `blend`、山では `raise` など)。
+
+```yaml
+ground: {fit: blend, level: average, area: base, margin: 1, blend: 8, maxDifference: 7, footing: cobble, footingDepth: 3}
+```
+
+| `fit` | 地形 | 高さ (`level: auto`) | 向く物 |
+|---|---|---|---|
+| `none` (既定) | 変えない。台座は無い | 中心の地面 | 岩、氷の柱、わざと傾いた所に置く物 |
+| `cut` | 高い所を削ってならす。盛らない | 一番低い所 | 斜面に食い込む家、採石場 |
+| `raise` | 低い所を盛り、高い方に合わせる。削らない | 一番高い所 | 見張り台、城 |
+| `blend` | 平らな敷地を作り、周りをなだらかにつなぐ | 平均 | 塔、村の家 |
+| `follow` | 変えない。構造物の縦の列ごとに地面へ合わせる | 列ごと | 石垣、柵、道 |
+| `stilts` | 変えない。水平に置き、一番下のブロックを地面まで伸ばす。水の上にも置ける | 一番高い所 (水面も) | 高床、桟橋、立石 |
+
+| 項目 | 意味 |
+|---|---|
+| `area` | 台座の領域。`base` (一番下の段にブロックのある所。既定)、`all` (上の段の張り出しも)、`box`、`circle`、または `["0110", "1111"]` のような升目 (奥行き × 幅。`0` 以外が台座) |
+| `margin` | 領域を外へ広げる幅 (0〜8 m) |
+| `blend` | その外で、もとの地形へ戻す幅 (0〜24 m)。0 で切り立つ。書かなければ `blend` は 8、`cut` と `raise` は 3 |
+| `level` | `auto` / `low` / `average` / `high` / `centre` (中心の列) |
+| `maxDifference` | 領域の中の高低差がこれを超える所には置かない (既定 8)。`none` では見ない |
+| `footing` | 台座のブロック。書かなければ、その土地の草や砂のまま |
+| `footingDepth` | 台座や脚を地面の下へ埋める深さ (既定 3) |
+
+`cut` / `raise` / `blend` は、地形の列を作る前に自然の高さだけを見て決まる。だから地表の層もスラブも、ならした後の地面に付き、
+裾にはスラブの段ができる。敷地に草木は生えない。ならすと水が入る所には置かない。敷地が重なる時は片方だけが残る。
+遠景は、もとの地形のまま描く。
+
+### caveBiomes と ores
+
+`Caves.yaml` を見る。洞窟のバイオームは真上の気候と地表からの深さ (`minDepth`, `maxDepth`) で決まり、床・壁・天井の岩と、
+`onFloor` / `onCeiling` に生える物を持つ。鉱石は `perChunk` (16 × 16 m の列あたりの数)、`size`、`minY`、`maxY`。
+
+### アルゴリズムを足す
+
+C++ で `voxel::Algorithms::Instance()` の表へ、名前と関数を足す (`VoxelWorld.h` の終わりが見本)。世界を作る前に足すこと。
+乱数は渡された `random` か、座標と `seed` の `Hash` だけを使い、書き込みは自分の列と隣 (16 m 以内) に収める。
+どちらかを破ると、作る順番で結果が変わる。
+
+## 4. 確かめる
+
+- `Tests/VoxelWorldSmokeTest.cpp`: 決まりの読み込み、作る順番、継ぎ目、設置と掘削、高空、奈落、当たり判定。形の面の過不足、
+  水面、視線と設置、保存 (古い版も)、テクスチャの接続、水面を越える草の揺れ、自然のスラブと岸辺、シード値と始める場所、
+  構造物と地形の合わせ方 (6 種類)。
+- `Tools/VoxelWorld/world_preview.cpp`: 地図 (`top` / `biomes`) と断面 (`section`) を画像にする。
+- `Tools/VoxelWorld/bench.cpp`: 列・立方体・面・当たり判定を作る時間。
+- `Templates/VoxelWorld`: 歩いて、掘って、塔を建て、階段とスラブを上り、飛んで降りる自動の確認 (`Autopilot.scene`)。
+  種から世界を 2 つ作り、保存して開き直し、1 つを消す自動の確認 (`Worlds.scene`)。
+
+## 5. まだ無い物
+
+- 泳ぐ動き。`LiquidAt` で水の中かは分かるが、`ThirdPersonCharacter` はまだ使っていない。
+- 遠景はスラブも、構造物のためにならした敷地も描かない (高さは自然の地面のまま)。
+- 水と溶岩は流れず、砂は落ちない。
+- 光る空・夜との連動は太陽の明るさだけ。経路探索 (`NavAgent`) は、この世界の地面をまだ歩けない。

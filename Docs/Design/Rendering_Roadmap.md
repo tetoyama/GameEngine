@@ -68,8 +68,8 @@ GBuffer → Shadow(CSM / point / spot atlas) → Deferred Lighting(PBR / Toon, I
 | Reflections | SSR Node, IBL | **D3D11** | Reflection Capture（Box Projection）、SSR→Capture Fallback、HZB Trace |
 | Volumetric Fog | Fog Node（Screen） | **D3D11** | Froxel 3D Texture + CS（UE Volumetric Fog相当） |
 | Volumetric Clouds | なし | **D3D11** | Ray March + Temporal Reprojection（TAA後） |
-| Decals | なし | **D3D11** | Deferred Decal（GBuffer後、Depth再構成でGBuffer RTへBlend）。DBufferはGBuffer前 |
-| Material Graph | Uber PS + Permutation（`ShaderCompileCache`） | **D3D11** | Node→HLSL生成。現Material Shader AutoGenの上位 |
+| Decals | Deferred Decal（`DecalFeature`、`DecalComponent`） | **D3D11** | GBuffer後、Depth再構成でGBuffer RTへBlend。動く物を除く指定と、半透明への投影は未対応 |
+| Material Graph | 実装済み（`.matgraph`、`Rendering.md` の「材質グラフ」） | **D3D11** | 残り: 頂点の移動（World Position Offset）、球での見本表示、関数の共有 |
 
 ### 1.6 GPU-Driven
 

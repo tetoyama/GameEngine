@@ -4,8 +4,8 @@
 
 Scene / Prefab YAML stores each component as an item of an entity's `Components` list: `- Component: <Name>` followed by the fields below at the same level. Machine-readable form: [components.schema.json](components.schema.json), [scene.schema.json](scene.schema.json). Validate a file with `GameEngine.exe --validate-scene <file>`.
 
-- Components: 104 (104 fully described; 31 use REFLECT_FIELD, 69 have a schema descriptor)
-- Fields: 629
+- Components: 112 (112 fully described; 31 use REFLECT_FIELD, 77 have a schema descriptor)
+- Fields: 760
 - Types: `vector3 {x, y, z}` is a map, `[3 numbers]` is a flow sequence, `assetRef` is a path string or `{guid, path}` (FormatVersion 2), `entityRef` is the `Entity` ID of another entity in the same file (0 = none).
 - Flags: *optional* = only written in some states (not in the default encode); *runtime state* = saved but overwritten at runtime; *editor-only* = editor state with no runtime effect; *legacy* = read by decode, never written.
 
@@ -21,13 +21,13 @@ Scene / Prefab YAML stores each component as an item of an entity's `Components`
 | [SetScene](#setscene) | Core | 2 | declared |
 | [FadeSetScene](#fadesetscene) | Core | 2 | declared |
 | [PrefabComponent](#prefabcomponent) | Core | 2 | declared |
-| [FollowComponent](#followcomponent) | Core | 5 | declared |
+| [FollowComponent](#followcomponent) | Core | 7 | declared |
 | [PrefabLinkComponent](#prefablinkcomponent) | Core | 1 | declared |
 | [CullingComponent](#cullingcomponent) | Rendering | 0 | declared |
 | [RenderLayerComponent](#renderlayercomponent) | Rendering | 1 | declared |
 | [OrderInLayerComponent](#orderinlayercomponent) | Rendering | 2 | declared |
-| [MaterialComponent](#materialcomponent) | Rendering | 4 | declared |
-| [TextureComponent](#texturecomponent) | Rendering | 4 | declared |
+| [MaterialComponent](#materialcomponent) | Rendering | 7 | declared |
+| [TextureComponent](#texturecomponent) | Rendering | 18 | declared |
 | [BumpMapComponent](#bumpmapcomponent) | Rendering | 1 | declared |
 | [MeshRendererComponent](#meshrenderercomponent) | Rendering | 0 | declared |
 | [ModelRendererComponent](#modelrenderercomponent) | Rendering | 6 | declared |
@@ -39,11 +39,19 @@ Scene / Prefab YAML stores each component as an item of an entity's `Components`
 | [LODGroupComponent](#lodgroupcomponent) | Rendering | 6 | declared |
 | [LightProbeGroupComponent](#lightprobegroupcomponent) | Rendering | 8 | declared |
 | [ReflectionProbeComponent](#reflectionprobecomponent) | Rendering | 7 | declared |
+| [DecalComponent](#decalcomponent) | Rendering | 12 | declared |
+| [GrassComponent](#grasscomponent) | Rendering | 14 | declared |
+| [VoxelWorldComponent](#voxelworldcomponent) | Rendering | 12 | declared |
+| [TilemapComponent](#tilemapcomponent) | Rendering | 8 | declared |
 | [LightComponent](#lightcomponent) | Lighting | 12 | declared |
-| [EnvironmentMapComponent](#environmentmapcomponent) | Lighting | 1 | declared |
-| [CameraComponent](#cameracomponent) | Camera | 13 | declared |
+| [EnvironmentMapComponent](#environmentmapcomponent) | Lighting | 25 | declared |
+| [CameraComponent](#cameracomponent) | Camera | 17 | declared |
 | [AnimatorComponent](#animatorcomponent) | Animation | 4 | reflected+declared |
-| [ColliderComponent](#collidercomponent) | Physics | 4 | declared |
+| [SequenceComponent](#sequencecomponent) | Animation | 9 | declared |
+| [FootIKComponent](#footikcomponent) | Animation | 11 | declared |
+| [PoseAdjustComponent](#poseadjustcomponent) | Animation | 14 | declared |
+| [SpriteAnimatorComponent](#spriteanimatorcomponent) | Animation | 3 | declared |
+| [ColliderComponent](#collidercomponent) | Physics | 5 | declared |
 | [PhysicsJointComponent](#physicsjointcomponent) | Physics | 13 | declared |
 | [CharacterControllerComponent](#charactercontrollercomponent) | Physics | 12 | declared |
 | [AudioComponent](#audiocomponent) | Audio | 17 | declared |
@@ -188,7 +196,9 @@ Follows another entity (or one of its bones) each frame.
 |---|---|---|---|---|---|
 | `TargetEntity` | entityRef | `0` | >= 0 |  | Entity to follow (0 = none). |
 | `BoneName` | string | `""` |  |  | Bone of the target's model to follow (empty = entity origin). |
-| `PositionOffset` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` |  |  | Offset added to the followed position. |
+| `PositionOffset` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` |  |  | Offset added to the followed position, in metres. |
+| `RotationOffset` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` | deg |  | Turns the entity relative to the target, when FollowRotation is on (the grip of a weapon). |
+| `LocalOffset` | bool | `false` |  |  | Measure PositionOffset along the target's (bone's) own axes instead of the world's. |
 | `FollowPosition` | bool | `true` |  |  |  |
 | `FollowRotation` | bool | `false` |  |  |  |
 
@@ -231,7 +241,7 @@ Legacy single material (ShaderID + Material) plus the custom materials used by M
 
 | Key | Type | Default | Range / Units / Values | Flags | Description |
 |---|---|---|---|---|---|
-| `ShaderID` | int | `0` | >= 0 |  | Shader material index (legacy single material). |
+| `ShaderID` | int | `1` | >= 0 |  | Shader material index (legacy single material). |
 | `Material` | object | `{"AO":0.0,"BaseColor":{"w":1.0,"x":1.0,"y":1....` |  |  | Legacy single material. |
 | `Material.BaseColor` | color (rgba) {x, y, z, w} |  |  |  |  |
 | `Material.Metallic` | float |  | 0 .. 1 |  |  |
@@ -278,10 +288,13 @@ Legacy single material (ShaderID + Material) plus the custom materials used by M
 | `Materials[].Descriptor.RenderState.DepthWrite` | bool |  |  |  |  |
 | `Materials[].Descriptor.RenderState.ReceiveShadow` | bool |  |  |  |  |
 | `Materials[].Descriptor.LegacyMaterialFlags` | uint |  |  |  | MATERIAL_FLAG_* bits of the legacy material. |
+| `Graph` | assetRef(materialGraph) |  |  | optional | Material graph (.matgraph) that reshapes the surface after the values and textures above. |
+| `GraphValues` | map<string, any> |  |  | optional | Values of the graph's named nodes for this material: name -> [x, y, z, w]. |
+| `GraphImages` | map<string, any> |  |  | optional | Pictures of the graph's named nodes for this material: name -> texture path. |
 
 ### TextureComponent
 
-Diffuse texture with optional sprite-sheet slicing.
+Color texture with optional sprite-sheet slicing, surface maps (normal, roughness, metallic, occlusion, emissive) and up to three layers laid over it. Maps and layers apply to models, terrain and water.
 
 | Key | Type | Default | Range / Units / Values | Flags | Description |
 |---|---|---|---|---|---|
@@ -289,6 +302,29 @@ Diffuse texture with optional sprite-sheet slicing.
 | `UV_Slice_X` | float | `1.0` |  |  | Horizontal slice count (> 1) or UV span (<= 1). |
 | `UV_Slice_Y` | float | `1.0` |  |  | Vertical slice count (> 1) or UV span (<= 1). |
 | `AnimationNum` | int | `0` |  |  | Sprite-sheet frame index. |
+| `FlipX` | bool | `false` |  |  | Mirror the image left to right. |
+| `PointFilter` | bool | `false` |  |  | Keep hard pixels when enlarged (pixel art). Used by tilemaps, billboards and sprites. |
+| `UV_Offset` | array<float>[2] |  |  | optional | Shifts the picture (1 = one whole picture). |
+| `NormalMap` | assetRef(texture) |  |  | optional | Normal map, +Y = up in the picture. Empty = X_normal.png next to the picture X.png. |
+| `HeightMap` | assetRef(texture) |  |  | optional | Black and white height, used as bumps when there is no normal map. |
+| `RoughnessMap` | assetRef(texture) |  |  | optional | G channel (or black and white); multiplies the material's Roughness. |
+| `MetallicMap` | assetRef(texture) |  |  | optional | B channel (or black and white); multiplies the material's Metallic. |
+| `OcclusionMap` | assetRef(texture) |  |  | optional | R channel (or black and white): ambient occlusion. |
+| `ORMMap` | assetRef(texture) |  |  | optional | R = occlusion, G = roughness, B = metallic. Empty = X_orm.png. |
+| `EmissiveMap` | assetRef(texture) |  |  | optional | Glowing parts. Multiplies the material's emission, or glows by itself (EmissiveStrength) when the material has none. Empty = X_emissive.png, which only shows when the material has emission. |
+| `NormalStrength` | float |  | >= 0 | optional | Bump strength; 1 = as painted. |
+| `EmissiveStrength` | float |  | >= 0 | optional | Multiplies the glow. |
+| `LayerMask` | assetRef(texture) |  |  | optional | Where layers with Mask MaskTexture appear: R / G / B = layer 1 / 2 / 3. Uses the model's own UV. |
+| `Layers` | array<object> |  |  | optional | Pictures laid over the base, bottom first (up to 3). |
+| `Layers[].FilePath` | assetRef(texture) |  |  | optional | Picture; its alpha also hides. X_normal.png / X_orm.png next to it are used. |
+| `Layers[].Tiling` | array<float>[2] |  |  |  | Repeats over the model's own UV. |
+| `Layers[].Offset` | array<float>[2] |  |  |  | UV offset. |
+| `Layers[].Tint` | array<float>[3] |  |  |  | Multiplies the picture (RGB). |
+| `Layers[].Opacity` | float |  | 0 .. 1 |  |  |
+| `Layers[].Blend` | enum (name) |  | Mix, Multiply, Add, Overlay |  | Mix covers the surface; Overlay adds fine detail (gray = no change). |
+| `Layers[].Mask` | enum (name) |  | Whole, MaskTexture, UpFacing |  | Where the layer appears. UpFacing = snow, sand or moss on top. |
+| `Layers[].UpFacing` | float |  | 0 .. 1 |  | UpFacing: smallest upward tilt (1 = straight up). |
+| `Layers[].Breakup` | float |  | 0 .. 1 |  | Breaks the edge up along the picture's bright and dark parts. |
 
 ### BumpMapComponent
 
@@ -411,6 +447,80 @@ Baked cubemap reflection probe with optional box projection.
 | `Resolution` | int | `64` | 16 .. 256 px |  | Cubemap face size used when baking. |
 | `BakedData` | assetRef(rprobe) | `""` |  |  | Baked cubemap (.rprobe); empty = not baked. |
 
+### DecalComponent
+
+Projects a picture (stain, crack, sign, puddle) along the entity's local -Y onto the opaque surfaces inside its box (the entity scale is the box size; keep Y small so that it does not mark moving objects).
+
+| Key | Type | Default | Range / Units / Values | Flags | Description |
+|---|---|---|---|---|---|
+| `Enabled` | bool | `true` |  |  |  |
+| `Texture` | assetRef(texture) | `""` |  |  | Color and opacity. Empty = plain Color. |
+| `NormalMap` | assetRef(texture) | `""` |  |  | Tangent-space normal map, +Y = up in the picture. Empty = keep the surface's normal. |
+| `Color` | color (rgba) [4 numbers] | `[1.0,1.0,1.0,1.0]` |  |  | Multiplies the texture; alpha = opacity. |
+| `NormalStrength` | float | `1.0` | >= 0 |  |  |
+| `Roughness` | float | `0.800000012` | 0 .. 1 |  |  |
+| `Metallic` | float | `0.0` | 0 .. 1 |  |  |
+| `SurfaceStrength` | float | `1.0` | 0 .. 1 |  | How much the decal replaces the roughness, metallic and bumps of the surface below (1 = puddle or paint, 0 = crack or dirt that follows the surface). |
+| `MaxAngle` | float | `60.0` | 0 .. 90 deg |  | Surfaces tilted further than this from the projection direction are skipped. |
+| `TilingX` | float | `1.0` |  |  | Repeats across the box. |
+| `TilingY` | float | `1.0` |  |  | Repeats along the box. |
+| `Order` | int | `0` |  |  | Higher values are drawn on top. |
+
+### GrassComponent
+
+Grows grass on the surface of this entity (its model or Terrain). Skips every place covered by another model (except dynamic bodies, characters and things that move during play), so paths and buildings need no mask. Bends in the wind and around characters.
+
+| Key | Type | Default | Range / Units / Values | Flags | Description |
+|---|---|---|---|---|---|
+| `Enabled` | bool | `true` |  |  |  |
+| `Density` | float | `90.0` | >= 0 |  | Blades per square meter near the camera; thins out with distance. |
+| `Height` | float | `0.319999993` | >= 0 m |  |  |
+| `HeightVariation` | float | `0.449999988` | 0 .. 1 |  |  |
+| `Width` | float | `0.0280000009` | >= 0 m |  |  |
+| `RootColor` | color (rgb) [3 numbers] | `[0.159999996,0.239999995,0.0700000003]` |  |  | Close to the ground color hides where the grass ends in the distance. |
+| `TipColor` | color (rgb) [3 numbers] | `[0.419999987,0.560000002,0.180000007]` |  |  |  |
+| `Patchiness` | float | `0.5` | 0 .. 1 |  | Variation of color and height from place to place. |
+| `ViewDistance` | float | `45.0` | >= 0 m |  |  |
+| `Wind` | float | `1.0` | >= 0 |  | 0 = still. |
+| `WindDirection` | float | `30.0` | deg |  | 0 = towards +Z. |
+| `MaxSlope` | float | `40.0` | 0 .. 90 deg |  | No grass on steeper surfaces. |
+| `Clearance` | float | `0.5` | >= 0 m |  | No grass where another model is lower than this above the ground. |
+| `Seed` | int | `1` |  |  |  |
+
+### VoxelWorldComponent
+
+An endless block world (1 block = 1 m) generated from a rules file: continents, climate, rivers, caves, biomes, trees and structures. Only the surroundings of the cameras are generated. The entity position is the world origin (y = 0 is the bottom of the world); move the entity to start somewhere else. During play, blocks around characters and dynamic bodies are solid, and characters buried at the start are lifted to the surface.
+
+| Key | Type | Default | Range / Units / Values | Flags | Description |
+|---|---|---|---|---|---|
+| `Enabled` | bool | `true` |  |  |  |
+| `World` | assetRef(voxelWorld) | `"Asset/Voxel/Default/World.yaml"` |  |  | Rules file (terrain, blocks, biomes, structures). |
+| `Seed` | int | `0` |  |  | 0 = the seed in the rules file. |
+| `ViewDistance` | float | `208.0` | >= 0 m |  | Blocks are drawn up to here. |
+| `FarDistance` | float | `6000.0` | >= 0 m |  | Simplified landscape is drawn up to here. 0 = none. |
+| `PlantDistance` | float | `72.0` | >= 0 m |  | Grass, flowers and leaf cards are drawn up to here. |
+| `Collision` | bool | `true` |  |  |  |
+| `Wind` | float | `1.0` | >= 0 |  | 0 = still. |
+| `WindDirection` | float | `30.0` | deg |  | 0 = towards +Z. |
+| `Waves` | float | `1.0` | >= 0 |  | Height of the ripples on water. |
+| `WaterColor` | color (rgb) [3 numbers] | `[0.0199999996,0.100000001,0.119999997]` |  |  | Colour of deep water (linear). |
+| `WaterClarity` | float | `9.0` | >= 0 m |  | Roughly how deep the bottom stays visible. |
+
+### TilemapComponent
+
+A 2D grid of tiles cut from the TextureComponent image on the same entity. The origin is the bottom left, +x is right, +y is up, and it is seen from -z. With a ColliderComponent whose shape is Mesh, the outline of the filled cells becomes solid.
+
+| Key | Type | Default | Range / Units / Values | Flags | Description |
+|---|---|---|---|---|---|
+| `Columns` | int | `16` | 1 .. 1024 |  | Cells across. |
+| `Rows` | int | `9` | 1 .. 1024 |  | Cells up. |
+| `TileSize` | float | `1.0` | >= 0.001 m |  | Length of one cell. |
+| `AtlasColumns` | int | `8` | >= 1 |  | Tiles across in the image. |
+| `AtlasRows` | int | `8` | >= 1 |  | Tiles down in the image. |
+| `ColliderDepth` | float | `2.0` | >= 0.01 m |  | Depth of the collision walls, centred on the map. |
+| `PassThrough` | array<int> | `[]` |  |  | Tile numbers that do not collide. |
+| `Tiles` | array<string> | `[". . . . . . . . . . . . . . . .",". . . . ....` |  |  | One string per row, top row first: tile numbers separated by spaces, '.' = empty. Number 0 is the top left tile of the image, counting right, then down. |
+
 ## Lighting
 
 ### LightComponent
@@ -432,7 +542,7 @@ Directional / point / spot light (the LIGHT constant buffer entry) and cascaded 
 | `LightProjection` | matrix4x4 [[4] x 4] | `[[0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0],[0.0,0.0...` |  | runtime state | Shadow projection matrix (recomputed every frame). |
 | `CSM` | object | `{"CascadeCount":3,"ManualSplitRatios":{"w":1....` |  |  | Cascaded shadow map settings (directional CSM lights). |
 | `CSM.CascadeCount` | int |  | 1 .. 4 |  |  |
-| `CSM.ShadowDistance` | float |  | m |  | Shadow far distance (<= 0 = camera far). |
+| `CSM.ShadowDistance` | float |  | m |  | Shadow far distance (<= 0 = automatic: 160 m or the camera far clip, whichever is nearer). |
 | `CSM.SplitMode` | enum (int code) |  | 0=Practical, 1=Manual |  |  |
 | `CSM.SplitLambda` | float |  | 0 .. 1 |  | Practical split blend (0 = uniform, 1 = logarithmic). |
 | `CSM.ManualSplitRatios` | vector4 {x, y, z, w} |  |  |  | Cascade end ratios for SplitMode Manual. |
@@ -441,11 +551,35 @@ Directional / point / spot light (the LIGHT constant buffer entry) and cascaded 
 
 ### EnvironmentMapComponent
 
-Marks the entity as the environment map (sky) source.
+Scene sky: background, sky light, reflections and fog. The first enabled one is used.
 
 | Key | Type | Default | Range / Units / Values | Flags | Description |
 |---|---|---|---|---|---|
 | `enabled` | bool | `true` |  |  |  |
+| `Sky` | enum (name) | `"Texture"` | Texture, Procedural |  | Texture = equirectangular TextureComponent of this entity. Procedural = atmosphere and clouds computed from the first directional light. |
+| `Intensity` | float | `1.0` | 0 .. 100 |  | Brightness of the sky (background and light). |
+| `Tint` | color (rgb) {x, y, z} | `{"x":1.0,"y":1.0,"z":1.0}` |  |  | Multiplies the sky colour. |
+| `AmbientIntensity` | float | `1.0` | 0 .. 100 |  | Diffuse light from the sky. Replaces the lights' Ambient on PBR materials. |
+| `ReflectionIntensity` | float | `1.0` | 0 .. 100 |  | Sky reflections on PBR materials. |
+| `SunDisc` | float | `1.0` | 0 .. 100 |  | Brightness of the visible sun (Procedural). |
+| `Haze` | float | `0.25` | 0 .. 1 |  | Atmospheric haze (Procedural). |
+| `CloudAmount` | float | `0.449999988` | 0 .. 1 |  | Cloud cover (Procedural). |
+| `CloudDensity` | float | `0.899999976` | 0 .. 1 |  | Cloud opacity (Procedural). |
+| `CloudSpeed` | float | `1.0` | -100 .. 100 |  | Cloud movement (Procedural). 0 = still. |
+| `GroundColor` | color (rgb) {x, y, z} | `{"x":0.360000014,"y":0.349999994,"z":0.319999...` |  |  | Colour below the horizon (Procedural). |
+| `Fog` | bool | `false` |  |  | Exponential height fog. |
+| `FogDensity` | float | `0.00400000019` | 0 .. 10 |  | Fog density at the base height (1/m). |
+| `FogHeightFalloff` | float | `0.0299999993` | 0 .. 10 |  | How quickly fog thins with height (1/m). |
+| `FogStart` | float | `15.0` | >= 0 |  | Distance where fog starts (m). |
+| `FogBaseHeight` | float | `0.0` |  |  | Height of full density (m). |
+| `FogMaxOpacity` | float | `1.0` | 0 .. 1 |  |  |
+| `FogUseSkyColor` | bool | `true` |  |  | Take the fog colour from the horizon; FogColor then tints it. |
+| `FogColor` | color (rgb) {x, y, z} | `{"x":1.0,"y":1.0,"z":1.0}` |  |  |  |
+| `FogLight` | bool | `false` |  |  | Light the fog with the scene's lights. Shadows cut it, which makes light shafts. Needs Fog. |
+| `FogSunLight` | float | `1.0` | 0 .. 100 |  | Strength of directional light in the fog. |
+| `FogLocalLight` | float | `1.0` | 0 .. 100 |  | Strength of point and spot lights in the fog. |
+| `FogAnisotropy` | float | `0.600000024` | -0.95 .. 0.95 |  | Forward scattering: 0 = even, near 1 = bright only when looking towards the light. |
+| `FogLightDistance` | float | `80.0` | 1 .. 2000 |  | How far the lit fog is computed (m). |
 
 ## Camera
 
@@ -459,23 +593,47 @@ Scene camera and its post-effect graph.
 | `Target` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` |  |  | Look-at target position. |
 | `NearClip` | float | `0.00999999978` | >= 0 |  |  |
 | `FarClip` | float | `1024.0` | >= 0 |  |  |
-| `FOV` | float | `1.0` |  |  | Field of view. |
+| `FOV` | float | `1.0` | rad |  | Vertical field of view. Unused when Orthographic. |
+| `Orthographic` | bool | `false` |  |  | Parallel projection for 2D and top-down games: size does not change with distance. |
+| `OrthographicSize` | float | `5.0` | >= 0.01 m |  | Orthographic: height from the middle of the screen to its top edge. |
 | `viewMatrix` | matrix4x4 [[4] x 4] | `[[0.0,0.0,0.0,0.0],[0.0,0.0,0.0,0.0],[0.0,0.0...` |  | runtime state | View matrix (recomputed from the Transform). |
-| `nextLinkId` | int | `1` |  | editor-only | Next post-effect graph link ID. |
-| `nextPinId` | int | `1` |  | editor-only | Next post-effect graph pin ID. |
+| `nextLinkId` | int | `8` |  | editor-only | Next post-effect graph link ID. |
+| `nextPinId` | int | `15` |  | editor-only | Next post-effect graph pin ID. |
 | `PostEffectEditorZoom` | float | `1.0` | 0.35 .. 2 | editor-only | Post-effect graph editor zoom. |
-| `PostEffects` | array<object> |  |  | optional | Post-effect nodes. Omitted when there are none. |
+| `Look` | object | `{"AOIntensity":1.20000005,"AORadius":0.899999...` |  |  | Linear HDR lighting and ambient occlusion. The other keys are shortcuts that set the matching post-effect nodes when loaded. |
+| `Look.Enabled` | bool |  |  |  | Linear HDR lighting with sky light, bloom and tone mapping. false = the old non-linear look. |
+| `Look.Exposure` | float |  | -10 .. 10 | legacy (read only) | Exposure in stops (+1 = twice as bright). |
+| `Look.ToneMap` | enum (name) |  | Filmic, ACES, Neutral, None | legacy (read only) | Curve that maps HDR to the screen. |
+| `Look.Contrast` | float |  | 0 .. 3 | legacy (read only) |  |
+| `Look.Saturation` | float |  | 0 .. 3 | legacy (read only) |  |
+| `Look.Temperature` | float |  | -1 .. 1 | legacy (read only) | White balance. Positive = warmer. |
+| `Look.BloomIntensity` | float |  | 0 .. 10 | legacy (read only) | 0 = off. |
+| `Look.BloomThreshold` | float |  | 0 .. 100 | legacy (read only) | Brightness (after exposure) where bloom starts. |
+| `Look.BloomScatter` | float |  | 0 .. 1 | legacy (read only) | How far the glow spreads. |
+| `Look.AOIntensity` | float |  | 0 .. 8 |  | Screen-space ambient occlusion. 0 = off. |
+| `Look.AORadius` | float |  | 0.01 .. 50 |  | Ambient occlusion radius in metres. |
+| `Look.Vignette` | float |  | 0 .. 1 | legacy (read only) |  |
+| `Look.FilmGrain` | float |  | 0 .. 1 | legacy (read only) |  |
+| `Look.AntiAliasing` | bool |  |  | legacy (read only) | FXAA. Not used while temporal anti-aliasing runs. |
+| `Look.Sharpness` | float |  | 0 .. 1 | legacy (read only) | Edge sharpening after anti-aliasing. |
+| `GraphVersion` | int | `2` | 1 .. 2 |  | 2 = every picture setting is a node. Without it the Look values are turned into nodes on load. |
+| `PostEffects` | array<object> | `[{"Enabled":true,"InputPins":[2],"Name":"Expo...` |  | optional | Post-effect nodes. Omitted when there are none. |
 | `PostEffects[].Name` | string |  |  |  |  |
 | `PostEffects[].Enabled` | bool |  |  |  |  |
+| `PostEffects[].Type` | enum (name) |  | Shader, Depth, Normal, Albedo, Color, Gradient, Noise, Image, GBuffer, Exposure, AutoExposure, ColorAdjust, LiftGammaGain, ColorFilter, ToneMap, Invert, Posterize, GradientMap, Threshold, LUT, Bloom, Vignette, ChromaticAberration, LensDistortion, DepthOfField, MotionBlur, FilmGrain, Blur, DirectionalBlur, RadialBlur, Sharpen, AntiAliasing, Pixelate, Outline, Scanlines, Dither, Fog, Blend |  | What the node does. Shader: Runs a compiled pixel shader (.cso). Depth: Distance from the camera, black to white (Near, Far). Normal: Surface direction. Albedo: Surface colour without lighting. Color: One flat colour (Color). Gradient: Two colours, straight or round (Start, Angle, End, Shape). Noise: Soft moving noise (Scale, Speed, Contrast). Image: A picture file (dirt, frame, pattern) (TilingX, TilingY, ScrollX, ScrollY). GBuffer: Every surface buffer on its own pin, unprocessed. Connect them to the texture inputs of a Custom Shader. Exposure: Brightness in stops (EV). AutoExposure: Adapts to how bright the picture is (Compensation, MinEV, MaxEV, Speed). ColorAdjust: Contrast, saturation, white balance, hue (Contrast, Saturation, Temperature, Tint, Hue, Brightness). LiftGammaGain: Tints shadows, middle tones and highlights (Lift, Gamma, Gain). ColorFilter: Multiplies by a colour (Color, Amount). ToneMap: Turns HDR into the colours of the screen (Mode). Invert: Negative (Amount). Posterize: Fewer colour steps (Levels). GradientMap: Replaces dark and light with two colours (Dark, Amount, Light). Threshold: Black and white by brightness. Useful as a mask (Level, Softness). LUT: Colour table in a strip image (256x16, 1024x32) (Amount). Bloom: Glow around bright parts (Intensity, Threshold, Scatter). Vignette: Darkens the corners (Amount, Size, Color). ChromaticAberration: Colour fringes towards the edges (Amount). LensDistortion: Bends the picture (Amount, Zoom). DepthOfField: Blurs what is out of focus (Focus, Range, Falloff, Radius). MotionBlur: Streaks along the movement of the camera and of objects (Shutter, MaxLength). FilmGrain: Moving grain (Amount). Blur: Soft round blur (Radius). DirectionalBlur: Streaks in one direction (Length, Angle). RadialBlur: Streaks from a point (Amount, CenterX, CenterY). Sharpen: Crisper edges (Amount). AntiAliasing: Smooths jagged edges (FXAA) (FXAA, Sharpness). Pixelate: Big square pixels (Size). Outline: Lines around shapes (Thickness, Depth, Normal, Amount, Color). Scanlines: Old display lines (Count, Strength, Speed). Dither: Retro dot pattern with few colours (Levels, Size). Fog: Fades to a colour with distance (Start, End, Density, Curve, Color). Blend: Puts B over A. Mask limits where (Mode, Amount). |
+| `PostEffects[].Values` | map<string, any> |  |  | optional | Settings of a built-in node, by name. Defaults apply when omitted. |
+| `PostEffects[].Image` | assetRef(texture) |  |  | optional | Picture of Image and LUT nodes. |
 | `PostEffects[].VS` | assetRef(shader) |  |  | optional | Vertex shader (.cso). |
 | `PostEffects[].PS` | assetRef(shader) |  |  | optional | Pixel shader (.cso). |
 | `PostEffects[].NodePos` | vector2 {x, y} |  |  | editor-only | Node position in the graph editor. |
 | `PostEffects[].InputPins` | array<int> |  |  |  |  |
 | `PostEffects[].OutputPin` | int |  |  |  |  |
-| `PostEffects[].Param` | vector4 {x, y, z, w} |  |  |  | Shader parameters. |
-| `PostEffects[].ResolutionScale` | float |  |  |  |  |
-| `PostEffects[].MipLevels` | int |  |  |  |  |
-| `PostEffectLinks` | array<object> |  |  | optional | Post-effect graph links. Omitted when there are none. |
+| `PostEffects[].MoreOutputPins` | array<int> |  |  | optional | GBuffer node: pins after Albedo, in the order Normal, Position, Material, Emissive, Param, Depth. |
+| `PostEffects[].Variables` | map<string, any> |  |  | optional | Shader node: variables of the cbuffer at b10, by name. Only those changed from the values in the shader. |
+| `PostEffects[].Param` | vector4 {x, y, z, w} |  |  | optional | Shader node: shader parameters. |
+| `PostEffects[].ResolutionScale` | float |  |  | optional | Shader node: output size, 0.1 to 1. |
+| `PostEffects[].MipLevels` | int |  |  | optional |  |
+| `PostEffectLinks` | array<object> | `[{"EndAttr":2,"EndNode":0,"ID":1,"StartAttr":...` |  | optional | Post-effect graph links. Omitted when there are none. |
 | `PostEffectLinks[].ID` | int |  |  |  |  |
 | `PostEffectLinks[].StartNode` | int |  |  |  |  |
 | `PostEffectLinks[].EndNode` | int |  |  |  |  |
@@ -485,7 +643,7 @@ Scene camera and its post-effect graph.
 | `ScreenInput.Name` | string |  |  |  |  |
 | `ScreenInput.NodePos` | vector2 {x, y} |  |  | editor-only |  |
 | `ScreenInput.OutputPin` | int |  |  |  |  |
-| `ScreenOutput` | object | `{"InputPins":[],"Name":"","NodePos":{"x":-1.0...` |  |  | Graph node that receives the final image. |
+| `ScreenOutput` | object | `{"InputPins":[1],"Name":"","NodePos":{"x":146...` |  |  | Graph node that receives the final image. |
 | `ScreenOutput.Name` | string |  |  |  |  |
 | `ScreenOutput.NodePos` | vector2 {x, y} |  |  | editor-only |  |
 | `ScreenOutput.InputPins` | array<int> |  |  |  |  |
@@ -503,6 +661,102 @@ Plays an .animator asset (state machine / blend tree / layers) on the entity's M
 | `logActivity` | bool | `false` |  | reflected | Log transitions, events and root motion as [animator] lines. |
 | `ScriptName` | string |  |  | optional | Script type name written by the CustomScriptComponent base encode. |
 
+### SequenceComponent
+
+Timeline: animates properties of entities with keys and fires events (doors, moving platforms, cutscene cameras, lights, UI). It runs after the scripts, so its values win while it plays.
+
+| Key | Type | Default | Range / Units / Values | Flags | Description |
+|---|---|---|---|---|---|
+| `PlayOnStart` | bool | `true` |  |  | Start when the scene starts (ignored when NearEntity is set). |
+| `Wrap` | enum (name) | `"Once"` | Once, Loop, PingPong |  |  |
+| `Speed` | float | `1.0` | >= 0 |  |  |
+| `Duration` | float | `0.0` | >= 0 s |  | Length; 0 = up to the last key or event. |
+| `NearEntity` | string | `""` |  |  | Name of an entity that starts the sequence when it comes near. Empty = not used. |
+| `NearDistance` | float | `2.5` | >= 0 m |  |  |
+| `ReverseWhenAway` | bool | `true` |  |  | Play backwards when NearEntity leaves. |
+| `Tracks` | array<object> | `[]` |  |  |  |
+| `Tracks[].Target` | string |  |  |  | Entity name; empty = this entity. Descendants are searched first. |
+| `Tracks[].Property` | enum (name) |  | Position, Rotation, Scale, CameraFov, LightColor, MaterialColor, Emissive, UIPosition, UIColor, Volume |  | Rotation is in degrees, CameraFov in radians. |
+| `Tracks[].Relative` | bool |  |  |  | Values are offsets from the value at the start (position, rotation, fov, UI position) or multipliers of it (scale, colors, emissive, volume). |
+| `Tracks[].Keys` | array<object> |  |  |  |  |
+| `Tracks[].Keys[].Time` | float |  | >= 0 s |  |  |
+| `Tracks[].Keys[].Value` | array<float> |  |  |  | 1 to 4 numbers, depending on Property. |
+| `Tracks[].Keys[].Ease` | enum (name) |  | Linear, Hold, EaseIn, EaseOut, EaseInOut, Overshoot, Bounce, Smooth |  | How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths). |
+| `Events` | array<object> | `[]` |  |  | Fired when the time passes them forwards. |
+| `Events[].Time` | float |  | >= 0 s |  |  |
+| `Events[].Action` | enum (name) |  | Signal, PlayAudio, PlayEffect, PlaySequence |  | Signal is read by scripts with SequenceComponent::Signaled. |
+| `Events[].Name` | string |  |  |  | Signal name, or the name of the entity whose audio, effect or sequence starts. |
+
+### FootIKComponent
+
+Bends the legs of an animated humanoid so that its feet rest on slopes, stairs and ledges (visual only; needs a ModelRenderer on the same entity, with the entity origin at the soles). Fades out in the air.
+
+| Key | Type | Default | Range / Units / Values | Flags | Description |
+|---|---|---|---|---|---|
+| `Enabled` | bool | `true` |  |  |  |
+| `Weight` | float | `1.0` | 0 .. 1 |  | Strength of the correction. |
+| `LeftFoot` | string | `""` |  |  | Left ankle bone. Empty = found by name. The knee and hip are its parent and grandparent. |
+| `RightFoot` | string | `""` |  |  | Right ankle bone. Empty = found by name. |
+| `MaxStep` | float | `0.400000006` | >= 0 m |  | Furthest a foot moves up or down. |
+| `MaxFootAngle` | float | `40.0` | 0 .. 90 deg |  | Furthest the sole tilts with the surface. 0 = keep the animated angle. |
+| `FollowSpeed` | float | `14.0` | >= 0 |  | How fast the feet follow a change of the surface; lower is smoother. |
+| `LockFeet` | bool | `false` |  |  | Hold a planted foot where it touched down until it lifts, so that it does not slide when the clip and the movement differ in speed. |
+| `LockSlip` | float | `0.140000001` | >= 0 m |  | Distance from the held point at which the lock gives up. |
+| `Drop` | float | `0.0` | >= 0 m |  | Lowers the hips while the feet stay, bending the knees. Works at any Weight. |
+| `LogActivity` | bool | `false` |  |  | Log the foot offsets as [foot-ik] lines. |
+
+### PoseAdjustComponent
+
+Adds bone movement on top of the animated pose: turns bones in place, or bends an arm or a leg so that its end reaches a point (visual only; needs a ModelRenderer on the same entity). Meant to be driven by scripts. Applied before FootIKComponent.
+
+| Key | Type | Default | Range / Units / Values | Flags | Description |
+|---|---|---|---|---|---|
+| `Enabled` | bool | `true` |  |  |  |
+| `Weight` | float | `1.0` | 0 .. 1 |  | Strength of the whole component. |
+| `Turns` | array<object> | `[]` |  |  | Bones turned in place, together with everything below them. |
+| `Turns[].Bone` | string |  |  |  |  |
+| `Turns[].Degrees` | vector3 {x, y, z} |  | deg |  | Turn about X, Y and Z, applied in the order Z, X, Y. |
+| `Turns[].Local` | bool |  |  |  | Turn about the bone's own axes instead of the entity's (X = right, Y = up, Z = forward). |
+| `Turns[].Weight` | float |  | 0 .. 1 |  |  |
+| `Reaches` | array<object> | `[]` |  |  | Limbs bent towards a point. |
+| `Reaches[].Bone` | string |  |  |  | The end of the limb, such as a wrist. Its parent and grandparent bend. |
+| `Reaches[].Target` | vector3 {x, y, z} |  | m |  | World position to reach. |
+| `Reaches[].Weight` | float |  | 0 .. 1 |  |  |
+| `Reaches[].Bend` | vector3 {x, y, z} |  |  |  | World direction the elbow or knee points to. 0,0,0 keeps the animated one. |
+| `Reaches[].Forward` | vector3 {x, y, z} |  |  |  | World direction for the side of the end bone that faces forward in the rest pose (toes, or the thumb side of a hand). 0,0,0 keeps the animated turn. |
+| `Reaches[].Up` | vector3 {x, y, z} |  |  |  | World direction for the side of the end bone that faces up in the rest pose (top of a foot, back of a hand). |
+| `Reaches[].TurnWeight` | float |  | 0 .. 1 |  | Strength of Forward and Up. |
+| `Reaches[].BendLimit` | float |  | 0 .. 180 deg |  | Most bend of the wrist or ankle from the rest pose. |
+| `Reaches[].TwistLimit` | float |  | 0 .. 180 deg |  | Most twist of the wrist or ankle from the rest pose. |
+| `Reaches[].Pulls` | bool |  |  |  | The body moves along Pull until this limb reaches. |
+| `RestYaw` | float | `0.0` | deg |  | Which way the model's rest pose faces, from the entity's forward: 180 for a model built facing backwards. Used by Forward and Up. |
+| `Shift` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` | m |  | Moves the whole body, in world directions. |
+| `WallPoint` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` | m |  | A point on the wall the body is kept out of (world). |
+| `WallNormal` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` |  |  | World direction out of the wall, towards the body. |
+| `WallWeight` | float | `0.0` | 0 .. 1 |  | 0 = the wall is not used. |
+| `WallMost` | float | `0.449999988` | m |  | Most the body moves away from the wall. |
+| `KeepOut` | array<object> | `[]` |  |  | Bones that stay in front of the wall. |
+| `KeepOut[].Bone` | string |  |  |  |  |
+| `KeepOut[].Radius` | float |  | m |  | Distance kept between the bone and the wall. |
+| `Pull` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` |  |  | World direction the body moves along so that the limbs with Pulls reach. |
+| `PullWeight` | float | `0.0` | 0 .. 1 |  | 0 = no pull. |
+| `PullRange` | vector2 {x, y} | `{"x":0.0,"y":0.600000024}` | m |  | Least and most movement along Pull. A negative least also moves the body the other way. |
+
+### SpriteAnimatorComponent
+
+Plays sprite-sheet clips by changing the AnimationNum of the TextureComponent on the same entity.
+
+| Key | Type | Default | Range / Units / Values | Flags | Description |
+|---|---|---|---|---|---|
+| `Clip` | string | `"Idle"` |  |  | Name of the clip to play. |
+| `Speed` | float | `1.0` | >= 0 |  | Playback speed. |
+| `Clips` | array<object> | `[{"Count":1,"First":0,"FramesPerSecond":8.0,"...` |  |  |  |
+| `Clips[].Name` | string |  |  |  |  |
+| `Clips[].First` | int |  | >= 0 |  | First frame in the sheet. |
+| `Clips[].Count` | int |  | >= 1 |  | Number of frames. |
+| `Clips[].FramesPerSecond` | float |  | >= 0 |  |  |
+| `Clips[].Loop` | bool |  |  |  | Off = stop on the last frame. |
+
 ## Physics
 
 ### ColliderComponent
@@ -512,6 +766,7 @@ PhysX rigid body (static or dynamic) with one or more collider shapes.
 | Key | Type | Default | Range / Units / Values | Flags | Description |
 |---|---|---|---|---|---|
 | `isDynamic` | bool | `false` |  |  | Dynamic rigid body (false = static). |
+| `isKinematic` | bool | `false` |  |  | With isDynamic: moved by its Transform (scripts, sequences) instead of forces; pushes and carries what touches it. |
 | `autoMass` | bool | `true` |  |  | Compute the mass from the shapes' volume. |
 | `Mass` | float | `0.0` | >= 0 kg |  | Mass when autoMass is false. |
 | `colliders` | array<object> |  |  | optional | Collider shapes. Omitted when there are none. |
@@ -894,10 +1149,10 @@ Other keys: script name -> any. Script state written by the script's Encode (map
 | `slopeLimit` | float | `45.0` |  | reflected |  |
 | `gravity` | float | `9.0` |  | reflected |  |
 | `goalPosition` | vector3 {x, y, z} | `{"x":-5.5,"y":0.0,"z":0.0}` |  | reflected |  |
-| `idleAnimFile` | assetRef(model) | `"Asset/Model/Akai_Idle.fbx"` |  | reflected | Animation clip (model file) for this state. |
-| `runAnimFile` | assetRef(model) | `"Asset/Model/Akai_Run.fbx"` |  | reflected | Animation clip (model file) for this state. |
-| `jumpUpAnimFile` | assetRef(model) | `"Asset/Model/Jumping Up.fbx"` |  | reflected | Animation clip (model file) for this state. |
-| `jumpDownAnimFile` | assetRef(model) | `"Asset/Model/Jumping Down.fbx"` |  | reflected | Animation clip (model file) for this state. |
+| `idleAnimFile` | assetRef(model) | `"Asset/Model/Characters/Motion/Idle.glb"` |  | reflected | Animation clip (model file) for this state. |
+| `runAnimFile` | assetRef(model) | `"Asset/Model/Characters/Motion/Run.glb"` |  | reflected | Animation clip (model file) for this state. |
+| `jumpUpAnimFile` | assetRef(model) | `"Asset/Model/Characters/Motion/JumpUp.glb"` |  | reflected | Animation clip (model file) for this state. |
+| `jumpDownAnimFile` | assetRef(model) | `"Asset/Model/Characters/Motion/Fall.glb"` |  | reflected | Animation clip (model file) for this state. |
 | `SelfLayerBit` | uint | `2` |  |  | Collision layer bit ignored by this controller's ground probes. |
 | `ScriptName` | string |  |  | optional | Script type name written by the CustomScriptComponent base encode. |
 
@@ -913,10 +1168,10 @@ Other keys: script name -> any. Script state written by the script's Encode (map
 | `groundRayLength` | float | `0.300000012` |  | reflected |  |
 | `slopeLimit` | float | `45.0` |  | reflected |  |
 | `gravity` | float | `9.0` |  | reflected |  |
-| `idleAnimFile` | assetRef(model) | `"Asset/Model/Akai_Idle.fbx"` |  | reflected | Animation clip (model file) for this state. |
-| `runAnimFile` | assetRef(model) | `"Asset/Model/Akai_Run.fbx"` |  | reflected | Animation clip (model file) for this state. |
-| `jumpUpAnimFile` | assetRef(model) | `"Asset/Model/Jumping Up.fbx"` |  | reflected | Animation clip (model file) for this state. |
-| `jumpDownAnimFile` | assetRef(model) | `"Asset/Model/Jumping Down.fbx"` |  | reflected | Animation clip (model file) for this state. |
+| `idleAnimFile` | assetRef(model) | `"Asset/Model/Characters/Motion/Idle.glb"` |  | reflected | Animation clip (model file) for this state. |
+| `runAnimFile` | assetRef(model) | `"Asset/Model/Characters/Motion/Run.glb"` |  | reflected | Animation clip (model file) for this state. |
+| `jumpUpAnimFile` | assetRef(model) | `"Asset/Model/Characters/Motion/JumpUp.glb"` |  | reflected | Animation clip (model file) for this state. |
+| `jumpDownAnimFile` | assetRef(model) | `"Asset/Model/Characters/Motion/Fall.glb"` |  | reflected | Animation clip (model file) for this state. |
 | `SelfLayerBit` | uint | `2` |  |  | Collision layer bit ignored by this controller's ground probes. |
 | `ScriptName` | string |  |  | optional | Script type name written by the CustomScriptComponent base encode. |
 
@@ -1287,10 +1542,10 @@ Adjusts the camera FOV to the screen aspect.
 
 | Key | Type | Default | Range / Units / Values | Flags | Description |
 |---|---|---|---|---|---|
-| `idleAnimation` | assetRef(model) | `"Asset/Model/Akai_Idle.fbx"` |  | reflected | Animation clip (model file). |
-| `runAnimation` | assetRef(model) | `"Asset/Model/Akai_Run.fbx"` |  | reflected | Animation clip (model file). |
-| `jumpUpAnimation` | assetRef(model) | `"Asset/Model/Jumping Up.fbx"` |  | reflected | Animation clip (model file). |
-| `fallAnimation` | assetRef(model) | `"Asset/Model/Jumping Down.fbx"` |  | reflected | Animation clip (model file). |
+| `idleAnimation` | assetRef(model) | `"Asset/Model/Characters/Motion/Idle.glb"` |  | reflected | Animation clip (model file). |
+| `runAnimation` | assetRef(model) | `"Asset/Model/Characters/Motion/Run.glb"` |  | reflected | Animation clip (model file). |
+| `jumpUpAnimation` | assetRef(model) | `"Asset/Model/Characters/Motion/JumpUp.glb"` |  | reflected | Animation clip (model file). |
+| `fallAnimation` | assetRef(model) | `"Asset/Model/Characters/Motion/Fall.glb"` |  | reflected | Animation clip (model file). |
 | `blendSpeed` | float | `8.0` |  | reflected |  |
 | `runPlaybackScale` | float | `1.0` |  | reflected |  |
 | `squashAmount` | float | `0.119999997` |  | reflected |  |

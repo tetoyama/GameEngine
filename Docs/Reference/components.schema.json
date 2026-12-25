@@ -430,18 +430,155 @@
         },
         "FOV": {
           "default": 1.0,
-          "description": "Field of view.",
-          "type": "number"
+          "description": "Vertical field of view. Unused when Orthographic. [rad]",
+          "type": "number",
+          "x-units": "rad"
         },
         "FarClip": {
           "default": 1024.0,
           "minimum": 0.0,
           "type": "number"
         },
+        "GraphVersion": {
+          "default": 2,
+          "description": "2 = every picture setting is a node. Without it the Look values are turned into nodes on load.",
+          "maximum": 2.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "Look": {
+          "additionalProperties": false,
+          "default": {
+            "AOIntensity": 1.20000005,
+            "AORadius": 0.899999976,
+            "Enabled": true
+          },
+          "description": "Linear HDR lighting and ambient occlusion. The other keys are shortcuts that set the matching post-effect nodes when loaded.",
+          "properties": {
+            "AOIntensity": {
+              "description": "Screen-space ambient occlusion. 0 = off.",
+              "maximum": 8.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "AORadius": {
+              "description": "Ambient occlusion radius in metres.",
+              "maximum": 50.0,
+              "minimum": 0.01,
+              "type": "number"
+            },
+            "AntiAliasing": {
+              "deprecated": true,
+              "description": "FXAA. Not used while temporal anti-aliasing runs.",
+              "type": "boolean"
+            },
+            "BloomIntensity": {
+              "deprecated": true,
+              "description": "0 = off.",
+              "maximum": 10.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "BloomScatter": {
+              "deprecated": true,
+              "description": "How far the glow spreads.",
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "BloomThreshold": {
+              "deprecated": true,
+              "description": "Brightness (after exposure) where bloom starts.",
+              "maximum": 100.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "Contrast": {
+              "deprecated": true,
+              "maximum": 3.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "Enabled": {
+              "description": "Linear HDR lighting with sky light, bloom and tone mapping. false = the old non-linear look.",
+              "type": "boolean"
+            },
+            "Exposure": {
+              "deprecated": true,
+              "description": "Exposure in stops (+1 = twice as bright).",
+              "maximum": 10.0,
+              "minimum": -10.0,
+              "type": "number"
+            },
+            "FilmGrain": {
+              "deprecated": true,
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "Saturation": {
+              "deprecated": true,
+              "maximum": 3.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "Sharpness": {
+              "deprecated": true,
+              "description": "Edge sharpening after anti-aliasing.",
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "Temperature": {
+              "deprecated": true,
+              "description": "White balance. Positive = warmer.",
+              "maximum": 1.0,
+              "minimum": -1.0,
+              "type": "number"
+            },
+            "ToneMap": {
+              "deprecated": true,
+              "description": "Curve that maps HDR to the screen.",
+              "oneOf": [
+                {
+                  "const": "Filmic"
+                },
+                {
+                  "const": "ACES"
+                },
+                {
+                  "const": "Neutral"
+                },
+                {
+                  "const": "None"
+                }
+              ]
+            },
+            "Vignette": {
+              "deprecated": true,
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            }
+          },
+          "type": "object"
+        },
         "NearClip": {
           "default": 0.00999999978,
           "minimum": 0.0,
           "type": "number"
+        },
+        "Orthographic": {
+          "default": false,
+          "description": "Parallel projection for 2D and top-down games: size does not change with distance.",
+          "type": "boolean"
+        },
+        "OrthographicSize": {
+          "default": 5.0,
+          "description": "Orthographic: height from the middle of the screen to its top edge. [m]",
+          "minimum": 0.01,
+          "type": "number",
+          "x-units": "m"
         },
         "PostEffectEditorZoom": {
           "default": 1.0,
@@ -452,6 +589,57 @@
           "x-editorOnly": true
         },
         "PostEffectLinks": {
+          "default": [
+            {
+              "EndAttr": 2,
+              "EndNode": 0,
+              "ID": 1,
+              "StartAttr": 14,
+              "StartNode": -1
+            },
+            {
+              "EndAttr": 4,
+              "EndNode": 1,
+              "ID": 2,
+              "StartAttr": 3,
+              "StartNode": 0
+            },
+            {
+              "EndAttr": 6,
+              "EndNode": 2,
+              "ID": 3,
+              "StartAttr": 5,
+              "StartNode": 1
+            },
+            {
+              "EndAttr": 8,
+              "EndNode": 3,
+              "ID": 4,
+              "StartAttr": 7,
+              "StartNode": 2
+            },
+            {
+              "EndAttr": 10,
+              "EndNode": 4,
+              "ID": 5,
+              "StartAttr": 9,
+              "StartNode": 3
+            },
+            {
+              "EndAttr": 12,
+              "EndNode": 5,
+              "ID": 6,
+              "StartAttr": 11,
+              "StartNode": 4
+            },
+            {
+              "EndAttr": 1,
+              "EndNode": -2,
+              "ID": 7,
+              "StartAttr": 13,
+              "StartNode": 5
+            }
+          ],
           "description": "Post-effect graph links. Omitted when there are none.",
           "items": {
             "additionalProperties": false,
@@ -479,12 +667,129 @@
           "type": "array"
         },
         "PostEffects": {
+          "default": [
+            {
+              "Enabled": true,
+              "InputPins": [
+                2
+              ],
+              "Name": "Exposure",
+              "NodePos": {
+                "x": 209.0,
+                "y": -1.0
+              },
+              "OutputPin": 3,
+              "Type": "Exposure",
+              "Values": {
+                "EV": 0
+              }
+            },
+            {
+              "Enabled": true,
+              "InputPins": [
+                4
+              ],
+              "Name": "Bloom",
+              "NodePos": {
+                "x": 419.0,
+                "y": -1.0
+              },
+              "OutputPin": 5,
+              "Type": "Bloom",
+              "Values": {
+                "Intensity": 0.349999994,
+                "Scatter": 0.699999988,
+                "Threshold": 1
+              }
+            },
+            {
+              "Enabled": true,
+              "InputPins": [
+                6
+              ],
+              "Name": "Color Adjust",
+              "NodePos": {
+                "x": 629.0,
+                "y": -1.0
+              },
+              "OutputPin": 7,
+              "Type": "ColorAdjust",
+              "Values": {
+                "Brightness": 1,
+                "Contrast": 1.04999995,
+                "Hue": 0,
+                "Saturation": 1.04999995,
+                "Temperature": 0,
+                "Tint": 0
+              }
+            },
+            {
+              "Enabled": true,
+              "InputPins": [
+                8
+              ],
+              "Name": "Vignette",
+              "NodePos": {
+                "x": 839.0,
+                "y": -1.0
+              },
+              "OutputPin": 9,
+              "Type": "Vignette",
+              "Values": {
+                "Amount": 0.200000003,
+                "Color": [
+                  0,
+                  0,
+                  0
+                ],
+                "Size": 1
+              }
+            },
+            {
+              "Enabled": true,
+              "InputPins": [
+                10
+              ],
+              "Name": "Tone Map",
+              "NodePos": {
+                "x": 1049.0,
+                "y": -1.0
+              },
+              "OutputPin": 11,
+              "Type": "ToneMap",
+              "Values": {
+                "Mode": 0
+              }
+            },
+            {
+              "Enabled": true,
+              "InputPins": [
+                12
+              ],
+              "Name": "Anti-Aliasing",
+              "NodePos": {
+                "x": 1259.0,
+                "y": -1.0
+              },
+              "OutputPin": 13,
+              "Type": "AntiAliasing",
+              "Values": {
+                "FXAA": true,
+                "Sharpness": 0.300000012
+              }
+            }
+          ],
           "description": "Post-effect nodes. Omitted when there are none.",
           "items": {
             "additionalProperties": false,
             "properties": {
               "Enabled": {
                 "type": "boolean"
+              },
+              "Image": {
+                "$ref": "#/$defs/assetRef",
+                "description": "Picture of Image and LUT nodes.",
+                "x-assetKind": "texture"
               },
               "InputPins": {
                 "items": {
@@ -494,6 +799,13 @@
               },
               "MipLevels": {
                 "type": "integer"
+              },
+              "MoreOutputPins": {
+                "description": "GBuffer node: pins after Albedo, in the order Normal, Position, Material, Emissive, Param, Depth.",
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
               },
               "Name": {
                 "type": "string"
@@ -513,15 +825,145 @@
               },
               "Param": {
                 "$ref": "#/$defs/vector4",
-                "description": "Shader parameters."
+                "description": "Shader node: shader parameters."
               },
               "ResolutionScale": {
+                "description": "Shader node: output size, 0.1 to 1.",
                 "type": "number"
+              },
+              "Type": {
+                "description": "What the node does. Shader: Runs a compiled pixel shader (.cso). Depth: Distance from the camera, black to white (Near, Far). Normal: Surface direction. Albedo: Surface colour without lighting. Color: One flat colour (Color). Gradient: Two colours, straight or round (Start, Angle, End, Shape). Noise: Soft moving noise (Scale, Speed, Contrast). Image: A picture file (dirt, frame, pattern) (TilingX, TilingY, ScrollX, ScrollY). GBuffer: Every surface buffer on its own pin, unprocessed. Connect them to the texture inputs of a Custom Shader. Exposure: Brightness in stops (EV). AutoExposure: Adapts to how bright the picture is (Compensation, MinEV, MaxEV, Speed). ColorAdjust: Contrast, saturation, white balance, hue (Contrast, Saturation, Temperature, Tint, Hue, Brightness). LiftGammaGain: Tints shadows, middle tones and highlights (Lift, Gamma, Gain). ColorFilter: Multiplies by a colour (Color, Amount). ToneMap: Turns HDR into the colours of the screen (Mode). Invert: Negative (Amount). Posterize: Fewer colour steps (Levels). GradientMap: Replaces dark and light with two colours (Dark, Amount, Light). Threshold: Black and white by brightness. Useful as a mask (Level, Softness). LUT: Colour table in a strip image (256x16, 1024x32) (Amount). Bloom: Glow around bright parts (Intensity, Threshold, Scatter). Vignette: Darkens the corners (Amount, Size, Color). ChromaticAberration: Colour fringes towards the edges (Amount). LensDistortion: Bends the picture (Amount, Zoom). DepthOfField: Blurs what is out of focus (Focus, Range, Falloff, Radius). MotionBlur: Streaks along the movement of the camera and of objects (Shutter, MaxLength). FilmGrain: Moving grain (Amount). Blur: Soft round blur (Radius). DirectionalBlur: Streaks in one direction (Length, Angle). RadialBlur: Streaks from a point (Amount, CenterX, CenterY). Sharpen: Crisper edges (Amount). AntiAliasing: Smooths jagged edges (FXAA) (FXAA, Sharpness). Pixelate: Big square pixels (Size). Outline: Lines around shapes (Thickness, Depth, Normal, Amount, Color). Scanlines: Old display lines (Count, Strength, Speed). Dither: Retro dot pattern with few colours (Levels, Size). Fog: Fades to a colour with distance (Start, End, Density, Curve, Color). Blend: Puts B over A. Mask limits where (Mode, Amount).",
+                "oneOf": [
+                  {
+                    "const": "Shader"
+                  },
+                  {
+                    "const": "Depth"
+                  },
+                  {
+                    "const": "Normal"
+                  },
+                  {
+                    "const": "Albedo"
+                  },
+                  {
+                    "const": "Color"
+                  },
+                  {
+                    "const": "Gradient"
+                  },
+                  {
+                    "const": "Noise"
+                  },
+                  {
+                    "const": "Image"
+                  },
+                  {
+                    "const": "GBuffer"
+                  },
+                  {
+                    "const": "Exposure"
+                  },
+                  {
+                    "const": "AutoExposure"
+                  },
+                  {
+                    "const": "ColorAdjust"
+                  },
+                  {
+                    "const": "LiftGammaGain"
+                  },
+                  {
+                    "const": "ColorFilter"
+                  },
+                  {
+                    "const": "ToneMap"
+                  },
+                  {
+                    "const": "Invert"
+                  },
+                  {
+                    "const": "Posterize"
+                  },
+                  {
+                    "const": "GradientMap"
+                  },
+                  {
+                    "const": "Threshold"
+                  },
+                  {
+                    "const": "LUT"
+                  },
+                  {
+                    "const": "Bloom"
+                  },
+                  {
+                    "const": "Vignette"
+                  },
+                  {
+                    "const": "ChromaticAberration"
+                  },
+                  {
+                    "const": "LensDistortion"
+                  },
+                  {
+                    "const": "DepthOfField"
+                  },
+                  {
+                    "const": "MotionBlur"
+                  },
+                  {
+                    "const": "FilmGrain"
+                  },
+                  {
+                    "const": "Blur"
+                  },
+                  {
+                    "const": "DirectionalBlur"
+                  },
+                  {
+                    "const": "RadialBlur"
+                  },
+                  {
+                    "const": "Sharpen"
+                  },
+                  {
+                    "const": "AntiAliasing"
+                  },
+                  {
+                    "const": "Pixelate"
+                  },
+                  {
+                    "const": "Outline"
+                  },
+                  {
+                    "const": "Scanlines"
+                  },
+                  {
+                    "const": "Dither"
+                  },
+                  {
+                    "const": "Fog"
+                  },
+                  {
+                    "const": "Blend"
+                  }
+                ]
               },
               "VS": {
                 "$ref": "#/$defs/assetRef",
                 "description": "Vertex shader (.cso).",
                 "x-assetKind": "shader"
+              },
+              "Values": {
+                "additionalProperties": {},
+                "description": "Settings of a built-in node, by name. Defaults apply when omitted.",
+                "type": "object"
+              },
+              "Variables": {
+                "additionalProperties": {},
+                "description": "Shader node: variables of the cbuffer at b10, by name. Only those changed from the values in the shader.",
+                "type": "object"
               }
             },
             "type": "object"
@@ -536,7 +978,7 @@
               "x": -1.0,
               "y": -1.0
             },
-            "OutputPin": -1
+            "OutputPin": 14
           },
           "description": "Graph node that provides the rendered screen.",
           "properties": {
@@ -556,10 +998,12 @@
         "ScreenOutput": {
           "additionalProperties": false,
           "default": {
-            "InputPins": [],
+            "InputPins": [
+              1
+            ],
             "Name": "",
             "NodePos": {
-              "x": -1.0,
+              "x": 1469.0,
               "y": -1.0
             }
           },
@@ -596,13 +1040,13 @@
           "type": "boolean"
         },
         "nextLinkId": {
-          "default": 1,
+          "default": 8,
           "description": "Next post-effect graph link ID.",
           "type": "integer",
           "x-editorOnly": true
         },
         "nextPinId": {
-          "default": 1,
+          "default": 15,
           "description": "Next post-effect graph pin ID.",
           "type": "integer",
           "x-editorOnly": true
@@ -734,13 +1178,13 @@
         },
         "idleAnimFile": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Akai_Idle.fbx",
+          "default": "Asset/Model/Characters/Motion/Idle.glb",
           "description": "Animation clip (model file) for this state.",
           "x-assetKind": "model"
         },
         "jumpDownAnimFile": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Jumping Down.fbx",
+          "default": "Asset/Model/Characters/Motion/Fall.glb",
           "description": "Animation clip (model file) for this state.",
           "x-assetKind": "model"
         },
@@ -750,7 +1194,7 @@
         },
         "jumpUpAnimFile": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Jumping Up.fbx",
+          "default": "Asset/Model/Characters/Motion/JumpUp.glb",
           "description": "Animation clip (model file) for this state.",
           "x-assetKind": "model"
         },
@@ -764,7 +1208,7 @@
         },
         "runAnimFile": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Akai_Run.fbx",
+          "default": "Asset/Model/Characters/Motion/Run.glb",
           "description": "Animation clip (model file) for this state.",
           "x-assetKind": "model"
         },
@@ -1003,6 +1447,11 @@
           "default": false,
           "description": "Dynamic rigid body (false = static).",
           "type": "boolean"
+        },
+        "isKinematic": {
+          "default": false,
+          "description": "With isDynamic: moved by its Transform (scripts, sequences) instead of forces; pushes and carries what touches it.",
+          "type": "boolean"
         }
       },
       "required": [
@@ -1046,6 +1495,99 @@
       "title": "CustomScriptComponent",
       "type": "object",
       "x-category": "Scripting"
+    },
+    "DecalComponent": {
+      "additionalProperties": false,
+      "description": "Projects a picture (stain, crack, sign, puddle) along the entity's local -Y onto the opaque surfaces inside its box (the entity scale is the box size; keep Y small so that it does not mark moving objects).",
+      "properties": {
+        "Color": {
+          "default": [
+            1.0,
+            1.0,
+            1.0,
+            1.0
+          ],
+          "description": "Multiplies the texture; alpha = opacity.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 4,
+          "minItems": 4,
+          "type": "array"
+        },
+        "Component": {
+          "const": "DecalComponent"
+        },
+        "Enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "MaxAngle": {
+          "default": 60.0,
+          "description": "Surfaces tilted further than this from the projection direction are skipped. [deg]",
+          "maximum": 90.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "deg"
+        },
+        "Metallic": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "NormalMap": {
+          "$ref": "#/$defs/assetRef",
+          "default": "",
+          "description": "Tangent-space normal map, +Y = up in the picture. Empty = keep the surface's normal.",
+          "x-assetKind": "texture"
+        },
+        "NormalStrength": {
+          "default": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Order": {
+          "default": 0,
+          "description": "Higher values are drawn on top.",
+          "type": "integer"
+        },
+        "Roughness": {
+          "default": 0.800000012,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "SurfaceStrength": {
+          "default": 1.0,
+          "description": "How much the decal replaces the roughness, metallic and bumps of the surface below (1 = puddle or paint, 0 = crack or dirt that follows the surface).",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Texture": {
+          "$ref": "#/$defs/assetRef",
+          "default": "",
+          "description": "Color and opacity. Empty = plain Color.",
+          "x-assetKind": "texture"
+        },
+        "TilingX": {
+          "default": 1.0,
+          "description": "Repeats across the box.",
+          "type": "number"
+        },
+        "TilingY": {
+          "default": 1.0,
+          "description": "Repeats along the box.",
+          "type": "number"
+        }
+      },
+      "required": [
+        "Component"
+      ],
+      "title": "DecalComponent",
+      "type": "object",
+      "x-category": "Rendering"
     },
     "DisabledComponent": {
       "additionalProperties": false,
@@ -1265,10 +1807,178 @@
     },
     "EnvironmentMapComponent": {
       "additionalProperties": false,
-      "description": "Marks the entity as the environment map (sky) source.",
+      "description": "Scene sky: background, sky light, reflections and fog. The first enabled one is used.",
       "properties": {
+        "AmbientIntensity": {
+          "default": 1.0,
+          "description": "Diffuse light from the sky. Replaces the lights' Ambient on PBR materials.",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "CloudAmount": {
+          "default": 0.449999988,
+          "description": "Cloud cover (Procedural).",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "CloudDensity": {
+          "default": 0.899999976,
+          "description": "Cloud opacity (Procedural).",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "CloudSpeed": {
+          "default": 1.0,
+          "description": "Cloud movement (Procedural). 0 = still.",
+          "maximum": 100.0,
+          "minimum": -100.0,
+          "type": "number"
+        },
         "Component": {
           "const": "EnvironmentMapComponent"
+        },
+        "Fog": {
+          "default": false,
+          "description": "Exponential height fog.",
+          "type": "boolean"
+        },
+        "FogAnisotropy": {
+          "default": 0.600000024,
+          "description": "Forward scattering: 0 = even, near 1 = bright only when looking towards the light.",
+          "maximum": 0.95,
+          "minimum": -0.95,
+          "type": "number"
+        },
+        "FogBaseHeight": {
+          "default": 0.0,
+          "description": "Height of full density (m).",
+          "type": "number"
+        },
+        "FogColor": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          }
+        },
+        "FogDensity": {
+          "default": 0.00400000019,
+          "description": "Fog density at the base height (1/m).",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "FogHeightFalloff": {
+          "default": 0.0299999993,
+          "description": "How quickly fog thins with height (1/m).",
+          "maximum": 10.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "FogLight": {
+          "default": false,
+          "description": "Light the fog with the scene's lights. Shadows cut it, which makes light shafts. Needs Fog.",
+          "type": "boolean"
+        },
+        "FogLightDistance": {
+          "default": 80.0,
+          "description": "How far the lit fog is computed (m).",
+          "maximum": 2000.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "FogLocalLight": {
+          "default": 1.0,
+          "description": "Strength of point and spot lights in the fog.",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "FogMaxOpacity": {
+          "default": 1.0,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "FogStart": {
+          "default": 15.0,
+          "description": "Distance where fog starts (m).",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "FogSunLight": {
+          "default": 1.0,
+          "description": "Strength of directional light in the fog.",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "FogUseSkyColor": {
+          "default": true,
+          "description": "Take the fog colour from the horizon; FogColor then tints it.",
+          "type": "boolean"
+        },
+        "GroundColor": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 0.360000014,
+            "y": 0.349999994,
+            "z": 0.319999993
+          },
+          "description": "Colour below the horizon (Procedural)."
+        },
+        "Haze": {
+          "default": 0.25,
+          "description": "Atmospheric haze (Procedural).",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Intensity": {
+          "default": 1.0,
+          "description": "Brightness of the sky (background and light).",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "ReflectionIntensity": {
+          "default": 1.0,
+          "description": "Sky reflections on PBR materials.",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Sky": {
+          "default": "Texture",
+          "description": "Texture = equirectangular TextureComponent of this entity. Procedural = atmosphere and clouds computed from the first directional light.",
+          "oneOf": [
+            {
+              "const": "Texture"
+            },
+            {
+              "const": "Procedural"
+            }
+          ]
+        },
+        "SunDisc": {
+          "default": 1.0,
+          "description": "Brightness of the visible sun (Procedural).",
+          "maximum": 100.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Tint": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 1.0,
+            "y": 1.0,
+            "z": 1.0
+          },
+          "description": "Multiplies the sky colour."
         },
         "enabled": {
           "default": true,
@@ -1371,6 +2081,11 @@
           "default": false,
           "type": "boolean"
         },
+        "LocalOffset": {
+          "default": false,
+          "description": "Measure PositionOffset along the target's (bone's) own axes instead of the world's.",
+          "type": "boolean"
+        },
         "PositionOffset": {
           "$ref": "#/$defs/vector3",
           "default": {
@@ -1378,7 +2093,17 @@
             "y": 0.0,
             "z": 0.0
           },
-          "description": "Offset added to the followed position."
+          "description": "Offset added to the followed position, in metres."
+        },
+        "RotationOffset": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "description": "Turns the entity relative to the target, when FollowRotation is on (the grip of a weapon). [deg]",
+          "x-units": "deg"
         },
         "TargetEntity": {
           "$ref": "#/$defs/entityRef",
@@ -1392,6 +2117,87 @@
       "title": "FollowComponent",
       "type": "object",
       "x-category": "Core"
+    },
+    "FootIKComponent": {
+      "additionalProperties": false,
+      "description": "Bends the legs of an animated humanoid so that its feet rest on slopes, stairs and ledges (visual only; needs a ModelRenderer on the same entity, with the entity origin at the soles). Fades out in the air.",
+      "properties": {
+        "Component": {
+          "const": "FootIKComponent"
+        },
+        "Drop": {
+          "default": 0.0,
+          "description": "Lowers the hips while the feet stay, bending the knees. Works at any Weight. [m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "Enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "FollowSpeed": {
+          "default": 14.0,
+          "description": "How fast the feet follow a change of the surface; lower is smoother.",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "LeftFoot": {
+          "default": "",
+          "description": "Left ankle bone. Empty = found by name. The knee and hip are its parent and grandparent.",
+          "type": "string"
+        },
+        "LockFeet": {
+          "default": false,
+          "description": "Hold a planted foot where it touched down until it lifts, so that it does not slide when the clip and the movement differ in speed.",
+          "type": "boolean"
+        },
+        "LockSlip": {
+          "default": 0.140000001,
+          "description": "Distance from the held point at which the lock gives up. [m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "LogActivity": {
+          "default": false,
+          "description": "Log the foot offsets as [foot-ik] lines.",
+          "type": "boolean"
+        },
+        "MaxFootAngle": {
+          "default": 40.0,
+          "description": "Furthest the sole tilts with the surface. 0 = keep the animated angle. [deg]",
+          "maximum": 90.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "deg"
+        },
+        "MaxStep": {
+          "default": 0.400000006,
+          "description": "Furthest a foot moves up or down. [m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "RightFoot": {
+          "default": "",
+          "description": "Right ankle bone. Empty = found by name.",
+          "type": "string"
+        },
+        "Weight": {
+          "default": 1.0,
+          "description": "Strength of the correction.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "Component"
+      ],
+      "title": "FootIKComponent",
+      "type": "object",
+      "x-category": "Animation"
     },
     "GN31": {
       "additionalProperties": false,
@@ -1440,6 +2246,123 @@
       "title": "GameTimeManager",
       "type": "object",
       "x-category": "Script: Samples"
+    },
+    "GrassComponent": {
+      "additionalProperties": false,
+      "description": "Grows grass on the surface of this entity (its model or Terrain). Skips every place covered by another model (except dynamic bodies, characters and things that move during play), so paths and buildings need no mask. Bends in the wind and around characters.",
+      "properties": {
+        "Clearance": {
+          "default": 0.5,
+          "description": "No grass where another model is lower than this above the ground. [m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "Component": {
+          "const": "GrassComponent"
+        },
+        "Density": {
+          "default": 90.0,
+          "description": "Blades per square meter near the camera; thins out with distance.",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "Height": {
+          "default": 0.319999993,
+          "description": "[m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "HeightVariation": {
+          "default": 0.449999988,
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "MaxSlope": {
+          "default": 40.0,
+          "description": "No grass on steeper surfaces. [deg]",
+          "maximum": 90.0,
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "deg"
+        },
+        "Patchiness": {
+          "default": 0.5,
+          "description": "Variation of color and height from place to place.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "RootColor": {
+          "default": [
+            0.159999996,
+            0.239999995,
+            0.0700000003
+          ],
+          "description": "Close to the ground color hides where the grass ends in the distance.",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "Seed": {
+          "default": 1,
+          "type": "integer"
+        },
+        "TipColor": {
+          "default": [
+            0.419999987,
+            0.560000002,
+            0.180000007
+          ],
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "ViewDistance": {
+          "default": 45.0,
+          "description": "[m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "Width": {
+          "default": 0.0280000009,
+          "description": "[m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "Wind": {
+          "default": 1.0,
+          "description": "0 = still.",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "WindDirection": {
+          "default": 30.0,
+          "description": "0 = towards +Z. [deg]",
+          "type": "number",
+          "x-units": "deg"
+        }
+      },
+      "required": [
+        "Component"
+      ],
+      "title": "GrassComponent",
+      "type": "object",
+      "x-category": "Rendering"
     },
     "HiddenComponent": {
       "additionalProperties": false,
@@ -1569,7 +2492,7 @@
               "description": "Cascade end ratios for SplitMode Manual."
             },
             "ShadowDistance": {
-              "description": "Shadow far distance (<= 0 = camera far). [m]",
+              "description": "Shadow far distance (<= 0 = automatic: 160 m or the camera far clip, whichever is nearer). [m]",
               "type": "number",
               "x-units": "m"
             },
@@ -1837,6 +2760,21 @@
         "Component": {
           "const": "MaterialComponent"
         },
+        "Graph": {
+          "$ref": "#/$defs/assetRef",
+          "description": "Material graph (.matgraph) that reshapes the surface after the values and textures above.",
+          "x-assetKind": "materialGraph"
+        },
+        "GraphImages": {
+          "additionalProperties": {},
+          "description": "Pictures of the graph's named nodes for this material: name -> texture path.",
+          "type": "object"
+        },
+        "GraphValues": {
+          "additionalProperties": {},
+          "description": "Values of the graph's named nodes for this material: name -> [x, y, z, w].",
+          "type": "object"
+        },
         "Material": {
           "additionalProperties": false,
           "default": {
@@ -1854,9 +2792,9 @@
             },
             "EmissiveIntensity": 0.0,
             "Metallic": 0.0,
-            "Roughness": 0.0,
+            "Roughness": 0.600000024,
             "UseDiffuseTexture": false,
-            "UseEnvironmentMap": false,
+            "UseEnvironmentMap": true,
             "UseNormalTexture": false
           },
           "description": "Legacy single material.",
@@ -2139,7 +3077,7 @@
           "type": "array"
         },
         "ShaderID": {
-          "default": 0,
+          "default": 1,
           "description": "Shader material index (legacy single material).",
           "minimum": 0.0,
           "type": "integer"
@@ -3132,25 +4070,25 @@
         },
         "fallAnimation": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Jumping Down.fbx",
+          "default": "Asset/Model/Characters/Motion/Fall.glb",
           "description": "Animation clip (model file).",
           "x-assetKind": "model"
         },
         "idleAnimation": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Akai_Idle.fbx",
+          "default": "Asset/Model/Characters/Motion/Idle.glb",
           "description": "Animation clip (model file).",
           "x-assetKind": "model"
         },
         "jumpUpAnimation": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Jumping Up.fbx",
+          "default": "Asset/Model/Characters/Motion/JumpUp.glb",
           "description": "Animation clip (model file).",
           "x-assetKind": "model"
         },
         "runAnimation": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Akai_Run.fbx",
+          "default": "Asset/Model/Characters/Motion/Run.glb",
           "description": "Animation clip (model file).",
           "x-assetKind": "model"
         },
@@ -4276,13 +5214,13 @@
         },
         "idleAnimFile": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Akai_Idle.fbx",
+          "default": "Asset/Model/Characters/Motion/Idle.glb",
           "description": "Animation clip (model file) for this state.",
           "x-assetKind": "model"
         },
         "jumpDownAnimFile": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Jumping Down.fbx",
+          "default": "Asset/Model/Characters/Motion/Fall.glb",
           "description": "Animation clip (model file) for this state.",
           "x-assetKind": "model"
         },
@@ -4292,7 +5230,7 @@
         },
         "jumpUpAnimFile": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Jumping Up.fbx",
+          "default": "Asset/Model/Characters/Motion/JumpUp.glb",
           "description": "Animation clip (model file) for this state.",
           "x-assetKind": "model"
         },
@@ -4306,7 +5244,7 @@
         },
         "runAnimFile": {
           "$ref": "#/$defs/assetRef",
-          "default": "Asset/Model/Akai_Run.fbx",
+          "default": "Asset/Model/Characters/Motion/Run.glb",
           "description": "Animation clip (model file) for this state.",
           "x-assetKind": "model"
         },
@@ -4321,6 +5259,213 @@
       "title": "PlayerController",
       "type": "object",
       "x-category": "Script: Samples"
+    },
+    "PoseAdjustComponent": {
+      "additionalProperties": false,
+      "description": "Adds bone movement on top of the animated pose: turns bones in place, or bends an arm or a leg so that its end reaches a point (visual only; needs a ModelRenderer on the same entity). Meant to be driven by scripts. Applied before FootIKComponent.",
+      "properties": {
+        "Component": {
+          "const": "PoseAdjustComponent"
+        },
+        "Enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "KeepOut": {
+          "default": [],
+          "description": "Bones that stay in front of the wall.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "Bone": {
+                "type": "string"
+              },
+              "Radius": {
+                "description": "Distance kept between the bone and the wall. [m]",
+                "type": "number",
+                "x-units": "m"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "Pull": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "description": "World direction the body moves along so that the limbs with Pulls reach."
+        },
+        "PullRange": {
+          "$ref": "#/$defs/vector2",
+          "default": {
+            "x": 0.0,
+            "y": 0.600000024
+          },
+          "description": "Least and most movement along Pull. A negative least also moves the body the other way. [m]",
+          "x-units": "m"
+        },
+        "PullWeight": {
+          "default": 0.0,
+          "description": "0 = no pull.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Reaches": {
+          "default": [],
+          "description": "Limbs bent towards a point.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "Bend": {
+                "$ref": "#/$defs/vector3",
+                "description": "World direction the elbow or knee points to. 0,0,0 keeps the animated one."
+              },
+              "BendLimit": {
+                "description": "Most bend of the wrist or ankle from the rest pose. [deg]",
+                "maximum": 180.0,
+                "minimum": 0.0,
+                "type": "number",
+                "x-units": "deg"
+              },
+              "Bone": {
+                "description": "The end of the limb, such as a wrist. Its parent and grandparent bend.",
+                "type": "string"
+              },
+              "Forward": {
+                "$ref": "#/$defs/vector3",
+                "description": "World direction for the side of the end bone that faces forward in the rest pose (toes, or the thumb side of a hand). 0,0,0 keeps the animated turn."
+              },
+              "Pulls": {
+                "description": "The body moves along Pull until this limb reaches.",
+                "type": "boolean"
+              },
+              "Target": {
+                "$ref": "#/$defs/vector3",
+                "description": "World position to reach. [m]",
+                "x-units": "m"
+              },
+              "TurnWeight": {
+                "description": "Strength of Forward and Up.",
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "TwistLimit": {
+                "description": "Most twist of the wrist or ankle from the rest pose. [deg]",
+                "maximum": 180.0,
+                "minimum": 0.0,
+                "type": "number",
+                "x-units": "deg"
+              },
+              "Up": {
+                "$ref": "#/$defs/vector3",
+                "description": "World direction for the side of the end bone that faces up in the rest pose (top of a foot, back of a hand)."
+              },
+              "Weight": {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "RestYaw": {
+          "default": 0.0,
+          "description": "Which way the model's rest pose faces, from the entity's forward: 180 for a model built facing backwards. Used by Forward and Up. [deg]",
+          "type": "number",
+          "x-units": "deg"
+        },
+        "Shift": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "description": "Moves the whole body, in world directions. [m]",
+          "x-units": "m"
+        },
+        "Turns": {
+          "default": [],
+          "description": "Bones turned in place, together with everything below them.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "Bone": {
+                "type": "string"
+              },
+              "Degrees": {
+                "$ref": "#/$defs/vector3",
+                "description": "Turn about X, Y and Z, applied in the order Z, X, Y. [deg]",
+                "x-units": "deg"
+              },
+              "Local": {
+                "description": "Turn about the bone's own axes instead of the entity's (X = right, Y = up, Z = forward).",
+                "type": "boolean"
+              },
+              "Weight": {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "WallMost": {
+          "default": 0.449999988,
+          "description": "Most the body moves away from the wall. [m]",
+          "type": "number",
+          "x-units": "m"
+        },
+        "WallNormal": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "description": "World direction out of the wall, towards the body."
+        },
+        "WallPoint": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "description": "A point on the wall the body is kept out of (world). [m]",
+          "x-units": "m"
+        },
+        "WallWeight": {
+          "default": 0.0,
+          "description": "0 = the wall is not used.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Weight": {
+          "default": 1.0,
+          "description": "Strength of the whole component.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "Component"
+      ],
+      "title": "PoseAdjustComponent",
+      "type": "object",
+      "x-category": "Animation"
     },
     "PrefabComponent": {
       "additionalProperties": false,
@@ -4715,6 +5860,211 @@
       "type": "object",
       "x-category": "Scripting"
     },
+    "SequenceComponent": {
+      "additionalProperties": false,
+      "description": "Timeline: animates properties of entities with keys and fires events (doors, moving platforms, cutscene cameras, lights, UI). It runs after the scripts, so its values win while it plays.",
+      "properties": {
+        "Component": {
+          "const": "SequenceComponent"
+        },
+        "Duration": {
+          "default": 0.0,
+          "description": "Length; 0 = up to the last key or event. [s]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "s"
+        },
+        "Events": {
+          "default": [],
+          "description": "Fired when the time passes them forwards.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "Action": {
+                "description": "Signal is read by scripts with SequenceComponent::Signaled.",
+                "oneOf": [
+                  {
+                    "const": "Signal"
+                  },
+                  {
+                    "const": "PlayAudio"
+                  },
+                  {
+                    "const": "PlayEffect"
+                  },
+                  {
+                    "const": "PlaySequence"
+                  }
+                ]
+              },
+              "Name": {
+                "description": "Signal name, or the name of the entity whose audio, effect or sequence starts.",
+                "type": "string"
+              },
+              "Time": {
+                "description": "[s]",
+                "minimum": 0.0,
+                "type": "number",
+                "x-units": "s"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "NearDistance": {
+          "default": 2.5,
+          "description": "[m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "NearEntity": {
+          "default": "",
+          "description": "Name of an entity that starts the sequence when it comes near. Empty = not used.",
+          "type": "string"
+        },
+        "PlayOnStart": {
+          "default": true,
+          "description": "Start when the scene starts (ignored when NearEntity is set).",
+          "type": "boolean"
+        },
+        "ReverseWhenAway": {
+          "default": true,
+          "description": "Play backwards when NearEntity leaves.",
+          "type": "boolean"
+        },
+        "Speed": {
+          "default": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Tracks": {
+          "default": [],
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "Keys": {
+                "items": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "Ease": {
+                      "description": "How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths).",
+                      "oneOf": [
+                        {
+                          "const": "Linear"
+                        },
+                        {
+                          "const": "Hold"
+                        },
+                        {
+                          "const": "EaseIn"
+                        },
+                        {
+                          "const": "EaseOut"
+                        },
+                        {
+                          "const": "EaseInOut"
+                        },
+                        {
+                          "const": "Overshoot"
+                        },
+                        {
+                          "const": "Bounce"
+                        },
+                        {
+                          "const": "Smooth"
+                        }
+                      ]
+                    },
+                    "Time": {
+                      "description": "[s]",
+                      "minimum": 0.0,
+                      "type": "number",
+                      "x-units": "s"
+                    },
+                    "Value": {
+                      "description": "1 to 4 numbers, depending on Property.",
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    }
+                  },
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "Property": {
+                "description": "Rotation is in degrees, CameraFov in radians.",
+                "oneOf": [
+                  {
+                    "const": "Position"
+                  },
+                  {
+                    "const": "Rotation"
+                  },
+                  {
+                    "const": "Scale"
+                  },
+                  {
+                    "const": "CameraFov"
+                  },
+                  {
+                    "const": "LightColor"
+                  },
+                  {
+                    "const": "MaterialColor"
+                  },
+                  {
+                    "const": "Emissive"
+                  },
+                  {
+                    "const": "UIPosition"
+                  },
+                  {
+                    "const": "UIColor"
+                  },
+                  {
+                    "const": "Volume"
+                  }
+                ]
+              },
+              "Relative": {
+                "description": "Values are offsets from the value at the start (position, rotation, fov, UI position) or multipliers of it (scale, colors, emissive, volume).",
+                "type": "boolean"
+              },
+              "Target": {
+                "description": "Entity name; empty = this entity. Descendants are searched first.",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "Wrap": {
+          "default": "Once",
+          "oneOf": [
+            {
+              "const": "Once"
+            },
+            {
+              "const": "Loop"
+            },
+            {
+              "const": "PingPong"
+            }
+          ]
+        }
+      },
+      "required": [
+        "Component"
+      ],
+      "title": "SequenceComponent",
+      "type": "object",
+      "x-category": "Animation"
+    },
     "SetScene": {
       "additionalProperties": false,
       "properties": {
@@ -4791,6 +6141,71 @@
       "title": "ShardfallGame",
       "type": "object",
       "x-category": "Game: Demo Games"
+    },
+    "SpriteAnimatorComponent": {
+      "additionalProperties": false,
+      "description": "Plays sprite-sheet clips by changing the AnimationNum of the TextureComponent on the same entity.",
+      "properties": {
+        "Clip": {
+          "default": "Idle",
+          "description": "Name of the clip to play.",
+          "type": "string"
+        },
+        "Clips": {
+          "default": [
+            {
+              "Count": 1,
+              "First": 0,
+              "FramesPerSecond": 8.0,
+              "Loop": true,
+              "Name": "Idle"
+            }
+          ],
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "Count": {
+                "description": "Number of frames.",
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              "First": {
+                "description": "First frame in the sheet.",
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              "FramesPerSecond": {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "Loop": {
+                "description": "Off = stop on the last frame.",
+                "type": "boolean"
+              },
+              "Name": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "Component": {
+          "const": "SpriteAnimatorComponent"
+        },
+        "Speed": {
+          "default": 1.0,
+          "description": "Playback speed.",
+          "minimum": 0.0,
+          "type": "number"
+        }
+      },
+      "required": [
+        "Component"
+      ],
+      "title": "SpriteAnimatorComponent",
+      "type": "object",
+      "x-category": "Animation"
     },
     "SpriteRendererComponent": {
       "additionalProperties": false,
@@ -4870,7 +6285,7 @@
     },
     "TextureComponent": {
       "additionalProperties": false,
-      "description": "Diffuse texture with optional sprite-sheet slicing.",
+      "description": "Color texture with optional sprite-sheet slicing, surface maps (normal, roughness, metallic, occlusion, emissive) and up to three layers laid over it. Maps and layers apply to models, terrain and water.",
       "properties": {
         "AnimationNum": {
           "default": 0,
@@ -4880,10 +6295,169 @@
         "Component": {
           "const": "TextureComponent"
         },
+        "EmissiveMap": {
+          "$ref": "#/$defs/assetRef",
+          "description": "Glowing parts. Multiplies the material's emission, or glows by itself (EmissiveStrength) when the material has none. Empty = X_emissive.png, which only shows when the material has emission.",
+          "x-assetKind": "texture"
+        },
+        "EmissiveStrength": {
+          "description": "Multiplies the glow.",
+          "minimum": 0.0,
+          "type": "number"
+        },
         "FilePath": {
           "$ref": "#/$defs/assetRef",
           "description": "Texture file. Omitted when no texture is loaded.",
           "x-assetKind": "texture"
+        },
+        "FlipX": {
+          "default": false,
+          "description": "Mirror the image left to right.",
+          "type": "boolean"
+        },
+        "HeightMap": {
+          "$ref": "#/$defs/assetRef",
+          "description": "Black and white height, used as bumps when there is no normal map.",
+          "x-assetKind": "texture"
+        },
+        "LayerMask": {
+          "$ref": "#/$defs/assetRef",
+          "description": "Where layers with Mask MaskTexture appear: R / G / B = layer 1 / 2 / 3. Uses the model's own UV.",
+          "x-assetKind": "texture"
+        },
+        "Layers": {
+          "description": "Pictures laid over the base, bottom first (up to 3).",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "Blend": {
+                "description": "Mix covers the surface; Overlay adds fine detail (gray = no change).",
+                "oneOf": [
+                  {
+                    "const": "Mix"
+                  },
+                  {
+                    "const": "Multiply"
+                  },
+                  {
+                    "const": "Add"
+                  },
+                  {
+                    "const": "Overlay"
+                  }
+                ]
+              },
+              "Breakup": {
+                "description": "Breaks the edge up along the picture's bright and dark parts.",
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "FilePath": {
+                "$ref": "#/$defs/assetRef",
+                "description": "Picture; its alpha also hides. X_normal.png / X_orm.png next to it are used.",
+                "x-assetKind": "texture"
+              },
+              "Mask": {
+                "description": "Where the layer appears. UpFacing = snow, sand or moss on top.",
+                "oneOf": [
+                  {
+                    "const": "Whole"
+                  },
+                  {
+                    "const": "MaskTexture"
+                  },
+                  {
+                    "const": "UpFacing"
+                  }
+                ]
+              },
+              "Offset": {
+                "description": "UV offset.",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "Opacity": {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "Tiling": {
+                "description": "Repeats over the model's own UV.",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 2,
+                "minItems": 2,
+                "type": "array"
+              },
+              "Tint": {
+                "description": "Multiplies the picture (RGB).",
+                "items": {
+                  "type": "number"
+                },
+                "maxItems": 3,
+                "minItems": 3,
+                "type": "array"
+              },
+              "UpFacing": {
+                "description": "UpFacing: smallest upward tilt (1 = straight up).",
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "MetallicMap": {
+          "$ref": "#/$defs/assetRef",
+          "description": "B channel (or black and white); multiplies the material's Metallic.",
+          "x-assetKind": "texture"
+        },
+        "NormalMap": {
+          "$ref": "#/$defs/assetRef",
+          "description": "Normal map, +Y = up in the picture. Empty = X_normal.png next to the picture X.png.",
+          "x-assetKind": "texture"
+        },
+        "NormalStrength": {
+          "description": "Bump strength; 1 = as painted.",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "ORMMap": {
+          "$ref": "#/$defs/assetRef",
+          "description": "R = occlusion, G = roughness, B = metallic. Empty = X_orm.png.",
+          "x-assetKind": "texture"
+        },
+        "OcclusionMap": {
+          "$ref": "#/$defs/assetRef",
+          "description": "R channel (or black and white): ambient occlusion.",
+          "x-assetKind": "texture"
+        },
+        "PointFilter": {
+          "default": false,
+          "description": "Keep hard pixels when enlarged (pixel art). Used by tilemaps, billboards and sprites.",
+          "type": "boolean"
+        },
+        "RoughnessMap": {
+          "$ref": "#/$defs/assetRef",
+          "description": "G channel (or black and white); multiplies the material's Roughness.",
+          "x-assetKind": "texture"
+        },
+        "UV_Offset": {
+          "description": "Shifts the picture (1 = one whole picture).",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
         },
         "UV_Slice_X": {
           "default": 1.0,
@@ -4900,6 +6474,87 @@
         "Component"
       ],
       "title": "TextureComponent",
+      "type": "object",
+      "x-category": "Rendering"
+    },
+    "TilemapComponent": {
+      "additionalProperties": false,
+      "description": "A 2D grid of tiles cut from the TextureComponent image on the same entity. The origin is the bottom left, +x is right, +y is up, and it is seen from -z. With a ColliderComponent whose shape is Mesh, the outline of the filled cells becomes solid.",
+      "properties": {
+        "AtlasColumns": {
+          "default": 8,
+          "description": "Tiles across in the image.",
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "AtlasRows": {
+          "default": 8,
+          "description": "Tiles down in the image.",
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "ColliderDepth": {
+          "default": 2.0,
+          "description": "Depth of the collision walls, centred on the map. [m]",
+          "minimum": 0.01,
+          "type": "number",
+          "x-units": "m"
+        },
+        "Columns": {
+          "default": 16,
+          "description": "Cells across.",
+          "maximum": 1024.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "Component": {
+          "const": "TilemapComponent"
+        },
+        "PassThrough": {
+          "default": [],
+          "description": "Tile numbers that do not collide.",
+          "items": {
+            "type": "integer"
+          },
+          "type": "array"
+        },
+        "Rows": {
+          "default": 9,
+          "description": "Cells up.",
+          "maximum": 1024.0,
+          "minimum": 1.0,
+          "type": "integer"
+        },
+        "TileSize": {
+          "default": 1.0,
+          "description": "Length of one cell. [m]",
+          "minimum": 0.001,
+          "type": "number",
+          "x-units": "m"
+        },
+        "Tiles": {
+          "default": [
+            ". . . . . . . . . . . . . . . .",
+            ". . . . . . . . . . . . . . . .",
+            ". . . . . . . . . . . . . . . .",
+            ". . . . . . . . . . . . . . . .",
+            ". . . . . . . . . . . . . . . .",
+            ". . . . . . . . . . . . . . . .",
+            ". . . . . . . . . . . . . . . .",
+            ". . . . . . . . . . . . . . . .",
+            ". . . . . . . . . . . . . . . ."
+          ],
+          "description": "One string per row, top row first: tile numbers separated by spaces, '.' = empty. Number 0 is the top left tile of the image, counting right, then down.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "Component"
+      ],
+      "title": "TilemapComponent",
       "type": "object",
       "x-category": "Rendering"
     },
@@ -6082,6 +7737,100 @@
       "type": "object",
       "x-category": "UI"
     },
+    "VoxelWorldComponent": {
+      "additionalProperties": false,
+      "description": "An endless block world (1 block = 1 m) generated from a rules file: continents, climate, rivers, caves, biomes, trees and structures. Only the surroundings of the cameras are generated. The entity position is the world origin (y = 0 is the bottom of the world); move the entity to start somewhere else. During play, blocks around characters and dynamic bodies are solid, and characters buried at the start are lifted to the surface.",
+      "properties": {
+        "Collision": {
+          "default": true,
+          "type": "boolean"
+        },
+        "Component": {
+          "const": "VoxelWorldComponent"
+        },
+        "Enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "FarDistance": {
+          "default": 6000.0,
+          "description": "Simplified landscape is drawn up to here. 0 = none. [m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "PlantDistance": {
+          "default": 72.0,
+          "description": "Grass, flowers and leaf cards are drawn up to here. [m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "Seed": {
+          "default": 0,
+          "description": "0 = the seed in the rules file.",
+          "type": "integer"
+        },
+        "ViewDistance": {
+          "default": 208.0,
+          "description": "Blocks are drawn up to here. [m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "WaterClarity": {
+          "default": 9.0,
+          "description": "Roughly how deep the bottom stays visible. [m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "WaterColor": {
+          "default": [
+            0.0199999996,
+            0.100000001,
+            0.119999997
+          ],
+          "description": "Colour of deep water (linear).",
+          "items": {
+            "type": "number"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "Waves": {
+          "default": 1.0,
+          "description": "Height of the ripples on water.",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Wind": {
+          "default": 1.0,
+          "description": "0 = still.",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "WindDirection": {
+          "default": 30.0,
+          "description": "0 = towards +Z. [deg]",
+          "type": "number",
+          "x-units": "deg"
+        },
+        "World": {
+          "$ref": "#/$defs/assetRef",
+          "default": "Asset/Voxel/Default/World.yaml",
+          "description": "Rules file (terrain, blocks, biomes, structures).",
+          "x-assetKind": "voxelWorld"
+        }
+      },
+      "required": [
+        "Component"
+      ],
+      "title": "VoxelWorldComponent",
+      "type": "object",
+      "x-category": "Rendering"
+    },
     "WaveComponent": {
       "additionalProperties": false,
       "description": "Animated wave surface mesh.",
@@ -6312,6 +8061,18 @@
           "if": {
             "properties": {
               "Component": {
+                "const": "DecalComponent"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/DecalComponent"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "Component": {
                 "const": "DisabledComponent"
               }
             }
@@ -6456,6 +8217,18 @@
           "if": {
             "properties": {
               "Component": {
+                "const": "FootIKComponent"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/FootIKComponent"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "Component": {
                 "const": "GN31"
               }
             }
@@ -6474,6 +8247,18 @@
           },
           "then": {
             "$ref": "#/$defs/GameTimeManager"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "Component": {
+                "const": "GrassComponent"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/GrassComponent"
           }
         },
         {
@@ -7020,6 +8805,18 @@
           "if": {
             "properties": {
               "Component": {
+                "const": "PoseAdjustComponent"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/PoseAdjustComponent"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "Component": {
                 "const": "PrefabComponent"
               }
             }
@@ -7140,6 +8937,18 @@
           "if": {
             "properties": {
               "Component": {
+                "const": "SequenceComponent"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/SequenceComponent"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "Component": {
                 "const": "SetScene"
               }
             }
@@ -7158,6 +8967,18 @@
           },
           "then": {
             "$ref": "#/$defs/ShardfallGame"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "Component": {
+                "const": "SpriteAnimatorComponent"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/SpriteAnimatorComponent"
           }
         },
         {
@@ -7206,6 +9027,18 @@
           },
           "then": {
             "$ref": "#/$defs/TextureComponent"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "Component": {
+                "const": "TilemapComponent"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/TilemapComponent"
           }
         },
         {
@@ -7368,6 +9201,18 @@
           "if": {
             "properties": {
               "Component": {
+                "const": "VoxelWorldComponent"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/VoxelWorldComponent"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "Component": {
                 "const": "WaveComponent"
               }
             }
@@ -7396,6 +9241,7 @@
             "ColliderComponent",
             "CullingComponent",
             "CustomScriptComponent",
+            "DecalComponent",
             "DisabledComponent",
             "EffectComponent",
             "ElemenTactics::ElemenTacticsGameController",
@@ -7408,8 +9254,10 @@
             "FadeOutSprite",
             "FadeSetScene",
             "FollowComponent",
+            "FootIKComponent",
             "GN31",
             "GameTimeManager",
+            "GrassComponent",
             "HiddenComponent",
             "LODGroupComponent",
             "LightComponent",
@@ -7455,6 +9303,7 @@
             "PlatformerPlayerFeedback",
             "PlatformerStageBuilder",
             "PlayerController",
+            "PoseAdjustComponent",
             "PrefabComponent",
             "PrefabLinkComponent",
             "PrismRunGame",
@@ -7465,12 +9314,15 @@
             "ScoreManager",
             "ScoreSprite",
             "ScriptComponent",
+            "SequenceComponent",
             "SetScene",
             "ShardfallGame",
+            "SpriteAnimatorComponent",
             "SpriteRendererComponent",
             "StaticEntityComponent",
             "TerrainComponent",
             "TextureComponent",
+            "TilemapComponent",
             "TimerSprite",
             "ToppleBall",
             "ToppleYardGame",
@@ -7484,6 +9336,7 @@
             "UISliderComponent",
             "UITextComponent",
             "UIToggleComponent",
+            "VoxelWorldComponent",
             "WaveComponent"
           ]
         }

@@ -12,7 +12,7 @@
     Components.md           Component リファレンス
     Systems.md              System リファレンス
 
-  - 既定 (更新): 差分があれば Docs/Reference へコピーし、Tools/Schema/schema_sources.py --update で
+  - 既定 (更新): 差分があれば Docs/Reference へコピーし、Tools/Schema/Test-SchemaSources.ps1 -Update で
     CI 用の指紋 (Docs/Reference/schema-sources.sha256) も書き直す。
   - -Check: 何も書き換えず、生成結果と Docs/Reference が違えば (または指紋が古ければ) exit 1。
 
@@ -42,11 +42,8 @@ $files = @('components.schema.json', 'scene.schema.json', 'systems.json', 'Compo
 $outputDirectory = Join-Path ([IO.Path]::GetTempPath()) ("GameEngineSchema\" + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Force -Path $outputDirectory | Out-Null
 
-function Invoke-Python([string[]]$Arguments) {
-    $python = Get-Command python -ErrorAction SilentlyContinue
-    if (-not $python) { $python = Get-Command py -ErrorAction SilentlyContinue }
-    if (-not $python) { throw 'python was not found (needed for Tools/Schema/schema_sources.py)' }
-    & $python.Source -I (Join-Path $scriptDirectory 'schema_sources.py') @Arguments | Out-Host
+function Invoke-Fingerprint([switch]$Update) {
+    & (Join-Path $scriptDirectory 'Test-SchemaSources.ps1') -Update:$Update | Out-Host
     return $LASTEXITCODE
 }
 
@@ -76,7 +73,7 @@ try {
     }
 
     if ($Check) {
-        $fingerprintExit = Invoke-Python @('--check')
+        $fingerprintExit = Invoke-Fingerprint
         if ($stale.Count -gt 0) {
             [Console]::Error.WriteLine("[schema] Docs/Reference is stale: $($stale -join ', '). Run Tools/Schema/Update-SchemaReference.ps1 (without -Check) and commit.")
             exit 1
@@ -92,7 +89,7 @@ try {
         [IO.File]::WriteAllText((Join-Path $referenceDirectory $name), $text, (New-Object Text.UTF8Encoding($false)))
         Write-Output "[schema] updated Docs/Reference/$name"
     }
-    if ((Invoke-Python @('--update')) -ne 0) { exit 2 }
+    if ((Invoke-Fingerprint -Update) -ne 0) { exit 2 }
     if ($stale.Count -eq 0) { Write-Output '[schema] Docs/Reference was already up to date' }
     exit 0
 }

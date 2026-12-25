@@ -12,7 +12,7 @@
     - MSIX 版 Claude などで %LOCALAPPDATA% が仮想化されると Store 版 Python から emsdk の .py が見えないので、
       EMSDK_PYTHON を emsdk 同梱の Python に固定する。
   Pack:
-    - Templates/<Template> を作業フォルダへコピーし (Scene が無ければ generate*.py で生成)、
+    - Templates/<Template> を作業フォルダへコピーし、
       ネイティブの GameEngineAssetPacker で .gepak を作る。WGSL Shader は --shaders で Pack に入れる。
     - Packer は -Packer か、この worktree の Portable ビルド。無ければ Build-PortablePlayer.ps1 を呼ぶ。
   出力 (コミットしない): %LOCALAPPDATA%\GameEngineVerify\web\<worktree>-<hash>\site\<Template>\
@@ -163,13 +163,7 @@ Copy-Item -Recurse $source $work
 $manifest = Get-Content (Join-Path $work 'Project.geproject') -Raw
 $startScene = if ($manifest -match '(?m)^StartScene:\s*(.+?)\s*$') { $Matches[1] } else { 'Asset/Scene/Main.scene' }
 $scenePath = Join-Path $work $startScene
-$generator = Get-ChildItem $source -Filter 'generate*.py' | Select-Object -First 1
-if (-not (Test-Path $scenePath) -and $generator) {
-    $temp = Join-Path $env:TEMP "ge-web-$Template.scene"
-    & python -I $generator.FullName --out $temp | Out-Null
-    New-Item -ItemType Directory -Force (Split-Path $scenePath -Parent) | Out-Null
-    Move-Item -Force $temp $scenePath
-}
+if (-not (Test-Path $scenePath)) { [Console]::Error.WriteLine("[web] $Template has no $startScene"); exit 2 }
 
 if (Test-Path $OutputDirectory) { Remove-Item -Recurse -Force $OutputDirectory }
 New-Item -ItemType Directory -Force $OutputDirectory | Out-Null

@@ -52,6 +52,16 @@ The last line of output is `[verify] result: {json}`, the same object that is ap
 | `-ExtraArguments` | | Passed to the engine verbatim |
 | `-Label` | | Shown in history; put your session name and what you are testing |
 
+## Game input
+
+`Test-GameInput.ps1` starts sample games hidden and sends key and mouse messages to that window only (your keyboard, mouse and focus are untouched).
+It walks pause -> settings -> controls with the arrow keys and Enter, rebinds a control, checks that only the new key works and that nothing leaks into the game, clicks Resume, and quits.
+Not covered: real device drivers, gamepads, Raw Input mouse look, and pausing on focus loss.
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Test-GameInput.ps1 -Template Shardfall,ThirdPerson
+```
+
 ## Rendering evidence: captures and perf reports
 
 The engine exits on its own once the requested capture or report has been written, so these checks finish in about
@@ -83,7 +93,8 @@ window and ends with it, so the two can be compared exactly:
 ```powershell
 # Run from a PowerShell prompt (not `powershell -File`, which turns the -ExtraArguments array into one string).
 & .\Tools\Verify\Invoke-EngineCheck.ps1 -Label "profiler parity" -Project Templates/RenderTest -PerfReport C:\tmp\prof\perf.json -ExtraArguments @('--profile-record', 'C:\tmp\prof\recording.json')
-python -I Tools/Verify/Compare-ProfilerRecording.py C:\tmp\prof\recording.json C:\tmp\prof\perf.json
+& .\Tools\Verify\Compare-ProfilerRecording.ps1 C:\tmp\prof\recording.json C:\tmp\prof\perf.json
+& .\Tools\Verify\Compare-ProfilerRecording.ps1 C:\tmp\prof\recording.json -Markers 20   # CPU time per marker (each render pass has one)
 ```
 
 The recording stores each frame's CPU breakdown with the perf report's definitions (`cpuMs.frame` = update + draw
@@ -145,6 +156,8 @@ In Edit mode the player view refreshes about once per second; the capture reads 
   before warm-up plus the measured frames finished. Seen as 0/300 with `-Seconds 19` and 812/1500 with a slow scene.
   When `-Seconds` is omitted, the bound is just under `-TimeoutSeconds`, and the engine quits by itself as soon as the
   report is written, so **omit `-Seconds` for perf and capture runs**. When the bound was the cause, the failure text says so.
+- Hidden windows are paced by the desktop: `cpuMs.frame` and `present` stay near 31 ms whatever the scene costs
+  (measured: 4 ms and 10 ms GPU scenes alike). Compare `gpuMs.frame` and the CPU sections, not the frame time.
 - The perf window (warm-up + measured frames) runs **uncapped** even under `--hidden`, so GPU clocks don't idle between
   frames. That is about 2 s of full load at BelowNormal priority.
 
@@ -169,15 +182,8 @@ Use legacy mode (no `-Project`) with a repository scene, so the scene's models a
 | `Asset/Scene/scene.scene` / `default_scene.yaml` | 6 lights | Clustered lighting |
 | `Asset/Scene/terrain_scene.yaml` | Terrain, about 670k primitives per frame, 470 MB VRAM | GPU culling, heavy pass timings |
 
-**Generated project scenes.** When `-Project` points at a project (a copy of a template, or the template itself) whose
-scene is missing, and its root holds exactly one `generate*.py`, the check generates the scene before launching. The
-missing scene is either the `-Scene` file or the manifest's `StartScene`.
-- The generator runs as `python -I <generate*.py> --out <file>`. That is the contract of
-  `Templates/RenderTest/generate_dense_scene.py`, which lands with the gpu-culling branch.
-- It writes to `%TEMP%` first, and PowerShell then moves the file into place, because the Microsoft Store Python
-  virtualizes some `AppData` writes.
-- The result records `sceneGenerated: true`, `sceneGenerator`, and `sceneGenerateSeconds`.
-- With no generator, a missing scene fails before launch with exit 2.
+**Missing scenes.** When the `-Scene` file or the manifest's `StartScene` does not exist, the check fails before launch
+with exit 2.
 
 Example: a RenderTest copy with no `Main.scene` generated 4100 entities in 0.2 s, and a player capture at frame 60 passed.
 That took 128 s on Debug without the gpu-culling code, so for that scene use a small `-CaptureFrame` or a larger
@@ -220,8 +226,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-RenderRe
 **Per case:**
 1. The template is copied into the run's work folder, so the repo's template is never touched.
 2. `Invoke-EngineCheck.ps1` runs it: Debug only, hidden, through the shared queue, low memory. `Scene`, `CaptureView`,
-   `CaptureFrame`, `Arguments`, and `PerfFrames` come from the case. A missing generated scene is produced by the
-   template's `generate_*.py`.
+   `CaptureFrame`, `Arguments`, and `PerfFrames` come from the case.
 3. The results are compared with `%LOCALAPPDATA%\GameEngineVerify\baselines\<Template>\<Case>\`:
    - `capture.png`: `Compare-Capture.ps1` with the case's `PixelTolerance`. A regression if more than
      `-MaxDifferentPercent` (0.1) of the pixels differ, or if the size changed.
@@ -271,10 +276,6 @@ The console prints a table and the report path; the last line is `[regression] r
   `RejectLog: ['.autopilot. t=[0-9.]+ airborne']` for "never airborne".
 - Regexes are .NET syntax and validated up front (exit 2 on a bad one). Keep them free of commas and brackets, or quote
   them, so they stay a plain flow list.
-- `GeneratorArguments: [...]`: passed to the template's `generate_*.py`, before `--out`. `Scene` is required with it,
-  and the generated file is written to that path, so each case gets its own variant. For example,
-  `Scene: Asset/Scene/SSAO.scene` + `GeneratorArguments: [--variant, SSAO]`. The case's scene is deleted from the fresh
-  copy first, so the variant is always regenerated. `Invoke-EngineCheck.ps1 -GeneratorArguments` does the same for a single check.
 - Verified: CharacterPhysics `autopilot` (4 ExpectLog patterns) → accepted. A case with a missing pattern plus
   `RejectLog` on `airborne` → `fail`, listing both and not accepted. PostEffects `nopost` / `ssao` variants each
   generated their own scene, and their captures differ by 57.7% of pixels.
@@ -287,7 +288,7 @@ The console prints a table and the report path; the last line is `[regression] r
   `play_stop` relies on. The tracked `Asset/Temp/TempSave.yaml` and `Temp_*.yaml` stay untouched.
 - The engine logs `非対話起動のため一時保存先を Asset/Temp ではなく ... にします`.
 - An earlier version (86fec379) skipped the save and restore entirely, which broke Stop; fixed.
-- Verified: `automation_selftest.py` passes, `git status Asset/Temp` is clean after a `--play` check, and the temp folder
+- Verified: `McpE2ETest` passes, `git status Asset/Temp` is clean after a `--play` check, and the temp folder
   is gone after exit. Long `--play` cases (for example 450 frames of CharacterPhysics in Debug, about 300 s
 including load) set a longer timeout in the case itself: `TimeoutSeconds: 600` (CharacterPhysics/autopilot does).
 
@@ -564,7 +565,6 @@ History (`history.jsonl`): one line per test with `kind: "smoke"`, `test`, `sour
 | `focusViolation`, `visibleWindow`, `violations` | Window and focus monitor results, with window class and title and time |
 | `pid`, `logPath` | Engine pid and its captured stdout/stderr (`%LOCALAPPDATA%\GameEngineVerify\logs\`, last 200 kept) |
 | `scene`, `capturePath`, `captureView`, `captureFrame`, `captureOk` | Capture request and whether the PNG was written |
-| `sceneGenerated`, `sceneGenerator`, `sceneGenerateSeconds` | Whether the project's scene was generated by its `generate*.py` before launch |
 | `trackedFilesChanged` | Files under `Asset/` or the project that the check changed (should be empty) |
 | `imguiLayout`, `imguiIniChanged` | Layout file passed with `--imgui-ini`, and any `imgui.ini` the run modified (should be empty) |
 | `perfReportPath`, `perf` | Report path, plus a summary (`gpuFrameP50Ms`, `gpuFrameP95Ms`, `cpuFrameP50Ms`, `peakVramMB`, `complete`) |

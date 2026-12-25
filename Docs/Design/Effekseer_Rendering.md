@@ -88,7 +88,7 @@ Build Directory にコピーしながら書き換える（`cmake -P`、内容が
   Packer（`AssetDependencies::CollectEffekseerReferences`）は `.efkefc` の `INFO` Chunk から Texture / Model / Curve を集める
   （Effect と同じディレクトリ基準）。Sound と `.efkmat` は入れない。
 - 更新: Main Thread で 1 Frame に 1 回、Editor の `EffectSystem::Simulate` + `EffectComponent::Tick` と同じ順序
-  （Base Matrix → 可視判定 → `UpdateHandle(dt * 60)`）。dt は 1/60 固定（Editor の `--play` の固定ステップと同じ。Capture を Frame 番号で揃える）。
+  （`SetMatrix` → 可視判定 → `UpdateHandle(dt * 60)`）。dt は 1/60 固定（Editor の `--play` の固定ステップと同じ。Capture を Frame 番号で揃える）。
   Web も同じ（Single Thread、Effekseer の Worker Thread は起動しない）。
 - 描画: `PlayerRenderer` が Lighting の後に `Effekseer.CopyDepth`（R32F）/ `Effekseer.CopyBackground`（RGBA16F）/
   `Effekseer.Draw`（Scene Color + Depth を Load / Store）を追加する。記録が空なら Pass を足さない。
@@ -111,7 +111,7 @@ Build Directory にコピーしながら書き換える（`cmake -P`、内容が
 - 更新: `EffectSystem.Runtime.Simulate` を `ThreadAffinity::AnyWorker` で登録。Job System が動いていなければ（Single Thread 構成 / Web）
   Main Thread で同じ処理が走る。`--effekseer-update main` で強制的に Main Thread。
   Manager へのアクセス（更新 / 描画 / Component の Play・Stop）は `RenderEffectSystem::Mutex()` で直列化する。
-- Base Matrix は更新の前に置き、1 Frame に1回だけ `UpdateHandle` する（以前は Render.Commit が dt=0 でもう一度全 Instance を更新していた）。
+- 位置は更新の前に `SetMatrix` で発生元に入れる（出た粒はその場に残る）。時間の進まない編集画面だけ `SetBaseMatrix` で全体を動かす。1 Frame に1回だけ `UpdateHandle` する（以前は Render.Commit が dt=0 でもう一度全 Instance を更新していた）。
 - 画面外: `EffectComponent.CullRadius`（既定 10 m × Scale）の球が直近に描いたどの View にも入らなければ、更新を止め（`PauseWhenOffscreen`、既定 true）、
   その View では描かない。`--effekseer-cull off` で無効。
 - バッチ: View ごとに `BeginRendering` / `EndRendering` を1回にし、見えている Handle を Effect ごとに並べて `DrawHandle` する。

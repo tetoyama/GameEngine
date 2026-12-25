@@ -4,7 +4,7 @@ Two parts:
 
 - **`engine.automation`** (Engine Module, Editor category, off by default): a JSON-RPC 2.0 server inside
   `GameEngine.exe`. Source: `Source/GameApplication/Engine/Automation/`.
-- **`gameengine_mcp.py`**: a stdio MCP server (Python standard library only) that exposes every JSON-RPC method as an
+- **`gameengine_mcp.cpp`** (built by `build_mcp.ps1` to `Tools/MCP/Bin/gameengine_mcp.exe`): a stdio MCP server that exposes every JSON-RPC method as an
   MCP tool, generated from the engine's `rpc.discover` descriptors. It attaches to a running engine, or starts a hidden
   Debug engine through `Tools/Verify/Invoke-EngineCheck.ps1`.
 
@@ -66,7 +66,7 @@ Method groups (`rpc.discover` has the exact params and results):
 | Group | Methods |
 |---|---|
 | core | `engine.info`, `engine.quit`, `rpc.discover`, `scene.list`, `scene.load`, `play.start`, `play.stop`, `play.state`, `entity.query`, `entity.get`, `entity.setTransform`, `capture.view`, `log.tail`, `perf.snapshot` |
-| editor (ISSUE-055) | `editor.selection.get/set/delete/duplicate/parent`, `editor.sceneView.get/set`, `editor.transformSelection`, `editor.frameSelected`, `editor.camera.get/set`, `editor.inspector.common/values/set`, `editor.undo/redo` |
+| editor (ISSUE-055) | `editor.selection.get/set/delete/duplicate/parent`, `editor.sceneView.get/set`, `editor.transformSelection`, `editor.frameSelected`, `editor.camera.get/set`, `editor.inspector.common/values/set`, `editor.undo/redo`, `editor.key` (tap a key with modifiers, e.g. Ctrl+S), `editor.mouse` (move / press / wheel / type over the editor UI, also when hidden) |
 | input (ISSUE-058) | `input.actions`, `input.action.read/press/hold/release`, `input.map.enable/switch`, `input.binding.set/reset`, `input.bindings.save/load` |
 | ui (ISSUE-059) | `ui.widgets`, `ui.click`, `ui.focus`, `ui.navigate`, `ui.selected`, `ui.value`, `ui.events`, `ui.pointer` |
 | physics (ISSUE-062) | `physics.joints`, `physics.characters` |
@@ -75,14 +75,14 @@ Method groups (`rpc.discover` has the exact params and results):
 | schema (ISSUE-100) | `schema.components`, `schema.systems`, `schema.validateScene` |
 | authoring (ISSUE-099) | `entity.create/delete/rename/reparent/duplicate`, `component.types/get/add/remove/set`, `script.attach` |
 | prefab (ISSUE-099) | `prefab.create`, `prefab.instantiate`, `prefab.apply`, `prefab.revert`, `prefab.status` |
-| scene (ISSUE-099) | `scene.new`, `scene.save`, `scene.saveAs` (open = core `scene.load`) |
+| scene (ISSUE-099) | `scene.new`, `scene.save`, `scene.saveAs`, `scene.recovery` (open = core `scene.load`) |
 | assetdb (ISSUE-099) | `assets.search`, `assets.import`, `assets.create` (folder / material / scene), `assets.move`, `assets.rename` |
-| script (ISSUE-099) | `script.list`, `script.create`, `script.build`, `script.reload` |
+| script (ISSUE-099) | `script.list`, `script.create`, `script.build`, `script.reload`; `script.autoBuild.status`, `script.autoBuild.set` (ISSUE-068) |
 | build (ISSUE-099) | `project.export`, `job.status` |
 
 Notes the schemas cannot express:
 
-- `scene.load` requires the stopped play state. Relative paths resolve against the project root, then the engine root.
+- `scene.load` requires the stopped play state. With `background: true` it works in any state: the current scene keeps running, and `scene.list` reports `backgroundLoadProgress` until the switch. Relative paths resolve against the project root, then the engine root.
 - `play.start` / `play.stop` only request the transition (TempSave → StartAll, or StopAll → TempLoad); it happens in
   the next `Update`. Poll `play.state` until `transitioning` is false.
 - `entity.setTransform` is not an editor command (no undo); a physics body may overwrite it on its next step while
@@ -114,8 +114,12 @@ Notes the schemas cannot express:
   `TransformComponent.Parent` cannot be set this way: use `entity.reparent` (keeps the local transform).
 - `script.attach` accepts scripts of the loaded `Script.dll` (`script.list`). A script made with `script.create` is
   written to the engine's `Script/Script/` and added to `Script.vcxproj`; build it with `script.build` (MSBuild of
-  `Script.vcxproj`, Debug x64, found through vswhere; poll `job.status`), then `script.reload`. Without Visual Studio the
+  `Script.vcxproj`, x64, same configuration as the engine, found through vswhere; poll `job.status`), then `script.reload`. Without Visual Studio the
   build returns -32000 "not available".
+- `script.autoBuild.*` (ISSUE-068): while on, saving a source in `Script/` builds and reloads `Script.dll` without
+  `script.build` / `script.reload`; a build made during play mode is reloaded after `play.stop`. Poll
+  `script.autoBuild.status` until `reloads` or `failures` goes up. Hidden / background launches start with it off unless
+  `--script-auto-build on`.
 - Asset mutations only touch the project's `Asset/` folder; moves and renames keep the `.meta` and so the GUID.
   `.mat` files are data only (MaterialComponent fields) until the engine has a material importer.
 - `project.export` runs `GameEngineAssetPacker` (from `Tools/Portable/Build-PortablePlayer.ps1`, `params.packer` or
@@ -154,8 +158,8 @@ const MethodGroupRegistration kFooGroup({ "foo", 50, kFooMethods, &DispatchFoo /
 - Shared definitions: `vec3`, `entityId`, `sceneFilter`, `playState`, `transform`, `entitySummary`
   (`AutomationRegistry.cpp`), plus group `$defs` (`selection` / `sceneViewSettings` / `editorCamera` in editor,
   `actionState` in input, `widget` in ui). `{"$ref": ..., "properties": {...}, "required": [...]}` adds to the referenced object.
-- The MCP bridge picks the method up automatically (tool `foo_bar`). `mcp_schema_selftest.py` fails when a descriptor
-  is incomplete or uses keywords outside the subset; extend it to call the new method.
+- The MCP bridge picks the method up automatically (tool `foo_bar`). `McpE2ETest` fails when a descriptor
+  is incomplete; extend it to call the new method.
 
 ## MCP bridge
 
@@ -189,6 +193,12 @@ sends `notifications/tools/list_changed` if the tool set changed. With `--launch
 
 ### Client configuration
 
+Build the bridge once (Visual Studio 2022 C++ tools):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/MCP/build_mcp.ps1
+```
+
 Attach to an engine you started (`--automation-port 47811`, or a project with the module on). The engine may also be
 started after the bridge:
 
@@ -196,8 +206,8 @@ started after the bridge:
 {
   "mcpServers": {
     "gameengine": {
-      "command": "python",
-      "args": ["-I", "C:/path/to/GameEngine/Tools/MCP/gameengine_mcp.py", "--port", "47811"]
+      "command": "C:/path/to/GameEngine/Tools/MCP/Bin/gameengine_mcp.exe",
+      "args": ["--port", "47811"]
     }
   }
 }
@@ -209,15 +219,15 @@ Start a hidden Debug engine on first use (through `Invoke-EngineCheck.ps1`; buil
 {
   "mcpServers": {
     "gameengine": {
-      "command": "python",
-      "args": ["-I", "C:/path/to/GameEngine/Tools/MCP/gameengine_mcp.py", "--launch",
+      "command": "C:/path/to/GameEngine/Tools/MCP/Bin/gameengine_mcp.exe",
+      "args": ["--launch",
                "--project", "C:/path/to/MyProject"]
     }
   }
 }
 ```
 
-Claude Code: `claude mcp add gameengine -- python -I C:/path/to/GameEngine/Tools/MCP/gameengine_mcp.py --launch`.
+Claude Code: `claude mcp add gameengine -- C:/path/to/GameEngine/Tools/MCP/Bin/gameengine_mcp.exe --launch`.
 
 - A launched engine is hidden, Debug, low priority and memory-limited, and waits in the machine-wide check queue.
   It runs for at most 30 minutes (`-Seconds 1800`), and the bridge closes it with `engine.quit` when the bridge exits.
@@ -227,66 +237,31 @@ Claude Code: `claude mcp add gameengine -- python -I C:/path/to/GameEngine/Tools
 - Without `--project` the engine runs in legacy repo-root mode, where repository scenes and template scenes resolve.
 - The default profile is `Minimal` (LLM, AgentOS and audio off). Use `--profile Default` or `Full` to keep them.
 
-## Python client
-
-`engine_client.py` has `AutomationClient(port).call(method, params)` and `launch_engine(...)` for scripts.
-`schema_check.py` validates a value against a descriptor schema (the same subset as the engine).
-
 ## Self-tests
 
-```powershell
-python -I Tools/MCP/mcp_schema_selftest.py
-```
+All tests are C++ and run through `Tools/Verify/Invoke-SmokeTest.ps1 -Test <name>`.
 
-Descriptors and generated tools (ISSUE-098): starts the bridge with no engine (only `engine_launch`, with the reason),
-then a hidden Debug engine on the bridge's port (the bridge attaches by itself and sends `tools/list_changed`). Checks
-that every method has a complete descriptor in the supported subset, engine-side `-32602` validation, one tool per
-method with matching `inputSchema` / `outputSchema` plus the 14 old names, then calls core, `editor.*`, `input.*`,
-`ui.*` and `physics.*` tools on generated CharacterPhysics (Joints, Cct) and PrismRun scenes and validates every
-`structuredContent` against the method's result schema. Also reads every resource and the prompts.
-
-```powershell
-python -I Tools/MCP/mcp_authoring_selftest.py [--build-script]
-```
-
-Authoring (ISSUE-099), through MCP tools only: copies `Templates/BlankProject` to `%TEMP%`, starts a hidden Debug
-engine on it and builds a small "Coin Garden" scene — camera, light, floor (model + box collider), a player with a
-sphere collider and the `Character` script, a Coin saved as `Asset/Prefab/Coin.prefab` and three instances under a
-`Coins` parent — plus a material, an imported PNG (renamed with its GUID kept) and a scene asset, then `scene_save_as` /
-`scene_save` / `scene_load` and reads everything back. Each edit is undone and redone; strict / invalid edits must fail.
-`script_create` + undo must restore `Script.vcxproj` byte for byte. `script_build` (MSBuild) only runs with
-`--build-script`; `project_export` is skipped with the reason when no packer is built. Ends with play start / stop and
-`engine_quit` (exit 0).
+- `McpBridgeSmokeTest` (also in the `ci` suite): the bridge against a small fake engine. Attach, tool generation, results,
+  errors, the tool cache, and attaching again after the engine restarts.
+- `McpE2ETest`: the bridge against a real, hidden Debug engine (build Debug x64 first). Copies `Templates/BlankProject` to
+  `%TEMP%`, checks that every method has a complete descriptor and a matching tool, that wrong params return `-32602`, and
+  that broken scene files are refused. Then it builds a small "Coin Garden" scene with MCP tools only (scene, components,
+  scripts, Prefabs, assets, save / load, play), undoing and redoing each edit. Every result is validated against the
+  method's result schema. `script.create` + undo must restore `Script.vcxproj` byte for byte.
+- `SceneBackgroundLoadE2ETest`: compares how long the engine stops when a scene with large textures loads at once and in the background, and
+  checks a broken scene, a newer request, switching during play, stopping, and quitting while a scene loads.
+- `PlayRecoveryE2ETest`: plays the physics-heavy Shardfall in real time and checks that the editor keeps answering (a slow frame must not run away).
+- `AssetHotReloadE2ETest`: starts the editor hidden with hot reload on, rewrites a texture, a `.mtl` and a material shader that are in use,
+  and checks `assets.hotReload.status` and the picture after each change. A damaged texture or a shader with an error must keep the previous one.
 
 ```powershell
-python -I Tools/MCP/automation_selftest.py
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTest.ps1 -Test ScriptAutoBuildE2ETest
 ```
 
-Generates the MaterialGallery and CharacterPhysics scenes into `%TEMP%`, starts a hidden Debug engine with
-`--automation-port` through `Invoke-EngineCheck.ps1`, and drives it through the MCP bridge: load MaterialGallery →
-capture, load CharacterPhysics → play → query `Player` (it must move) → `entity_get` → capture → `log_tail` →
-`perf_snapshot` → `scene_load` while playing is refused → stop (the position is restored) → quit. The engine check must
-exit 0.
-
-```powershell
-python -I Tools/MCP/scene_view_selftest.py
-```
-
-Scene view tools (ISSUE-055) through the `editor.*` methods on a scene generated from `Templates/MaterialGallery`: multi-selection
-(replace / toggle / add), snapped move and rotation about the selection center, pivot rotation, bulk Transform and
-generic YAML edits, delete / duplicate / parent — each undone by one `editor.undo` — and Frame Selected (camera rotation
-kept, selection center straight ahead). Rectangle selection needs the mouse and is not covered.
-
-```powershell
-python -I Tools/MCP/hot_reload_selftest.py
-```
-
-Asset hot reload (ISSUE-054): copies `Templates/BlankProject` to `%TEMP%` with a textured cube, an OBJ cube with a `.mtl`
-and a cube using a test material shader (`Source/Shader/Material/HotReloadProbe.hlsli`, removed afterwards; the generated
-shaders go to `Source/Shader/AutoGenHotReloadTest`, also removed), starts the editor hidden with `--hot-reload on`, then
-rewrites the texture (temp file + rename), the `.mtl` and the shader and checks `assets.hotReload.status` and the player
-view colour after each step. Finally it writes a shader with a compile error: the error must be in the log and the cube
-must keep the previous shader.
+Script auto build (ISSUE-068): starts the editor hidden with `--script-auto-build on`, creates `AutoBuildProbe` in the
+engine's `Script` project and checks build + reload after create and edit (field values are kept), a compile error (logged,
+previous scripts stay), a change during play mode (reloaded after stop) and off / on. The probe files are removed and
+`Script.vcxproj` and `Script.dll` / `.lib` / `.exp` are restored afterwards. Needs Visual Studio 2022.
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTest.ps1 -Test AutomationSchemaSmokeTest

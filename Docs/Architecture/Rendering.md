@@ -236,7 +236,7 @@ Point / Spot LightはView毎のFroxel Gridでカリングし、Deferred Lighting
     を立て、ShadowMapPassはそれを消費したFrameだけLightをClusterへ振り分ける。`--legacy-frame` / Feature無効 / Mode Off では
     FeatureがGraphに入らないので、全Lightが従来どおりCbPerFrameへ入る（Capture一致を確認済み）。
 - **Stress Scene**: Project Template `Templates/ClusteredLightsStress/`（pointlightsceneの部屋 + 影なし・Ambient 0の
-  Point Light 512個。Sceneは生成物でgit管理外、`generate_clustered_lights_scene.py`（標準ライブラリのみ）で生成。
+  Point Light 512個。Sceneは `Tools/TemplateScenes` が書き出す。
   `Invoke-EngineCheck.ps1 -Project <コピー>` はSceneが無ければ自動生成する）。使い方はTemplateのREADME。
 - **自動Test**: `Tests/ClusteredLightGridSmokeTest.cpp`（分類規則、Near/Far復元、Froxel参照とAABBの一致、Spot境界球、
   Shading減衰に対するCullingの保守性、Overflow計上）。
@@ -280,6 +280,22 @@ CPU参照実装と全3456 Clusterで一致（不一致0、最大107 Light / Clus
 - **起動引数**: `--lod on|off|force=N`、`--lod-bias X`。Counter（`--perf-report`）: `render.gbuffer.regularDraws`、
   `render.lod.groups` / `fadingDraws` / `culledDraws`、`render.staticBatch.gbufferInstances`。
 - **Portable Player**（`Source/Player/PlayerScene.cpp`）は LOD 選択を持たず Level 0 だけ描く。
+
+## Decals
+
+- `DecalComponent`: Entity の Transform が箱（Scale = 大きさ）。箱の中の不透明な面へ、局所の -Y の向きに画像を投影する。
+  `DecalFeature`（`AfterGBuffer`、b8 `CbDecal`）が深度から位置を求め、GBuffer の色・法線・材質へ混ぜる。ライト・影・AO は後の Pass が普段通り計算する。
+- `SurfaceStrength`: 下の面の粗さ・金属・凹凸を置き換える強さ（1 = 水たまりや塗装、0 = ひびや汚れ）。`Order` が大きいほど上。
+- 付かない物: 半透明、水面、空。箱の中の動く物には付くので、箱は薄くする。Portable Player は描かない。
+- 同梱の画像は `Asset/Texture/Decal`（`Tools/SurfaceTextures/generate_surfaces.cpp --decals` で生成）。
+
+## Grass
+
+- `GrassComponent`: 地面の Entity（ModelRenderer か Terrain）に付けると、その面に草が生える。上に他のモデルがある所には生えないので、道や建物の塗り分けは要らない（Dynamic な Collider、キャラクター、再生中に動いた物は数えない。地面から `Clearance` より高い所にある枝や橋の下には生える）。
+- `GrassFeature`（`AfterGBuffer`、b8 `CbGrass`、デカールと TAA の速度より先）が GBuffer へ描き足す。影・AO・ライトは後の Pass が普段通り計算する。草自身は影を落とさない。
+- 8 m 四方の区画ごとに `GrassScatter.h` が生える場所を CPU で 1 度だけ決める。地面か上の物が変わった区画だけを作り直す（編集中は 20 Frame、再生中は 120 Frame ごとに調べる）。
+- 遠いほど本数を減らして 1 本を太くし、消える手前で地面の画像の平均の色へ移す。画質 Low / Medium では距離と本数を減らす。
+- 目安: 1280x720 の芝生の真ん中（既定の設定）で GPU 0.6 ms。Portable Player は描かない。
 
 ## Baked light / reflection probes (ISSUE-064)
 
@@ -326,13 +342,94 @@ CPU参照実装と全3456 Clusterで一致（不一致0、最大107 Light / Clus
 （GPU / CPU Frame の差はノイズの範囲）。Static 版は StaticBatch 構築と Shadow の Instance 描画の固定費が別にかかる。
 
 
+## Scene Look と空
+
+カメラの `Look` (`Scene/Component/cameraLook.h`) が HDR と AO を決める。露出・Bloom・トーンマップなどはポストエフェクトのノードが持つ (後述)。
+描画は `Features/SceneLook`、CPU と GPU の契約は `Shader/sceneLookDefine.h`。
+
+- AO → ライティング → 空と霧 → ポストエフェクトのグラフ (既定は 露出 → Bloom → 色 → 周辺減光 → トーンマップ → AA)。
+- `Enabled: false` で、導入前と同じ描き方 (トーンマップなし) に戻る。
+
+`EnvironmentMapComponent` の `Sky: Procedural` は、最初の平行光の向きから空・雲・環境光・反射を計算する。
+`Fog` は距離と高さの霧で、`FogUseSkyColor: false` なら `FogColor` を使う。
+
+### 表面マップ
+
+`TextureComponent` の **Surface Maps** で、法線・高さ・粗さ・金属・AO・ORM (R = AO、G = Roughness、B = Metallic)・発光を 1 枚ずつ選べる。
+欄が空なら、色の画像 `X.png` の隣の `X_normal.png` / `X_orm.png` / `X_emissive.png` を自動で使う。粗さ・金属は「材質の値 × 画像」。
+
+- 発光: 欄で選んだ画像は、材質が光っていなくても画像の色で光る (`EmissiveStrength`)。隣の `X_emissive.png` は材質の発光に掛かるだけなので、材質の発光が 0 なら光らない。
+- `NormalStrength` は凹凸の強さ、`UV_Offset` は画像のずらし。
+
+**Layers** は重ね貼り (マルチテクスチャ)。最大 3 枚を下から順に重ねる。
+
+| 値 | 意味 |
+|---|---|
+| `Blend` | `Mix` 覆う / `Multiply` 汚れ / `Add` 光る模様 / `Overlay` 細かい模様 (灰色なら変わらない) |
+| `Mask` | `Whole` 全体 / `MaskTexture` (`LayerMask` の R・G・B が 1・2・3 枚目の濃さ) / `UpFacing` 上を向いた面だけ (雪・砂・苔) |
+| `Breakup` | 境目を、重ねる画像の明るい所から先に出して崩す |
+| `Tiling` / `Offset` | モデルの元の UV に対する繰り返しとずらし (下地の `UV_Slice` の影響を受けない) |
+
+重ねる画像の隣の `_normal` と `_orm` も効く。Model / Terrain / Wave が対象で、StaticBatch でも同じ絵になる (値が違う物は別の Group になる)。
+使わない物の描画は今までと同じ (`MATERIAL_FLAG_USE_SURFACE_LAYERS` が無ければ読まない)。見本は `Templates/MaterialGallery` の `SurfaceMaps.scene`。
+データは `Component/textureSurface.h`、結び付けは `RenderSystem/SurfaceMapBinding.h`、Shader は `Material/SurfaceMaps.hlsli` (b10、t9 - t18)。
+
+### 材質グラフ
+
+`MaterialComponent` の **Material Graph** に `.matgraph` を入れると、材質とマップで決まった表面をノードで作り変える (Window → Material Graph、またはファイルをクリック)。
+つないでいない出力は元の値のまま。`Material Values` ノードで元の値を受け取れる。
+
+- ノードは 70 種類ほど: 値・画素の情報・画像 (法線、3 方向からの貼り付けも)・UV・計算・色・模様・表面 (縁、上向き、溶ける) と、HLSL を直接書く `HLSL Code`。
+- **名前を付けた値と画像は、材質ごとに変えられる** (`GraphValues` / `GraphImages`)。グラフと Shader は共有したままで、作り直しは起きない。
+- **描くのは、グラフからまとめて作った 1 本の Shader**。つながっていないノードは入らない。描画の種類 (GBuffer / StaticBatch / 影 / 半透明) ごとに同じグラフを差し込む。
+  最初の 1 回はその場で作り、編集中の作り直しは裏で行う。間違ったつなぎ方や HLSL のエラーの間は前の絵のまま、理由を画面とログに出す。
+- `Opacity` をつないだグラフは影の形も変わる。穴を開けるのは不透明のまま、透けさせる時は材質の `BaseColor` の A を 1 未満にする。
+- 静的な物は GPU 駆動の StaticBatch でまとめて描ける (`Opacity` を使うグラフと CPU の経路は 1 つずつ)。
+- 上限は値 128 個、画像 12 枚。対象は Model / Mesh など `GBufferPS` か Forward で描く物。頂点は動かせない。
+- 保存先は `Library/MaterialGraph`。`Export Game` は使う `.matgraph` の分を先に作って入れる。
+
+見本は `Templates/MaterialGallery` の `MaterialGraphs.scene` と `Asset/MaterialGraph`。ノードの表は `Scene/MaterialGraph/MaterialNodeTypes.h`
+(1 行足すと増える)、変換は `MaterialGraph.h`、実行時は `System/Render/MaterialGraph`、差し込み口は `Source/Shader/MaterialGraph` (b11、t32 - t43)。
+
 ## Post effect
 
-Post effectはNode化された処理を持ち、現行Renderer上で利用される。
+最後の画作りは、すべてカメラの Post-Process Graph のノードで決まる。グラフの外で掛かる効果はない (AO だけは照明の一部)。
 
-さらに上位のRenderPipeline Graph構想は、現在Rendererを即座に置き換えるものではない。
+- **1 ノード = 1 Shader**。内蔵ノードは `Source/Shader/PostGraph/Nodes/<名前>.hlsli`、周りの画素を読むものは `PostFilterPS.hlsl` など。
+- **実際に描くのは、グラフからまとめて作った Shader**。`PostGraphCompiler.h` が、つながっていないノードと何も変えないノードを捨て、
+  自分の画素だけを使うノードを 1 回の描画にまとめる。`PostGraphShaderSource.h` がその並び専用の HLSL を書き、`PostGraphShaderLibrary` が裏でコンパイルする。
+- **調整値では作り直さない**。値は定数バッファに入る。作り直すのは、並び・有効無効・方式 (トーンマップや Blend の種類) が変わった時だけ。
+- できるまでは `PostStackPS.hlsl` (どんな並びでも動く) と自作ノードの単独描画で同じ絵を出す。
+- 保存先は `Library/PostGraph`。`Export Game` は全 Scene / Prefab のカメラの分を先に作って入れる。Script が実行中に並びを変えた分は、遊ぶ人の PC で裏で作る。
+- Inspector の **View Shader** で作った HLSL を見られる。**Draw Separately** は 1 ノードずつ描く確認用 (保存しない)。
 
-将来設計は [RenderPipeline Graph Design](RenderPipelineGraph_Design.md)。
+GBuffer ノードは Albedo / Normal / Position / Material / Emissive / Param / Depth を別々の出力として持ち、どのノードの入力にもつなげる。
+Custom Shader ノードの入力 n 番は `tn` に入り、GBuffer は写しを作らず元のテクスチャが渡る。
+
+### 自作ノード
+
+`Source/Shader/PostEffect/` に 1 ファイル作り、Pixel Shader として `GameEngine.vcxproj` に加える (見本は `HeightFog.hlsl`)。
+
+```hlsl
+#include "../PostGraph/PostNode.hlsli"
+
+NODE_VARIABLES                     // ノードの欄になる。= の値が既定値。Color で終わる名前は色の欄
+{
+    float3 EdgeColor = float3(1, 0, 0);
+    float  Amount = 0.5f;
+};
+
+float3 PixelNode(float3 Scene, float3 Normal, float2 uv)
+{
+    return lerp(Scene, EdgeColor, Amount * (1.0f - Normal.z));
+}
+PIXEL_NODE_2(Scene, Normal)        // 入力ピンの名前。上から t0, t1 ...
+```
+
+- この形 (`PixelNode` + `PIXEL_NODE_n`、入力は 4 つまで) なら前後のノードと 1 回の描画にまとまる。
+- 周りの画素を読むなら `Texture2D ... : register(t0)` と `main` を自分で書く。その場合は 1 回の描画のまま。変数は同じく `register(b10)` の cbuffer。
+- 共通の `Parameter` を使う、`Resolution` を 1 未満にする、Mip を作る、のどれかに当たるノードもまとめない。
+- 1 回にまとめる自作ノードは 4 つまで。超えた分は次の描画に分かれる。
 
 ## Runtime text / 2D
 
@@ -347,3 +444,17 @@ ElemenTactics向けに `RuntimeTextComponent` / `RuntimeTextSystem` も存在す
 自動CIは「すべてのRenderer内部クラス」ではなく、壊れた時に発見が難しい小さい契約を優先する。
 
 GPU実機・WARP・StaticBatch詳細・RenderGraph詳細は必要時の手動/診断テストとして保持する。
+
+## ライティング Shader の重さに注意すること
+
+`Source/Shader/AutoGen/*RenderingPS_*.cso` は材質の Shader から Engine が起動時に作る。PBR は約 2,100 命令、
+1 本のコンパイルは数秒が目安。命令数やコンパイル時間が急に増えたら、次の 2 つを疑う。
+
+- **`Lights[]` は `Lights[LightSlot(i)]` で読む** (`common.hlsl`)。ループ変数でそのまま読むと、fxc が 64 個すべてを読んで
+  マスクで選ぶコードを出し、1 か所で 1,000 命令を超える。
+- **`continue` / `break` を含むループに `[unroll]` を付けない**。経路ごとに後ろの処理が複製される。
+
+2026-12-23 にこの 2 つを直し、PBR は 32,370 命令から 2,142 命令になった。LanternGarden (Release, 1280x720,
+RTX 3050 Laptop) の 1 フレームは 25.5 ms から 6.6 ms、ライティングは 23.7 ms から 1.1 ms。出力画像は変わらない。
+
+コンパイルは裏で並列に行う ([Asset_Hot_Reload.md](Asset_Hot_Reload.md) の「Shader の裏コンパイル」)。

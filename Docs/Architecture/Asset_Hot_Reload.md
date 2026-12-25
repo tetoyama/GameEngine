@@ -11,7 +11,7 @@ ISSUE-054。エディタの起動中に資産や Shader のファイルを書き
 | `Source/GameApplication/Engine/Resources/Loader/resourceLoader.h` | `Entries` / `ReloadEntry` / `Reload` / `Evict` (Cache の読み直し) |
 | `Source/GameApplication/Engine/Automation/AutomationAssetMethods.cpp` | `assets.hotReload.status` / `assets.hotReload.set` |
 | `Tests/FileWatchDebounceSmokeTest.cpp` | まとめ方 (一時ファイル + rename など) と分類規則 (CI の ci スイート) |
-| `Tools/MCP/hot_reload_selftest.py` | エディタを動かしたまま Texture / .mtl / Shader を書き換えて画面の色を確かめる |
+| `Tests/AssetHotReloadE2ETest.cpp` | エディタを動かしたまま Texture / .mtl を書き換えて、使っている物の色が変わることを確かめる |
 
 `FileWatchService` と `AssetHotReloadService` は `engine.editor` Module が登録する (Editor ビルドのみ)。
 
@@ -37,8 +37,8 @@ ISSUE-054。エディタの起動中に資産や Shader のファイルを書き
       | `.mtl` | それを `mtllib` で参照している OBJ を読み直す (上と同じ)。Model のフォルダにある Texture (`ModelData::m_Texture`) の変更も同じ |
       | `.cso` (Asset/Shader) | `PixelShaderData` / `VertexShaderData` の中身を入れ替える (MSBuild で Shader を作り直したとき) |
       | `.mat` | 予約。Loader が無い (MaterialDescriptor は Scene の中にある) ので Database の更新だけ |
-   3. Engine の `Source/Shader` の `.hlsl` / `.hlsli` / `.h` / `.fx` が変わったら:
-      - `RenderSystem::ReCompilePixelShaders()`。Material ごとの Pixel Shader を、内容ハッシュ (`ShaderCompileCache.yaml`) が変わったものだけ作り直す。
+   3. Engine の `Source/Shader` の `.hlsl` / `.hlsli` / `.h` / `.fx` が変わったら、裏でコンパイルして終わってから差し替える (下の「Shader の裏コンパイル」):
+      - `RenderSystem::ReCompilePixelShaders(Background)`。Material ごとの Pixel Shader を、内容ハッシュ (`ShaderCompileCache.yaml`) が変わったものだけ作り直す。
       - 読み込み済みの FxCompile Shader (`Asset/Shader/<名前>.cso`) のうち、変わったファイルを `#include` で辿るものを
         `D3DCompileFromFile` (`main`、`ps_5_0` / `vs_5_0`) で作り直して中身を入れ替える。`.cso` は書かない (次のビルドで更新される)。
       - コンパイルエラーは Console に Error で出し、直前の Shader を使い続ける。
@@ -52,6 +52,22 @@ ISSUE-054。エディタの起動中に資産や Shader のファイルを書き
 描画との競合: Engine の描画は Main Thread (D3D11 Immediate Context) だけで行う。
 読み直しはフレーム先頭 (前フレームの Present の後、次の Update の前) なので、描画中の資源を差し替えることは無い。
 古い SRV / Buffer は参照が無くなった時点で解放される (D3D11 が GPU の使用終了まで実体を保つ)。
+
+## Shader の裏コンパイル
+
+`graphics::ShaderCompileBatch` (`Service/Graphics`) が Worker Thread で並列にコンパイルする。Thread は CPU の半分まで、優先度は低い。
+終わるまでは前の Shader で描き続けるので、エディタは止まらない。メニューバーに `Compiling shaders 3 / 11` と出る。
+Shader Object の作成と差し替えだけを、フレーム先頭の `AssetHotReloadService::Update` で行う。
+
+| 場面 | 動き |
+|---|---|
+| Shader のソースを保存した / Render 設定の Recompile | 裏でコンパイル |
+| 対話起動の Editor で、起動時に Material Shader が古い | 前回の `.cso` で開き、裏でコンパイル。`.cso` が無い材質は出来るまで描かれない |
+| 非対話起動 (`--hidden` 等) と書き出したゲーム | 並列にコンパイルして終わるまで待つ (描画結果を変えないため) |
+
+- コンパイル中にまたソースが変わったら、変わった分をもう一度コンパイルする (結果は依存ファイルの内容ハッシュで見分ける)。
+- `D3DCompile` は途中で止められないので、コンパイル中に終了すると実行中の 1 本ずつを待つ。
+- Material Shader の `.cso` は Debug と Release と書き出したゲームで共有する。Debug でも最適化して作る。
 
 ## 有効 / 無効
 
@@ -69,19 +85,20 @@ ISSUE-054。エディタの起動中に資産や Shader のファイルを書き
 | `engine.asset` | `<Engine Root>/Asset` (Project mode で Engine Root が別のとき) |
 | `engine.shader` | `<Engine Root>/Source/Shader` (あれば) |
 
-## ほかの機能から購読する (ISSUE-068 Script 自動ビルド向け)
+## ほかの機能から購読する
 
-`FileWatchService` は資産に依存しない。Script の自動ビルド / DLL 再読み込みは、同じ Service に Root を足して購読する。
+`FileWatchService` は資産に依存しない。Script の自動ビルド (ISSUE-068、`ScriptHotReloadService`、[Scripting_and_Physics.md](Scripting_and_Physics.md)) は、
+同じ Service に Root `engine.script` (`<Engine Root>/Script`) と、あれば `project.script` (`<Project>/Script`) と `script.module` (Project 専用の DLL の出力先) を足して購読する。
 
 ```cpp
 #include "Assets/FileWatchService.h"
 
 FileWatchService* watch = context->Get<FileWatchService>().get();   // engine.editor Module が登録
-watch->AddRoot("project.script", project::ProjectRoot() / "Script");  // Script のソース
+watch->AddRoot("engine.script", project::EngineRoot() / "Script");
 int id = watch->Subscribe([](const assets::filewatch::FileChangeBatch& batch){
 	// Main Thread・フレーム先頭で呼ばれる。batch.changes: {root, path, kind (Added/Removed/Modified), renamedFrom}
 	// 一時ファイル (.tmp, ~ など) は assets::filewatch::IsTemporaryFileName で除く。
-}, { "project.script" });
+}, { "engine.script" });
 // 終了時: watch->Unsubscribe(id);
 ```
 

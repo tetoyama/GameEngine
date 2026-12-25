@@ -58,6 +58,8 @@ MiniGameCollectionなどのAdditive Scene Loadでは、
 `QueueAdditiveSceneLoadFromFilePath()` で予約し、
 Engineの安全なフレーム境界から `ProcessQueuedAdditiveSceneLoads()` を実行する。
 
+Scene の読み込みは 2 段に分かれる。`SceneDocument::Read` がファイルを読み、GUID と Prefab を解決する (どの Thread でもよい)。`Scene::LoadSceneFromYAML` がそこから Entity を作る (Main Thread だけ)。`SceneManager::LoadSceneInBackground` は 1 段目と画像・モデル・音の読み込みを裏で行い、終わった Frame の終わりに切り替える。確認は `Tests/SceneBackgroundLoadE2ETest.cpp`。
+
 ## ECS / Systems
 
 Systemは直接Update順を持つのではなく、`SystemTask` をSchedulerへ登録する。
@@ -91,6 +93,8 @@ ScriptはDLL境界を持ち、PhysicsはPhysX simulation lifecycleをSystemTask�
 EditorはImGuiベースで、Hierarchy / Inspector / Assets / Debug Log / Performance Monitor / ViewなどのPanelをService経由で管理する。
 
 UIの現在方針は [Modern ImGui Editor](../Editor/ModernImGui.md)。
+
+- `SceneRecovery`: 保存していない編集の写しを `<Project>/Library/Recovery/<ProcessID>` に取り、正しく終了しなかった次の起動で復元する (`--autosave-seconds N`、0 で無効。非対話起動は既定で無効)。
 
 ## AgentOS
 

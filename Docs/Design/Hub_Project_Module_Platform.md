@@ -77,11 +77,13 @@ Modules:
 | オプション | 効果 |
 |---|---|
 | `--project <root>` | Project Rootを指定して起動 |
+| `--help` | 主なオプションを表示して終了 (ウィンドウを開かない) |
 | `--engine-root <dir>` | Engine Rootを明示 (既定はカレントディレクトリ) |
 | `--background` | 非アクティブ・最背面で表示。前面化しない |
 | `--hidden` | ウィンドウを表示せず描画ループだけ回す (約60fpsに制限) |
 | `--quit-after-frames <n>` | nフレーム後に確認なしで正常終了 |
 | `--quit-after-seconds <s>` | s秒後に確認なしで正常終了 |
+| `--script-auto-build on\|off` | Script の自動ビルドと読み直し (ISSUE-068)。既定は対話起動で on、非対話起動で off |
 | `--dump-module-catalog <path>` | Module catalogを書き出して即終了 (engine-modules) |
 | `--module-path <dir>` | `<EngineRoot>/Modules` に加えて External Module を探す (複数可, ISSUE-104) |
 | `--list-module-deployment <out.yaml> [--deploy-target player\|portable]` | 有効な External Module の同梱ファイル一覧を書き出して終了 (ISSUE-104) |

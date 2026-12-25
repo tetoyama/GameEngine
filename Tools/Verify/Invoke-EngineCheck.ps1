@@ -18,7 +18,8 @@
       * 優先度は BelowNormal に固定 (Job の制限なので Engine 側の SetPriorityClass でも上がらない)
       * Working Set / Private Bytes をサンプリングし、ピークを history.jsonl に記録。
         -MemoryBudgetMB を超えたら失敗
-  - 前回の検証で取り残された GameEngine.exe (--hidden / --quit-after-* 付き) が居たら起動を拒否する (-KillStray で終了させる)
+  - 前回の検証で取り残された GameEngine.exe (--hidden / --quit-after-* 付き) が居たら起動を拒否する (-KillStray で終了させる)。
+    起動した親がまだ動いている Engine は別の検証の途中なので、終了させずに終わるまで待つ
   - Engine の stdout / stderr は %LOCALAPPDATA%\GameEngineVerify\logs\ に保存する
   - 結果を %LOCALAPPDATA%\GameEngineVerify\history.jsonl へ1行JSONで追記し、最後に "[verify] result: {json}" を出力する
 
@@ -82,8 +83,6 @@ param(
     # 検証で使う固定の ImGui レイアウト (--imgui-ini)。既定は Tools/Verify/CheckLayout.ini。
     # 'none' なら ImGui の既定レイアウト。非対話起動の Engine は Asset/imgui.ini を読みも書きもしない。
     [string]$ImGuiLayout = '',
-    # Scene を生成する時に generate_*.py へ渡す追加引数 (例: --variant SSAO)。出力先 (--out) は -Scene / StartScene。
-    [string[]]$GeneratorArguments = @(),
     # Engineへそのまま渡す追加引数。
     [string[]]$ExtraArguments = @(),
     # 既定の GameEngine\x64\Debug\GameEngine.exe の代わりに起動する実行ファイル (Portable Player:
@@ -154,16 +153,11 @@ $arguments = @()
 if ($Project) { $arguments += @('--project', $Project) }
 $arguments += @(if ($Mode -eq 'Hidden') { '--hidden' } else { '--background' })
 foreach ($id in $disabled) { $arguments += @('--disable-module', $id) }
-# ---- scene: resolve -Scene / the project's StartScene, generating it when a generator is available ----
-$sceneGenerated = $false
-$sceneGenerator = ''
-$sceneGenerateSeconds = 0
+# ---- scene: resolve -Scene / the project's StartScene ----
 if ($Scene -or $Project) {
     # -Scene は Project Root (legacyモードはリポジトリ) 相対で渡す。
     # 短い名前 ("pointlightscene") や拡張子なしは <AssetDirectory>/Scene/ と .scene / .yaml で補完する。
     # 見つからない / 曖昧なら起動前に exit 2 (Engine は黙って既定Sceneで続行してしまうため)。
-    # -Project の Scene (-Scene か manifest の StartScene) が無く、Project Root に generate*.py が1つあれば
-    # それで生成してから起動する (例: Templates/RenderTest の Main.scene は git 管理外で生成物)。
     $sceneRoot = if ($Project) { [IO.Path]::GetFullPath($Project) } else { $RepositoryRoot }
     $assetDirectory = 'Asset'
     $startScene = ''
@@ -177,7 +171,6 @@ if ($Scene -or $Project) {
     $sceneDirectory = Join-Path $sceneRoot (Join-Path $assetDirectory 'Scene')
 
     $candidates = New-Object System.Collections.Generic.List[string]
-    $generateTarget = ''
     if ($Scene) {
         $bases = New-Object System.Collections.Generic.List[string]
         if ([IO.Path]::IsPathRooted($Scene)) { $bases.Add($Scene) }
@@ -189,56 +182,15 @@ if ($Scene -or $Project) {
             $candidates.Add($base)
             if (-not [IO.Path]::GetExtension($base)) { $candidates.Add("$base.scene"); $candidates.Add("$base.yaml") }
         }
-        $generateTarget = $bases[0] + $(if ([IO.Path]::GetExtension($bases[0])) { '' } else { '.scene' })
     } elseif ($startScene) {
-        $generateTarget = Join-Path $sceneRoot $startScene
-        $candidates.Add($generateTarget)
+        $candidates.Add((Join-Path $sceneRoot $startScene))
     }
 
     $found = @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | ForEach-Object { [IO.Path]::GetFullPath($_) } | Select-Object -Unique)
-    if ($found.Count -eq 0 -and $Project -and $generateTarget) {
-        $generators = @(Get-ChildItem -Path $sceneRoot -Filter 'generate*.py' -File -ErrorAction SilentlyContinue)
-        if ($generators.Count -gt 1) {
-            [Console]::Error.WriteLine("[verify] scene missing and several generators in ${sceneRoot}: $(($generators | ForEach-Object Name) -join ', ')")
-            exit 2
-        }
-        if ($generators.Count -eq 1) {
-            $generator = $generators[0].FullName
-            $python = (Get-Command python -ErrorAction SilentlyContinue).Source
-            if (-not $python) { [Console]::Error.WriteLine('[verify] scene generator needs python on PATH'); exit 2 }
-            $target = [IO.Path]::GetFullPath($generateTarget)
-            # Store 版 Python は AppData 配下の書き込みを仮想化することがあるので、%TEMP% に書かせてから PowerShell 側で移動する。
-            $temporary = Join-Path $env:TEMP "ge-scene-$PID-$([guid]::NewGuid().ToString('N').Substring(0, 8))$([IO.Path]::GetExtension($target))"
-            Write-Host "[verify] scene missing; generating with $($generators[0].Name) -> $target"
-            # 同じ理由で、%LOCALAPPDATA% 配下 (例: 回帰テストの作業コピー) のスクリプトは Store 版 Python から見えないことがある。
-            # 生成スクリプトは stdlib のみの単一ファイル (Templates/README.md の契約) なので %TEMP% へ写して実行する。
-            $generatorCopy = Join-Path $env:TEMP "ge-gen-$PID-$([guid]::NewGuid().ToString('N').Substring(0, 8))-$($generators[0].Name)"
-            Copy-Item -LiteralPath $generator -Destination $generatorCopy
-            $clock = [Diagnostics.Stopwatch]::StartNew()
-            $previousPreference = $ErrorActionPreference
-            $ErrorActionPreference = 'Continue' # python の stderr で PowerShell 5.1 が止まらないように
-            $generatorOutput = & $python -I $generatorCopy @GeneratorArguments --out $temporary 2>&1 | ForEach-Object { "$_" }
-            $generatorExit = $LASTEXITCODE
-            $ErrorActionPreference = $previousPreference
-            Remove-Item -LiteralPath $generatorCopy -ErrorAction SilentlyContinue
-            $sceneGenerateSeconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
-            $generatorOutput | Select-Object -Last 3 | ForEach-Object { Write-Host "[verify]   $_" }
-            if ($generatorExit -ne 0 -or -not (Test-Path -LiteralPath $temporary -PathType Leaf)) {
-                [Console]::Error.WriteLine("[verify] scene generator failed (exit $generatorExit): $generator")
-                Remove-Item -LiteralPath $temporary -ErrorAction SilentlyContinue
-                exit 2
-            }
-            New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
-            Move-Item -Force -LiteralPath $temporary -Destination $target
-            $sceneGenerated = $true
-            $sceneGenerator = $generator
-            $found = @($target)
-        }
-    }
 
     if ($found.Count -eq 0 -and ($Scene -or $startScene)) {
         $what = if ($Scene) { "scene not found: '$Scene'" } else { "the project's StartScene '$startScene' does not exist" }
-        [Console]::Error.WriteLine("[verify] $what (and no generate*.py in the project root). Tried:")
+        [Console]::Error.WriteLine("[verify] $what. Tried:")
         $candidates | ForEach-Object { [Console]::Error.WriteLine("    $_") }
         if (Test-Path $sceneDirectory) {
             $available = (Get-ChildItem $sceneDirectory -File | Where-Object { $_.Extension -in '.scene', '.yaml' } | ForEach-Object { $_.BaseName + $_.Extension }) -join ', '
@@ -333,6 +285,13 @@ function Get-StrayEngines {
         Where-Object { $_.CommandLine -match '--hidden|--quit-after-' -and $_.CommandLine -notmatch '--dump-module-catalog' }
 }
 
+function Test-OwnedEngine($engine) {
+    # 起動した親がまだ動いている = 取り残しではなく、キューを通さない別の検証の途中。
+    # 親の PID は使い回されるので、Engine より先に始まったことも確かめる。
+    $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($engine.ParentProcessId)" -ErrorAction SilentlyContinue
+    return [bool]($parent -and $parent.CreationDate -le $engine.CreationDate)
+}
+
 $mutex = New-Object System.Threading.Mutex($false, 'Global\GameEngineVerifyQueue')
 $queued = [Diagnostics.Stopwatch]::StartNew()
 $acquired = $false
@@ -340,9 +299,23 @@ $script:scriptExit = 1
 
 function Invoke-QueuedCheck {
     # 戻り値ではなく $script:scriptExit に終了コードを入れる (パイプライン出力の混入を避ける)。
+    $strays = @(Get-StrayEngines)
+    $running = @($strays | Where-Object { Test-OwnedEngine $_ })
+    if ($running.Count -gt 0) {
+        Write-Host "[verify] waiting for another check that is still running ($(($running | ForEach-Object { "pid=$($_.ProcessId)" }) -join ', '))"
+        while ($running.Count -gt 0) {
+            if ($queued.Elapsed.TotalSeconds -ge $QueueTimeoutSeconds) {
+                Write-Host "[verify] QUEUE TIMEOUT: the other check did not finish in $QueueTimeoutSeconds s."
+                $script:scriptExit = 125
+                return
+            }
+            Start-Sleep -Seconds 1
+            $running = @(Get-StrayEngines | Where-Object { Test-OwnedEngine $_ })
+        }
+        $strays = @(Get-StrayEngines)
+    }
     $waitSeconds = [math]::Round($queued.Elapsed.TotalSeconds, 1)
 
-    $strays = @(Get-StrayEngines)
     if ($strays.Count -gt 0) {
         $list = ($strays | ForEach-Object { "pid=$($_.ProcessId)" }) -join ', '
         if (-not $KillStray) {
@@ -515,10 +488,6 @@ function Invoke-QueuedCheck {
         pid               = $run.ProcessId
         logPath           = $logPath
         scene             = $Scene
-        sceneGenerated    = $sceneGenerated
-        sceneGenerator    = $sceneGenerator
-        generatorArguments = @($GeneratorArguments)
-        sceneGenerateSeconds = $sceneGenerateSeconds
         executable        = $exe
         capturePath       = $Capture
         captureView       = $(if ($Capture) { $CaptureView } else { '' })
