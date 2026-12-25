@@ -47,7 +47,11 @@ void Resolve(const ModelData& model, PoseAdjustComponent& adjust, const std::str
 		return -1;
 	};
 	for(auto& turn : adjust.turns) turn.index = find(turn.bone);
-	for(auto& reach : adjust.reaches) reach.index = find(reach.bone);
+	for(auto& reach : adjust.reaches){
+		reach.index = find(reach.bone);
+		reach.child = -1;
+		for(const int bone : adjust.order) if(reach.index >= 0 && adjust.parents[bone] == reach.index){ reach.child = bone; break; }
+	}
 	for(auto& part : adjust.keepOut) part.index = find(part.bone);
 	adjust.sway.index = find(adjust.sway.bone);
 	adjust.sway.bodyIndex = find(adjust.sway.body);
@@ -83,6 +87,27 @@ Q Limited(Q q, float most, float weight = 1.0f){
 	if(s < 1.0e-6f) return { 0, 0, 0, 1 };
 	const float degrees = 2.0f * std::atan2(s, q.w) / 0.01745329f;
 	return Axis({ q.x / s, q.y / s, q.z / s }, (std::min)(degrees, most) * weight);
+}
+
+// 縁の手前の面と上の面を持つ箱。
+struct Block {
+	V3 edge, out;
+	float depth = 0.0f;
+	// 半径 r の球を外へ出す、一番短い動き。lifting なら、少し長くても上へ (角をまたぐ途中で手前へ戻さない)。
+	V3 Push(V3 at, float r, bool lifting = false) const {
+		const float ahead = footik::Dot(at - edge, out), up = edge.y + r - at.y, front = r - ahead, back = depth > 0.0f ? depth + r + ahead : 1.0e6f;
+		if(up <= 0.0f || front <= 0.0f || back <= 0.0f) return {};
+		const float over = lifting ? up - 0.25f : up;
+		return over <= front && over <= back ? V3{ 0, up, 0 } : front <= back ? out * front : out * -back;
+	}
+};
+
+// 避けている量を進める。増える時は遅れると中へ入るので、飛ばない速さ (m/s) までですぐ追い、減る時はゆっくり戻す。
+Vector3 Avoid(const Vector3& now, const Vector3& need, float fastest, float deltaTime){
+	const Vector3 gap = need - now;
+	const float size = gap.length();
+	if(need.length() > now.length() * 0.95f) return size > fastest * deltaTime ? now + gap * (fastest * deltaTime / size) : need;
+	return now + gap * footik::Follow(14.0f, deltaTime);
 }
 
 } // namespace
@@ -187,6 +212,21 @@ bool ApplyPoseAdjust(const DirectX::XMMATRIX& entityMatrix, const std::string& l
 			adjust.pulled += (need - adjust.pulled) * ease;
 			move(From(adjust.pulledWay * adjust.pulled));
 		}
+		const float blocking = adjust.blockNormal.length() > 0.5f ? strength * std::clamp(adjust.blockWeight, 0.0f, 1.0f) : 0.0f;
+		const Block block{ From(adjust.blockEdge), footik::Unit(From(adjust.blockNormal), { 0, 0, 1 }), adjust.blockDepth };
+		if(blocking > 0.0f || adjust.blocked.length() > 1.0e-4f){      // 体が箱に入った分だけ、体ごとずらす
+			V3 need{};
+			if(blocking > 0.0f) for(int i = 0; i < 4; ++i){
+				V3 most{};
+				for(const auto& part : adjust.keepOut) if(part.index >= 0 && part.body)
+					if(const V3 push = block.Push(world(part.index) + need, part.radius); footik::Length(push) > footik::Length(most)) most = push;
+				if(footik::Length(most) < 1.0e-3f) break;
+				need = need + most;
+			}
+			if(const float size = footik::Length(need); size > adjust.blockMost) need = need * (adjust.blockMost / size);
+			adjust.blocked = Avoid(adjust.blocked, To(need * blocking), 6.0f, deltaTime);
+			move(From(adjust.blocked));
+		}
 		if(adjust.sway.index >= 0){
 			if(adjust.sway.bodyIndex >= 0) adjust.sway.at = To(Position(bones[adjust.sway.bodyIndex]));
 			adjust.sway.pivot = To(Position(bones[adjust.sway.index]));
@@ -214,10 +254,42 @@ bool ApplyPoseAdjust(const DirectX::XMMATRIX& entityMatrix, const std::string& l
 			if(reach.index < 0) continue;
 			const float weight = strength * std::clamp(reach.weight, 0.0f, 1.0f);
 			const int middle = adjust.parents[reach.index], root = middle >= 0 ? adjust.parents[middle] : -1;
-			if(weight > 0.0f && root >= 0){
+			const bool avoiding = blocking > 0.0f || std::fabs(reach.swivel) > 0.1f || reach.pushed.length() > 1.0e-4f;
+			if((weight > 0.0f || avoiding) && root >= 0){
 				const footik::Leg limb{ world(root), world(middle), world(reach.index) };
-				const V3 goal = limb.ankle + (V3{ reach.target.x, reach.target.y, reach.target.z } - limb.ankle) * weight;
-				const footik::LegResult solved = footik::SolveLeg(limb, goal, { 0, -1, 0 }, From(reach.bend), weight);
+				V3 goal = weight > 0.0f ? limb.ankle + (V3{ reach.target.x, reach.target.y, reach.target.z } - limb.ankle) * weight : limb.ankle;
+				if(avoiding){        // 先を箱の外へ
+					V3 push{};
+					if(blocking > 0.0f){
+						const bool lifting = reach.pushed.y > 0.03f;
+						for(int i = 0; i < 2; ++i){
+							push = push + block.Push(goal + push, reach.clear, lifting);
+							if(reach.child >= 0) push = push + block.Push(goal + (world(reach.child) - limb.ankle) + push, reach.clear * 0.5f, lifting || push.y > 0.0f);
+						}
+						push = push * blocking;
+					}
+					reach.pushed = Avoid(reach.pushed, To(push), 16.0f, deltaTime);
+					goal = goal + From(reach.pushed);
+				}
+				footik::LegResult solved = footik::SolveLeg(limb, goal, { 0, -1, 0 }, From(reach.bend), weight);
+				if(avoiding){        // 膝や肘を、根元と先を結ぶ線の周りに回して避ける
+					const V3 axis = footik::Unit(solved.ankle - limb.hip, { 0, -1, 0 }), arm = solved.knee - limb.hip, along = axis * footik::Dot(arm, axis), side = arm - along;
+					const auto knee = [&](float degrees){ return limb.hip + along + footik::Rotate(Axis(axis, degrees), side); };
+					const auto inside = [&](float degrees){
+						const V3 at = knee(degrees);
+						float worst = footik::Length(block.Push(at, 0.07f));
+						worst = (std::max)(worst, footik::Length(block.Push((limb.hip + at * 2.0f) * (1.0f / 3.0f), 0.07f)));
+						return (std::max)(worst, footik::Length(block.Push((solved.ankle + at) * 0.5f, 0.06f)));
+					};
+					float best = 0.0f, cost = 1.0e6f;
+					if(blocking > 0.0f && footik::Length(side) > 0.01f) for(int i = -10; i <= 10; ++i){
+						const float degrees = 13.0f * static_cast<float>(i), now = inside(degrees) * 1000.0f + std::fabs(degrees) * 0.2f + std::fabs(degrees - reach.swivel) * 0.1f;
+						if(now < cost){ cost = now; best = degrees; }
+					}
+					reach.swivel += (best * blocking - reach.swivel) * footik::Follow(std::fabs(best) > std::fabs(reach.swivel) ? 70.0f : 12.0f, deltaTime);
+					if(std::fabs(reach.swivel) > 0.1f && footik::Length(side) > 0.01f)
+						solved = footik::SolveLeg(limb, goal, { 0, -1, 0 }, footik::Rotate(Axis(axis, reach.swivel), side), 1.0f);
+				}
 				// 先に根元、次に中ほど。中ほどの変換は、根元で動いた分を戻してから掛ける。
 				const aiMatrix4x4 upper = toModel * posetools::Move(solved.thigh, limb.hip, limb.hip) * toWorld;
 				aiMatrix4x4 back = upper;
@@ -243,6 +315,15 @@ bool ApplyPoseAdjust(const DirectX::XMMATRIX& entityMatrix, const std::string& l
 			}
 			const V3 tip = Position(bones[reach.index]);
 			reach.tip = Vector3(tip.x, tip.y, tip.z);
+		}
+		adjust.blockLeft = 0.0f;
+		if(blocking > 0.0f){        // 残った重なりを測る
+			const auto check = [&](int bone, float r){
+				if(bone < 0) return;
+				if(const float deep = footik::Length(block.Push(world(bone), r)); deep > adjust.blockLeft){ adjust.blockLeft = deep; adjust.blockWhere.clear(); for(const auto& [name, index] : renderer.model->m_BoneIndexMap) if(static_cast<int>(index) == bone) adjust.blockWhere = name; }
+			};
+			for(const auto& part : adjust.keepOut) if(part.body) check(part.index, part.radius);
+			for(const auto& reach : adjust.reaches){ check(reach.index, reach.clear); check(reach.child, 0.0f); if(reach.index >= 0) check(adjust.parents[reach.index], 0.05f); }
 		}
 	}
 	return changed;

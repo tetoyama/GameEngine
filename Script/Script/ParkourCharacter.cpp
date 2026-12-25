@@ -15,6 +15,7 @@
 #include <cstdio>
 #include <sstream>
 #include <string_view>
+#include <utility>
 
 using namespace parkour;
 
@@ -26,6 +27,7 @@ bool UsesPhase(int pose){ return pose != Locomotion && pose != Fall && pose != S
 // PoseAdjustComponent::reaches の並び。
 enum Limb { kRightHand = 0, kLeftFoot, kRightFoot, kLeftHand };
 constexpr int kLeftThigh = 6;            // PoseAdjustComponent::turns の並び。次が右
+constexpr int kFingers = 8;              // 同じく、左手の指 15 本、右手の指 15 本
 float Part(float from, float to, float x){ return std::clamp((x - from) / (to - from), 0.0f, 1.0f); }
 // a を b へ向ける、最短の回転。軸 × 度。
 Vector3 Between(const Vector3& a, const Vector3& b){
@@ -109,6 +111,8 @@ void ParkourCharacter::OnStart(){
 		for(const char* bone : {"spine", "chest", "neck", "head"}) adjust->turns.push_back({bone});
 		for(const char* bone : {"upper_arm.L", "upper_arm.R"}) adjust->turns.push_back({bone, Vector3(), true});
 		for(const char* bone : {"upper_leg.L", "upper_leg.R"}) adjust->turns.push_back({bone});
+		for(const char* side : {".L", ".R"}) for(const char* finger : {"index", "middle", "ring", "little", "thumb"}) for(const char* part : {"_proximal", "_intermediate", "_distal"})
+			adjust->turns.push_back({std::string(finger) + part + side, Vector3(), true});
 		adjust->sway.bone = "chest";
 		adjust->sway.body = "hips";
 		adjust->reaches.clear();
@@ -116,7 +120,9 @@ void ParkourCharacter::OnStart(){
 		for(const int hand : {kRightHand, kLeftHand}){ adjust->reaches[hand].bendLimit = 45.0f; adjust->reaches[hand].twistLimit = 65.0f; adjust->reaches[hand].pulls = true; }
 		adjust->keepOut.clear();
 		for(const auto& [bone, radius] : {std::pair{"head", 0.11f}, {"neck", 0.07f}, {"chest", 0.12f}, {"spine", 0.11f}, {"hips", 0.11f}, {"upper_arm.L", 0.06f}, {"upper_arm.R", 0.06f}, {"lower_leg.L", 0.06f}, {"lower_leg.R", 0.06f}})
-			adjust->keepOut.push_back({bone, radius});
+			adjust->keepOut.push_back({bone, radius, std::string_view(bone).substr(0, 5) != "lower" && std::string_view(bone).substr(0, 5) != "upper"});
+		for(const int foot : {kLeftFoot, kRightFoot}) adjust->reaches[foot].clear = 0.10f;
+		for(const int hand : {kLeftHand, kRightHand}) adjust->reaches[hand].clear = 0.03f;
 		adjust->restYaw = 180.0f;
 	}
 	m_pitch = startPitch * kRadian;
@@ -131,7 +137,7 @@ void ParkourCharacter::OnUpdate(float dt){
 		m_clock += dt;
 		if(autopilot.empty()) ReadInput(dt);
 		else Pilot(dt);
-		Recenter(dt);
+		GuideCamera(dt);
 	}
 	Animate(dt);
 	PlaceCamera(dt);
@@ -165,6 +171,8 @@ void ParkourCharacter::OnFixedUpdate(float dt){
 	case Move::Rail: TickRail(dt); break;
 	case Move::Wire: TickWire(dt); break;
 	}
+	m_lastFeet = m_feet;
+	m_lastFeetKnown = true;
 	if(m_move != Move::Pole) m_tilt = 0.0f;
 }
 
@@ -180,15 +188,16 @@ void ParkourCharacter::ReadInput(float dt){
 		turn += mouse.x * sensitivity;
 		tilt += mouse.y * sensitivity;
 	}
-	if(std::fabs(turn) > 0.02f) m_recenter = false;
-	m_yaw = std::remainder(m_yaw + turn * kRadian, 360.0f * kRadian);
+	m_looked = std::fabs(turn) + std::fabs(tilt) > 0.02f;
+	if(m_move == Move::Pole) m_poleLook += turn * kRadian;
+	else m_yaw = std::remainder(m_yaw + turn * kRadian, 360.0f * kRadian);
 	m_pitch = std::clamp(m_pitch + tilt * up * kRadian, -65.0f * kRadian, 75.0f * kRadian);
 
 	m_stick = ReadVector2("Player/Move");
 	const float length = std::hypot(m_stick.x, m_stick.y);
 	if(length > 1.0f){ m_stick.x /= length; m_stick.y /= length; }
 	m_dash = length >= (m_dash ? 0.9f : 0.95f);
-	const float s = std::sin(m_yaw), c = std::cos(m_yaw);
+	const float heading = m_aimTime > 0.0f ? m_aimYaw : m_yaw, s = std::sin(heading), c = std::cos(heading);      // 回っている途中でも、回った後の向きで動く
 	m_wish = Vector3(c * m_stick.x + s * m_stick.y, 0.0f, c * m_stick.y - s * m_stick.x);
 	m_jumpHeld = IsHeld("Player/Jump");
 	m_slideHeld = IsHeld("Player/Slide");
@@ -198,13 +207,39 @@ void ParkourCharacter::ReadInput(float dt){
 	if(WasPressed("Player/Slide")) m_slideBuffer = 0.22f;
 }
 
-void ParkourCharacter::Recenter(float dt){
-	if(m_move != Move::Pole){ m_recenter = false; return; }
-	if(!m_recenter) return;
-	const Vector3 ahead = m_spotSide * m_poleView;
-	const float left = std::remainder(std::atan2(ahead.x, ahead.z) - m_yaw, 360.0f * kRadian);
-	m_yaw += std::clamp(left, -dt, dt) * std::clamp(std::fabs(left) * 5.0f, 1.0f, 6.0f);
-	if(std::fabs(left) < 0.02f) m_recenter = false;
+void ParkourCharacter::GuideCamera(float dt){
+	constexpr float kFull = 360.0f * kRadian;
+	const bool looked = std::exchange(m_looked, false);
+	if(m_move == Move::Pole){
+		const Vector3 ahead = m_spotSide * m_poleView;
+		if(looked) m_recenter = false;
+		if(m_recenter) m_poleLook = Approach(m_poleLook, 0.0f, 180.0f * kRadian * dt);
+		if(m_poleLook == 0.0f) m_recenter = false;
+		m_poleLook = std::clamp(m_poleLook, -15.0f * kRadian, 15.0f * kRadian);
+		m_pitch = std::clamp(m_pitch, -30.0f * kRadian, 30.0f * kRadian);
+		m_aimYaw = std::atan2(ahead.x, ahead.z) + m_poleLook;
+		m_aimTime = 0.45f;
+	}
+	else{
+		m_recenter = false;
+		m_aimTime = looked ? 0.0f : (std::max)(m_aimTime - dt, 0.0f);
+	}
+	if(m_aimTime > 0.0f) m_yaw = std::remainder(m_yaw + std::remainder(m_aimYaw - m_yaw, kFull) * Ease(8.0f, dt), kFull);
+
+	// レールでは、少し先のレールの向きへ回し、少し見下ろす。視点を動かしたら、しばらく任せる。
+	if(m_move != Move::Rail || !m_spot){ m_railLook = 0.0f; return; }
+	m_railLook = looked ? 1.2f : (std::max)(m_railLook - dt, 0.0f);
+	if(m_railLook > 0.0f) return;
+	const float way = m_railSpeed < 0.0f ? -1.0f : 1.0f, lead = (std::max)(2.0f, std::fabs(m_railSpeed) * 0.7f) * way;
+	Vector3 direction;
+	const Vector3 now = PointAt(m_spot->Line(), m_along, direction);
+	const Vector3 chord = PointAt(m_spot->Line(), std::clamp(m_along + lead, 0.0f, Length(m_spot->Line())), direction) - now;
+	if(Planar(chord) < 0.5f) return;
+	const float weight = std::clamp((Planar(chord) / chord.length() - 0.12f) / 0.23f, 0.0f, 1.0f), left = std::remainder(std::atan2(chord.x, chord.z) - m_yaw, kFull);
+	if(weight <= 0.0f) return;
+	const float most = 140.0f * kRadian * dt;
+	m_yaw += std::clamp(left * Ease(3.2f * weight, dt), -most, most);
+	m_pitch += (16.0f * kRadian - m_pitch) * Ease(2.24f * weight, dt);
 }
 
 // 1 区間は「x z すること…」。次の点へ向かいながら、始めに跳んだり滑ったりする。
@@ -259,7 +294,7 @@ void ParkourCharacter::Pilot(float dt){
 		return;
 	}
 	const Vector3 direction = Unit(to);
-	if(!m_recenter && (m_move != Move::Pole || m_poleView > 0.0f)) m_yaw += std::remainder(std::atan2(direction.x, direction.z) - m_yaw, 360.0f * kRadian) * Ease(5.0f, dt);
+	if(m_aimTime <= 0.0f && m_move != Move::Rail) m_yaw += std::remainder(std::atan2(direction.x, direction.z) - m_yaw, 360.0f * kRadian) * Ease(5.0f, dt);
 	if(idle) return;
 	if(back && m_move == Move::Pole && m_elapsed > 1.0f && m_elapsed < 1.6f){ m_stick.y = -1.0f; return; }
 	m_wish = direction * (stop && distance < 2.0f ? 0.6f : amount);
@@ -321,6 +356,7 @@ void ParkourCharacter::Animate(float dt){
 	SetAnimatorFloat("Stride", m_cycle);
 	SetAnimatorFloat("Pace", std::clamp(pace, 0.0f, 2.5f));
 	SetAnimatorFloat("Phase", m_phase);
+	SetAnimatorFloat("Drop", std::clamp(-m_velocity.y / 7.0f, 0.0f, 1.0f));
 	SetAnimatorFloat("Style", m_style);
 	SetAnimatorFloat("Side", m_slideMirror ? 1.0f : 0.0f);
 	SetAnimatorFloat("Roll", m_rollKind);
@@ -498,7 +534,7 @@ void ParkourCharacter::PlaceLimbs(int pose, float dt){
 	PoseAdjustComponent::Reach* const feet[] = {&adjust->reaches[kLeftFoot], &adjust->reaches[kRightFoot]};
 	const Vector3 shoulders = (world(hands[0]->root) + world(hands[1]->root)) * 0.5f;
 	for(int side = 0; side < 2; ++side) hands[side]->bend = Vector3();
-	float hold[2] = {}, stand[2] = {}, pull = 0.0f, wall = 0.0f;       // 合わせたい強さ。左、右
+	float hold[2] = {}, stand[2] = {}, fist[2] = {}, pull = 0.0f, wall = 0.0f;       // 合わせたい強さ。左、右
 	Vector3 shift;
 	// 指の向きと手の甲の向きで置く。
 	const auto grip = [&](int side, const Vector3& at, const Vector3& fingers, const Vector3& back, float weight = 1.0f){
@@ -659,7 +695,9 @@ void ParkourCharacter::PlaceLimbs(int pose, float dt){
 			const float high = beat(m_phase + (side ? 0.5f : 0.0f), side ? 0.06f : 0.30f, 0.18f, release);
 			// 順手: 棒の外側に掌を当て、指を向こうへ回す。親指が上。前腕が下から来るので、指は少し上を向く。
 			const Vector3 outside = right * sign[side], fingers = Unit(away * -0.86f + kUp * 0.45f - outside * 0.2f), back = Unit(Along(outside + away * 0.35f, fingers));
+			fist[side] = 1.0f - 0.8f * release;
 			grip(side, at((std::min)(transform->position.y + 1.32f + high, highest)) + back * (thick + 0.03f + 0.09f * release) - fingers * 0.075f, fingers, back);
+			hands[side]->bend = Unit(outside * 0.45f - kUp + away * 0.1f);         // 肘は下げる。横へ張ると掌が下を向く
 			const float low = beat(m_phase + (side ? 0.06f : 0.56f), side ? 0.24f : 0.40f, 0.34f, release);
 			const Vector3 out = right * sign[side];
 			plant(side, at((std::max)(transform->position.y + low, lowest)) + out * (thick + 0.05f + 0.07f * release) + away * (0.05f + 0.05f * release),
@@ -677,6 +715,7 @@ void ParkourCharacter::PlaceLimbs(int pose, float dt){
 			const float off = Smooth((change - begin) / 0.15f) * (1.0f - Smooth((change - begin - 0.3f) / 0.2f));
 			const bool other = (m_poleGrip != m_poleFace) != (m_regripTurns && change < begin + 0.22f);      // 離れている間に、掌の向きを返す
 			const Vector3 palm = other ? -front : front;                                     // 手首は棒のすぐ下、掌を棒に当てる
+			fist[side] = caught * (1.0f - off);
 			grip(side, m_spotPoint + bar * (0.18f * sign[side]) - up * 0.07f - palm * 0.045f, up, -palm, caught * (1.0f - off));
 		}
 		adjust->pull = up;
@@ -684,16 +723,57 @@ void ParkourCharacter::PlaceLimbs(int pose, float dt){
 		pull = caught;
 		break;
 	}
-	case Vault: {      // 高い台: 掴んでから体が上がり切るまで、両手を縁の上に置いたままにする
+	case Vault: {
+		// 高い台: 掴んでから体が上がり切るまで、両手を縁の上に置いたままにする
 		if(m_move != Move::Vault || m_vaultKind != 3 || m_highFrame < 21.0f || m_highFrame > 52.0f) break;
 		const Vector3 forward = -m_ledge.normal, right = Right(forward);
 		const Vector3 middle = m_ledge.edge + right * Dot(HighBody() - m_ledge.edge, right);
 		for(int side = 0; side < 2; ++side) grip(side, middle + right * (0.21f * sign[side]) + forward * 0.06f + kUp * 0.035f, forward, kUp);
 		break;
 	}
+	case Idle: case Locomotion: {      // 立ち止まったら、足を腰の幅まで寄せる
+		if(m_move != Move::Ground) break;
+		const float still = 1.0f - Smooth((m_shownSpeed - 0.2f) / 1.6f);
+		if(still <= 0.0f) break;
+		for(int side = 0; side < 2; ++side){
+			const Vector3 at = feet[side]->start;
+			if(at.length() < 0.01f) continue;
+			feet[side]->target = world(Vector3(std::clamp(at.x, -0.1f, 0.1f), at.y, at.z * 0.5f));
+			feet[side]->forward = feet[side]->up = feet[side]->bend = Vector3();
+			stand[side] = still;
+		}
+		shift = kUp * (0.03f * still);
+		break;
+	}
 	default: break;
 	}
+	// 台や縁を越える間は、体と手足を箱の外に保つ。終わった後も少しの間は続ける。
+	const bool passing = (pose == Vault && m_move == Move::Vault) || (pose == Climb && m_move == Move::Climb);
+	m_block = passing ? 1.0f : (std::max)(m_block - dt / 0.2f, 0.0f);
+	if(passing){
+		adjust->blockEdge = m_ledge.edge;
+		adjust->blockNormal = m_ledge.normal;
+		adjust->blockDepth = m_ledge.over ? (std::max)(m_ledge.depth, 0.05f) : 0.0f;
+		if(adjust->blockLeft > 0.02f) m_blockTime += dt;
+		if(m_blockWorst < adjust->blockLeft){ m_blockWorst = adjust->blockLeft; m_blockWhere = adjust->blockWhere; }
+	}else if(m_blockWorst >= 0.0f && m_block <= 0.0f){
+		if(!autopilot.empty()){ char text[128]; std::snprintf(text, sizeof(text), "obstacle: %.3f m left inside (%s), %.2f s", m_blockWorst, m_blockWhere.c_str(), m_blockTime); Say(text); }
+		m_blockTime = 0.0f;
+		m_blockWorst = -1.0f;
+	}
+	if(passing) m_blockWorst = (std::max)(m_blockWorst, 0.0f);
+	adjust->blockWeight = Smooth(m_block);
 	SwingBody(pose, dt);
+	AirBody(pose, dt, hold, stand);
+	if(m_aim > 0.5f) fist[1] = 1.0f;
+	if(adjust->turns.size() >= kFingers + 30) for(int side = 0; side < 2; ++side){       // 握る: 指は掌の側へ、親指は横から
+		m_fist[side] += (fist[side] - m_fist[side]) * Ease(24.0f, dt);
+		static constexpr float kCurl[] = {52.0f, 62.0f, 40.0f};
+		for(int finger = 0; finger < 5; ++finger) for(int part = 0; part < 3; ++part){
+			const float amount = m_fist[side] * sign[side];
+			adjust->turns[kFingers + side * 15 + finger * 3 + part].degrees = finger < 4 ? Vector3(0.0f, 0.0f, kCurl[part] * amount) : Vector3(0.0f, (part ? 25.0f : 15.0f) * amount, 0.0f);
+		}
+	}
 	for(int side = 0; side < 2; ++side){
 		m_handHold[side] = Approach(m_handHold[side], hold[side], dt / 0.1f);
 		m_footHold[side] = Approach(m_footHold[side], stand[side], dt / 0.1f);
@@ -710,6 +790,112 @@ void ParkourCharacter::PlaceLimbs(int pose, float dt){
 	adjust->shift = shift;
 	adjust->wallWeight = wall;
 	adjust->pullWeight = pull;
+}
+
+// 空中の姿勢。跳び上がり、頂点、落下、着地の構えの 4 つの形を、上下の速さと地面までの時間でつなぐ。
+// 手足はばねで追うので、向きを変えた時や速さが変わった時に遅れて流れ、止まった形にならない。
+void ParkourCharacter::AirBody(int pose, float dt, float (&hold)[2], float (&stand)[2]){
+	const auto* transform = GetComponent<TransformComponent>();
+	auto* adjust = GetComponent<PoseAdjustComponent>();
+	if(!transform || !adjust || dt <= 0.0f || adjust->turns.size() < 2) return;
+	PoseAdjustComponent::Reach* const limbs[] = {&adjust->reaches[kLeftHand], &adjust->reaches[kRightHand], &adjust->reaches[kLeftFoot], &adjust->reaches[kRightFoot]};
+	if(m_move == Move::Ground) for(int side = 0; side < 2; ++side)
+		if(const float length = (limbs[side]->start - limbs[side]->root).length(); length > 0.3f && length < 0.8f) m_armLength = (std::max)(m_armLength, length);
+	const bool flying = m_move == Move::Air && (pose == Rise || pose == Fall) && m_legLength > 0.0f;
+	m_airShow = Approach(m_airShow, flying ? 1.0f : 0.0f, dt / 0.16f);
+	if(!flying && m_airShow <= 0.0f){ m_airShaped = false; return; }
+
+	const DirectX::XMFLOAT4& turned = transform->GetRotation();
+	const Vector3 forward = Rotated(Vector3(0.0f, 0.0f, 1.0f), turned), up = Rotated(kUp, turned), right = Rotated(Vector3(1.0f, 0.0f, 0.0f), turned);
+	if(!m_airShaped){
+		if(!flying) return;
+		m_airShaped = true;
+		m_airClock = m_airReady = m_fallShown = 0.0f;
+		m_airVelocity = m_velocity;
+		m_airPush = Vector3();
+		// 前に出ている脚を、そのまま振り上げる。
+		m_airLeft = limbs[2]->tip.z >= limbs[3]->tip.z;
+		for(int i = 0; i < 4; ++i){ m_airLimb[i].at = limbs[i]->tip - limbs[i]->root; m_airLimb[i].speed = Vector3(); }
+	}
+	m_airClock += dt;
+
+	// 着くまでの時間。
+	float ready = 0.0f;
+	if(flying && m_velocity.y < -1.0f){
+		const auto floor = PhysicsAPI(GetModuleTable<ScriptPhysicsAPI>(), ref).Raycast(m_feet + kUp * 0.3f + Flat(m_velocity) * 0.12f, -kUp, 12.0f);
+		if(floor && floor.normal.y > 0.5f){
+			const float drop = (std::max)(floor.distance - 0.3f, 0.0f), fall = -m_velocity.y;
+			ready = 1.0f - Smooth((2.0f * drop / (fall + std::sqrt(fall * fall + 2.0f * gravity * drop)) - 0.12f) / 0.26f);
+		}
+	}
+	m_airReady += (ready - m_airReady) * Ease(16.0f, dt);
+	const float rising = Smooth(m_velocity.y / (std::max)(jumpSpeed * 0.8f, 0.1f));
+	m_fallShown += (Smooth(-m_velocity.y / 13.0f) - m_fallShown) * Ease(9.0f, dt);
+
+	// 形: 付け根からの向き × 腕や脚の長さ。x は外、y は上、z は前。先に出す脚の側、反対の側の順。
+	struct Shape { Vector3 arm[2], leg[2]; float toe[2], bow, twist; };
+	static const Shape kLeap{{{0.38f, -0.62f, -0.46f}, {0.26f, 0.18f, 0.76f}}, {{0.05f, -0.42f, 0.44f}, {0.04f, -0.86f, -0.42f}}, {15.0f, 65.0f}, 7.0f, 12.0f};
+	static const Shape kTop{{{0.86f, 0.02f, -0.22f}, {0.74f, 0.20f, 0.40f}}, {{0.08f, -0.56f, 0.36f}, {0.08f, -0.62f, -0.44f}}, {25.0f, 60.0f}, 5.0f, 8.0f};
+	static const Shape kDrop{{{0.70f, 0.56f, -0.24f}, {0.78f, 0.36f, 0.12f}}, {{0.13f, -0.74f, 0.26f}, {0.10f, -0.60f, -0.50f}}, {30.0f, 55.0f}, 13.0f, -7.0f};
+	static const Shape kReady{{{0.80f, -0.12f, 0.24f}, {0.84f, -0.02f, -0.10f}}, {{0.12f, -0.90f, 0.22f}, {0.12f, -0.84f, -0.02f}}, {5.0f, 20.0f}, 10.0f, 0.0f};
+	const auto blend = [&](const auto& pick){
+		using V = std::decay_t<decltype(pick(kTop))>;
+		const V high = pick(kTop) + (pick(kLeap) - pick(kTop)) * rising, low = high + (pick(kDrop) - high) * m_fallShown;
+		return static_cast<V>(low + (pick(kReady) - low) * m_airReady);
+	};
+	// 体が加速した分だけ、手足は反対へ流れる。
+	const Vector3 change = Most((m_velocity - m_airVelocity) * (1.0f / dt), 60.0f);
+	m_airVelocity = m_velocity;
+	m_airPush += (Vector3(Dot(change, right), 0.0f, Dot(change, forward)) - m_airPush) * Ease(10.0f, dt);
+	const float loose = (0.35f + 0.65f * m_fallShown) * (1.0f - 0.8f * m_airReady), wave = 360.0f * kRadian * m_airClock, spin = m_spinShown < 1.0f ? std::sin(180.0f * kRadian * m_spinShown) : 0.0f;
+	for(int i = 0; i < 4; ++i){
+		const bool arm = i < 2, leftSide = i % 2 == 0;
+		const int part = leftSide == m_airLeft ? 0 : 1;
+		const float outside = leftSide ? -1.0f : 1.0f, shiftWave = leftSide ? 0.0f : 2.4f;
+		Vector3 goal = blend([&](const Shape& shape){ return arm ? shape.arm[part] : shape.leg[part]; });
+		if(arm){          // 風を受けて、腕は輪を描く
+			goal += Vector3(0.03f * std::sin(wave * 1.9f + shiftWave), 0.13f * std::sin(wave * 1.35f + shiftWave), 0.12f * std::cos(wave * 1.35f + shiftWave)) * loose;
+			goal = Vec3Lerp(goal, Vector3(0.96f, 0.05f, 0.0f), spin);
+		}else{            // 脚は、ゆっくり漕ぐ
+			const float turn = wave * 0.95f + (part ? 180.0f * kRadian : 0.0f);
+			goal += Vector3(0.0f, 0.07f * std::cos(turn), 0.15f * std::sin(turn)) * loose;
+			goal = Vec3Lerp(goal, Vector3(0.03f, -0.86f, part ? -0.12f : 0.06f), spin);
+		}
+		goal.x *= outside;
+		goal = goal - m_airPush * (arm ? 0.009f : 0.005f);
+		if(const float length = goal.length(); length > 0.97f) goal = goal * (0.97f / length);
+		goal = goal * (arm ? (m_armLength > 0.0f ? m_armLength : 0.48f) : m_legLength);
+		Limb& limb = m_airLimb[i];
+		const float rate = arm ? 11.0f : 13.0f, step = (std::min)(dt, 0.04f);
+		limb.speed += ((goal - limb.at) * (rate * rate) - limb.speed * (2.0f * rate * (arm ? 0.55f : 0.75f))) * step;
+		limb.at += limb.speed * step;
+
+		float (&used)[2] = arm ? hold : stand;
+		if(used[i % 2] > 0.0f || (!flying && !arm && m_move == Move::Rail)) continue;     // 着いた先の姿勢が使う手足は、そちらに任せる
+		PoseAdjustComponent::Reach& reach = *limbs[i];
+		reach.target = transform->position + Rotated(reach.root + limb.at, turned);
+		// 壁や縁へは入れない。
+		if(const Vector3 from = transform->position + Rotated(reach.root, turned), way = reach.target - from; way.length() > 0.05f){
+			const float margin = arm ? 0.06f : 0.12f;
+			if(const auto wall = PhysicsAPI(GetModuleTable<ScriptPhysicsAPI>(), ref).Raycast(from, way, way.length() + margin); wall && wall.distance > 0.001f)
+				reach.target += wall.normal * (std::max)(margin - Dot(reach.target - wall.point, wall.normal), 0.0f);
+		}
+		if(arm){
+			reach.forward = reach.up = Vector3();
+			reach.bend = right * (outside * 0.35f) - up * 0.75f - forward * 0.55f;
+		}else{
+			const float toe = blend([&](const Shape& shape){ return shape.toe[part]; }) * kRadian;
+			reach.forward = forward * std::cos(toe) - up * std::sin(toe) + right * (outside * 0.12f);
+			reach.up = up * std::cos(toe) + forward * std::sin(toe);
+			reach.bend = forward + right * (outside * 0.18f);
+		}
+		if(flying) used[i % 2] = 1.0f;
+	}
+	const float shown = Smooth(m_airShow), bow = blend([](const Shape& shape){ return shape.bow; }) * shown, twist = blend([](const Shape& shape){ return shape.twist; }) * (m_airLeft ? 1.0f : -1.0f) * (1.0f - spin) * shown;
+	const float sway = 4.0f * std::sin(wave * 0.8f) * loose * shown, tip = std::clamp(-m_airPush.x * 0.25f, -8.0f, 8.0f) * shown;
+	adjust->turns[0].degrees += Vector3(bow * 0.5f, twist * 0.4f, tip + sway * 0.4f);
+	adjust->turns[1].degrees += Vector3(bow * 0.5f, twist * 0.6f, sway * 0.6f);
+	adjust->turns[3].degrees += Vector3(-bow * 1.1f, -twist * 0.7f, 0.0f);
 }
 
 // ぶら下がった体の揺れ。縁では、手を支点に腰が、腰を支点に足が、それぞれ重りとして振れる。
@@ -931,6 +1117,7 @@ void ParkourCharacter::Respawn(){
 	Say("fell, back to the start");
 	PhysicsAPI(GetModuleTable<ScriptPhysicsAPI>(), ref).TeleportCharacter(m_home);
 	m_feet = m_pivot = m_home;
+	m_lastFeetKnown = false;
 	m_velocity = Vector3();
 	m_grounded = false;
 	m_spot = nullptr;

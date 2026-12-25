@@ -7,6 +7,8 @@
 //   Turns   : 骨 (と、その先) を、その場で回す。体をひねる、腕を広げる、頭を向ける、背中を丸める、など。
 //   Shift   : 体ごとずらす。
 //   Wall    : 頭や胴を、壁の面より手前に保つ (KeepOut の骨と半径)。足りない分だけ体を離す。
+//   Block   : 台や柵 (手前の面と上の面のある箱) へ、体と手足を入れない。乗り越えなど。KeepOut の骨の分だけ体をずらし、
+//             手足は先を外へ出して、膝や肘を回して避ける。
 //   Pull    : Pulls の付いた手足が届くまで、体を引き寄せる。ぶら下がりなど。
 //   Sway    : 骨 (胸など) とその先はそのまま、残りの体 (腰と脚) をその骨の周りに振る。ぶら下がった体の揺れなど。
 //   Reaches : 手や足の先を、World の点へ伸ばす。先・その親・そのまた親の 3 本を曲げる。先の向きも決められる。
@@ -44,6 +46,10 @@ struct PoseAdjustComponent {
 		float turnWeight = 1.0f;
 		float bendLimit = 180.0f, twistLimit = 180.0f;    // 手首の曲げとひねりの限り (度)
 		bool pulls = false;               // 届かない時、体を Pull の向きへ引き寄せる
+		float clear = 0.05f;              // Block の面から離しておく距離 (m)
+		float swivel = 0.0f;              // 実行時: 避けるために膝や肘を回している角度 (度)
+		Vector3 pushed;                   // 実行時: 先を外へ出している分 (World)
+		int child = -1;                   // 実行時: 先の骨の、そのまた先 (つま先など)
 		int index = -1;                   // 実行時
 		Vector3 tip;                      // 実行時: 解いた後の先の位置 (Entity 空間)
 		Vector3 start, root;              // 実行時: 解く前の先と付け根の位置 (Entity 空間)
@@ -51,6 +57,7 @@ struct PoseAdjustComponent {
 	struct KeepOut {
 		std::string bone;
 		float radius = 0.1f;
+		bool body = true;                 // Block で体ごとずらす相手に入れる。膝など、手足で避ける所は false
 		int index = -1;                   // 実行時
 	};
 	struct Sway {
@@ -70,12 +77,17 @@ struct PoseAdjustComponent {
 	Vector3 wallPoint, wallNormal;        // World。面の上の点と、体のある側への向き
 	float wallWeight = 0.0f, wallMost = 0.45f;
 	std::vector<KeepOut> keepOut;
+	Vector3 blockEdge, blockNormal;       // World。箱の手前の上の縁の点と、手前の面の外向き (水平)
+	float blockDepth = 0.0f;              // 奥行き (m)。0 なら向こうの端は無い
+	float blockWeight = 0.0f, blockMost = 0.6f;
 	Vector3 pull;                         // World の向き
 	float pullWeight = 0.0f;
 	Vector2 pullRange{0.0f, 0.6f};        // 動かしてよい量 (m)。負なら逆向きにも
 
 	// ---- 実行時 (保存しない) ----
-	Vector3 shifted, pushedWay, pulledWay;
+	Vector3 shifted, pushedWay, pulledWay, blocked;
+	float blockLeft = 0.0f;               // 避けた後も残っている、Block との重なり (m)
+	std::string blockWhere;               // その骨
 	float pushed = 0.0f, pulled = 0.0f;
 	const void* model = nullptr;
 	std::string resolvedNames;
@@ -107,6 +119,7 @@ struct PoseAdjustComponent {
 			item["BendLimit"] = reach.bendLimit;
 			item["TwistLimit"] = reach.twistLimit;
 			item["Pulls"] = reach.pulls;
+			item["Clear"] = reach.clear;
 			node["Reaches"].push_back(item);
 		}
 		node["SwayBone"] = sway.bone;
@@ -123,8 +136,14 @@ struct PoseAdjustComponent {
 			YAML::Node item;
 			item["Bone"] = part.bone;
 			item["Radius"] = part.radius;
+			item["Body"] = part.body;
 			node["KeepOut"].push_back(item);
 		}
+		node["BlockEdge"] = blockEdge;
+		node["BlockNormal"] = blockNormal;
+		node["BlockDepth"] = blockDepth;
+		node["BlockWeight"] = blockWeight;
+		node["BlockMost"] = blockMost;
 		node["Pull"] = pull;
 		node["PullWeight"] = pullWeight;
 		node["PullRange"] = pullRange;
@@ -160,6 +179,7 @@ struct PoseAdjustComponent {
 				if(item["BendLimit"]) reach.bendLimit = item["BendLimit"].as<float>();
 				if(item["TwistLimit"]) reach.twistLimit = item["TwistLimit"].as<float>();
 				if(item["Pulls"]) reach.pulls = item["Pulls"].as<bool>();
+				if(item["Clear"]) reach.clear = item["Clear"].as<float>();
 				reaches.push_back(std::move(reach));
 			}
 		}
@@ -178,9 +198,15 @@ struct PoseAdjustComponent {
 				KeepOut part;
 				if(item["Bone"]) part.bone = item["Bone"].as<std::string>();
 				if(item["Radius"]) part.radius = item["Radius"].as<float>();
+				if(item["Body"]) part.body = item["Body"].as<bool>();
 				keepOut.push_back(std::move(part));
 			}
 		}
+		if(node["BlockEdge"]) blockEdge = node["BlockEdge"].as<Vector3>();
+		if(node["BlockNormal"]) blockNormal = node["BlockNormal"].as<Vector3>();
+		if(node["BlockDepth"]) blockDepth = node["BlockDepth"].as<float>();
+		if(node["BlockWeight"]) blockWeight = node["BlockWeight"].as<float>();
+		if(node["BlockMost"]) blockMost = node["BlockMost"].as<float>();
 		if(node["Pull"]) pull = node["Pull"].as<Vector3>();
 		if(node["PullWeight"]) pullWeight = node["PullWeight"].as<float>();
 		if(node["PullRange"]) pullRange = node["PullRange"].as<Vector2>();
@@ -265,6 +291,7 @@ inline void DescribeComponentSchema(schema::Tag<PoseAdjustComponent>, schema::Co
 			sc::Float("BendLimit", "Most bend of the wrist or ankle from the rest pose.").Range(0, 180).Units("deg"),
 			sc::Float("TwistLimit", "Most twist of the wrist or ankle from the rest pose.").Range(0, 180).Units("deg"),
 			sc::Bool("Pulls", "The body moves along Pull until this limb reaches."),
+			sc::Float("Clear", "Distance kept between the end of the limb and the block.").Units("m"),
 		}), "Limbs bent towards a point."),
 		sc::String("SwayBone", "Bone, such as the chest, that keeps its pose together with everything below it while the rest of the body swings about it. Empty = no sway."),
 		sc::String("SwayBody", "Bone, such as the hips, whose position scripts can read before the sway."),
@@ -278,7 +305,13 @@ inline void DescribeComponentSchema(schema::Tag<PoseAdjustComponent>, schema::Co
 		sc::Array("KeepOut", sc::ItemObject({
 			sc::String("Bone"),
 			sc::Float("Radius", "Distance kept between the bone and the wall.").Units("m"),
+			sc::Bool("Body", "The whole body moves so that this bone stays out of the block. Turn it off for knees and elbows: limbs avoid the block by themselves."),
 		}), "Bones that stay in front of the wall."),
+		sc::Vec3("BlockEdge", "A point on the top front edge of a box, such as a crate being vaulted, that the body and limbs are kept out of (world).").Units("m"),
+		sc::Vec3("BlockNormal", "Horizontal world direction out of the front of the box."),
+		sc::Float("BlockDepth", "Depth of the box behind its front. 0 = no far side.").Units("m"),
+		sc::Float("BlockWeight", "0 = the box is not used.").Range(0, 1),
+		sc::Float("BlockMost", "Most the body moves out of the box.").Units("m"),
 		sc::Vec3("Pull", "World direction the body moves along so that the limbs with Pulls reach."),
 		sc::Float("PullWeight", "0 = no pull.").Range(0, 1),
 		sc::Vec2("PullRange", "Least and most movement along Pull. A negative least also moves the body the other way.").Units("m"),

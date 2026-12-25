@@ -103,8 +103,7 @@ const ParkourSpot* ParkourCharacter::Nearest(int kind, float reach, Vector3& poi
 	const ParkourSpot* best = nullptr;
 	for(const ParkourSpot* spot : ParkourSpot::All()){
 		if(static_cast<int>(spot->GetKind()) != kind || (spot == m_lastSpot && m_spotWait > 0.0f) || spot->Line().size() < 2) continue;
-		const float height = spot->GetKind() == ParkourSpot::Kind::Rail ? 0.0f : 1.2f;
-		const Vector3 from = m_feet + kUp * height;
+		const Vector3 from = m_feet + kUp * 1.2f;
 		Vector3 direction;
 		const Vector3 at = PointAt(spot->Line(), ClosestTo(spot->Line(), from), direction);
 		if(const float gap = (at - from).length(); gap < reach){ reach = gap; best = spot; point = at; along = direction; }
@@ -203,24 +202,63 @@ void ParkourCharacter::WallKick(){
 	Carry(6.0f, 1.0f);
 }
 
+// ---- レール ----
+bool ParkourCharacter::CatchRail(){
+	if(m_jumpBuffer > 0.0f || m_reattach > 0.0f) return false;
+	const PhysicsAPI physics(GetModuleTable<ScriptPhysicsAPI>(), ref);
+	const ParkourSpot* best = nullptr;
+	Vector3 way;
+	const auto search = [&](const Vector3& feet){
+		float nearest = railReach;
+		for(const ParkourSpot* spot : ParkourSpot::All()){
+			if(spot->GetKind() != ParkourSpot::Kind::Rail || spot->Line().size() < 2 || (spot == m_lastSpot && m_spotWait > 0.0f)) continue;
+			const float along = ClosestTo(spot->Line(), feet);
+			Vector3 tangent;
+			const Vector3 at = PointAt(spot->Line(), along, tangent), to = at - feet;
+			const float gap = to.length();
+			if(gap >= nearest) continue;
+			// 横へ離れていく所なら乗らない。上下と、レールに沿った速さは見ない。
+			if(const Vector3 side = Along(Along(to, tangent), Unit(Along(kUp, tangent), kUp)); side.length() > 0.35f && Dot(m_velocity, Unit(side)) < -0.5f) continue;
+			// 壁や床の向こうのレールへは吸い付かない。
+			const Vector3 chest = m_feet + kUp * (kHeight * 0.6f), there = at + kUp * (kHeight * 0.6f);
+			if(const auto wall = physics.Raycast(chest, there - chest, (there - chest).length()); wall && (there - chest).length() > 0.01f) continue;
+			if(physics.OverlapCapsule(at + kUp * (kHeight * 0.5f + 0.1f), kRadius - 0.03f, kHeight - 0.1f)) continue;
+			nearest = gap;
+			best = spot;
+			m_along = along;
+			way = tangent;
+		}
+	};
+	const float before = m_along;
+	search(m_feet);
+	if(!best && m_lastFeetKnown){                  // 速い時に、1 歩で通り過ぎた所
+		const float moved = (m_feet - m_lastFeet).length();
+		if(moved < 4.0f) for(int i = (std::min)(8, static_cast<int>(moved / 0.3f)), count = i + 1; i >= 1 && !best; --i) search(Vec3Lerp(m_lastFeet, m_feet, static_cast<float>(i) / static_cast<float>(count)));
+	}
+	if(!best){ m_along = before; return false; }
+	// 進む向き: 空中で回った後は勢い、そうでなければ体の向き、入力、勢いの順に、はっきりしている物で決める。
+	const float moving = Dot(m_velocity, way);
+	float sign = 0.0f;
+	const auto decide = [&](const Vector3& heading, float least){ if(const float along = Dot(heading, way); sign == 0.0f && std::fabs(along) > (std::max)(least, 0.1f * heading.length())) sign = along < 0.0f ? -1.0f : 1.0f; };
+	if(m_move == Move::Air && m_spins > 0) decide(m_velocity, 0.5f);
+	decide(m_facing, 0.0f);
+	decide(m_wish, 0.0f);
+	decide(m_velocity, 0.5f);
+	m_spot = best;
+	m_railSpeed = (sign == 0.0f ? 1.0f : sign) * std::clamp(std::fabs(moving), (std::min)(railMinSpeed, railMaxSpeed), railMaxSpeed);
+	m_hop = m_railAsk = 0.0f;
+	const float across = Dot(m_wish, Right(Unit(Flat(way * m_railSpeed))));
+	m_railSide = std::fabs(across) < 0.4f ? 0.0f : across > 0.0f ? 1.0f : -1.0f;       // 倒したまま乗った分では、隣へ移らない
+	m_from = m_feet;
+	Enter(Move::Rail);
+	AudioPlay("Landing Sound");
+	return true;
+}
+
 // ---- 状態を選ぶ ----
 bool ParkourCharacter::Transition(){
 	const float speed = Planar(m_velocity), input = Planar(m_wish);
-	Vector3 point, along;
-	const auto rail = [&]{
-		if(m_jumpBuffer > 0.0f || m_velocity.y > 0.5f || m_reattach > 0.0f) return false;
-		const ParkourSpot* spot = Nearest(static_cast<int>(ParkourSpot::Kind::Rail), 0.45f, point, along);
-		if(!spot || speed < 1.0f) return false;
-		m_spot = spot;
-		m_along = ClosestTo(spot->Line(), m_feet);
-		const float moving = Dot(m_velocity, along);
-		m_railSpeed = (moving < 0.0f ? -1.0f : 1.0f) * std::clamp(std::fabs(moving), 5.0f, railMaxSpeed);
-		m_hop = 0.0f;
-		m_from = m_feet;
-		Enter(Move::Rail);
-		AudioPlay("Landing Sound");
-		return true;
-	};
+	const auto rail = [&]{ return CatchRail(); };
 	const auto wire = [&]{
 		if(!m_wireHeld || m_wireUsed || m_wireWait > 0.0f) return false;
 		const auto* eye = GetComponent<TransformComponent>(m_camera);
@@ -447,7 +485,9 @@ bool ParkourCharacter::AirTransition(){
 				m_poleGrip = std::fabs(m_spinSpeed) > 0.01f ? (m_spinSpeed > 0.0f ? 1.0f : -1.0f) : m_poleFace;
 				m_regrip = kForever;
 				m_launch = m_spotSide * (m_spinSpeed * std::cos(m_angle) < 0.0f ? -1.0f : 1.0f);
-				m_recenter = std::fabs(seen) < std::cos(15.0f * kRadian);
+				// カメラは、体の前へ回す。後ろへ倒しながら掴まった時は、反対側へ回り込む。
+				m_recenter = false;
+				m_poleLook = std::clamp(std::remainder(m_yaw + (m_backHeld ? 180.0f * kRadian : 0.0f) - std::atan2(m_spotSide.x, m_spotSide.z), 360.0f * kRadian), -15.0f * kRadian, 15.0f * kRadian);
 				m_facing = m_spotSide * m_poleFace;
 				m_from = m_feet;
 				Enter(Move::Pole);
@@ -1085,23 +1125,29 @@ void ParkourCharacter::TickRail(float dt){
 		if(up > 0.0f) Jump((std::max)(up, m_velocity.y));
 		else{ m_velocity.y = (std::max)(m_velocity.y, 0.0f); Enter(Move::Air, "end"); }
 	};
-	if(m_hop <= 0.0f && m_jumpBuffer > 0.0f) return leave(jumpSpeed);
-	// 横へ倒すと、隣のレールへ跳び移る。
+	if(m_jumpBuffer > 0.0f){
+		if(m_hop <= 0.0f) return leave(jumpSpeed);
+		if(m_hop < 0.25f) m_jumpBuffer = (std::max)(m_jumpBuffer, dt * 2.0f);       // 跳び移りの途中の押下は、着いた所で跳ぶ
+	}
+	// 横へ倒すと、隣のレールへ跳び移る。まだ届かなければ、0.35 秒の間は探し続ける。
 	const Vector3 side = Right(Unit(Flat(travel)));
-	const float across = Dot(m_wish, side);
-	if(std::fabs(across) < 0.4f) m_sideHeld = false;
-	else if(!m_sideHeld && m_hop <= 0.0f && m_elapsed > 0.15f){
-		m_sideHeld = true;
+	const float across = Dot(m_wish, side), held = m_railSide;
+	if(std::fabs(across) >= 0.4f) m_railSide = across > 0.0f ? 1.0f : -1.0f;
+	else if(across * m_railSide < 0.25f) m_railSide = 0.0f;
+	m_railAsk = m_railSide == 0.0f ? 0.0f : m_railSide != held ? 0.35f : (std::max)(m_railAsk - dt, 0.0f);
+	if(m_railAsk > 0.0f && m_hop <= 0.0f){
 		const ParkourSpot* best = nullptr;
-		float nearest = 6.0f;
+		float nearest = 1.0e6f;
 		for(const ParkourSpot* spot : ParkourSpot::All()){
 			if(spot == m_spot || spot->GetKind() != ParkourSpot::Kind::Rail) continue;
 			Vector3 other;
-			const Vector3 to = PointAt(spot->Line(), ClosestTo(spot->Line(), at + travel * (std::fabs(m_railSpeed) * kRailEase)), other) - at;
-			const float lateral = Dot(to, side) * (across > 0.0f ? 1.0f : -1.0f);
-			if(lateral < 0.3f || lateral > nearest || std::fabs(to.y) > 0.75f || std::fabs(Dot(other, tangent)) < 0.866f) continue;
-			nearest = lateral;
-			best = spot;
+			const float beside = ClosestTo(spot->Line(), at);
+			const Vector3 to = PointAt(spot->Line(), beside, other) - at;
+			const float lateral = Dot(to, side) * m_railSide, level = Dot(to, Unit(Along(kUp, travel), kUp)), along = Dot(other, travel);
+			if(lateral < 0.3f || lateral > 6.0f || std::fabs(level) > 0.75f || std::fabs(along) < 0.866f) continue;
+			// 着く所まで、レールが続いていること。
+			if(const float land = beside + (along < 0.0f ? -1.0f : 1.0f) * std::fabs(m_railSpeed) * kRailEase; land < 1.0f || land > Length(spot->Line()) - 1.0f) continue;
+			if(const float score = lateral + 2.0f * std::fabs(level); score < nearest){ nearest = score; best = spot; }
 		}
 		if(best){
 			Vector3 other;
@@ -1111,14 +1157,15 @@ void ParkourCharacter::TickRail(float dt){
 			m_railSpeed = Dot(other, travel) < 0.0f ? -speed : speed;
 			m_spot = best;
 			m_hop = kRailEase;
+			m_railAsk = 0.0f;
 			m_hopFrom = m_feet;
 			AudioPlay("Jump Sound");
 			at = PointAt(m_spot->Line(), m_along, tangent);
 		}
 	}
-	const float input = Dot(m_wish, Unit(Flat(travel)));
-	const float push = 4.0f + (input > 0.0f ? 8.0f * input : 0.0f) + 12.0f * (std::min)(input, 0.0f) - gravity * travel.y;
-	const float speed = std::clamp(std::fabs(m_railSpeed) + push * dt, 1.5f, railMaxSpeed);
+	const float input = m_stick.y;                 // 前後は、レールの進む向きに対して
+	const float push = (input < 0.0f ? 12.0f * input : 4.0f + 8.0f * input) - gravity * travel.y;
+	const float speed = std::clamp(std::fabs(m_railSpeed) + push * dt, (std::min)(railMinSpeed, railMaxSpeed), railMaxSpeed);
 	m_railSpeed = m_railSpeed < 0.0f ? -speed : speed;
 	m_along += m_railSpeed * dt;
 	const float length = Length(m_spot->Line());
@@ -1133,6 +1180,21 @@ void ParkourCharacter::TickRail(float dt){
 	else if(m_elapsed < 0.1f) wanted = Vec3Lerp(m_from + m_facing * (speed * m_elapsed), wanted, Smooth(m_elapsed / 0.1f));
 	Step(wanted - m_feet, dt);
 	m_velocity = tangent * m_railSpeed;
+	if((m_along < 0.0f || m_along > length) && m_hop <= 0.0f){          // 端と端が合っているレールへは、そのまま続ける
+		const Vector3 end = PointAt(m_spot->Line(), m_along, tangent), heading = tangent * (m_railSpeed < 0.0f ? -1.0f : 1.0f);
+		for(const ParkourSpot* spot : ParkourSpot::All()){
+			if(spot == m_spot || spot->GetKind() != ParkourSpot::Kind::Rail || spot->Line().size() < 2) continue;
+			for(const float way : {1.0f, -1.0f}){
+				const float start = way > 0.0f ? 0.0f : Length(spot->Line());
+				Vector3 other;
+				if((PointAt(spot->Line(), start, other) - end).length() > 0.6f || Dot(other * way, heading) < 0.7f) continue;
+				m_spot = spot;
+				m_along = start;
+				m_railSpeed = way * speed;
+				return;
+			}
+		}
+	}
 	if(m_along < 0.0f || m_along > length) leave(0.0f);
 	else if((wanted - m_feet).length() > 0.6f) leave(0.0f);
 }

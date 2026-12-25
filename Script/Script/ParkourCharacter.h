@@ -36,7 +36,9 @@ class ParkourCharacter : public IScriptComponent {
 		SCRIPT_REFLECT_FIELD(float, wallKickUp, 11.4f, ScriptRange(0.0f, 40.0f), ScriptTooltip("m/s upwards"))
 		SCRIPT_REFLECT_FIELD(float, vaultHeight, 2.4f, ScriptHeader("Ledge"), ScriptRange(0.4f, 3.0f), ScriptTooltip("Highest edge it climbs over while running (m)"))
 		SCRIPT_REFLECT_FIELD(float, poleSwing, 360.0f, ScriptHeader("Spots"), ScriptRange(30.0f, 1080.0f), ScriptTooltip("Fastest swing on a pole (degrees per second)"))
+		SCRIPT_REFLECT_FIELD(float, railMinSpeed, 8.0f, ScriptRange(0.5f, 40.0f))
 		SCRIPT_REFLECT_FIELD(float, railMaxSpeed, 20.0f, ScriptRange(1.0f, 60.0f))
+		SCRIPT_REFLECT_FIELD(float, railReach, 1.0f, ScriptRange(0.1f, 3.0f), ScriptTooltip("Rides a rail that comes this close to the feet (m)"))
 		SCRIPT_REFLECT_FIELD(float, wireRange, 25.0f, ScriptRange(1.0f, 100.0f))
 		SCRIPT_REFLECT_FIELD(float, wireSpeed, 18.0f, ScriptRange(1.0f, 60.0f))
 		SCRIPT_REFLECT_FIELD(std::string, wireName, "Wire", ScriptTooltip("Entity stretched along the wire: a model 1 m long in Z"))
@@ -77,7 +79,7 @@ private:
 
 	// 入力と見た目 (毎フレーム)
 	void ReadInput(float dt);
-	void Recenter(float dt);                             // 鉄棒で向き直ったら、カメラも新しい前へ
+	void GuideCamera(float dt);                          // 鉄棒の前とレールの先へ、カメラを向ける
 	void Pilot(float dt);
 	void Animate(float dt);
 	void FollowBody(int pose, float dt, bool entered);
@@ -88,6 +90,7 @@ private:
 	void PlaceLimbs(int pose, float dt);                 // 手足を、掴んでいる所や触れている面に合わせる
 	float ChooseStride() const;                          // 走り出す時の、足の運びの始まり
 	void SwingBody(int pose, float dt);                  // ぶら下がった体と脚の揺れ
+	void AirBody(int pose, float dt, float (&hold)[2], float (&stand)[2]);      // 空中の姿勢
 	void PlaceCamera(float dt);
 	void DrawWire();
 
@@ -133,6 +136,7 @@ private:
 	float RollFall() const;                              // 0.14 秒ほどで床に着く、下向きの速さ
 	void LeaveVault();                                   // 乗り越えの後: 走りかロールへ、入りの速さで
 	const ParkourSpot* Nearest(int kind, float reach, Vector3& point, Vector3& along) const;
+	bool CatchRail();                                    // 足元か、前の 1 歩からの通り道に近いレールへ乗る
 	void Respawn();
 	void Say(const std::string& message) const;
 
@@ -181,7 +185,10 @@ private:
 	Vector3 m_spotPoint, m_spotAlong, m_spotSide;
 	float m_spotWait = 0.0f, m_angle = 0.0f, m_spinSpeed = 0.0f, m_along = 0.0f, m_railSpeed = 0.0f, m_hop = 0.0f;
 	Vector3 m_hopFrom;
-	bool m_backHeld = false, m_sideHeld = false;
+	bool m_backHeld = false;
+	float m_railSide = 0.0f, m_railAsk = 0.0f;           // レールで横へ倒している向きと、隣を探し続ける時間
+	Vector3 m_lastFeet;
+	bool m_lastFeetKnown = false;
 	// 鉄棒: 体の向き (m_spotSide と回転に対して)、跳び出す向き、手の握りの向き。1 か -1
 	float m_poleFace = 1.0f, m_poleView = 1.0f, m_poleGrip = 1.0f, m_regrip = 1.0f;
 	bool m_regripTurns = false;                // 握り直しで掌の向きも返すか
@@ -204,7 +211,9 @@ private:
 	float m_rollKind = 0.0f, m_spinShown = 1.0f, m_poseTime = 0.0f;
 	float m_bodyYaw = 0.0f, m_shownTilt = 0.0f, m_releaseTilt = 0.0f, m_releaseTime = 1.0f;
 	float m_poleFaceShown = 1.0f, m_poleTurn = 0.0f, m_swingShift = 0.0f;      // 向き直りの途中: 残りの回転と、姿勢のずれ
-	bool m_recenter = false;                                     // カメラを、鉄棒での新しい前へ回している
+	// 鉄棒のカメラ: 体の前から左右 15 度まで。離した後も、回り切るまで続ける。
+	bool m_recenter = false, m_looked = false;                   // 真ん中へ戻している、今のフレームに視点を動かした
+	float m_poleLook = 0.0f, m_aimYaw = 0.0f, m_aimTime = 0.0f, m_railLook = 0.0f;
 	float m_handHold[2] = {}, m_footHold[2] = {};                // 手足を合わせる強さ。左、右
 	float m_contact = 1.0f;                                      // 今の姿勢に入ってからの、手足を合わせる強さ
 	Vector3 m_shimmyGrip[2];
@@ -217,7 +226,17 @@ private:
 	float m_hangClock = 0.0f, m_hangRelease = 0.0f, m_hangLength = 0.0f, m_hangBelow = 0.5f, m_bow = 0.0f;
 	Vector3 m_caught, m_hangPivot, m_hangBend, m_legSway;       // 掴んだ時の速さ、なめらかに追う支点、体と脚の振れ (軸 × 度)
 	Vector3 m_flex, m_flexSpeed, m_flexFrom, m_flexVelocity, m_flexChange;
-	float m_legLength = 0.0f;
+	float m_legLength = 0.0f, m_armLength = 0.0f;
+	// 空中の手足: 付け根からの位置 (体の向きの空間) を、ばねで動かす。左手、右手、左足、右足。
+	struct Limb { Vector3 at, speed; };
+	Limb m_airLimb[4];
+	float m_fist[2] = {};                                        // 指を曲げて握る強さ。左、右
+	float m_block = 0.0f, m_blockWorst = -1.0f;                  // 台を避ける強さと、避け切れずに残った最大の重なり (m)
+	std::string m_blockWhere;
+	float m_blockTime = 0.0f;                                    // 2 cm より深く重なっていた時間
+	bool m_airShaped = false, m_airLeft = false;
+	float m_airClock = 0.0f, m_airReady = 0.0f, m_airShow = 0.0f, m_fallShown = 0.0f;
+	Vector3 m_airVelocity, m_airPush;
 	float m_slidePitch = 0.0f;                                   // 滑っている面の傾き (度)
 	Vector3 m_smoothVelocity;                                    // 0.12 秒ならした速さ。今の速さとの差が加速
 	float m_leanPitch = 0.0f, m_leanRoll = 0.0f, m_brake = 0.0f, m_landSink = 0.0f, m_landTime = 1.0f;
