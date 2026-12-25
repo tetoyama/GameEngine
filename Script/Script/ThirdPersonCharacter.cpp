@@ -13,6 +13,7 @@
 #include <string_view>
 
 namespace {
+constexpr float kDoubleTap = 0.3f;     // 秒。この間に 2 回跳ぶと、飛び始める / やめる
 constexpr float kRadian = 3.14159265f / 180.0f;
 // Character.animator の Speed: 0 = 立ち、0.35 = 歩き、1 = 走り。クリップはこの速さで足が滑らない。
 constexpr float kWalkClip = 1.45f, kRunClip = 4.6f, kWalkValue = 0.35f;
@@ -46,7 +47,8 @@ void ThirdPersonCharacter::OnStart(){
 }
 
 void ThirdPersonCharacter::OnUpdate(float dt){
-	if(autopilot.empty()) ReadInput(dt);
+	if(m_held) m_wish = Vector3(0.0f, 0.0f, 0.0f);
+	else if(autopilot.empty()) ReadInput(dt);
 	else Pilot(dt);
 	Animate(dt);
 	PlaceCamera(dt);
@@ -72,10 +74,20 @@ void ThirdPersonCharacter::ReadInput(float dt){
 	Vector2 move = ReadVector2("Player/Move");
 	const float length = std::hypot(move.x, move.y);
 	if(length > 1.0f){ move.x /= length; move.y /= length; }
-	const float speed = IsHeld("Player/Walk") ? walkSpeed : runSpeed;
+	const float speed = m_flying ? flySpeed * (IsHeld("Player/Fast") ? fastFly : 1.0f) : IsHeld("Player/Walk") ? walkSpeed : runSpeed;
 	const float s = std::sin(m_yaw), c = std::cos(m_yaw);
 	m_wish = Vector3((c * move.x + s * move.y) * speed, 0.0f, (c * move.y - s * move.x) * speed);
-	if(WasPressed("Player/Jump")) m_sinceJump = 0.0f;
+	const bool jump = WasPressed("Player/Jump");
+	m_sinceTap += dt;
+	if(flySpeed > 0.0f && (WasPressed("Player/Fly") || (jump && m_sinceTap < kDoubleTap))){
+		SetFlying(!m_flying);
+		m_sinceTap = 1.0f;
+	}
+	else if(jump){
+		m_sinceTap = 0.0f;
+		if(!m_flying) m_sinceJump = 0.0f;
+	}
+	if(m_flying) m_wish.y = ((IsHeld("Player/Jump") ? 1.0f : 0.0f) - (IsHeld("Player/Walk") ? 1.0f : 0.0f)) * speed * 0.7f;
 	if(WasPressed("Player/Wave")) SetAnimatorTrigger("Wave");
 }
 
@@ -84,24 +96,77 @@ void ThirdPersonCharacter::Pilot(float dt){
 	m_wish = Vector3(0.0f, 0.0f, 0.0f);
 	if(!transform || m_next >= autopilot.size()) return;
 	const Vector3 goal = autopilot[m_next];
-	const float dx = goal.x - transform->position.x, dz = goal.z - transform->position.z, distance = std::hypot(dx, dz);
+	const bool fly = flySpeed > 0.0f && goal.y > 1.5f;
+	const float dx = goal.x - transform->position.x, dy = fly ? goal.y - transform->position.y : 0.0f, dz = goal.z - transform->position.z, distance = std::hypot(dx, dy, dz);
+	if(fly != m_flying) SetFlying(fly);
 	if(distance < 0.3f){
 		char text[96];
 		std::snprintf(text, sizeof(text), "point %d at height %.1f", static_cast<int>(m_next), transform->position.y);
 		Say(text);
 		if(++m_next == autopilot.size()) Say("arrived");
-		else if(autopilot[m_next].y > 0.5f) m_sinceJump = 0.0f;
+		else if(autopilot[m_next].y > 0.5f && autopilot[m_next].y <= 1.5f) m_sinceJump = 0.0f;
 		return;
 	}
-	m_wish = Vector3(dx / distance * runSpeed, 0.0f, dz / distance * runSpeed);
+	const float speed = fly ? (std::min)(flySpeed, distance * 3.0f) : runSpeed;      // 行き過ぎないように、近づいたら緩める
+	m_wish = Vector3(dx / distance * speed, dy / distance * speed, dz / distance * speed);
 	m_yaw += std::remainder(std::atan2(dx, dz) - m_yaw, 360.0f * kRadian) * (1.0f - std::exp(-1.5f * dt));
+}
+
+void ThirdPersonCharacter::SetFlying(bool flying){
+	if(flying == m_flying) return;
+	m_flying = flying;
+	m_sinceJump = m_sinceGround = 1.0f;
+	m_grounded = false;
+	if(flying) m_velocity.y = 0.0f;
+	Say(flying ? "fly" : "stop flying");
+}
+
+void ThirdPersonCharacter::Hold(bool held){
+	m_held = held;
+	if(held) m_velocity = Vector3(0.0f, 0.0f, 0.0f);
+}
+
+ThirdPersonCharacter::Pose ThirdPersonCharacter::GetPose() const {
+	const auto* transform = GetComponent<TransformComponent>();
+	return {m_placed || !transform ? m_home : transform->position, m_yaw, m_pitch, m_flying};
+}
+
+void ThirdPersonCharacter::SetPose(const Pose& pose){
+	SetFlying(pose.flying && flySpeed > 0.0f);
+	m_home = m_pivot = pose.position;
+	m_yaw = pose.yaw;
+	m_pitch = pose.pitch;
+	m_wish = m_velocity = Vector3(0.0f, 0.0f, 0.0f);
+	m_placed = true;            // 体を移すのは、次に物理が動く時 (始まってすぐは、まだ体が無い)
+	if(auto* transform = GetComponent<TransformComponent>()){
+		transform->position = pose.position;
+		transform->SetRotationEuler(Vector3(0.0f, pose.yaw, 0.0f));
+	}
+}
+
+// 重力を受けずに、進みたい向きへ 3 方向に動く。降りて地面に着いたら、歩きに戻る。
+void ThirdPersonCharacter::Fly(float dt){
+	const float ease = 1.0f - std::exp(-9.0f * dt);
+	m_velocity = Vector3(m_velocity.x + (m_wish.x - m_velocity.x) * ease, m_velocity.y + (m_wish.y - m_velocity.y) * ease, m_velocity.z + (m_wish.z - m_velocity.z) * ease);
+	const Vector3 before = GetComponent<TransformComponent>()->position;
+	const CharacterMoveResult move = PhysicsAPI(GetModuleTable<ScriptPhysicsAPI>(), ref).MoveCharacter(Vector3(m_velocity.x * dt, m_velocity.y * dt, m_velocity.z * dt), dt);
+	if(move.below && m_wish.y < 0.0f && autopilot.empty()){ SetFlying(false); return; }
+	if(const auto* now = GetComponent<TransformComponent>(); now && (move.below || move.above || move.sides)){
+		m_velocity = Vector3((now->position.x - before.x) / dt, (now->position.y - before.y) / dt, (now->position.z - before.z) / dt);
+	}
 }
 
 void ThirdPersonCharacter::OnFixedUpdate(float dt){
 	const PhysicsAPI physics(GetModuleTable<ScriptPhysicsAPI>(), ref);
 	const auto* transform = GetComponent<TransformComponent>();
 	if(!physics || !transform || dt <= 0.0f) return;
+	if(m_placed){
+		if(physics.TeleportCharacter(m_home)) m_placed = false;
+		return;
+	}
+	if(m_held) return;
 	if(transform->position.y < fallHeight){ Respawn(); return; }
+	if(m_flying){ Fly(dt); return; }
 	m_sinceGround = m_grounded ? 0.0f : m_sinceGround + dt;
 	m_sinceJump += dt;
 
@@ -138,9 +203,9 @@ void ThirdPersonCharacter::OnFixedUpdate(float dt){
 void ThirdPersonCharacter::Animate(float dt){
 	auto* transform = GetComponent<TransformComponent>();
 	if(!transform) return;
-	const float speed = std::hypot(m_velocity.x, m_velocity.z);
+	const float speed = m_flying ? 0.0f : std::hypot(m_velocity.x, m_velocity.z);     // 飛んでいる間は、立った姿勢
 	SetAnimatorFloat("Speed", SpeedValue(speed));
-	SetAnimatorBool("Grounded", m_sinceGround < 0.12f);     // 段差を降りる一瞬では落ちる姿勢にしない
+	SetAnimatorBool("Grounded", m_flying || m_held || m_sinceGround < 0.12f);     // 段差を降りる一瞬では落ちる姿勢にしない
 	if(std::hypot(m_wish.x, m_wish.z) > 0.1f){
 		const float current = transform->GetRotationEuler().y;
 		const float turn = std::remainder(std::atan2(m_wish.x, m_wish.z) - current, 360.0f * kRadian);
@@ -165,7 +230,7 @@ void ThirdPersonCharacter::PlaceCamera(float dt){
 	// 横は遅れずに、高さは滑らかに追う (階段で画面が揺れない)。
 	m_pivot.x = transform->position.x;
 	m_pivot.z = transform->position.z;
-	m_pivot.y += (transform->position.y - m_pivot.y) * (1.0f - std::exp(-12.0f * dt));
+	m_pivot.y += (transform->position.y - m_pivot.y) * (m_flying ? 1.0f : 1.0f - std::exp(-12.0f * dt));
 	const Vector3 target(m_pivot.x, m_pivot.y + cameraHeight, m_pivot.z);
 	const Vector3 back(-std::sin(m_yaw) * std::cos(m_pitch), std::sin(m_pitch), -std::cos(m_yaw) * std::cos(m_pitch));
 

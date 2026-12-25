@@ -52,7 +52,7 @@ Verification:
 |---|---|---|---|
 | StarterScene | Starter | default | 新規プロジェクトの標準シーン (地面・空・太陽・小物)。シーンはコミット済み |
 | ThirdPerson | Starter | start, run | 三人称視点のキャラクターとカメラ。階段・坂・跳び移り・段差での押し付け、同梱の人型モデルと Animator |
-| VoxelWorld | Starter | view, far, walk | ブロックの世界。遠景・水・影、段差を歩く当たり判定、掘る・置く Script、光るブロック |
+| VoxelWorld | Starter | view, far, walk, worlds | ブロックの世界。遠景・水・影、段差を歩く当たり判定、掘る・置く Script、光るブロック、シード値から作る世界とそのセーブ、飛行 |
 | Parkour | Starter | run | 屋上を走り抜けるパルクール。乗り越え・滑り・壁走り・鉄棒・ぶら下がり・レール・ワイヤーの自動走行 |
 | LanternGarden | Sample | title, autopilot, garden | メニュー・設定・セーブ・言語・実績・経路探索がそろった小さなゲーム。Script DLL の UI 購読と Component 操作もここで確かめる |
 | PixelPlatformer | Sample | start, run, goal | ドット絵の 2D アクション。タイルマップ、コマ送りのアニメーション、平行投影のカメラ |

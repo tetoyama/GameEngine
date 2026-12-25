@@ -2432,6 +2432,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelSave.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelStart.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelTerrain.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>

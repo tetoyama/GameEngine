@@ -3,6 +3,7 @@
 // 三人称視点のキャラクター。雛形「Third Person」のプレイヤーで、自分のゲームの出発点にする。
 // CharacterControllerComponent と AnimatorComponent (Asset/Animator/Character.animator) を持つ Entity に付け、
 // Scene に CameraComponent の Entity (既定の名前は "Camera") を置く。カメラは壁の手前で止まる。
+// flySpeed を入れると飛べる: Player/Jump を 2 回続けて押すか Player/Fly。飛んでいる間は Jump で上、Walk で下、Player/Fast で速く。
 
 #include "Scene/Interface/IScriptComponent.h"
 #include "ScriptRegistry.h"
@@ -25,6 +26,8 @@ class ThirdPersonCharacter : public IScriptComponent {
 		SCRIPT_REFLECT_FIELD(float, coyoteTime, 0.1f, ScriptRange(0.0f, 0.5f), ScriptTooltip("Can still jump this long after leaving a ledge"))
 		SCRIPT_REFLECT_FIELD(float, jumpBuffer, 0.12f, ScriptRange(0.0f, 0.5f), ScriptTooltip("A jump pressed this long before landing still counts"))
 		SCRIPT_REFLECT_FIELD(float, fallHeight, -10.0f, ScriptTooltip("Below this height the character goes back to the start"))
+		SCRIPT_REFLECT_FIELD(float, flySpeed, 0.0f, ScriptHeader("Fly"), ScriptRange(0.0f, 100.0f), ScriptTooltip("m/s. 0 = cannot fly. Press Jump twice (or Player/Fly) to start and stop"))
+		SCRIPT_REFLECT_FIELD(float, fastFly, 4.0f, ScriptRange(1.0f, 20.0f), ScriptTooltip("Times the speed while Player/Fast is held"))
 		SCRIPT_REFLECT_FIELD(std::string, cameraName, "Camera", ScriptHeader("Camera"))
 		SCRIPT_REFLECT_FIELD(float, cameraDistance, 5.0f, ScriptRange(1.0f, 20.0f))
 		SCRIPT_REFLECT_FIELD(float, cameraHeight, 1.5f, ScriptRange(0.0f, 5.0f), ScriptTooltip("Height it looks at, from the feet (m)"))
@@ -32,13 +35,21 @@ class ThirdPersonCharacter : public IScriptComponent {
 		SCRIPT_REFLECT_FIELD(float, mouseSensitivity, 0.12f, ScriptRange(0.01f, 1.0f), ScriptTooltip("Degrees for one count of the mouse"))
 		SCRIPT_REFLECT_FIELD(float, stickSpeed, 170.0f, ScriptRange(10.0f, 720.0f), ScriptTooltip("Degrees per second with the stick fully tilted"))
 		SCRIPT_REFLECT_FIELD(bool, invertY, false)
-		SCRIPT_REFLECT_FIELD(std::vector<Vector3>, autopilot, {}, ScriptHeader("Check"), ScriptTooltip("Runs through these points by itself (x, z). y = 1: jumps at the start of that leg"))
+		SCRIPT_REFLECT_FIELD(std::vector<Vector3>, autopilot, {}, ScriptHeader("Check"), ScriptTooltip("Runs through these points by itself (x, z). y = 1: jumps at the start of that leg. y > 1.5: flies there, to this height"))
 
 public:
 	ThirdPersonCharacter(){ SCRIPT_INSPECTOR_FIELDS(); }
 
 	YAML::Node Encode() override { YAML::Node n; SCRIPT_ENCODE_FIELDS(n); return n; }
 	void Decode(const YAML::Node& n) override { SCRIPT_DECODE_FIELDS(n); }
+
+	// 居場所と向き。セーブと、別の場所へ移る時に使う。
+	struct Pose { Vector3 position; float yaw = 0.0f, pitch = 0.0f; bool flying = false; };
+	Pose GetPose() const;
+	void SetPose(const Pose& pose);
+	bool IsFlying() const { return m_flying; }
+	// その場に立ったままにする。操作を受けず、落ちもしない (世界を選んでいる間など)。
+	void Hold(bool held);
 
 protected:
 	void OnStart() override;
@@ -47,6 +58,8 @@ protected:
 
 private:
 	void ReadInput(float dt);
+	void SetFlying(bool flying);
+	void Fly(float dt);
 	void Pilot(float dt);
 	void Animate(float dt);
 	void PlaceCamera(float dt);
@@ -56,9 +69,9 @@ private:
 	Entity m_camera{};
 	Vector3 m_home, m_wish, m_velocity, m_pivot;    // m_wish: 進みたい向き × 速さ (m/s)
 	float m_yaw = 0.0f, m_pitch = 0.0f, m_distance = 0.0f;
-	float m_sinceGround = 1.0f, m_sinceJump = 1.0f;
+	float m_sinceGround = 1.0f, m_sinceJump = 1.0f, m_sinceTap = 1.0f;
 	uint64_t m_eventCursor = 0;
 	size_t m_next = 0;
-	bool m_grounded = false, m_landed = false;
+	bool m_grounded = false, m_landed = false, m_flying = false, m_placed = false, m_held = false;
 };
 REGISTER_SCRIPT("ThirdPersonCharacter", ThirdPersonCharacter)

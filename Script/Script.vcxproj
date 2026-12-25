@@ -177,6 +177,7 @@
     <ClInclude Include="Script\ParkourSpot.h" />
     <ClInclude Include="Script\ParkourVaultPath.h" />
     <ClInclude Include="Script\VoxelBuilder.h" />
+    <ClInclude Include="Script\VoxelMenu.h" />
     <ClInclude Include="Script\ReflectionShowcase.h" />
     <ClInclude Include="ScriptRegistry.h" />
   </ItemGroup>
@@ -195,6 +196,7 @@
     <ClCompile Include="Script\ParkourMoves.cpp" />
     <ClCompile Include="Script\ParkourSpot.cpp" />
     <ClCompile Include="Script\VoxelBuilder.cpp" />
+    <ClCompile Include="Script\VoxelMenu.cpp" />
     <ClCompile Include="Script\ReflectionShowcase.cpp" />
   </ItemGroup>
   <ItemGroup>
