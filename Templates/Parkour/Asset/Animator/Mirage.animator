@@ -1,0 +1,448 @@
+FormatVersion: 1
+Name: Mirage
+ApplyRootMotion: false
+RootMotionBone: hips
+Parameters:
+  - {Name: Move, Type: Int, Default: 0}
+  - {Name: Speed, Type: Float, Default: 0}
+  - {Name: Pace, Type: Float, Default: 1}
+  - {Name: Phase, Type: Float, Default: 0}
+  - {Name: Style, Type: Float, Default: 0}
+  - {Name: Stride, Type: Float, Default: 0}
+  - {Name: Roll, Type: Float, Default: 0}
+Layers:
+  - Name: Base Layer
+    Weight: 1
+    Blending: Override
+    Mask: []
+    DefaultState: Locomotion
+    AnyStatePosition: [-320, 0]
+    States:
+      - Name: Locomotion
+        Position: [0, -320]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Stride
+        Loop: true
+        Motion:
+          Type: BlendTree1D
+          ParameterX: Speed
+          Children:
+            - {Clip: Asset/Model/MIRAGE/Motion/Idle.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/Walk.glb, Threshold: 2.5, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/Jog.glb, Threshold: 6, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/Sprint.glb, Threshold: 10, Speed: 1}
+        Events:
+          - {Name: Footstep, Time: 0.02, Float: 0, Int: 0, String: left}
+          - {Name: Footstep, Time: 0.52, Float: 0, Int: 1, String: right}
+      - Name: Rise
+        Position: [220, -320]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: false
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/Rise.glb
+        Events: []
+      - Name: Fall
+        Position: [440, -320]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: true
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/Fall.glb
+        Events: []
+      - Name: Slide
+        Position: [660, -320]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: true
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/Slide.glb
+        Events: []
+      - Name: Roll
+        Position: [0, -210]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: false
+        Motion:
+          Type: BlendTree1D
+          ParameterX: Roll
+          Children:
+            - {Clip: Asset/Model/MIRAGE/Motion/LandingRoll.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/LandingRoll_Front.glb, Threshold: 1, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/LandingRoll_Left.glb, Threshold: 2, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/VaultRoll.glb, Threshold: 3, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/VaultRoll_Front.glb, Threshold: 4, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/VaultRoll_Left.glb, Threshold: 5, Speed: 1}
+        Events: []
+      - Name: HardLanding
+        Position: [220, -210]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: false
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/HardLanding.glb
+        Events: []
+      - Name: WallRunLeft
+        Position: [440, -210]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: true
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/WallRunLeft.glb
+        Events:
+          - {Name: Footstep, Time: 0.02, Float: 0, Int: 0, String: left}
+          - {Name: Footstep, Time: 0.52, Float: 0, Int: 1, String: right}
+      - Name: WallRunRight
+        Position: [660, -210]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: true
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/WallRunRight.glb
+        Events:
+          - {Name: Footstep, Time: 0.02, Float: 0, Int: 0, String: left}
+          - {Name: Footstep, Time: 0.52, Float: 0, Int: 1, String: right}
+      - Name: WallSlide
+        Position: [0, -100]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: false
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/WallSlide.glb
+        Events: []
+      - Name: Vault
+        Position: [220, -100]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: false
+        Motion:
+          Type: BlendTree1D
+          ParameterX: Style
+          Children:
+            - {Clip: Asset/Model/MIRAGE/Motion/Vault.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/Hurdle.glb, Threshold: 1, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/Mantle.glb, Threshold: 2, Speed: 1}
+        Events: []
+      - Name: Hang
+        Position: [440, -100]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: true
+        Motion:
+          Type: BlendTree1D
+          ParameterX: Style
+          Children:
+            - {Clip: Asset/Model/MIRAGE/Motion/LedgeShimmy_Left.glb, Threshold: -1, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/LedgeHang.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/LedgeShimmy_Right.glb, Threshold: 1, Speed: 1}
+        Events: []
+      - Name: Climb
+        Position: [660, -100]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: false
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/LedgeClimb.glb
+        Events: []
+      - Name: Swing
+        Position: [0, 10]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: true
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/PoleSwing.glb
+        Events: []
+      - Name: PoleClimb
+        Position: [220, 10]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: true
+        Motion:
+          Type: BlendTree1D
+          ParameterX: Style
+          Children:
+            - {Clip: Asset/Model/MIRAGE/Motion/VerticalPoleDescend.glb, Threshold: -1, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/VerticalPoleHold.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/VerticalPoleClimb.glb, Threshold: 1, Speed: 1}
+        Events: []
+      - Name: Rail
+        Position: [440, 10]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: true
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/RailSlide.glb
+        Events: []
+      - Name: Crouch
+        Position: [660, 10]
+        Speed: 1
+        SpeedParameter: "Pace"
+        Loop: true
+        Motion:
+          Type: BlendTree1D
+          ParameterX: Style
+          Children:
+            - {Clip: Asset/Model/MIRAGE/Motion/CrouchIdle.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/CrouchWalk.glb, Threshold: 1, Speed: 1}
+        Events: []
+      - Name: WireShoot
+        Position: [0, 120]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: false
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/WireShoot.glb
+        Events: []
+      - Name: WallCling
+        Position: [220, 120]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: false
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/WallScramble.glb
+        Events: []
+      - Name: Stomp
+        Position: [440, 120]
+        Speed: 1
+        SpeedParameter: ""
+        TimeParameter: Phase
+        Loop: false
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/Stomp.glb
+        Events: []
+      - Name: Idle
+        Position: [660, 120]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: true
+        Motion:
+          Type: Clip
+          Clip: Asset/Model/MIRAGE/Motion/Idle.glb
+        Events: []
+    Transitions:
+      - From: AnyState
+        To: Locomotion
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 0}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.16
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Rise
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 1}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.1
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Fall
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 2}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.12
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Slide
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 3}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.14
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Roll
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 4}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.1
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: HardLanding
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 5}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.06
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: WallRunLeft
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 6}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.14
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: WallRunRight
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 7}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.14
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: WallSlide
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 8}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.1
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Vault
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 9}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.1
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Hang
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 10}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.1
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Climb
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 11}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.1
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Swing
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 12}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.16
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: PoleClimb
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 13}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.12
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Rail
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 14}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.12
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Crouch
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 15}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.14
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: WireShoot
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 16}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.08
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: WallCling
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 17}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.12
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Stomp
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 18}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.035
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false
+      - From: AnyState
+        To: Idle
+        Conditions:
+          - {Parameter: Move, Mode: Equals, Threshold: 19}
+        HasExitTime: false
+        ExitTime: 1
+        Duration: 0.16
+        Offset: 0
+        Interruption: Destination
+        CanTransitionToSelf: false

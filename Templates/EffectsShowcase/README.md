@@ -1,6 +1,6 @@
 # EffectsShowcase (Test)
 
-Effekseer reference scenes (`generate_effects_showcase.py`, stdlib only, no randomness). Effects come from the engine's
+Effekseer reference scenes (written by `Tools/TemplateScenes`, no randomness). Effects come from the engine's
 `Asset/Effect/` (project paths fall back to the engine root) and play on start with loop, so they animate only under
 `--play` (lockstep: frame N is always the same simulation time).
 

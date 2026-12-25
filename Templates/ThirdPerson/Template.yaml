@@ -1,0 +1,45 @@
+FormatVersion: 1
+DisplayName: Third Person
+Description: 三人称視点で走る・跳ぶ・見回すキャラクターと、階段・坂・足場・押せる木箱のある庭。ポーズ・設定・操作の割り当て画面つき。3D アクションの出発点。
+Category: Starter
+Tags: [3d, starter, third person, character, camera, script]
+Thumbnail: thumbnail.png
+Order: 12
+
+# The autopilot scene climbs the stairs, walks down the ramp and jumps across the platforms to the lookout.
+Verification:
+  - Name: start
+    Scene: Asset/Scene/Autopilot.scene
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.third-person. start']
+  - Name: run
+    Scene: Asset/Scene/Autopilot.scene
+    CaptureView: player
+    CaptureFrame: 1200
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.third-person. point 2 at height 2.0', '.third-person. point 4 at height 0\.[1-5]', '.third-person. point 13 at height 4.6', '.third-person. arrived']
+    RejectLog: ['.third-person. fell']
+  # The game time stops while a menu is open, so the picture does not depend on the frame.
+  - Name: settings
+    Scene: Asset/Scene/CheckSettings.scene
+    CaptureView: player
+    CaptureFrame: 160
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.menu. screen settings']
+  - Name: controls
+    Scene: Asset/Scene/CheckControls.scene
+    CaptureView: player
+    CaptureFrame: 160
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.menu. screen controls']
+    RejectLog: ['has no row']

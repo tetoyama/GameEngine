@@ -1,0 +1,57 @@
+LanguageName: English
+title:
+  name: Lantern Garden
+  tagline: Light every lantern. Do not be seen.
+  best: "Best {0} s"
+  stage: "Garden {0} / {1}  {2}"
+stage:
+  "1": First Garden
+  "2": Autumn Orchard
+  "3": Stone Corridors
+  "4": Snowy Crossroads
+  "5": Red Moon Garden
+menu:
+  next: Next garden
+  play: Play
+  resume: Resume
+  settings: Settings
+  quit: Quit
+  title: Back to title
+  retry: Try again
+  back: Back
+  paused: Paused
+  loading: Loading…
+settings:
+  bgm: Music
+  se: Sound
+  vibration: Vibration
+  fullscreen: Full screen
+  vsync: VSync
+  controls: Controls
+  quality: "Graphics: {0}"
+quality:
+  "0": Low
+  "1": Medium
+  "2": High
+  "3": Ultra
+  language: "Language: English"
+controls:
+  hint: Choose an action, then press the key or button to use. Esc cancels
+  press: Press a key...
+  reset: Reset to defaults
+action:
+  Garden:
+    Move: {Up: Move up, Down: Move down, Left: Move left, Right: Move right}
+    Sneak: Sneak
+hud:
+  lanterns: "Lanterns {0} / {1}"
+  time: "{0} s   Lives {1}"
+  goal: Walk up to a lantern to light it  ({0} to sneak)
+  gate: The gate is open. Light the last ones
+  alert: Spotted! Hide behind a hedge
+result:
+  won: The garden shines again
+  lost: You were caught
+  time: "{0} s  (best {1} s)"
+  record: "{0} s  New record!"
+  lanterns: "Lanterns lit {0} / {1}"

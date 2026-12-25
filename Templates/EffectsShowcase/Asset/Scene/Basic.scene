@@ -1,0 +1,254 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 271
+    ExpectedTransforms: 271
+    ExpectedRenderables: 271
+    ExpectedCullingComponents: 271
+    ExpectedStaticEntities: 271
+    RenderPacketReserve: 271
+    VisibleEntityReserve: 271
+    StaticBatchReserve: 271
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 0, y: 5, z: -11}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: 0, y: 1.2, z: 3}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.85
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Sun (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.423019, 0.26945, -0.133345, 0.854793]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.35, y: -0.8, z: 0.5, w: 0}
+        Diffuse: {x: 0.6, y: 0.65, z: 0.8, w: 1}
+        Ambient: {x: 0.05, y: 0.05, z: 0.07, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 2
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+        Intensity: 0.08
+        SunDisc: false
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Floor
+      - Component: TransformComponent
+        Position: {x: 0, y: -0.5, z: 6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 60, y: 1, z: 60}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.3, y: 0.3, z: 0.34, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Tiles.png
+        UV_Slice_X: 0.05
+        UV_Slice_Y: 0.05
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Fire
+      - Component: TransformComponent
+        Position: {x: -5, y: 0.3, z: 9}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Basic/Fire.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Smoke
+      - Component: TransformComponent
+        Position: {x: 0, y: 0.3, z: 9}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Basic/Smoke.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Trail
+      - Component: TransformComponent
+        Position: {x: 5, y: 0.3, z: 9}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Basic/Trail.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: Spark
+      - Component: TransformComponent
+        Position: {x: -5, y: 1.2, z: 4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Basic/Spark.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Burst
+      - Component: TransformComponent
+        Position: {x: 0, y: 1.2, z: 4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Basic/Burst.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: Sparkle
+      - Component: TransformComponent
+        Position: {x: 5, y: 1.2, z: 4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Basic/Sparkle.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 11
+    Components:
+      - Component: NameComponent
+        Name: Dust
+      - Component: TransformComponent
+        Position: {x: -5, y: 1.2, z: -1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Basic/Dust.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 12
+    Components:
+      - Component: NameComponent
+        Name: Muzzle
+      - Component: TransformComponent
+        Position: {x: 0, y: 1.2, z: -1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Basic/Muzzle.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 13
+    Components:
+      - Component: NameComponent
+        Name: Ring
+      - Component: TransformComponent
+        Position: {x: 5, y: 1.2, z: -1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Basic/Ring.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 14
+    Components:
+      - Component: NameComponent
+        Name: Firework
+      - Component: TransformComponent
+        Position: {x: 0, y: 7, z: 20}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Basic/Firework.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0

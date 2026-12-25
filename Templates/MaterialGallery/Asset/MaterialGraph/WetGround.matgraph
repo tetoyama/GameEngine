@@ -1,0 +1,15 @@
+MaterialGraph: 1
+Nodes:
+  - {ID: 0, Type: Output, Position: [980, 80], Inputs: {BaseColor: [6, Out], Normal: [8, Normal], Roughness: [7, Out]}}
+  - {ID: 1, Type: WorldUV, Position: [0, 40], Values: {Tiling: [0.5]}}
+  - {ID: 2, Type: Image, Position: [180, 0], Image: Asset/Texture/Surface/Cobblestone.png, Inputs: {UV: [1, UV]}}
+  - {ID: 3, Type: Noise, Position: [180, 200], Values: {Scale: [1.1], Detail: [4]}, Inputs: {UV: [1, UV]}}
+  - {ID: 4, Type: Number, Name: Water, Position: [180, 340], Values: {Value: [0.56]}}
+  - {ID: 5, Type: SmoothStep, Position: [360, 220], Inputs: {In: [3, Out], Low: [4, Out], High: [9, Out]}}
+  - {ID: 6, Type: Lerp, Position: [640, 20], Inputs: {A: [2, RGB], B: [10, Out], T: [5, Out]}}
+  - {ID: 7, Type: Lerp, Position: [640, 160], Values: {A: [0.85, 0.85, 0.85, 0.85], B: [0.04, 0.04, 0.04, 0.04]}, Inputs: {T: [5, Out]}}
+  - {ID: 8, Type: NormalStrength, Position: [800, 300], Inputs: {Normal: [11, Normal], Strength: [12, Out]}}
+  - {ID: 9, Type: Add, Position: [260, 440], Values: {B: [0.08, 0.08, 0.08, 0.08]}, Inputs: {A: [4, Out]}}
+  - {ID: 10, Type: Multiply, Position: [480, 60], Values: {B: [0.35, 0.35, 0.35, 0.35]}, Inputs: {A: [2, RGB]}}
+  - {ID: 11, Type: NormalMap, Position: [480, 300], Image: Asset/Texture/Surface/Cobblestone_normal.png, Inputs: {UV: [1, UV]}}
+  - {ID: 12, Type: OneMinus, Position: [640, 400], Inputs: {In: [5, Out]}}

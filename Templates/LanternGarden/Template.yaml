@@ -1,0 +1,68 @@
+FormatVersion: 1
+DisplayName: Lantern Garden (Game Foundation)
+Description: 製品に必要な外側がそろった小さなゲーム。タイトル・ポーズ・設定 (音量 / 全画面 / 言語)・結果画面、セーブ、日本語と英語、実績、経路探索で歩く見回り、5 つのステージと解放。スクリプトは Script/Script の C++ で、自分のゲームの出発点にできる。
+Category: Sample
+Tags: [game, foundation, menu, save, localization, achievement, navigation, script]
+Thumbnail: thumbnail.png
+Order: 300
+
+# The autopilot scene presses the same menu buttons as a player and then lights every lantern of all five gardens.
+Verification:
+  - Name: title
+    Scene: Asset/Scene/Main.scene
+    CaptureView: player
+    CaptureFrame: 90
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.garden. navigation cells=[1-9][0-9]+', '.garden. screen title']
+  - Name: autopilot
+    Scene: Asset/Scene/Autopilot.scene
+    CaptureView: player
+    CaptureFrame: 14000
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 1200
+    ExpectLog: ['.garden. screen settings', '.garden. language ', '.garden. screen paused', '.garden. gate open', '.garden. won time=.* saved=1 achievement=1 stage=1 ', '.garden. won time=.* stage=2 ', '.garden. won time=.* stage=3 ', '.garden. won time=.* stage=4 ', '.garden. won time=.* stage=5 ', '.garden. every garden is lit']
+  - Name: garden
+    Scene: Asset/Scene/Autopilot.scene
+    CaptureView: player
+    CaptureFrame: 800
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 600
+    ExpectLog: ['.garden. lit ']
+  - Name: stage2
+    Scene: Asset/Scene/Stage2.scene
+    CaptureView: player
+    CaptureFrame: 90
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.garden. navigation cells=[1-9][0-9]+', '.garden. screen title']
+  - Name: stage3
+    Scene: Asset/Scene/Stage3.scene
+    CaptureView: player
+    CaptureFrame: 90
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.garden. navigation cells=[1-9][0-9]+', '.garden. screen title']
+  - Name: stage4
+    Scene: Asset/Scene/Stage4.scene
+    CaptureView: player
+    CaptureFrame: 90
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.garden. navigation cells=[1-9][0-9]+', '.garden. screen title']
+  - Name: stage5
+    Scene: Asset/Scene/Stage5.scene
+    CaptureView: player
+    CaptureFrame: 90
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.garden. navigation cells=[1-9][0-9]+', '.garden. screen title']

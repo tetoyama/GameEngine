@@ -1,0 +1,15 @@
+MaterialGraph: 1
+Nodes:
+  - {ID: 0, Type: Output, Position: [980, 80], Inputs: {BaseColor: [8, Out], Normal: [9, Normal], Roughness: [10, Out], AO: [11, Out]}}
+  - {ID: 1, Type: Triplanar, Position: [40, 0], Image: Asset/Texture/Surface/Rock.png, Values: {Tiling: [0.8]}}
+  - {ID: 2, Type: Triplanar, Position: [40, 180], Image: Asset/Texture/Surface/Grass.png, Values: {Tiling: [1.2]}}
+  - {ID: 3, Type: Slope, Position: [40, 360], Inputs: {Level: [5, Out]}, Values: {Softness: [0.2]}}
+  - {ID: 4, Type: Number, Name: Moss, Position: [-300, 380], Values: {Value: [0.62]}}
+  - {ID: 5, Type: Subtract, Position: [-120, 400], Inputs: {A: [6, Out], B: [4, Out]}}
+  - {ID: 6, Type: Add, Position: [-300, 480], Values: {B: [0.7, 0.7, 0.7, 0.7]}, Inputs: {A: [7, Out]}}
+  - {ID: 7, Type: Noise3D, Position: [-480, 480], Values: {Scale: [3], Detail: [4]}}
+  - {ID: 8, Type: Lerp, Position: [640, 40], Inputs: {A: [1, RGB], B: [2, RGB], T: [3, Out]}}
+  - {ID: 9, Type: HeightToNormal, Position: [640, 200], Values: {Depth: [0.05]}, Inputs: {Height: [12, Out]}}
+  - {ID: 10, Type: Lerp, Position: [640, 320], Values: {A: [0.7, 0.7, 0.7, 0.7], B: [1, 1, 1, 1]}, Inputs: {T: [3, Out]}}
+  - {ID: 11, Type: SmoothStep, Position: [640, 440], Values: {Low: [-0.1], High: [0.5]}, Inputs: {In: [12, Out]}}
+  - {ID: 12, Type: Gray, Position: [460, 200], Inputs: {In: [8, Out]}}

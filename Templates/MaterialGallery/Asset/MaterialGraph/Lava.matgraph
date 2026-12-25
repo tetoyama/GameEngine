@@ -1,0 +1,13 @@
+MaterialGraph: 1
+Nodes:
+  - {ID: 0, Type: Output, Position: [980, 80], Inputs: {BaseColor: [8, Out], Normal: [9, Normal], Roughness: [10, Out], Emissive: [7, Out]}}
+  - {ID: 1, Type: WorldPosition, Position: [0, 40]}
+  - {ID: 2, Type: Time, Position: [0, 200], Values: {Speed: [0.12]}}
+  - {ID: 3, Type: Add, Position: [180, 80], Inputs: {A: [1, XYZ], B: [2, Time]}}
+  - {ID: 4, Type: Noise3D, Position: [340, 80], Values: {Scale: [2.6], Detail: [5]}, Inputs: {Position: [3, Out]}}
+  - {ID: 5, Type: SmoothStep, Position: [500, 40], Values: {Low: [0.47], High: [0.62]}, Inputs: {In: [4, Out]}}
+  - {ID: 6, Type: Color, Name: Heat, Position: [500, 200], Values: {Color: [1, 0.28, 0.04], Strength: [5]}}
+  - {ID: 7, Type: Multiply, Position: [700, 200], Inputs: {A: [5, Out], B: [6, Out]}}
+  - {ID: 8, Type: Gradient, Position: [700, 0], Values: {Low: [0.02, 0.018, 0.018], Middle: [0.09, 0.07, 0.065], High: [0.3, 0.06, 0.01], Center: [0.5]}, Inputs: {T: [4, Out]}}
+  - {ID: 9, Type: HeightToNormal, Position: [700, 330], Values: {Depth: [-0.12]}, Inputs: {Height: [4, Out]}}
+  - {ID: 10, Type: Number, Position: [700, 440], Values: {Value: [0.85]}}

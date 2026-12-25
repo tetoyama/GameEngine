@@ -1,14 +1,10 @@
 # ClusteredLightsStress (clustered lighting stress scene)
 
-`Asset/Scene/Main.scene` is **generated** and not committed. Generate it first:
+The scenes are committed. They are written by the C++ tool in `Tools/TemplateScenes`; to write them again:
 
 ```powershell
-python Templates/ClusteredLightsStress/generate_clustered_lights_scene.py
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/TemplateScenes/build_template_scenes.ps1 -Name ClusteredLightsStress
 ```
-
-Options (stable CLI; the verifier calls it with `python -I ... --out <path>` when the scene is missing):
-`--columns N` / `--rows N` (default 32 x 16 = 512 stress lights), `--range R` (default 4), `--intensity I` (default 0.3),
-`--spot-every N` (every Nth stress light becomes a downward spot light; default 0 = all point lights), `--out <path>`.
 
 Layout: the pointlightscene room (floor, walls, ceiling, sky sphere, a CSM directional light with ambient, one
 shadow-casting point light near the ceiling, a small shadow-caster cube) without the character, plus a grid of

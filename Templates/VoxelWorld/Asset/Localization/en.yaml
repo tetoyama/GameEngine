@@ -1,0 +1,106 @@
+LanguageName: English
+menu:
+  paused: Paused
+  resume: Resume
+  settings: Settings
+  quit: Quit
+  back: Back
+  title: Back to worlds
+worlds:
+  heading: Choose a world
+  new: New world
+  none: No worlds yet. Start with "New world"
+  detail: "{0}   Played {1}:{2}"
+  delete: Delete
+  sure: Really?
+  sure_message: Press again to delete this world. It cannot be brought back
+  previous: Previous
+  next: Next
+  opening: Opening...
+  making: Making the world...
+  broken: This world could not be opened
+  seed: Seed
+  seed_hint: Type numbers or letters. The same seed always makes the same world
+  seed_empty: (leave empty for a random one)
+  random: Random
+  create: Create this world
+settings:
+  bgm: Music
+  se: Sound
+  vibration: Vibration
+  sensitivity: Mouse speed
+  invert_y: Invert look
+  fullscreen: Full screen
+  vsync: VSync
+  language: "Language: English"
+  controls: Controls
+  quality: "Graphics: {0}"
+quality:
+  "0": Low
+  "1": Medium
+  "2": High
+  "3": Ultra
+controls:
+  hint: Choose an action, then press the key or button to use. Esc cancels
+  press: Press a key...
+  reset: Reset to defaults
+action:
+  Player:
+    Move: {Up: Forward, Down: Backward, Left: Left, Right: Right}
+    Jump: Jump
+    Walk: Walk
+    Wave: Wave
+    Dig: Dig
+    Place: Place
+    NextBlock: Next block
+    PreviousBlock: Previous block
+    NextShape: Change shape
+    Fly: Fly / stop flying
+    Fast: Fly fast
+hud:
+  help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   {Player/Fly} fly   Mouse Look   Esc Pause"
+  help_pad: "Left stick Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   {Player/Fly} fly   Right stick Look   Menu Pause"
+  fly: "{Player/Jump} Up   {Player/Walk} Down   {Player/Fast} Fast   {Player/Fly} land   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   Esc Pause"
+  fly_pad: "{Player/Jump} Up   {Player/Walk} Down   {Player/Fast} Fast   {Player/Fly} land   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   Menu Pause"
+block:
+  brick: Bricks
+  framed_brick: Framed bricks
+  cobble: Cobblestone
+  planks: Planks
+  stone: Stone
+  grass: Grass
+  oak_log: Log
+  oak_leaves: Leaves
+  sandstone: Sandstone
+  snow: Snow
+  crystal: Crystal
+  lamp: Lamp
+shape:
+  block: Block
+  slab: Slab
+  stairs: Stairs
+biome:
+  deep_ocean: Deep ocean
+  ocean: Ocean
+  coral_reef: Coral reef
+  riverbed: Riverbed
+  glacier: Glacier
+  tundra: Tundra
+  snowy_forest: Snowy forest
+  taiga: Taiga
+  plains: Plains
+  forest: Forest
+  birch_forest: Birch forest
+  autumn_forest: Autumn forest
+  blossom_hills: Blossom hills
+  flower_field: Flower field
+  swamp: Swamp
+  savanna: Savanna
+  desert: Desert
+  badlands: Badlands
+  jungle: Jungle
+  alpine_meadow: Alpine meadow
+  rocky_slopes: Rocky slopes
+  snowy_peaks: Snowy peaks
+  beach: Beach
+  cold_shore: Cold shore

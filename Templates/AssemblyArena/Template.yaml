@@ -13,7 +13,6 @@ Verification:
   # a short test drive and back. The capture shows the garage HUD and the ghost preview.
   - Name: build
     Scene: Asset/Scene/Build.scene
-    GeneratorArguments: [--variant, Build]
     CaptureView: player
     CaptureFrame: 330
     Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
@@ -26,7 +25,6 @@ Verification:
   # cannons to the laser gate and a wheel to the ground cutter, finish, try to fire without weapons.
   - Name: drive
     Scene: Asset/Scene/Drive.scene
-    GeneratorArguments: [--variant, Drive]
     CaptureView: player
     CaptureFrame: 1680
     Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
@@ -39,7 +37,6 @@ Verification:
   # SSAO / SSR / bloom / fog, effects and light flashes).
   - Name: showcase
     Scene: Asset/Scene/Drive.scene
-    GeneratorArguments: [--variant, Drive]
     CaptureView: player
     CaptureFrame: 752
     Arguments: [--play, --player-view-realtime, 1280x720, --taa, on]
@@ -47,3 +44,12 @@ Verification:
     PixelTolerance: 4
     TimeoutSeconds: 600
     ExpectLog: ['.arena. checkpoint 2 ', '.arena. fire construct=Scout weapon=cannon#']
+  - Name: controls
+    Scene: Asset/Scene/CheckControls.scene
+    CaptureView: player
+    CaptureFrame: 160
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 4
+    ExpectLog: ['.menu. screen controls']
+    RejectLog: ['has no row']

@@ -1,0 +1,254 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 264
+    ExpectedTransforms: 264
+    ExpectedRenderables: 264
+    ExpectedCullingComponents: 264
+    ExpectedStaticEntities: 264
+    RenderPacketReserve: 264
+    VisibleEntityReserve: 264
+    StaticBatchReserve: 264
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Key Light (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.342457, 0.228714, -0.086339, 0.907171]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.35, y: -0.65, z: 0.65, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 3
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 0, y: 2.4, z: -10}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: 0, y: 1.2, z: 0}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.8
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Floor
+      - Component: TransformComponent
+        Position: {x: 0, y: -0.5, z: 40}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 60, y: 1, z: 140}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1.2, y: 1.24, z: 1.3, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Tiles.png
+        UV_Slice_X: 0.04
+        UV_Slice_Y: 0.017143
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Block
+      - Component: TransformComponent
+        Position: {x: 0, y: 1.6, z: 74}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 5, y: 3.2, z: 6}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.9, y: 0.91, z: 0.93, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Wire
+      - Component: TransformComponent
+        Position: {x: 0, y: -60, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.025, y: 0.025, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 0.5, z: 0.2, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 1, y: 0.35, z: 0.08}
+          EmissiveIntensity: 2
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Player
+      - Component: TransformComponent
+        Position: {x: 0, y: 0.05, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CharacterControllerComponent
+        Radius: 0.25
+        Height: 1.7
+        Center: {x: 0, y: 0.85, z: 0}
+        StepOffset: 0.375
+        SlopeLimit: 45
+        SkinWidth: 0.02
+        MinMoveDistance: 0
+        SlideOnSteepSlopes: false
+        CollisionLayer: 1
+        PushRigidbodies: true
+        PushForce: 60
+        UseGravity: false
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: PoseAdjustComponent
+      - Component: FootIKComponent
+        LockFeet: true
+      - Component: ScriptComponent
+        ParkourCharacter:
+          fallHeight: -20
+          autopilot:
+            - "0 3 walk"
+            - "0 9 jog"
+            - "0 22"
+            - "9 30"
+            - "0 38"
+            - "0 46 jump spin"
+            - "0 54"
+            - "0 62 jump stomp"
+            - "0 66 stop"
+            - "6 66 walk"
+            - "6 80"
+            - "0 96 jump roll"
+            - "0 104 stop"

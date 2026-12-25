@@ -1,0 +1,2377 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 333
+    ExpectedTransforms: 333
+    ExpectedRenderables: 333
+    ExpectedCullingComponents: 333
+    ExpectedStaticEntities: 333
+    RenderPacketReserve: 333
+    VisibleEntityReserve: 333
+    StaticBatchReserve: 333
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 0, y: 2, z: -8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: 4.5, y: 1.4, z: 4}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.9
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Sun (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.302501, 0.279605, -0.093313, 0.906425]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.45, y: -0.6, z: 0.66, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 3
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Checker Ground
+      - Component: TransformComponent
+        Position: {x: 0, y: -0.5, z: 10}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 60, y: 1, z: 60}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.9, y: 0.9, z: 0.9, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Grid.png
+        UV_Slice_X: 0.033333
+        UV_Slice_Y: 0.033333
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Slat 0
+      - Component: TransformComponent
+        Position: {x: -6, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Slat 1
+      - Component: TransformComponent
+        Position: {x: -5.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Slat 2
+      - Component: TransformComponent
+        Position: {x: -5.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: Slat 3
+      - Component: TransformComponent
+        Position: {x: -5.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Slat 4
+      - Component: TransformComponent
+        Position: {x: -5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: Slat 5
+      - Component: TransformComponent
+        Position: {x: -4.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 11
+    Components:
+      - Component: NameComponent
+        Name: Slat 6
+      - Component: TransformComponent
+        Position: {x: -4.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 12
+    Components:
+      - Component: NameComponent
+        Name: Slat 7
+      - Component: TransformComponent
+        Position: {x: -4.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 13
+    Components:
+      - Component: NameComponent
+        Name: Slat 8
+      - Component: TransformComponent
+        Position: {x: -4, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 14
+    Components:
+      - Component: NameComponent
+        Name: Slat 9
+      - Component: TransformComponent
+        Position: {x: -3.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 15
+    Components:
+      - Component: NameComponent
+        Name: Slat 10
+      - Component: TransformComponent
+        Position: {x: -3.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 16
+    Components:
+      - Component: NameComponent
+        Name: Slat 11
+      - Component: TransformComponent
+        Position: {x: -3.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 17
+    Components:
+      - Component: NameComponent
+        Name: Slat 12
+      - Component: TransformComponent
+        Position: {x: -3, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 18
+    Components:
+      - Component: NameComponent
+        Name: Slat 13
+      - Component: TransformComponent
+        Position: {x: -2.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 19
+    Components:
+      - Component: NameComponent
+        Name: Slat 14
+      - Component: TransformComponent
+        Position: {x: -2.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 20
+    Components:
+      - Component: NameComponent
+        Name: Slat 15
+      - Component: TransformComponent
+        Position: {x: -2.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 21
+    Components:
+      - Component: NameComponent
+        Name: Slat 16
+      - Component: TransformComponent
+        Position: {x: -2, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 22
+    Components:
+      - Component: NameComponent
+        Name: Slat 17
+      - Component: TransformComponent
+        Position: {x: -1.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 23
+    Components:
+      - Component: NameComponent
+        Name: Slat 18
+      - Component: TransformComponent
+        Position: {x: -1.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 24
+    Components:
+      - Component: NameComponent
+        Name: Slat 19
+      - Component: TransformComponent
+        Position: {x: -1.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 25
+    Components:
+      - Component: NameComponent
+        Name: Slat 20
+      - Component: TransformComponent
+        Position: {x: -1, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 26
+    Components:
+      - Component: NameComponent
+        Name: Slat 21
+      - Component: TransformComponent
+        Position: {x: -0.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 27
+    Components:
+      - Component: NameComponent
+        Name: Slat 22
+      - Component: TransformComponent
+        Position: {x: -0.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 28
+    Components:
+      - Component: NameComponent
+        Name: Slat 23
+      - Component: TransformComponent
+        Position: {x: -0.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 29
+    Components:
+      - Component: NameComponent
+        Name: Slat 24
+      - Component: TransformComponent
+        Position: {x: 0, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 30
+    Components:
+      - Component: NameComponent
+        Name: Slat 25
+      - Component: TransformComponent
+        Position: {x: 0.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 31
+    Components:
+      - Component: NameComponent
+        Name: Slat 26
+      - Component: TransformComponent
+        Position: {x: 0.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 32
+    Components:
+      - Component: NameComponent
+        Name: Slat 27
+      - Component: TransformComponent
+        Position: {x: 0.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 33
+    Components:
+      - Component: NameComponent
+        Name: Slat 28
+      - Component: TransformComponent
+        Position: {x: 1, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 34
+    Components:
+      - Component: NameComponent
+        Name: Slat 29
+      - Component: TransformComponent
+        Position: {x: 1.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 35
+    Components:
+      - Component: NameComponent
+        Name: Slat 30
+      - Component: TransformComponent
+        Position: {x: 1.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 36
+    Components:
+      - Component: NameComponent
+        Name: Slat 31
+      - Component: TransformComponent
+        Position: {x: 1.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 37
+    Components:
+      - Component: NameComponent
+        Name: Slat 32
+      - Component: TransformComponent
+        Position: {x: 2, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 38
+    Components:
+      - Component: NameComponent
+        Name: Slat 33
+      - Component: TransformComponent
+        Position: {x: 2.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 39
+    Components:
+      - Component: NameComponent
+        Name: Slat 34
+      - Component: TransformComponent
+        Position: {x: 2.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 40
+    Components:
+      - Component: NameComponent
+        Name: Slat 35
+      - Component: TransformComponent
+        Position: {x: 2.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 41
+    Components:
+      - Component: NameComponent
+        Name: Slat 36
+      - Component: TransformComponent
+        Position: {x: 3, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 42
+    Components:
+      - Component: NameComponent
+        Name: Slat 37
+      - Component: TransformComponent
+        Position: {x: 3.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 43
+    Components:
+      - Component: NameComponent
+        Name: Slat 38
+      - Component: TransformComponent
+        Position: {x: 3.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 44
+    Components:
+      - Component: NameComponent
+        Name: Slat 39
+      - Component: TransformComponent
+        Position: {x: 3.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 45
+    Components:
+      - Component: NameComponent
+        Name: Slat 40
+      - Component: TransformComponent
+        Position: {x: 4, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 46
+    Components:
+      - Component: NameComponent
+        Name: Slat 41
+      - Component: TransformComponent
+        Position: {x: 4.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 47
+    Components:
+      - Component: NameComponent
+        Name: Slat 42
+      - Component: TransformComponent
+        Position: {x: 4.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 48
+    Components:
+      - Component: NameComponent
+        Name: Slat 43
+      - Component: TransformComponent
+        Position: {x: 4.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 49
+    Components:
+      - Component: NameComponent
+        Name: Slat 44
+      - Component: TransformComponent
+        Position: {x: 5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 50
+    Components:
+      - Component: NameComponent
+        Name: Slat 45
+      - Component: TransformComponent
+        Position: {x: 5.25, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 51
+    Components:
+      - Component: NameComponent
+        Name: Slat 46
+      - Component: TransformComponent
+        Position: {x: 5.5, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 52
+    Components:
+      - Component: NameComponent
+        Name: Slat 47
+      - Component: TransformComponent
+        Position: {x: 5.75, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 53
+    Components:
+      - Component: NameComponent
+        Name: Slat 48
+      - Component: TransformComponent
+        Position: {x: 6, y: 0.6, z: 3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 1.2, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.92, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 54
+    Components:
+      - Component: NameComponent
+        Name: Rail 0.3
+      - Component: TransformComponent
+        Position: {x: 0, y: 0.3, z: 3.05}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 12.2, y: 0.06, z: 0.04}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.9, y: 0.9, z: 0.88, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 55
+    Components:
+      - Component: NameComponent
+        Name: Rail 1
+      - Component: TransformComponent
+        Position: {x: 0, y: 1, z: 3.05}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 12.2, y: 0.06, z: 0.04}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.9, y: 0.9, z: 0.88, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 56
+    Components:
+      - Component: NameComponent
+        Name: Pole L
+      - Component: TransformComponent
+        Position: {x: -7, y: 2.5, z: 8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.15, y: 5, z: 0.15}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.35, y: 0.3, z: 0.25, w: 1}
+          Metallic: 0
+          Roughness: 0.7
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 57
+    Components:
+      - Component: NameComponent
+        Name: Pole R
+      - Component: TransformComponent
+        Position: {x: 7, y: 2.5, z: 8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.15, y: 5, z: 0.15}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.35, y: 0.3, z: 0.25, w: 1}
+          Metallic: 0
+          Roughness: 0.7
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 58
+    Components:
+      - Component: NameComponent
+        Name: Wire 0
+      - Component: TransformComponent
+        Position: {x: 0, y: 3.6, z: 8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 14, y: 0.02, z: 0.02}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.1, y: 0.1, z: 0.1, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 59
+    Components:
+      - Component: NameComponent
+        Name: Wire 1
+      - Component: TransformComponent
+        Position: {x: 0, y: 4, z: 8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 14, y: 0.02, z: 0.02}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.1, y: 0.1, z: 0.1, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 60
+    Components:
+      - Component: NameComponent
+        Name: Wire 2
+      - Component: TransformComponent
+        Position: {x: 0, y: 4.4, z: 8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 14, y: 0.02, z: 0.02}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.1, y: 0.1, z: 0.1, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 61
+    Components:
+      - Component: NameComponent
+        Name: Tower Leg 0
+      - Component: TransformComponent
+        Position: {x: 3.9, y: 3, z: 11.4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.06, y: 6, z: 0.06}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.6, z: 0.65, w: 1}
+          Metallic: 0.6
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 62
+    Components:
+      - Component: NameComponent
+        Name: Tower Leg 1
+      - Component: TransformComponent
+        Position: {x: 5.1, y: 3, z: 11.4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.06, y: 6, z: 0.06}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.6, z: 0.65, w: 1}
+          Metallic: 0.6
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 63
+    Components:
+      - Component: NameComponent
+        Name: Tower Leg 2
+      - Component: TransformComponent
+        Position: {x: 3.9, y: 3, z: 12.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.06, y: 6, z: 0.06}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.6, z: 0.65, w: 1}
+          Metallic: 0.6
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 64
+    Components:
+      - Component: NameComponent
+        Name: Tower Leg 3
+      - Component: TransformComponent
+        Position: {x: 5.1, y: 3, z: 12.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.06, y: 6, z: 0.06}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.6, z: 0.65, w: 1}
+          Metallic: 0.6
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 65
+    Components:
+      - Component: NameComponent
+        Name: Tower Brace 0
+      - Component: TransformComponent
+        Position: {x: 4.5, y: 1, z: 11.4}
+        Rotation: [0, 0, 0.382683, 0.92388]
+        Scale: {x: 1.6, y: 0.04, z: 0.04}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.6, z: 0.65, w: 1}
+          Metallic: 0.6
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 66
+    Components:
+      - Component: NameComponent
+        Name: Tower Brace 1
+      - Component: TransformComponent
+        Position: {x: 4.5, y: 2, z: 11.4}
+        Rotation: [0, 0, -0.382683, 0.92388]
+        Scale: {x: 1.6, y: 0.04, z: 0.04}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.6, z: 0.65, w: 1}
+          Metallic: 0.6
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 67
+    Components:
+      - Component: NameComponent
+        Name: Tower Brace 2
+      - Component: TransformComponent
+        Position: {x: 4.5, y: 3, z: 11.4}
+        Rotation: [0, 0, 0.382683, 0.92388]
+        Scale: {x: 1.6, y: 0.04, z: 0.04}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.6, z: 0.65, w: 1}
+          Metallic: 0.6
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 68
+    Components:
+      - Component: NameComponent
+        Name: Tower Brace 3
+      - Component: TransformComponent
+        Position: {x: 4.5, y: 4, z: 11.4}
+        Rotation: [0, 0, -0.382683, 0.92388]
+        Scale: {x: 1.6, y: 0.04, z: 0.04}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.6, z: 0.65, w: 1}
+          Metallic: 0.6
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 69
+    Components:
+      - Component: NameComponent
+        Name: Tower Brace 4
+      - Component: TransformComponent
+        Position: {x: 4.5, y: 5, z: 11.4}
+        Rotation: [0, 0, 0.382683, 0.92388]
+        Scale: {x: 1.6, y: 0.04, z: 0.04}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.6, z: 0.65, w: 1}
+          Metallic: 0.6
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 70
+    Components:
+      - Component: NameComponent
+        Name: Tower Brace 5
+      - Component: TransformComponent
+        Position: {x: 4.5, y: 6, z: 11.4}
+        Rotation: [0, 0, -0.382683, 0.92388]
+        Scale: {x: 1.6, y: 0.04, z: 0.04}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.6, z: 0.65, w: 1}
+          Metallic: 0.6
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 71
+    Components:
+      - Component: NameComponent
+        Name: Sweeper Near
+      - Component: TransformComponent
+        Position: {x: -3, y: 0.6, z: -2}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.2, y: 1.2, z: 1.2}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.25, y: 0.55, z: 0.9, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerMovingPlatform
+        localOffset: {x: 6, y: 0, z: 0}
+        cycleSeconds: 2.4
+        phaseOffset: 0
+        carryPlayer: true
+        interactionFeedbackEnabled: false
+        pathTelegraphEnabled: false
+        motionTrailEnabled: false
+        platformGlowEnabled: false
+  - Entity: 72
+    Components:
+      - Component: NameComponent
+        Name: Sweeper Mid
+      - Component: TransformComponent
+        Position: {x: 3, y: 1.2, z: 1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.8, y: 2.4, z: 0.3}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.75, z: 0.2, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerMovingPlatform
+        localOffset: {x: -6, y: 0, z: 0}
+        cycleSeconds: 3
+        phaseOffset: 0.3
+        carryPlayer: true
+        interactionFeedbackEnabled: false
+        pathTelegraphEnabled: false
+        motionTrailEnabled: false
+        platformGlowEnabled: false
+  - Entity: 73
+    Components:
+      - Component: NameComponent
+        Name: Lift
+      - Component: TransformComponent
+        Position: {x: -4, y: 0.3, z: 6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 2, y: 0.25, z: 2}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.4, y: 0.8, z: 0.45, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerMovingPlatform
+        localOffset: {x: 0, y: 3, z: 0}
+        cycleSeconds: 2
+        phaseOffset: 0
+        carryPlayer: true
+        interactionFeedbackEnabled: false
+        pathTelegraphEnabled: false
+        motionTrailEnabled: false
+        platformGlowEnabled: false
+  - Entity: 74
+    Components:
+      - Component: NameComponent
+        Name: Blade A
+      - Component: TransformComponent
+        Position: {x: -1.5, y: 1.6, z: 0.5}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 2.2, y: 0.06, z: 0.25}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.9, y: 0.3, z: 0.25, w: 1}
+          Metallic: 0
+          Roughness: 0.45
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerCoin
+        rotationSpeed: 3
+        bobAmplitude: 0
+        bobFrequency: 0
+        collectDuration: 0.55
+        idleSparkInterval: 1.5
+  - Entity: 75
+    Components:
+      - Component: NameComponent
+        Name: Blade B
+      - Component: TransformComponent
+        Position: {x: 1.8, y: 2.3, z: 4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.08, y: 1.8, z: 0.4}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.85, y: 0.85, z: 0.9, w: 1}
+          Metallic: 0
+          Roughness: 0.45
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerCoin
+        rotationSpeed: -2.2
+        bobAmplitude: 0
+        bobFrequency: 0
+        collectDuration: 0.55
+        idleSparkInterval: 1.5
+  - Entity: 76
+    Components:
+      - Component: NameComponent
+        Name: Blade C
+      - Component: TransformComponent
+        Position: {x: 0, y: 0.9, z: -1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.6, y: 0.04, z: 1.6}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.3, y: 0.75, z: 0.75, w: 1}
+          Metallic: 0
+          Roughness: 0.45
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerCoin
+        rotationSpeed: 1.5
+        bobAmplitude: 0
+        bobFrequency: 0
+        collectDuration: 0.55
+        idleSparkInterval: 1.5

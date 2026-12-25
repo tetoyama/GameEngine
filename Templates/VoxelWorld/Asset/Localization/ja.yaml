@@ -1,0 +1,106 @@
+LanguageName: 日本語
+menu:
+  paused: ポーズ
+  resume: つづける
+  settings: 設定
+  quit: 終わる
+  back: 戻る
+  title: 世界の一覧へ
+worlds:
+  heading: 世界を選ぶ
+  new: 新しい世界
+  none: まだ世界がありません。「新しい世界」から始めましょう
+  detail: "{0}   遊んだ時間 {1}:{2}"
+  delete: 消す
+  sure: 本当に消す
+  sure_message: もう 1 度押すと、この世界は消えます。元には戻せません
+  previous: 前へ
+  next: 次へ
+  opening: 開いています…
+  making: 世界を作っています…
+  broken: この世界は開けませんでした
+  seed: シード値
+  seed_hint: 数字か英字を打つ。同じシード値からは、いつも同じ世界ができる
+  seed_empty: (空のままなら、おまかせ)
+  random: おまかせ
+  create: この世界を作る
+settings:
+  bgm: 音楽
+  se: 効果音
+  vibration: 振動
+  sensitivity: マウスの速さ
+  invert_y: 上下を反転
+  fullscreen: 全画面
+  vsync: 垂直同期
+  language: "言語: 日本語"
+  controls: 操作の割り当て
+  quality: "画質: {0}"
+quality:
+  "0": 低
+  "1": 中
+  "2": 高
+  "3": 最高
+controls:
+  hint: 操作を選び、使いたいキーやボタンを押す。Esc で取り消し
+  press: キーを押す…
+  reset: 元に戻す
+action:
+  Player:
+    Move: {Up: 前へ, Down: 後ろへ, Left: 左へ, Right: 右へ}
+    Jump: 跳ぶ
+    Walk: 歩く
+    Wave: 手を振る
+    Dig: 掘る
+    Place: 置く
+    NextBlock: 次のブロック
+    PreviousBlock: 前のブロック
+    NextShape: 形を変える
+    Fly: 飛ぶ / やめる
+    Fast: 速く飛ぶ
+hud:
+  help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   {Player/Fly} 飛ぶ   マウス 見回す   Esc ポーズ"
+  help_pad: "左スティック 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   {Player/Fly} 飛ぶ   右スティック 見回す   Menu ポーズ"
+  fly: "{Player/Jump} 上へ   {Player/Walk} 下へ   {Player/Fast} 速く   {Player/Fly} 降りる   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   Esc ポーズ"
+  fly_pad: "{Player/Jump} 上へ   {Player/Walk} 下へ   {Player/Fast} 速く   {Player/Fly} 降りる   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   Menu ポーズ"
+block:
+  brick: レンガ
+  framed_brick: 縁付きレンガ
+  cobble: 丸石
+  planks: 板
+  stone: 石
+  grass: 草の土
+  oak_log: 丸太
+  oak_leaves: 葉
+  sandstone: 砂岩
+  snow: 雪
+  crystal: 水晶
+  lamp: 明かり
+shape:
+  block: ブロック
+  slab: スラブ
+  stairs: 階段
+biome:
+  deep_ocean: 深い海
+  ocean: 海
+  coral_reef: さんご礁
+  riverbed: 川
+  glacier: 氷河
+  tundra: ツンドラ
+  snowy_forest: 雪の森
+  taiga: 針葉樹の森
+  plains: 草原
+  forest: 森
+  birch_forest: 白樺の森
+  autumn_forest: 紅葉の森
+  blossom_hills: 花咲く丘
+  flower_field: 花畑
+  swamp: 湿地
+  savanna: サバンナ
+  desert: 砂漠
+  badlands: 荒野
+  jungle: ジャングル
+  alpine_meadow: 高山の草原
+  rocky_slopes: 岩の斜面
+  snowy_peaks: 雪の峰
+  beach: 砂浜
+  cold_shore: 寒い岸

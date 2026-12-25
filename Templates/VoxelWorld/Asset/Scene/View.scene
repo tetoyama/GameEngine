@@ -1,0 +1,83 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 261
+    ExpectedTransforms: 261
+    ExpectedRenderables: 261
+    ExpectedCullingComponents: 261
+    ExpectedStaticEntities: 261
+    RenderPacketReserve: 261
+    VisibleEntityReserve: 261
+    StaticBatchReserve: 261
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 4, y: 22, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: -60, y: 18, z: 0}
+        NearClip: 0.15
+        FarClip: 8000
+        FOV: 1.05
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Sun (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.303671, 0.357567, -0.124185, 0.874362]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.55, y: -0.62, z: 0.56, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 300, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 4
+          ShadowDistance: 220
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+        Intensity: 1
+        Haze: 0.35
+        CloudAmount: 0.45
+        Fog: true
+        FogDensity: 0.0006
+        FogHeightFalloff: 0.004
+        FogStart: 60
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: World
+      - Component: TransformComponent
+        Position: {x: 2160, y: -112, z: -1344}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: VoxelWorldComponent
+        Enabled: true
+        World: Asset/Voxel/Default/World.yaml
+        Seed: 0

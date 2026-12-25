@@ -15,6 +15,7 @@ Systems:
       PBRToonShader.hlsli: ShadeMaterial_PBRToon
       ToonShader.hlsli: ShadeMaterial_Toon
       RimToonShader.hlsli: ShadeMaterial_RimToon
+      MToonShader.hlsli: ShadeMaterial_MToon
     ClusteredLighting:
       Mode: GPU
       ShowHeatmap: false

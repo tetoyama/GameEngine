@@ -1,0 +1,2465 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 354
+    ExpectedTransforms: 354
+    ExpectedRenderables: 354
+    ExpectedCullingComponents: 354
+    ExpectedStaticEntities: 354
+    RenderPacketReserve: 354
+    VisibleEntityReserve: 354
+    StaticBatchReserve: 354
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 10, y: 5.625, z: -10}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: false
+        Target: {x: 10, y: 5.625, z: 0}
+        NearClip: 0.1
+        FarClip: 100
+        FOV: 1
+        Orthographic: true
+        OrthographicSize: 5.625
+        Look:
+          Enabled: false
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Backdrop 0
+      - Component: TransformComponent
+        Position: {x: 0, y: 5.625, z: 25}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 20, y: 11.25, z: 1}
+        Parent: 0
+      - Component: BillBoardRendererComponent
+        RotateX: false
+        RotateY: false
+        RotateZ: false
+      - Component: MaterialComponent
+        ShaderID: 0
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/sky.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+        FlipX: false
+        PointFilter: true
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Backdrop 1
+      - Component: TransformComponent
+        Position: {x: 0, y: 5.625, z: 18}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 20, y: 11.25, z: 1}
+        Parent: 0
+      - Component: BillBoardRendererComponent
+        RotateX: false
+        RotateY: false
+        RotateZ: false
+      - Component: MaterialComponent
+        ShaderID: 0
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/mountains.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+        FlipX: false
+        PointFilter: true
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Backdrop 2
+      - Component: TransformComponent
+        Position: {x: 20, y: 5.625, z: 18}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 20, y: 11.25, z: 1}
+        Parent: 0
+      - Component: BillBoardRendererComponent
+        RotateX: false
+        RotateY: false
+        RotateZ: false
+      - Component: MaterialComponent
+        ShaderID: 0
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/mountains.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+        FlipX: false
+        PointFilter: true
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Backdrop 3
+      - Component: TransformComponent
+        Position: {x: 40, y: 5.625, z: 18}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 20, y: 11.25, z: 1}
+        Parent: 0
+      - Component: BillBoardRendererComponent
+        RotateX: false
+        RotateY: false
+        RotateZ: false
+      - Component: MaterialComponent
+        ShaderID: 0
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/mountains.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+        FlipX: false
+        PointFilter: true
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Backdrop 4
+      - Component: TransformComponent
+        Position: {x: 0, y: 5.625, z: 10}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 20, y: 11.25, z: 1}
+        Parent: 0
+      - Component: BillBoardRendererComponent
+        RotateX: false
+        RotateY: false
+        RotateZ: false
+      - Component: MaterialComponent
+        ShaderID: 0
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/hills.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+        FlipX: false
+        PointFilter: true
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Backdrop 5
+      - Component: TransformComponent
+        Position: {x: 20, y: 5.625, z: 10}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 20, y: 11.25, z: 1}
+        Parent: 0
+      - Component: BillBoardRendererComponent
+        RotateX: false
+        RotateY: false
+        RotateZ: false
+      - Component: MaterialComponent
+        ShaderID: 0
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/hills.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+        FlipX: false
+        PointFilter: true
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: Backdrop 6
+      - Component: TransformComponent
+        Position: {x: 40, y: 5.625, z: 10}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 20, y: 11.25, z: 1}
+        Parent: 0
+      - Component: BillBoardRendererComponent
+        RotateX: false
+        RotateY: false
+        RotateZ: false
+      - Component: MaterialComponent
+        ShaderID: 0
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/hills.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+        FlipX: false
+        PointFilter: true
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Backdrop 7
+      - Component: TransformComponent
+        Position: {x: 60, y: 5.625, z: 10}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 20, y: 11.25, z: 1}
+        Parent: 0
+      - Component: BillBoardRendererComponent
+        RotateX: false
+        RotateY: false
+        RotateZ: false
+      - Component: MaterialComponent
+        ShaderID: 0
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/hills.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+        FlipX: false
+        PointFilter: true
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: Map
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: TilemapComponent
+        Columns: 100
+        Rows: 14
+        TileSize: 1
+        AtlasColumns: 8
+        AtlasRows: 4
+        ColliderDepth: 2
+        PassThrough: [8, 9, 10, 11, 12, 13, 15, 20]
+        Tiles:
+          - ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+          - ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+          - ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+          - ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+          - ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8 8 8 . . . . . . . . . . . . . . . . . . . ."
+          - ". . . . . . . . . . . . . . . . 8 8 8 . . . . . . 8 8 8 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ."
+          - ". . . . . . . . . . . . . . . . 6 6 6 . . . . . . . . . . . . . . . . . . . . . . 8 8 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8 8 8 8 . . . . . . . ."
+          - ". . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 8 8 8 8 . . . . . . . . . . 8 8 8 8 8 . . . . . . . . . . . . . . . . . . . . . . 20 . . . . . . . . . . . . . 7 7 7 7 . . . . . . . ."
+          - ". . . . . . . . . . . . . . . . . . . . . 12 . 20 . . . . . . . . . . . . . . . . . 6 6 . . . . 7 7 7 7 7 . . . . . . . . . 8 8 8 8 . . . . . . . . 0 1 18 2 . . . . . . . . . . . . . . . . . . . . . . ."
+          - ". . . . . . . . . . . . . . . 13 . . . . 0 18 1 1 2 . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . 12 . . . 13 . 3 4 4 5 . . . . . . . . . . . . . . . . . . 10 . . . ."
+          - ". 20 12 . 15 . 13 . 8 8 8 . 12 . 0 18 1 1 18 1 4 19 4 4 5 . . . . . 12 20 . . 9 9 . . 13 . . . . . . . . . . . . . . . . . 14 . . . . . . . . 0 18 1 1 18 1 1 18 19 4 4 5 . . . . 20 12 . . 9 9 . . . . . 13 . . 11 20 12 . ."
+          - "18 1 1 18 1 1 18 1 1 18 1 1 18 1 19 4 4 4 19 4 4 4 19 4 5 . . . 0 1 18 1 1 18 1 1 18 1 1 18 2 . . . . . 12 . . 20 . . 8 8 . 14 14 . 13 . . . 6 6 . 3 19 4 4 4 19 4 4 4 19 4 5 . . . 0 18 1 1 18 1 1 18 1 1 18 1 1 18 1 1 18 1 1 18"
+          - "4 4 4 19 4 4 4 19 4 4 4 19 4 4 4 19 4 4 4 19 4 4 4 19 5 . . . 3 4 4 19 4 4 4 19 4 4 4 19 5 . . . 0 18 1 1 18 1 1 18 1 1 18 1 1 18 1 1 2 . . . . 3 4 19 4 4 4 19 4 4 4 19 5 . . . 3 4 4 19 4 4 4 19 4 4 4 19 4 4 4 19 4 4 4 19"
+          - "19 4 4 4 19 4 4 4 19 4 4 4 19 4 4 4 19 4 4 4 19 4 4 4 5 . . . 3 4 4 4 19 4 4 4 19 4 4 4 5 . . . 3 4 4 4 19 4 4 4 19 4 4 4 19 4 4 4 5 . . . . 3 4 4 19 4 4 4 19 4 4 4 5 . . . 3 4 4 4 19 4 4 4 19 4 4 4 19 4 4 4 19 4 4 4"
+      - Component: MaterialComponent
+        ShaderID: 0
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/tiles.png
+        UV_Slice_X: 8
+        UV_Slice_Y: 4
+        AnimationNum: 0
+        FlipX: false
+        PointFilter: true
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 3
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+  - Entity: 11
+    Components:
+      - Component: NameComponent
+        Name: Player
+      - Component: TransformComponent
+        Position: {x: 2.5, y: 3.8, z: -0.5}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.5, y: 1.5, z: 1}
+        Parent: 0
+      - Component: BillBoardRendererComponent
+        RotateX: false
+        RotateY: false
+        RotateZ: false
+      - Component: MaterialComponent
+        ShaderID: 0
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/hero.png
+        UV_Slice_X: 8
+        UV_Slice_Y: 4
+        AnimationNum: 0
+        FlipX: false
+        PointFilter: true
+      - Component: SpriteAnimatorComponent
+        Clip: Idle
+        Speed: 1
+        Clips:
+          - {Name: Idle, First: 0, Count: 4, FramesPerSecond: 5, Loop: true}
+          - {Name: Run, First: 8, Count: 8, FramesPerSecond: 14, Loop: true}
+          - {Name: Jump, First: 16, Count: 1, FramesPerSecond: 1, Loop: true}
+          - {Name: Fall, First: 17, Count: 1, FramesPerSecond: 1, Loop: true}
+      - Component: CharacterControllerComponent
+        Radius: 0.34
+        Height: 1.2
+        Center: {x: 0, y: -0.13, z: 0}
+        StepOffset: 0.1
+        SlopeLimit: 50
+        SkinWidth: 0.02
+        MinMoveDistance: 0
+        SlideOnSteepSlopes: false
+        CollisionLayer: 0
+        PushRigidbodies: true
+        PushForce: 40
+        UseGravity: false
+      - Component: ScriptComponent
+        PixelPlatformer:
+          autopilot: false
+  - Entity: 12
+    Components:
+      - Component: NameComponent
+        Name: BGM
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Meadow.wav
+        Loop: true
+        Volume: 0.6
+        Pitch: 1
+        PlayOnStart: false
+        Group: BGM
+  - Entity: 13
+    Components:
+      - Component: NameComponent
+        Name: Jump Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Jump.wav
+        Loop: false
+        Volume: 0.4
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 14
+    Components:
+      - Component: NameComponent
+        Name: Coin Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Coin.wav
+        Loop: false
+        Volume: 0.5
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 15
+    Components:
+      - Component: NameComponent
+        Name: Hurt Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Impact.wav
+        Loop: false
+        Volume: 0.5
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 16
+    Components:
+      - Component: NameComponent
+        Name: Clear Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Clear.wav
+        Loop: false
+        Volume: 0.7
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 17
+    Components:
+      - Component: NameComponent
+        Name: HUD
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UICanvasScalerComponent
+        ScaleMode: 1
+        ScaleFactor: 1
+        ReferenceResolution: [1280, 720]
+        ScreenMatchMode: 1
+        Match: 0.5
+  - Entity: 18
+    Components:
+      - Component: NameComponent
+        Name: Coins
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 17
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [0, 0]
+        Pivot: [0, 0]
+        AnchoredPosition: [28, 18]
+        SizeDelta: [500, 40]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 30
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 19
+    Components:
+      - Component: NameComponent
+        Name: Help
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 17
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 1]
+        AnchorMax: [0.5, 1]
+        Pivot: [0.5, 1]
+        AnchoredPosition: [0, -14]
+        SizeDelta: [900, 32]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 20
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 20
+    Components:
+      - Component: NameComponent
+        Name: Clear
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: false
+        RaycastTarget: true
+      - Component: UICanvasScalerComponent
+        ScaleMode: 1
+        ScaleFactor: 1
+        ReferenceResolution: [1280, 720]
+        ScreenMatchMode: 1
+        Match: 0.5
+      - Component: UIImageComponent
+        Color: [0.03, 0.035, 0.06, 0.45]
+  - Entity: 21
+    Components:
+      - Component: NameComponent
+        Name: Clear Heading
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 20
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, -30]
+        SizeDelta: [900, 80]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@hud.goal"
+        FontSize: 64
+        Color: [1, 0.78, 0.42, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 22
+    Components:
+      - Component: NameComponent
+        Name: Clear Hint
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 20
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 40]
+        SizeDelta: [900, 40]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@hud.again"
+        FontSize: 26
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 23
+    Components:
+      - Component: NameComponent
+        Name: Pause UI
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: false
+        RaycastTarget: true
+      - Component: UICanvasScalerComponent
+        ScaleMode: 1
+        ScaleFactor: 1
+        ReferenceResolution: [1280, 720]
+        ScreenMatchMode: 1
+        Match: 0.5
+      - Component: UIImageComponent
+        Color: [0.03, 0.035, 0.06, 0.6]
+  - Entity: 24
+    Components:
+      - Component: NameComponent
+        Name: Pause Panel
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 23
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, -20]
+        SizeDelta: [420, 320]
+        Visible: true
+        RaycastTarget: false
+      - Component: UIImageComponent
+        Color: [0.03, 0.035, 0.06, 0.94]
+  - Entity: 25
+    Components:
+      - Component: NameComponent
+        Name: Pause Heading
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 23
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, -130]
+        SizeDelta: [800, 60]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@menu.paused"
+        FontSize: 48
+        Color: [1, 0.78, 0.42, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 26
+    Components:
+      - Component: NameComponent
+        Name: Pause Resume
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 23
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, -30]
+        SizeDelta: [300, 48]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 27
+    Components:
+      - Component: NameComponent
+        Name: Pause Resume Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 26
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@menu.resume"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 28
+    Components:
+      - Component: NameComponent
+        Name: Pause Settings
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 23
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 30]
+        SizeDelta: [300, 48]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 29
+    Components:
+      - Component: NameComponent
+        Name: Pause Settings Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 28
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@menu.settings"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 30
+    Components:
+      - Component: NameComponent
+        Name: Pause Quit
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 23
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 90]
+        SizeDelta: [300, 48]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 31
+    Components:
+      - Component: NameComponent
+        Name: Pause Quit Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 30
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@menu.quit"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 32
+    Components:
+      - Component: NameComponent
+        Name: Settings UI
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: false
+        RaycastTarget: true
+      - Component: UICanvasScalerComponent
+        ScaleMode: 1
+        ScaleFactor: 1
+        ReferenceResolution: [1280, 720]
+        ScreenMatchMode: 1
+        Match: 0.5
+      - Component: UIImageComponent
+        Color: [0.03, 0.035, 0.06, 0.9]
+  - Entity: 33
+    Components:
+      - Component: NameComponent
+        Name: Settings Heading
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, -250]
+        SizeDelta: [800, 60]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@menu.settings"
+        FontSize: 44
+        Color: [1, 0.78, 0.42, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 34
+    Components:
+      - Component: NameComponent
+        Name: Settings BGM Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-170, -182]
+        SizeDelta: [220, 40]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@settings.bgm"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 35
+    Components:
+      - Component: NameComponent
+        Name: Settings BGM
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [90, -182]
+        SizeDelta: [300, 22]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.95]
+      - Component: UISliderComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+        MinValue: 0
+        MaxValue: 1
+        Value: 1
+        KeyStep: 0.1
+        Fill: Settings BGM Fill
+  - Entity: 36
+    Components:
+      - Component: NameComponent
+        Name: Settings BGM Fill
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 35
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UIImageComponent
+        Color: [1, 0.78, 0.42, 1]
+  - Entity: 37
+    Components:
+      - Component: NameComponent
+        Name: Settings SE Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-170, -140]
+        SizeDelta: [220, 40]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@settings.se"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 38
+    Components:
+      - Component: NameComponent
+        Name: Settings SE
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [90, -140]
+        SizeDelta: [300, 22]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.95]
+      - Component: UISliderComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+        MinValue: 0
+        MaxValue: 1
+        Value: 1
+        KeyStep: 0.1
+        Fill: Settings SE Fill
+  - Entity: 39
+    Components:
+      - Component: NameComponent
+        Name: Settings SE Fill
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 38
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UIImageComponent
+        Color: [1, 0.78, 0.42, 1]
+  - Entity: 40
+    Components:
+      - Component: NameComponent
+        Name: Settings Vibration Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-170, -98]
+        SizeDelta: [220, 40]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@settings.vibration"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 41
+    Components:
+      - Component: NameComponent
+        Name: Settings Vibration
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [90, -98]
+        SizeDelta: [300, 22]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.95]
+      - Component: UISliderComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+        MinValue: 0
+        MaxValue: 1
+        Value: 1
+        KeyStep: 0.1
+        Fill: Settings Vibration Fill
+  - Entity: 42
+    Components:
+      - Component: NameComponent
+        Name: Settings Vibration Fill
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 41
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UIImageComponent
+        Color: [1, 0.78, 0.42, 1]
+  - Entity: 43
+    Components:
+      - Component: NameComponent
+        Name: Settings Fullscreen Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-170, -56]
+        SizeDelta: [220, 40]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@settings.fullscreen"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 44
+    Components:
+      - Component: NameComponent
+        Name: Settings Fullscreen
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-44, -56]
+        SizeDelta: [30, 30]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.34, 0.38, 0.5, 1]
+      - Component: UIToggleComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+        IsOn: false
+        Checkmark: Settings Fullscreen Mark
+  - Entity: 45
+    Components:
+      - Component: NameComponent
+        Name: Settings Fullscreen Mark
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 44
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [17, 17]
+        Visible: true
+        RaycastTarget: false
+      - Component: UIImageComponent
+        Color: [1, 0.78, 0.42, 1]
+  - Entity: 46
+    Components:
+      - Component: NameComponent
+        Name: Settings VSync Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-170, -14]
+        SizeDelta: [220, 40]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@settings.vsync"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 47
+    Components:
+      - Component: NameComponent
+        Name: Settings VSync
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-44, -14]
+        SizeDelta: [30, 30]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.34, 0.38, 0.5, 1]
+      - Component: UIToggleComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+        IsOn: false
+        Checkmark: Settings VSync Mark
+  - Entity: 48
+    Components:
+      - Component: NameComponent
+        Name: Settings VSync Mark
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 47
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [17, 17]
+        Visible: true
+        RaycastTarget: false
+      - Component: UIImageComponent
+        Color: [1, 0.78, 0.42, 1]
+  - Entity: 49
+    Components:
+      - Component: NameComponent
+        Name: Settings Resolution
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 34]
+        SizeDelta: [300, 40]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 50
+    Components:
+      - Component: NameComponent
+        Name: Settings Resolution Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 49
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 51
+    Components:
+      - Component: NameComponent
+        Name: Settings Quality
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 80]
+        SizeDelta: [300, 40]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 52
+    Components:
+      - Component: NameComponent
+        Name: Settings Quality Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 51
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 53
+    Components:
+      - Component: NameComponent
+        Name: Settings Language
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 126]
+        SizeDelta: [300, 40]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 54
+    Components:
+      - Component: NameComponent
+        Name: Settings Language Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 53
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@settings.language"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 55
+    Components:
+      - Component: NameComponent
+        Name: Settings Controls
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 172]
+        SizeDelta: [300, 40]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 56
+    Components:
+      - Component: NameComponent
+        Name: Settings Controls Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 55
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@settings.controls"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 57
+    Components:
+      - Component: NameComponent
+        Name: Settings Back
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 32
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 224]
+        SizeDelta: [300, 40]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 58
+    Components:
+      - Component: NameComponent
+        Name: Settings Back Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 57
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@menu.back"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 59
+    Components:
+      - Component: NameComponent
+        Name: Controls UI
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: false
+        RaycastTarget: true
+      - Component: UICanvasScalerComponent
+        ScaleMode: 1
+        ScaleFactor: 1
+        ReferenceResolution: [1280, 720]
+        ScreenMatchMode: 1
+        Match: 0.5
+      - Component: UIImageComponent
+        Color: [0.03, 0.035, 0.06, 0.9]
+  - Entity: 60
+    Components:
+      - Component: NameComponent
+        Name: Controls Heading
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, -290]
+        SizeDelta: [800, 60]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@settings.controls"
+        FontSize: 44
+        Color: [1, 0.78, 0.42, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 61
+    Components:
+      - Component: NameComponent
+        Name: Controls Hint
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, -244]
+        SizeDelta: [900, 30]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@controls.hint"
+        FontSize: 18
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 62
+    Components:
+      - Component: NameComponent
+        Name: Control 1 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-140, -198]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 22
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 63
+    Components:
+      - Component: NameComponent
+        Name: Control 1
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [150, -198]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 64
+    Components:
+      - Component: NameComponent
+        Name: Control 1 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 63
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 21
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 65
+    Components:
+      - Component: NameComponent
+        Name: Control 2 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-140, -156]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 22
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 66
+    Components:
+      - Component: NameComponent
+        Name: Control 2
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [150, -156]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 67
+    Components:
+      - Component: NameComponent
+        Name: Control 2 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 66
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 21
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 68
+    Components:
+      - Component: NameComponent
+        Name: Control 3 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-140, -114]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 22
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 69
+    Components:
+      - Component: NameComponent
+        Name: Control 3
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [150, -114]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 70
+    Components:
+      - Component: NameComponent
+        Name: Control 3 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 69
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 21
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 71
+    Components:
+      - Component: NameComponent
+        Name: Control 4 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-140, -72]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 22
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 72
+    Components:
+      - Component: NameComponent
+        Name: Control 4
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [150, -72]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 73
+    Components:
+      - Component: NameComponent
+        Name: Control 4 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 72
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 21
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 74
+    Components:
+      - Component: NameComponent
+        Name: Control 5 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-140, -30]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 22
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 75
+    Components:
+      - Component: NameComponent
+        Name: Control 5
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [150, -30]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 76
+    Components:
+      - Component: NameComponent
+        Name: Control 5 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 75
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 21
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 77
+    Components:
+      - Component: NameComponent
+        Name: Control 6 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-140, 12]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 22
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 78
+    Components:
+      - Component: NameComponent
+        Name: Control 6
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [150, 12]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 79
+    Components:
+      - Component: NameComponent
+        Name: Control 6 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 78
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 21
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 80
+    Components:
+      - Component: NameComponent
+        Name: Control 7 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-140, 54]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 22
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 81
+    Components:
+      - Component: NameComponent
+        Name: Control 7
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [150, 54]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 82
+    Components:
+      - Component: NameComponent
+        Name: Control 7 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 81
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 21
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 83
+    Components:
+      - Component: NameComponent
+        Name: Control 8 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-140, 96]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 22
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 84
+    Components:
+      - Component: NameComponent
+        Name: Control 8
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [150, 96]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 85
+    Components:
+      - Component: NameComponent
+        Name: Control 8 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 84
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 21
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 86
+    Components:
+      - Component: NameComponent
+        Name: Control 9 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-140, 138]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 22
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 87
+    Components:
+      - Component: NameComponent
+        Name: Control 9
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [150, 138]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 88
+    Components:
+      - Component: NameComponent
+        Name: Control 9 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 87
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 21
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 89
+    Components:
+      - Component: NameComponent
+        Name: Control 10 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [-140, 180]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 22
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 90
+    Components:
+      - Component: NameComponent
+        Name: Control 10
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [150, 180]
+        SizeDelta: [280, 36]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 91
+    Components:
+      - Component: NameComponent
+        Name: Control 10 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 90
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 21
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 92
+    Components:
+      - Component: NameComponent
+        Name: Controls Reset
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 236]
+        SizeDelta: [300, 40]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 93
+    Components:
+      - Component: NameComponent
+        Name: Controls Reset Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 92
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@controls.reset"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 94
+    Components:
+      - Component: NameComponent
+        Name: Controls Back
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 59
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 286]
+        SizeDelta: [300, 40]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 95
+    Components:
+      - Component: NameComponent
+        Name: Controls Back Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 94
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@menu.back"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 96
+    Components:
+      - Component: NameComponent
+        Name: Menu
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: ScriptComponent
+        PauseMenu:
+          lockCursor: false
+          openAtStart: ""
+  - Entity: 97
+    Components:
+      - Component: NameComponent
+        Name: UI Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Click.wav
+        Loop: false
+        Volume: 0.4
+        Pitch: 1
+        PlayOnStart: false
+        Group: UI

@@ -1,0 +1,13 @@
+MaterialGraph: 1
+Nodes:
+  - {ID: 0, Type: Output, Position: [980, 80], Inputs: {BaseColor: [6, Out], Normal: [8, Normal], Metallic: [10, Out], Roughness: [7, Out]}}
+  - {ID: 1, Type: Bricks, Position: [40, 80], Values: {Count: [4, 8], Gap: [0.08]}}
+  - {ID: 2, Type: Color, Name: Tile, Position: [40, 260], Values: {Color: [0.75, 0.2, 0.12]}}
+  - {ID: 3, Type: Color, Name: Grout, Position: [40, 400], Values: {Color: [0.55, 0.53, 0.5]}}
+  - {ID: 4, Type: Remap, Position: [260, 160], Values: {OutLow: [0.6], OutHigh: [1.15]}, Inputs: {In: [1, Cell]}}
+  - {ID: 5, Type: Multiply, Position: [440, 220], Inputs: {A: [2, Out], B: [4, Out]}}
+  - {ID: 6, Type: Lerp, Position: [640, 60], Inputs: {A: [3, Out], B: [5, Out], T: [1, Mask]}}
+  - {ID: 7, Type: Lerp, Position: [640, 220], Values: {A: [0.95, 0.95, 0.95, 0.95]}, Inputs: {B: [9, Out], T: [1, Mask]}}
+  - {ID: 8, Type: HeightToNormal, Position: [640, 360], Values: {Depth: [0.02]}, Inputs: {Height: [1, Mask]}}
+  - {ID: 9, Type: Number, Name: Gloss, Position: [440, 340], Values: {Value: [0.18]}}
+  - {ID: 10, Type: Number, Position: [640, 480], Values: {Value: [0]}}

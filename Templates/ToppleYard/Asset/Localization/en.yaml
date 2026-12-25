@@ -1,0 +1,26 @@
+LanguageName: English
+menu:
+  paused: Paused
+  resume: Resume
+  settings: Settings
+  quit: Quit
+  back: Back
+settings:
+  bgm: Music
+  se: Sound
+  vibration: Vibration
+  fullscreen: Full screen
+  vsync: VSync
+  controls: Controls
+  quality: "Graphics: {0}"
+quality: {"0": Low, "1": Medium, "2": High, "3": Ultra}
+controls:
+  hint: Choose an action, then press the key or button to use. Esc cancels
+  press: Press a key...
+  reset: Reset to defaults
+action:
+  ToppleYard:
+    Aim: {Up: Raise, Down: Lower, Left: Turn left, Right: Turn right}
+    Fire: Fire
+    Start: Start
+    Retry: Play again

@@ -1,0 +1,29 @@
+FormatVersion: 1
+Name: Running
+ApplyRootMotion: false
+RootMotionBone: mixamorig:Hips
+Parameters:
+  - {Name: Speed, Type: Float, Default: 1}
+Layers:
+  - Name: Base Layer
+    Weight: 1
+    Blending: Override
+    Mask: []
+    DefaultState: Locomotion
+    AnyStatePosition: [-260, 0]
+    States:
+      - Name: Locomotion
+        Position: [0, 0]
+        Speed: 1
+        SpeedParameter: ""
+        Loop: true
+        Motion:
+          Type: BlendTree1D
+          ParameterX: Speed
+          Children:
+            - {Clip: Asset/Model/Akai_Idle.fbx, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/Akai_Run.fbx, Threshold: 1, Speed: 1}
+        Events:
+          - {Name: Footstep, Time: 0.25, Float: 0, Int: 0, String: left}
+          - {Name: Footstep, Time: 0.75, Float: 0, Int: 1, String: right}
+    Transitions: []

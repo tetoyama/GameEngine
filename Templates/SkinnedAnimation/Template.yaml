@@ -20,10 +20,9 @@ Verification:
     PerfFrames: 0
     PixelTolerance: 2
   # ISSUE-060: Animator (.animator: 1D / 2D blend tree, transitions, events, layers, root motion).
-  # Scene は generate_skinned_animation.py --variant animator が作る。遷移・Event 受信・Layer・Root Motion をログで判定する。
+  # 遷移・Event 受信・Layer・Root Motion をログで判定する。
   - Name: animator
     Scene: Asset/Scene/Animator.scene
-    GeneratorArguments: [--variant, animator]
     CaptureView: player
     CaptureFrame: 150
     Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
@@ -31,4 +30,43 @@ Verification:
     PixelTolerance: 2
     # 時刻は lockstep (1/60 秒刻み) の実測値。Trigger は設定した Fixed 更新で遷移し、Exit Time 0.9 の Jump (0.88 秒) は 0.8 秒後に戻る。
     ExpectLog: ['.animator. .Locomotion. t=0\.02 ready layers=1 parameters=2 clips=3 state=Locomotion', '.animator. .Directional. t=0\.02 ready layers=1 parameters=2 clips=4 state=Move', '.animator. .Layers. t=0\.02 ready layers=3 parameters=1 clips=3 state=Idle Rest Sway', '.animator. .RootMotion. t=0\.02 ready layers=1 parameters=0 clips=1 state=Jump', '.animator-driver. .Locomotion. t=0\.50 received Footstep state=Locomotion layer=0 float=0\.00 int=0 seq=1', '.animator-driver. .Locomotion. t=1\.12 received Footstep state=Locomotion layer=0 float=0\.00 int=1 seq=2', '.animator. .Locomotion. t=1\.50 layer=0 transition Locomotion -> Jump', '.animator-driver. .Locomotion. t=1\.60 snapshot layer0=Jump transition=1 progress=0\.42', '.animator-driver. .Locomotion. t=1\.95 received JumpApex state=Jump layer=0 float=1\.50 int=0 seq=4', '.animator. .Locomotion. t=2\.30 layer=0 transition Jump -> Locomotion', '.animator-driver. .Directional. t=2\.00 snapshot layer0=Move transition=0 progress=0\.00', '.animator. .Layers. t=0\.50 layer=1 transition Rest -> Arms', '.animator-driver. .Layers. t=1\.00 snapshot layer0=Idle transition=0 progress=0\.00 layer1=Arms transition=0 progress=0\.00 layer2=Sway transition=0', '.animator. .RootMotion. root motion node=mixamorig:Hips clips with channel=1/1', '.animator. .RootMotion. t=2\.50 rootmotion distance=(0\.0*[1-9]|[1-9])']
+    RejectLog: ['FAILED', 'failed to load controller', 'clip not found']
+  # 足の IK: 坂と段の上で、IK 無し (赤) と有り (青) を並べる。奥の 1 人は階段を登り下りする。
+  - Name: foot-ik
+    Scene: Asset/Scene/FootIK.scene
+    CaptureView: player
+    CaptureFrame: 305
+    Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+    # 0.2 m の段に載せた足だけが 0.2 m 上がり、平らな床では動かない。階段では腰が下がり、跳んでいる間 (t=5) は弱まる。
+    ExpectLog: ['.foot-ik. Block Fitted t=1\.00 left=\+0\.200 right=\+0\.000 pelvis=\+0\.000 weight=1\.00', '.foot-ik. Flat Fitted t=1\.00 left=\+0\.000 right=\+0\.000', '.foot-ik. Ramp Fitted t=1\.00 left=\+0\.0[45]\d right=-0\.0[01]\d', '.foot-ik. Climber t=2\.00 left=\+0\.\d+ right=-0\.[12]\d+ pelvis=-0\.[12]', '.foot-ik. Climber t=5\.00 .*weight=0\.[01]']
+    RejectLog: ['foot bone .* was not found']
+  - Name: foot-ik-bundled
+    Scene: Asset/Scene/FootIKBundled.scene
+    CaptureView: player
+    CaptureFrame: 305
+    Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.foot-ik. Block Fitted t=1\.00 left=\+0\.200 right=\+0\.000 pelvis=\+0\.000 weight=1\.00', '.foot-ik. Flat Fitted t=1\.00 left=\+0\.000 right=\+0\.000']
+    RejectLog: ['foot bone .* was not found']
+  # 骨に付ける: 手に持った剣 (FollowComponent) が走る手と一緒に動き、頭の当たり判定 (boneName) に箱が載る。
+  - Name: attach
+    Scene: Asset/Scene/Attach.scene
+    CaptureView: player
+    CaptureFrame: 185
+    Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.probe. Sword t=1\.\d+ pos=.-0\.\d+,1\.\d+,', '.probe. Crate t=3\.\d+ done pos=.2\.\d+,[12]\.[09]\d']
+  # 同梱のキャラクター (Asset/Model/Characters) 4 体と、共通の動き (Asset/Animator/Character.animator)。
+  - Name: characters
+    Scene: Asset/Scene/Characters.scene
+    CaptureView: player
+    CaptureFrame: 130
+    Arguments: [--play, --player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.animator. .Keeper Idle. t=0\.02 ready layers=1 parameters=4 clips=6 state=Locomotion', '.animator. .Explorer Fall. .* transition Jump -> Fall', '.animator. .Robot Wave. .* transition Locomotion -> Wave']
     RejectLog: ['FAILED', 'failed to load controller', 'clip not found']

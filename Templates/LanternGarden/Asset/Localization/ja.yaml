@@ -1,0 +1,57 @@
+LanguageName: 日本語
+title:
+  name: 灯籠の庭
+  tagline: 見回りに見つからず、すべての灯籠に火を
+  best: "最速 {0} 秒"
+  stage: "庭 {0} / {1}  {2}"
+stage:
+  "1": はじまりの庭
+  "2": 秋の果樹園
+  "3": 石の回廊
+  "4": 雪の十字路
+  "5": 紅い月の庭
+menu:
+  next: つぎの庭へ
+  play: はじめる
+  resume: つづける
+  settings: 設定
+  quit: 終わる
+  title: タイトルへ
+  retry: もう一度
+  back: 戻る
+  paused: ポーズ
+  loading: 読み込み中…
+settings:
+  bgm: 音楽
+  se: 効果音
+  vibration: 振動
+  fullscreen: 全画面
+  vsync: 垂直同期
+  controls: 操作の割り当て
+  quality: "画質: {0}"
+quality:
+  "0": 低
+  "1": 中
+  "2": 高
+  "3": 最高
+  language: "言語: 日本語"
+controls:
+  hint: 操作を選び、使いたいキーやボタンを押す。Esc で取り消し
+  press: キーを押す…
+  reset: 元に戻す
+action:
+  Garden:
+    Move: {Up: 上へ, Down: 下へ, Left: 左へ, Right: 右へ}
+    Sneak: しのび足
+hud:
+  lanterns: "灯籠 {0} / {1}"
+  time: "{0} 秒   残り {1}"
+  goal: 灯籠に近づくと火がともる  ({0} でしのび足)
+  gate: 門が開いた。奥の灯籠へ
+  alert: 見つかった！ 生け垣の陰へ
+result:
+  won: 庭に灯りが戻った
+  lost: 捕まってしまった
+  time: "{0} 秒  (最速 {1} 秒)"
+  record: "{0} 秒  新記録！"
+  lanterns: "ともした灯籠 {0} / {1}"

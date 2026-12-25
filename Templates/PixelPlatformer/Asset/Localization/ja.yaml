@@ -1,0 +1,35 @@
+LanguageName: 日本語
+menu:
+  paused: ポーズ
+  resume: つづける
+  settings: 設定
+  quit: 終わる
+  back: 戻る
+settings:
+  bgm: 音楽
+  se: 効果音
+  vibration: 振動
+  fullscreen: 全画面
+  vsync: 垂直同期
+  language: "言語: 日本語"
+  controls: 操作の割り当て
+  quality: "画質: {0}"
+quality:
+  "0": 低
+  "1": 中
+  "2": 高
+  "3": 最高
+controls:
+  hint: 操作を選び、使いたいキーやボタンを押す。Esc で取り消し
+  press: キーを押す…
+  reset: 元に戻す
+action:
+  Pixel:
+    Move: {Up: 上, Down: 下, Left: 左へ, Right: 右へ}
+    Jump: 跳ぶ
+    Restart: もう一度
+hud:
+  help: "{Pixel/Move/Left} {Pixel/Move/Right} 走る     {Pixel/Jump} 跳ぶ (長く押すと高い)     Esc ポーズ"
+  help_pad: "左スティック 走る     {Pixel/Jump} 跳ぶ (長く押すと高い)     Menu ポーズ"
+  goal: ゴール！
+  again: ジャンプでもう一度

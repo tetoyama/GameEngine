@@ -1,0 +1,31 @@
+LanguageName: English
+menu:
+  paused: Paused
+  resume: Resume
+  settings: Settings
+  quit: Quit
+  back: Back
+settings:
+  bgm: Music
+  se: Sound
+  vibration: Vibration
+  fullscreen: Full screen
+  vsync: VSync
+  language: "Language: English"
+  controls: Controls
+  quality: "Graphics: {0}"
+quality: {"0": Low, "1": Medium, "2": High, "3": Ultra}
+controls:
+  hint: Choose an action, then press the key or button to use. Esc cancels
+  press: Press a key...
+  reset: Reset to defaults
+action:
+  Pixel:
+    Move: {Up: Up, Down: Down, Left: Left, Right: Right}
+    Jump: Jump
+    Restart: Play again
+hud:
+  help: "{Pixel/Move/Left} {Pixel/Move/Right} Run     {Pixel/Jump} Jump (hold to go higher)     Esc Pause"
+  help_pad: "Left stick Run     {Pixel/Jump} Jump (hold to go higher)     Menu Pause"
+  goal: Goal!
+  again: Jump to play again

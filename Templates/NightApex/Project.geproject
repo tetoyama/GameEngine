@@ -4,3 +4,7 @@ EngineVersion: 0.1.0
 StartScene: Asset/Scene/Main.scene
 AssetDirectory: Asset
 Modules: []
+Game:
+  IncludeAssets:
+    - Asset/Audio/Synth/Checkpoint.wav
+    - Asset/Audio/Synth/Clear.wav

@@ -1,0 +1,773 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 281
+    ExpectedTransforms: 281
+    ExpectedRenderables: 281
+    ExpectedCullingComponents: 281
+    ExpectedStaticEntities: 281
+    RenderPacketReserve: 281
+    VisibleEntityReserve: 281
+    StaticBatchReserve: 281
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 0, y: 4.4, z: -13.5}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: 0, y: 1.2, z: 1.2}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.6
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Key Light (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.342457, 0.228714, -0.086339, 0.907171]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.35, y: -0.65, z: 0.65, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 3
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Stage
+      - Component: TransformComponent
+        Position: {x: 0, y: -0.5, z: 2}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 24, y: 1, z: 14}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.62, y: 0.64, z: 0.67, w: 1}
+          Metallic: 0
+          Roughness: 0.9
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Locomotion
+      - Component: TransformComponent
+        Position: {x: -6.3, y: 0, z: 0}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 0}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Rise
+      - Component: TransformComponent
+        Position: {x: -4.9, y: 0, z: 0}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 1}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0.6}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Fall
+      - Component: TransformComponent
+        Position: {x: -3.5, y: 0, z: 0}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 2}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: Slide
+      - Component: TransformComponent
+        Position: {x: -2.1, y: 0, z: 0}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 3}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Roll
+      - Component: TransformComponent
+        Position: {x: -0.7, y: 0, z: 0}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 4}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0.4}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: Hard Landing
+      - Component: TransformComponent
+        Position: {x: 0.7, y: 0, z: 0}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 5}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0.3}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 11
+    Components:
+      - Component: NameComponent
+        Name: Wall Run Left
+      - Component: TransformComponent
+        Position: {x: 2.1, y: 0, z: 0}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 6}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0.25}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 12
+    Components:
+      - Component: NameComponent
+        Name: Wall Run Right
+      - Component: TransformComponent
+        Position: {x: 3.5, y: 0, z: 0}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 7}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0.25}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 13
+    Components:
+      - Component: NameComponent
+        Name: Wall Slide
+      - Component: TransformComponent
+        Position: {x: 4.9, y: 0, z: 0}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 8}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 14
+    Components:
+      - Component: NameComponent
+        Name: Vault
+      - Component: TransformComponent
+        Position: {x: 6.3, y: 0, z: 0}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 9}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0.5}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 15
+    Components:
+      - Component: NameComponent
+        Name: Hang
+      - Component: TransformComponent
+        Position: {x: -6.3, y: 2.6, z: 3.5}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 16
+    Components:
+      - Component: NameComponent
+        Name: Climb
+      - Component: TransformComponent
+        Position: {x: -4.9, y: 2.6, z: 3.5}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 11}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0.5}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 17
+    Components:
+      - Component: NameComponent
+        Name: Swing
+      - Component: TransformComponent
+        Position: {x: -3.5, y: 2.6, z: 3.5}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 12}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0.06}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 18
+    Components:
+      - Component: NameComponent
+        Name: Pole Climb
+      - Component: TransformComponent
+        Position: {x: -2.1, y: 2.6, z: 3.5}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 13}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0.3}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 1}
+  - Entity: 19
+    Components:
+      - Component: NameComponent
+        Name: Rail
+      - Component: TransformComponent
+        Position: {x: -0.7, y: 2.6, z: 3.5}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 14}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 20
+    Components:
+      - Component: NameComponent
+        Name: Crouch
+      - Component: TransformComponent
+        Position: {x: 0.7, y: 2.6, z: 3.5}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 15}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 1}
+  - Entity: 21
+    Components:
+      - Component: NameComponent
+        Name: Wire Shoot
+      - Component: TransformComponent
+        Position: {x: 2.1, y: 2.6, z: 3.5}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 16}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 1}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 22
+    Components:
+      - Component: NameComponent
+        Name: Wall Cling
+      - Component: TransformComponent
+        Position: {x: 3.5, y: 2.6, z: 3.5}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 17}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0.45}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 23
+    Components:
+      - Component: NameComponent
+        Name: Stomp
+      - Component: TransformComponent
+        Position: {x: 4.9, y: 2.6, z: 3.5}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 18}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 1}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}
+  - Entity: 24
+    Components:
+      - Component: NameComponent
+        Name: Idle
+      - Component: TransformComponent
+        Position: {x: 6.3, y: 2.6, z: 3.5}
+        Rotation: [0, 0.904827, 0, 0.425779]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 5
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0.5
+          Roughness: 0.06
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Mirage.animator
+      - Component: AnimatorTimelineDriver
+        Timeline:
+          - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 19}
+          - {Time: 0.1, Op: SetFloat, Parameter: Speed, Value: 10}
+          - {Time: 0.1, Op: SetFloat, Parameter: Phase, Value: 0}
+          - {Time: 0.1, Op: SetFloat, Parameter: Style, Value: 0}

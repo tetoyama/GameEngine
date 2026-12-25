@@ -1,0 +1,917 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 278
+    ExpectedTransforms: 278
+    ExpectedRenderables: 278
+    ExpectedCullingComponents: 278
+    ExpectedStaticEntities: 278
+    RenderPacketReserve: 278
+    VisibleEntityReserve: 278
+    StaticBatchReserve: 278
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: -1.2, y: 1.7, z: -5.6}
+        Rotation: [0.068952, 0.105097, -0.007305, 0.992042]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: 0, y: 0.9, z: 0}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.8
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Key Light (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.332401, 0.255576, -0.094083, 0.902961]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.4, y: -0.65, z: 0.65, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 3
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Stage
+      - Component: TransformComponent
+        Position: {x: 0, y: -0.5, z: 1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 14, y: 1, z: 10}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/WoodPlanks.png
+        UV_Slice_X: 0.142857
+        UV_Slice_Y: 0.2
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Ramp Off
+      - Component: TransformComponent
+        Position: {x: -3.357738, y: 0.409369, z: 0}
+        Rotation: [0, 0, 0.21644, 0.976296]
+        Scale: {x: 1.5, y: 0.2, z: 1.6}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 1.333333
+        UV_Slice_Y: 1.25
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Ramp On
+      - Component: TransformComponent
+        Position: {x: -1.657738, y: 0.409369, z: 0}
+        Rotation: [0, 0, 0.21644, 0.976296]
+        Scale: {x: 1.5, y: 0.2, z: 1.6}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 1.333333
+        UV_Slice_Y: 1.25
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Ramp Plain
+      - Component: TransformComponent
+        Position: {x: -3.4, y: 0.5, z: 0}
+        Rotation: [0, 1, 0, 0]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 3, y: 0.7, z: 0.5, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Locomotion.animator
+        playbackSpeed: 1
+        logActivity: false
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: Ramp Fitted
+      - Component: TransformComponent
+        Position: {x: -1.7, y: 0.5, z: 0}
+        Rotation: [0, 1, 0, 0]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.8, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Locomotion.animator
+        playbackSpeed: 1
+        logActivity: false
+      - Component: FootIKComponent
+        LogActivity: true
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Block Off
+      - Component: TransformComponent
+        Position: {x: 0.55, y: 0.1, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.6, y: 0.2, z: 1.2}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 3.333333
+        UV_Slice_Y: 1.666667
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: Block On
+      - Component: TransformComponent
+        Position: {x: 2.15, y: 0.1, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.6, y: 0.2, z: 1.2}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 3.333333
+        UV_Slice_Y: 1.666667
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 11
+    Components:
+      - Component: NameComponent
+        Name: Block Plain
+      - Component: TransformComponent
+        Position: {x: 0.25, y: 0, z: 0}
+        Rotation: [0, 1, 0, 0]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 3, y: 0.7, z: 0.5, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Locomotion.animator
+        playbackSpeed: 1
+        logActivity: false
+  - Entity: 12
+    Components:
+      - Component: NameComponent
+        Name: Block Fitted
+      - Component: TransformComponent
+        Position: {x: 1.85, y: 0, z: 0}
+        Rotation: [0, 1, 0, 0]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.8, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Locomotion.animator
+        playbackSpeed: 1
+        logActivity: false
+      - Component: FootIKComponent
+        LogActivity: true
+  - Entity: 13
+    Components:
+      - Component: NameComponent
+        Name: Flat Fitted
+      - Component: TransformComponent
+        Position: {x: 3.4, y: 0, z: 0}
+        Rotation: [0, 1, 0, 0]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.8, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Locomotion.animator
+        playbackSpeed: 1
+        logActivity: false
+      - Component: FootIKComponent
+        LogActivity: true
+  - Entity: 14
+    Components:
+      - Component: NameComponent
+        Name: Step 0
+      - Component: TransformComponent
+        Position: {x: -0.75, y: 0.09, z: 3.4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.4, y: 0.18, z: 1.6}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 5
+        UV_Slice_Y: 1.25
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 15
+    Components:
+      - Component: NameComponent
+        Name: Step 1
+      - Component: TransformComponent
+        Position: {x: -0.35, y: 0.18, z: 3.4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.4, y: 0.36, z: 1.6}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 5
+        UV_Slice_Y: 1.25
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 16
+    Components:
+      - Component: NameComponent
+        Name: Step 2
+      - Component: TransformComponent
+        Position: {x: 0.05, y: 0.27, z: 3.4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.4, y: 0.54, z: 1.6}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 1.25
+        UV_Slice_Y: 3.703704
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 17
+    Components:
+      - Component: NameComponent
+        Name: Step 3
+      - Component: TransformComponent
+        Position: {x: 0.45, y: 0.36, z: 3.4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.4, y: 0.72, z: 1.6}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 1.25
+        UV_Slice_Y: 2.777778
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 18
+    Components:
+      - Component: NameComponent
+        Name: Step 4
+      - Component: TransformComponent
+        Position: {x: 0.85, y: 0.45, z: 3.4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.4, y: 0.9, z: 1.6}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 1.25
+        UV_Slice_Y: 2.222222
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 19
+    Components:
+      - Component: NameComponent
+        Name: Step 5
+      - Component: TransformComponent
+        Position: {x: 1.25, y: 0.54, z: 3.4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.4, y: 1.08, z: 1.6}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 1.25
+        UV_Slice_Y: 1.851852
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 20
+    Components:
+      - Component: NameComponent
+        Name: Landing
+      - Component: TransformComponent
+        Position: {x: 2.65, y: 0.54, z: 3.4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 2, y: 1.08, z: 1.6}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1.25
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 21
+    Components:
+      - Component: NameComponent
+        Name: Climber
+      - Component: TransformComponent
+        Position: {x: -2.4, y: 0.05, z: 3.4}
+        Rotation: [0, 0.707107, 0, 0.707107]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: CharacterControllerComponent
+        Radius: 0.25
+        Height: 1.5
+        Center: {x: 0, y: 0.77, z: 0}
+        StepOffset: 0.35
+        SlopeLimit: 50
+        SkinWidth: 0.02
+        MinMoveDistance: 0
+        SlideOnSteepSlopes: false
+        CollisionLayer: 1
+        PushRigidbodies: true
+        PushForce: 60
+        UseGravity: true
+      - Component: MaterialComponent
+        ShaderID: 4
+        Material:
+          BaseColor: {x: 0.6, y: 0.8, z: 1, w: 1}
+          Metallic: 0.05
+          Roughness: 0.62
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerCharacterController
+        maxGroundSpeed: 1.6
+        killY: -14
+        maxHealth: 3
+        SelfLayerBit: 10
+        Checkpoint: {x: -2.4, y: 0.05, z: 3.4}
+        Autopilot:
+          - [0, 0, 0, 0]
+          - [0.4, 1, 0, 0]
+          - [2.6, 0, 0, 0]
+          - [3.2, -1, 0, 0]
+          - [4.4, 0, 0, 0]
+          - [4.6, 0, 0, 1]
+          - [4.9, 0, 0, 0]
+      - Component: PlatformerAnimationController
+        idleAnimation: Asset/Model/Akai_Idle.fbx
+        runAnimation: Asset/Model/Akai_Run.fbx
+        jumpUpAnimation: Asset/Model/Jumping Up.fbx
+        fallAnimation: Asset/Model/Jumping Down.fbx
+        blendSpeed: 8
+        runPlaybackScale: 1
+        squashAmount: 0
+      - Component: FootIKComponent
+        LogActivity: true

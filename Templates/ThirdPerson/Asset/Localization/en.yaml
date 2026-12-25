@@ -1,0 +1,36 @@
+LanguageName: English
+menu:
+  paused: Paused
+  resume: Resume
+  settings: Settings
+  quit: Quit
+  back: Back
+settings:
+  bgm: Music
+  se: Sound
+  vibration: Vibration
+  sensitivity: Mouse speed
+  invert_y: Invert look
+  fullscreen: Full screen
+  vsync: VSync
+  language: "Language: English"
+  controls: Controls
+  quality: "Graphics: {0}"
+quality:
+  "0": Low
+  "1": Medium
+  "2": High
+  "3": Ultra
+controls:
+  hint: Choose an action, then press the key or button to use. Esc cancels
+  press: Press a key...
+  reset: Reset to defaults
+action:
+  Player:
+    Move: {Up: Forward, Down: Backward, Left: Left, Right: Right}
+    Jump: Jump
+    Walk: Walk
+    Wave: Wave
+hud:
+  help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Wave} Wave   Mouse Look   Esc Pause"
+  help_pad: "Left stick Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Wave} Wave   Right stick Look   Menu Pause"

@@ -3,14 +3,8 @@
 夕暮れの採石場に、動的剛体のブロック約 400 個で組んだ塔 12 本・レンガ壁 2 枚・石のピラミッド 2 基。
 砲台から重い弾を 12 発撃ち、倒れたブロックの数を競う。設計は `Docs/Games/DemoGames.md`。
 
-`Asset/Scene/Main.scene` は生成物 (既定で約 1000 エンティティ) でコミットしない。Hub の「New Project」は作成時に自動で生成する。手動なら:
-
-```powershell
-python Templates/ToppleYard/generate_topple_yard.py --out Templates/ToppleYard/Asset/Scene/Main.scene
-```
-
-Options: `--autopilot` (決まった照準計画で撃つ。検証用)、`--city N` (街の建物数。1 棟 = 静的インスタンス 2 個、
-既定 220)、`--shots N` (弾数、既定 12)、`--out <path>`。
+`Main.scene` は操作して遊ぶ。`Autopilot.scene` は検証用 (決まった照準計画で撃つ)。
+どちらもエディタで開いて編集できる。
 
 ## 操作
 
@@ -20,6 +14,7 @@ Options: `--autopilot` (決まった照準計画で撃つ。検証用)、`--city
 | W S / ↑ ↓ | 仰角 (弾道の予測点が出る) |
 | Space | 発射 (装填 1.2 秒) |
 | Enter | スタート (塔が落ち着くまで約 1 秒待つ) / リザルトで R か Enter: 塔を組み直して再挑戦 |
+| Esc (ゲームパッドは Menu) | ポーズ。設定と操作の割り当てもここから変えられる |
 
 - 落ちた・滑った・傾いたブロック (落ち着いた姿勢から 0.6 m 下がる / 1.2 m ずれる / 約 35° 傾く) が 1 個 10 点。
 - 12 発撃ち終わって揺れが収まるとリザルト (倒した割合で星 0〜3)。
@@ -38,8 +33,8 @@ Options: `--autopilot` (決まった照準計画で撃つ。検証用)、`--city
   入るまではこの規模が目安。
 - 崖・瓦礫・街 (建物と窓) は `StaticEntityComponent` + `CullingComponent` の静的バッチで GPU カリング。
 - 光: 低い夕日の CSM + 砲台まわりの点光源 4 灯。SSAO + ブルーム。
-- 音: `Asset/Audio/Shot.wav` / `Bone.wav`、`Asset/Game/Platformer/Sound/Impact.wav` / `Clear.wav`、手続き生成の
-  砲声・崩落音、BGM は `Asset/Audio/BGM.wav`。
+- 音: `Asset/Audio/Synth` の `Shot` / `Break` / `Impact` / `Clear`、手続き生成の
+  砲声・崩落音、BGM は `Asset/Audio/Synth/Focus.wav`。
 
 ## 検証
 

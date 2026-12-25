@@ -3,14 +3,8 @@
 夜のオリジナル周回コース (約 650 m、8 チェックポイント) を 4 台で 3 周するアーケードレース。設計は
 `Docs/Games/DemoGames.md`。
 
-`Asset/Scene/Main.scene` は生成物でコミットしない。Hub の「New Project」は作成時に自動で生成する。手動なら:
-
-```powershell
-python Templates/NightApex/generate_night_apex.py --out Templates/NightApex/Asset/Scene/Main.scene
-```
-
-Options: `--autopilot` (プレイヤー車も AI が運転。検証用)、`--laps N` (既定 3)、`--trees N` (既定 90)、
-`--skyline N` (既定 40)、`--out <path>`。
+`Main.scene` は 3 周で操作して遊ぶ。`Autopilot.scene` は検証用 (プレイヤー車も AI が運転、2 周)。
+どちらもエディタで開いて編集できる。
 
 ## 操作
 
@@ -22,6 +16,7 @@ Options: `--autopilot` (プレイヤー車も AI が運転。検証用)、`--lap
 | Space / Shift | ハンドブレーキ (ドリフトのきっかけ)。ドリフトを抜けると溜めたメーター分のブーストが出る |
 | R | リスポーン (レース後はリスタート) |
 | Enter / Space | タイトルでスタート |
+| Esc (ゲームパッドは Menu) | ポーズ。設定と操作の割り当てもここから変えられる |
 
 ## 中身
 
@@ -37,7 +32,7 @@ Options: `--autopilot` (プレイヤー車も AI が運転。検証用)、`--lap
   そのため路面・縁石・バリアは 2〜8 区間ぶんを 1 個の箱にまとめ、観客席は列ごとに 1 個、木 90 本・ビル 40 棟に
   抑えて、シーン全体を約 1100 エンティティにしている。`--trees` / `--skyline` で増やすと Debug では重くなる。
 - HUD・タイトル・カウントダウン・リザルトは Runtime UI (`MiniGameRuntimeUi`)。エンジン音とスキール音は
-  手続き生成 PCM、BGM は `Asset/Audio/BGM.wav`。
+  手続き生成 PCM、BGM は `Asset/Audio/Synth/Drive.wav`。
 
 ## 検証
 

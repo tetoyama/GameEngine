@@ -1,0 +1,19 @@
+FormatVersion: 1
+DisplayName: Parkour
+Description: 屋上を走り抜けるパルクール。乗り越え・滑り・壁走り・鉄棒・ぶら下がり・レール・ワイヤーが、止まらずにつながる。
+Category: Starter
+Tags: [3d, starter, third person, parkour, script]
+Thumbnail: thumbnail.png
+Order: 14
+
+# The autopilot scene runs the whole course and uses every move once.
+Verification:
+  - Name: run
+    Scene: Asset/Scene/Autopilot.scene
+    CaptureView: player
+    CaptureFrame: 2400
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.parkour. arrived']
+    RejectLog: ['.parkour. fell', 'timed out', 'missing entity']

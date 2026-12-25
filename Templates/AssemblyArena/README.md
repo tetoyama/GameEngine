@@ -7,18 +7,19 @@
 
 ## 使い方
 
-シーンは生成物なので、最初に生成する（検証ツールは無ければ自動で生成する）。
+シーンは `Tools/TemplateScenes` の C++ ツールが書き出したものをコミットしている。作り直すとき:
 
 ```powershell
-python Templates/AssemblyArena/generate_assembly_arena.py                  # Asset/Scene/Main.scene (キーボード操作)
-python Templates/AssemblyArena/generate_assembly_arena.py --variant Drive  # 検証用: 試走オートパイロット
-python Templates/AssemblyArena/generate_assembly_arena.py --variant Build  # 検証用: ガレージ操作オートパイロット
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/TemplateScenes/build_template_scenes.ps1 -Name AssemblyArena
 ```
+
+`Main.scene` はキーボード操作、`Drive.scene` と `Build.scene` は検証用のオートパイロット (試走 / ガレージ操作)。
 
 | モード | キー |
 |---|---|
 | ガレージ (Build) | WASD / 矢印: カーソル移動、R / F: 上下、Q / E: 向き、1〜7: パーツ選択、Space: 配置、X: 削除、M: 左右対称 ON/OFF、Ctrl+Z / Ctrl+Y: Undo / Redo、F5: `Asset/Blueprint/Custom.blueprint.yaml` に保存、F9: 読み込み、`,` `.`: カメラ旋回、Tab: 試走へ |
 | 試走 (Play) | W / S: 前後、A / D: 操舵、Shift: スラスター、Space: 射撃、B: ハンドブレーキ、C: カメラ切替、Tab: ガレージへ（車両は修理される） |
+| ポーズ | Esc (ゲームパッドは Menu)。設定と操作の割り当てもここから変えられる |
 
 - 配置できない理由（未接続・干渉・ホイールの向き・銃口や排気口の遮蔽など）はゴースト（赤）と HUD に出る。
 - 右パネルに質量・重心・最高速度の見積もりが常に出る。重心はガレージで黄色の球として見える。

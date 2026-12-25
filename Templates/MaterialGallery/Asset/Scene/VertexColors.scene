@@ -1,0 +1,265 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 266
+    ExpectedTransforms: 266
+    ExpectedRenderables: 266
+    ExpectedCullingComponents: 266
+    ExpectedStaticEntities: 266
+    RenderPacketReserve: 266
+    VisibleEntityReserve: 266
+    StaticBatchReserve: 266
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 0, y: 1.9, z: -6.4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: 0, y: 0.55, z: 0}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.72
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Key Light (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.332401, 0.255576, -0.094083, 0.902961]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.4, y: -0.65, z: 0.65, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 3
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Stage
+      - Component: TransformComponent
+        Position: {x: 0, y: -0.5, z: 1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 12, y: 1, z: 8}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.6, y: 0.6, z: 0.6, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Moving
+      - Component: TransformComponent
+        Position: {x: -3, y: 0.6, z: 0}
+        Rotation: [0, 0.309017, 0, 0.951057]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/ColorBox.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Static
+      - Component: TransformComponent
+        Position: {x: -1.5, y: 0.6, z: 0}
+        Rotation: [0, 0.309017, 0, 0.951057]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: StaticEntityComponent
+      - Component: CullingComponent
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/ColorBox.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Tinted
+      - Component: TransformComponent
+        Position: {x: 0, y: 0.6, z: 0}
+        Rotation: [0, 0.309017, 0, 0.951057]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.2, y: 1, z: 0.2, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/ColorBox.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: Toon
+      - Component: TransformComponent
+        Position: {x: 1.5, y: 0.6, z: 0}
+        Rotation: [0, 0.309017, 0, 0.951057]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 3
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/ColorBox.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Plain
+      - Component: TransformComponent
+        Position: {x: 3, y: 0.6, z: 0}
+        Rotation: [0, 0.309017, 0, 0.951057]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/cube.obj
+        isBlender: false
+        AnimationTime: 0

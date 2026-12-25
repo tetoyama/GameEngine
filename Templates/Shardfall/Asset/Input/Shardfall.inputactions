@@ -53,7 +53,7 @@ Maps:
         Type: Button
         Bindings:
           - Path: <Keyboard>/enter
-          - Path: <Gamepad>/start
+          - Path: <Gamepad>/buttonSouth
       - Name: Retry
         Type: Button
         Bindings:

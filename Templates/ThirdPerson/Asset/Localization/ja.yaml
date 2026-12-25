@@ -1,0 +1,36 @@
+LanguageName: 日本語
+menu:
+  paused: ポーズ
+  resume: つづける
+  settings: 設定
+  quit: 終わる
+  back: 戻る
+settings:
+  bgm: 音楽
+  se: 効果音
+  vibration: 振動
+  sensitivity: マウスの速さ
+  invert_y: 上下を反転
+  fullscreen: 全画面
+  vsync: 垂直同期
+  language: "言語: 日本語"
+  controls: 操作の割り当て
+  quality: "画質: {0}"
+quality:
+  "0": 低
+  "1": 中
+  "2": 高
+  "3": 最高
+controls:
+  hint: 操作を選び、使いたいキーやボタンを押す。Esc で取り消し
+  press: キーを押す…
+  reset: 元に戻す
+action:
+  Player:
+    Move: {Up: 前へ, Down: 後ろへ, Left: 左へ, Right: 右へ}
+    Jump: 跳ぶ
+    Walk: 歩く
+    Wave: 手を振る
+hud:
+  help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Wave} 手を振る   マウス 見回す   Esc ポーズ"
+  help_pad: "左スティック 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Wave} 手を振る   右スティック 見回す   Menu ポーズ"

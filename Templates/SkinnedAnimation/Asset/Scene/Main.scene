@@ -1,0 +1,480 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 267
+    ExpectedTransforms: 267
+    ExpectedRenderables: 267
+    ExpectedCullingComponents: 267
+    ExpectedStaticEntities: 267
+    RenderPacketReserve: 267
+    VisibleEntityReserve: 267
+    StaticBatchReserve: 267
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 0, y: 1.5, z: -6.2}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: 0, y: 1, z: 0.6}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.85
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Key Light (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.332401, 0.255576, -0.094083, 0.902961]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.4, y: -0.65, z: 0.65, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 3
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Stage
+      - Component: TransformComponent
+        Position: {x: 0, y: -0.5, z: 1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 12, y: 1, z: 8}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/WoodPlanks.png
+        UV_Slice_X: 0.166667
+        UV_Slice_Y: 0.25
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Backdrop
+      - Component: TransformComponent
+        Position: {x: 0, y: 2.5, z: 5.2}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 14, y: 6, z: 0.3}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.92, z: 0.88, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 0.214286
+        UV_Slice_Y: 0.5
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Akai Idle
+      - Component: TransformComponent
+        Position: {x: -2.7, y: 0.05, z: 0}
+        Rotation: [0, 1, 0, 0]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 2
+            size: [1, 1, 1]
+            offset: [0, 75, 0]
+            rotationOffset: [0, 0, -90]
+            radius: 25
+            height: 100
+            staticFriction: 0
+            dynamicFriction: 0
+            restitution: 0
+            collisionLayer: 1
+            lockRotX: true
+            lockRotY: true
+            lockRotZ: true
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.86, y: 0.8, z: 0.74, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Akai.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerCharacterController
+        SelfLayerBit: 10
+        Checkpoint: {x: -2.7, y: 0.05, z: 0}
+      - Component: PlatformerAnimationController
+        idleAnimation: Asset/Model/Akai_Idle.fbx
+        runAnimation: Asset/Model/Akai_Run.fbx
+        squashAmount: 0
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Akai Run (in place)
+      - Component: TransformComponent
+        Position: {x: -0.9, y: 0.05, z: 0}
+        Rotation: [0, 1, 0, 0]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 2
+            size: [1, 1, 1]
+            offset: [0, 75, 0]
+            rotationOffset: [0, 0, -90]
+            radius: 25
+            height: 100
+            staticFriction: 0
+            dynamicFriction: 0
+            restitution: 0
+            collisionLayer: 1
+            lockRotX: true
+            lockRotY: true
+            lockRotZ: true
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.86, y: 0.8, z: 0.74, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Akai.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerCharacterController
+        SelfLayerBit: 10
+        Checkpoint: {x: -0.9, y: 0.05, z: 0}
+      - Component: PlatformerAnimationController
+        idleAnimation: Asset/Model/Akai_Run.fbx
+        runAnimation: Asset/Model/Akai_Run.fbx
+        squashAmount: 0
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: YBot Idle (Akai clip)
+      - Component: TransformComponent
+        Position: {x: 0.9, y: 0.05, z: 0}
+        Rotation: [0, 1, 0, 0]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 2
+            size: [1, 1, 1]
+            offset: [0, 75, 0]
+            rotationOffset: [0, 0, -90]
+            radius: 25
+            height: 100
+            staticFriction: 0
+            dynamicFriction: 0
+            restitution: 0
+            collisionLayer: 1
+            lockRotX: true
+            lockRotY: true
+            lockRotZ: true
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 4
+        Material:
+          BaseColor: {x: 0.94, y: 0.96, z: 1, w: 1}
+          Metallic: 0.05
+          Roughness: 0.62
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerCharacterController
+        maxGroundSpeed: 7
+        killY: -14
+        maxHealth: 3
+        SelfLayerBit: 10
+        Checkpoint: {x: 0.9, y: 0.05, z: 0}
+      - Component: PlatformerAnimationController
+        idleAnimation: Asset/Model/Akai_Idle.fbx
+        runAnimation: Asset/Model/Akai_Run.fbx
+        jumpUpAnimation: Asset/Model/Jumping Up.fbx
+        fallAnimation: Asset/Model/Jumping Down.fbx
+        blendSpeed: 8
+        runPlaybackScale: 1
+        squashAmount: 0
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: YBot Jumping Up
+      - Component: TransformComponent
+        Position: {x: 2.7, y: 0.05, z: 0}
+        Rotation: [0, 1, 0, 0]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 2
+            size: [1, 1, 1]
+            offset: [0, 75, 0]
+            rotationOffset: [0, 0, -90]
+            radius: 25
+            height: 100
+            staticFriction: 0
+            dynamicFriction: 0
+            restitution: 0
+            collisionLayer: 1
+            lockRotX: true
+            lockRotY: true
+            lockRotZ: true
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 4
+        Material:
+          BaseColor: {x: 0.94, y: 0.96, z: 1, w: 1}
+          Metallic: 0.05
+          Roughness: 0.62
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerCharacterController
+        maxGroundSpeed: 7
+        killY: -14
+        maxHealth: 3
+        SelfLayerBit: 10
+        Checkpoint: {x: 2.7, y: 0.05, z: 0}
+      - Component: PlatformerAnimationController
+        idleAnimation: Asset/Model/Jumping Up.fbx
+        runAnimation: Asset/Model/Akai_Run.fbx
+        jumpUpAnimation: Asset/Model/Jumping Up.fbx
+        fallAnimation: Asset/Model/Jumping Down.fbx
+        blendSpeed: 8
+        runPlaybackScale: 1
+        squashAmount: 0
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: YBot Blend (autopilot square)
+      - Component: TransformComponent
+        Position: {x: 1.8, y: 0.05, z: 2}
+        Rotation: [0, 1, 0, 0]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 2
+            size: [1, 1, 1]
+            offset: [0, 75, 0]
+            rotationOffset: [0, 0, -90]
+            radius: 25
+            height: 100
+            staticFriction: 0
+            dynamicFriction: 0
+            restitution: 0
+            collisionLayer: 1
+            lockRotX: true
+            lockRotY: true
+            lockRotZ: true
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 4
+        Material:
+          BaseColor: {x: 1, y: 0.85, z: 0.55, w: 1}
+          Metallic: 0.05
+          Roughness: 0.62
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerCharacterController
+        maxGroundSpeed: 1.8
+        killY: -14
+        maxHealth: 3
+        SelfLayerBit: 10
+        Checkpoint: {x: 1.8, y: 0.05, z: 2}
+        Autopilot:
+          - [0, 0, 0, 0]
+          - [0.4, 1, 0, 0]
+          - [1, 0, 1, 0]
+          - [1.6, -1, 0, 0]
+          - [2.2, 0, -1, 0]
+          - [2.8, 1, 0, 0]
+          - [3.4, 0, 1, 0]
+          - [4, -1, 0, 0]
+          - [4.6, 0, -1, 0]
+          - [5.2, 1, 0, 0]
+          - [5.8, 0, 1, 0]
+          - [6.4, -1, 0, 0]
+          - [7, 0, -1, 0]
+          - [7.6, 1, 0, 0]
+          - [8.2, 0, 1, 0]
+          - [8.8, -1, 0, 0]
+          - [9.4, 0, -1, 0]
+          - [10, 1, 0, 0]
+          - [10.6, 0, 1, 0]
+          - [11.2, -1, 0, 0]
+          - [11.8, 0, -1, 0]
+          - [12.4, 1, 0, 0]
+          - [13, 0, 1, 0]
+          - [13.6, -1, 0, 0]
+          - [14.2, 0, -1, 0]
+      - Component: PlatformerAnimationController
+        idleAnimation: Asset/Model/Akai_Idle.fbx
+        runAnimation: Asset/Model/Akai_Run.fbx
+        jumpUpAnimation: Asset/Model/Jumping Up.fbx
+        fallAnimation: Asset/Model/Jumping Down.fbx
+        blendSpeed: 8
+        runPlaybackScale: 1
+        squashAmount: 0

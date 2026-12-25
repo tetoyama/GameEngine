@@ -1,0 +1,37 @@
+FormatVersion: 1
+Name: Player
+Maps:
+  - Name: Player
+    Actions:
+      - Name: Move
+        Type: Vector2
+        Bindings:
+          - Composite: 2DVector
+            Up: [<Keyboard>/w, <Keyboard>/upArrow]
+            Down: [<Keyboard>/s, <Keyboard>/downArrow]
+            Left: [<Keyboard>/a, <Keyboard>/leftArrow]
+            Right: [<Keyboard>/d, <Keyboard>/rightArrow]
+          - Path: <Gamepad>/leftStick
+      - Name: Look
+        Type: Vector2
+        Bindings:
+          - Path: <Mouse>/delta
+      - Name: LookStick
+        Type: Vector2
+        Bindings:
+          - Path: <Gamepad>/rightStick
+      - Name: Jump
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Gamepad>/buttonSouth
+      - Name: Slide
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/shift
+          - Path: <Gamepad>/buttonEast
+      - Name: Wire
+        Type: Button
+        Bindings:
+          - Path: <Mouse>/leftButton
+          - Path: <Gamepad>/rightTrigger

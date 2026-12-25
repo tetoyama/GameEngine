@@ -1,0 +1,12 @@
+MaterialGraph: 1
+Nodes:
+  - {ID: 0, Type: Output, Position: [980, 80], Inputs: {BaseColor: [1, Out], Roughness: [2, Out], Emissive: [9, Out]}}
+  - {ID: 1, Type: Color, Position: [640, 0], Values: {Color: [0.02, 0.03, 0.06]}}
+  - {ID: 2, Type: Number, Position: [640, 120], Values: {Value: [0.15]}}
+  - {ID: 3, Type: Panner, Position: [0, 160], Values: {Speed: [0.04, 0.06]}}
+  - {ID: 4, Type: Voronoi, Position: [160, 160], Values: {Scale: [7]}, Inputs: {UV: [3, UV]}}
+  - {ID: 5, Type: SmoothStep, Position: [340, 160], Values: {Low: [0.12], High: [0.01]}, Inputs: {In: [4, Edge]}}
+  - {ID: 6, Type: Fresnel, Position: [160, 320], Values: {Power: [2.5]}}
+  - {ID: 7, Type: Add, Position: [500, 220], Inputs: {A: [5, Out], B: [6, Out]}}
+  - {ID: 8, Type: Color, Name: Glow, Position: [340, 360], Values: {Color: [0.1, 0.9, 0.75], Strength: [3]}}
+  - {ID: 9, Type: Multiply, Position: [660, 260], Inputs: {A: [7, Out], B: [8, Out]}}

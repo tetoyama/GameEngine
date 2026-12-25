@@ -4,3 +4,9 @@ EngineVersion: 0.1.0
 StartScene: Asset/Scene/Main.scene
 AssetDirectory: Asset
 Modules: []
+Game:
+  IncludeAssets:
+    - Asset/Audio/Synth/Shot.wav
+    - Asset/Audio/Synth/Impact.wav
+    - Asset/Audio/Synth/Break.wav
+    - Asset/Audio/Synth/Clear.wav

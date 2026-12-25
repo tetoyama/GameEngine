@@ -1,6 +1,6 @@
 FormatVersion: 1
 DisplayName: Post Effects
-Description: SSAO・SSR・ブルーム・深度フォグ・被写界深度 (DOF) をカメラのポストエフェクトグラフで掛けた中庭シーン。効果の単独版は generate_post_effects.py --variant で手動生成できる。
+Description: SSAO・SSR・ブルーム・深度フォグ・被写界深度 (DOF) をカメラのポストエフェクトグラフで掛けた中庭シーン。効果ごとの単独シーンも入っている。
 Category: Test
 Tags: [rendering, post-effects, ssao, ssr, bloom, fog, dof]
 Thumbnail: thumbnail.png
@@ -13,10 +13,9 @@ Verification:
     Arguments: [--player-view-realtime, 1280x720, --taa, off]
     PerfFrames: 0
     PixelTolerance: 2
-  # Single-effect variants (generate_post_effects.py --variant). Each must differ visibly from nopost.
+  # Single-effect variants. Each must differ visibly from nopost.
   - Name: nopost
     Scene: Asset/Scene/NoPost.scene
-    GeneratorArguments: [--variant, NoPost]
     CaptureView: player
     CaptureFrame: 60
     Arguments: [--player-view-realtime, 1280x720, --taa, off]
@@ -24,7 +23,6 @@ Verification:
     PixelTolerance: 2
   - Name: ssao
     Scene: Asset/Scene/SSAO.scene
-    GeneratorArguments: [--variant, SSAO]
     CaptureView: player
     CaptureFrame: 60
     Arguments: [--player-view-realtime, 1280x720, --taa, off]
@@ -32,7 +30,6 @@ Verification:
     PixelTolerance: 2
   - Name: ssr
     Scene: Asset/Scene/SSR.scene
-    GeneratorArguments: [--variant, SSR]
     CaptureView: player
     CaptureFrame: 60
     Arguments: [--player-view-realtime, 1280x720, --taa, off]
@@ -40,7 +37,6 @@ Verification:
     PixelTolerance: 2
   - Name: bloom
     Scene: Asset/Scene/Bloom.scene
-    GeneratorArguments: [--variant, Bloom]
     CaptureView: player
     CaptureFrame: 60
     Arguments: [--player-view-realtime, 1280x720, --taa, off]
@@ -48,7 +44,6 @@ Verification:
     PixelTolerance: 2
   - Name: fog
     Scene: Asset/Scene/Fog.scene
-    GeneratorArguments: [--variant, Fog]
     CaptureView: player
     CaptureFrame: 60
     Arguments: [--player-view-realtime, 1280x720, --taa, off]
@@ -56,7 +51,14 @@ Verification:
     PixelTolerance: 2
   - Name: dof
     Scene: Asset/Scene/DOF.scene
-    GeneratorArguments: [--variant, DOF]
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+  # Decals on a floor, wall, slope, ball, crate edge, mirrored parent, and one box around the camera.
+  - Name: decals
+    Scene: Asset/Scene/Decals.scene
     CaptureView: player
     CaptureFrame: 60
     Arguments: [--player-view-realtime, 1280x720, --taa, off]

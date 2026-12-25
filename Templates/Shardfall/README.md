@@ -3,14 +3,14 @@
 クリスタルのブロックを積むオリジナルの落ち物パズル。10x20 の盤面に 7 種のピースが落ち、横一列そろうと
 その列は PhysX の破片になって飛び散る。既定は 150 ライン (レベル 15) でゴール。設計は `Docs/Games/DemoGames.md`。
 
-`Asset/Scene/Main.scene` は生成物でコミットしない。Hub の「New Project」は作成時に自動で生成する。手動なら:
+シーンは `Tools/TemplateScenes` の C++ ツールが書き出したものをコミットしている。作り直すとき:
 
 ```powershell
-python Templates/Shardfall/generate_shardfall.py --out Templates/Shardfall/Asset/Scene/Main.scene
+powershell -NoProfile -ExecutionPolicy Bypass -File Tools/TemplateScenes/build_template_scenes.ps1 -Name Shardfall
 ```
 
-Options: `--autopilot` (内蔵プランナーがプレイ。検証用)、`--goal N` (ゴールのライン数、0 = 無限)、`--level N`
-(開始レベル)、`--seed N`、`--debris cpu` (破片を PhysX を使わず CPU で動かす)、`--out <path>`。
+`Main.scene` はキーボード操作、`Autopilot.scene` は検証用 (内蔵プランナーがプレイ、40 ライン)、`AutopilotCpu.scene` は破片を
+PhysX を使わず CPU で動かす。ゴールのライン数・開始レベル・乱数の種は管理 Component のフィールドで変える。
 
 ## 操作
 
@@ -23,6 +23,7 @@ Options: `--autopilot` (内蔵プランナーがプレイ。検証用)、`--goal
 | Space | ハードドロップ |
 | C / Shift | ホールド (1 ピースに 1 回) |
 | Enter | スタート / リトライ (リザルトでは R も可) |
+| Esc (ゲームパッドは Menu) | ポーズ。設定と操作の割り当てもここから変えられる |
 
 ## ルール
 
@@ -53,8 +54,8 @@ Options: `--autopilot` (内蔵プランナーがプレイ。検証用)、`--goal
   プールに写し、消えた列のブロックを 48 個の破片プールで飛ばす。破片は `DebrisMode` が `auto` (既定) なら
   PhysX の動的剛体、物理システムかコライダーが無ければ CPU 計算 (`--debris cpu` で生成すると常に CPU)。Effekseer (粒子・花火・リング)、ブルーム、背景の浮遊クリスタルと
   10 灯の点光源 (Clustered Lighting、レベルで色相が変わる)。HUD とタイトル・リザルトは Runtime UI。
-- 効果音は `Asset/Audio/Landing.wav` / `Bone.wav`、`Asset/Game/Platformer/Sound/*.wav` と手続き生成のチャイム、
-  BGM は `Asset/Audio/BGM.wav`。
+- 効果音は `Asset/Audio/Synth/*.wav` と手続き生成のチャイム、
+  BGM は `Asset/Audio/Synth/Focus.wav`。
 
 ## 検証
 

@@ -1,0 +1,26 @@
+FormatVersion: 1
+Name: Pixel
+Maps:
+  - Name: Pixel
+    Actions:
+      - Name: Move
+        Type: Vector2
+        Bindings:
+          - Composite: 2DVector
+            Up: [<Keyboard>/w, <Keyboard>/upArrow]
+            Down: [<Keyboard>/s, <Keyboard>/downArrow]
+            Left: [<Keyboard>/a, <Keyboard>/leftArrow]
+            Right: [<Keyboard>/d, <Keyboard>/rightArrow]
+            Normalize: false
+          - Path: <Gamepad>/leftStick
+      - Name: Jump
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Keyboard>/z
+          - Path: <Gamepad>/buttonSouth
+      - Name: Restart
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/enter
+          - Path: <Gamepad>/buttonSouth

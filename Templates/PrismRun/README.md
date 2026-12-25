@@ -3,14 +3,8 @@
 暗いネオンアリーナ (68 m 四方) を光る球で転がり、60 秒でプリズムをできるだけ集めるアクション。床の約 400 灯の
 色付き点光源が音楽のように波打つ。設計は `Docs/Games/DemoGames.md`。
 
-`Asset/Scene/Main.scene` は生成物でコミットしない。Hub の「New Project」は作成時に自動で生成する。手動なら:
-
-```powershell
-python Templates/PrismRun/generate_prism_run.py --out Templates/PrismRun/Asset/Scene/Main.scene
-```
-
-Options: `--autopilot` (内蔵ドライバーがプレイ。検証用)、`--seconds N` (制限時間、既定 60)、`--grid N`
-(床の点光源 N x N、既定 20 = 400 灯)、`--out <path>`。
+`Main.scene` は操作して遊ぶ。`Autopilot.scene` は検証用 (内蔵ドライバーがプレイ)。
+どちらもエディタで開いて編集できる。
 
 ## 操作
 
@@ -19,6 +13,7 @@ Options: `--autopilot` (内蔵ドライバーがプレイ。検証用)、`--seco
 | WASD / 矢印 | 移動 |
 | Space / Shift | ダッシュ (クールダウン 1 秒。ダッシュ中はレーザーとスパイクをすり抜ける) |
 | Enter | スタート / リトライ (リザルトでは R も可) |
+| Esc (ゲームパッドは Menu) | ポーズ。設定と操作の割り当てもここから変えられる |
 
 - プリズム 1 個 100 点。2.5 秒以内に続けて取るとチェインになり、倍率が最大 ×5 まで上がる。
 - 赤いレーザーバー (回転) とオレンジのスパイク (往復) に触れるとシールドが 1 減る (1.5 秒無敵)。0 で終了。
@@ -32,9 +27,9 @@ Options: `--autopilot` (内蔵ドライバーがプレイ。検証用)、`--seco
 - プリズムとハザードはトリガーコライダー。管理側が Transform を動かす (静的アクタは毎ステップ姿勢が同期される)。
 - 床の 20x20 灯 + 柱 12 灯 + 球 1 灯はすべて影なし・Ambient 0 の点光源なので Clustered Lighting に乗る。
   毎フレーム色と強さを書き換えて波・ビート・球の周りの明るさを出す。床の格子・スタッド・壁は静的バッチ。
-- Effekseer: 球を追うリボン (`Simple_Ribbon_Parent`)、取得リング、被弾の粒子、ダッシュのリング。ブルーム。
-- 音: `Asset/Game/Platformer/Sound/Coin.wav` / `Impact.wav` / `Clear.wav`、`Asset/Audio/Landing.wav`、手続き生成の
-  ビープとチャイム、BGM は `Asset/Audio/BGM.wav`。
+- Effekseer: 球が通った後に残る光 (`Basic/Trail`)、取得のきらめき、被弾の火花、ダッシュの輪 (`Asset/Effect/Basic`)。ブルーム。
+- 音: `Asset/Audio/Synth` の `Coin` / `Impact` / `Clear` / `Landing`、手続き生成の
+  ビープとチャイム、BGM は `Asset/Audio/Synth/Drive.wav`。
 
 ## 検証
 

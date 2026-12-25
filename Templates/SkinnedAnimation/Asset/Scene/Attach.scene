@@ -1,0 +1,403 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 268
+    ExpectedTransforms: 268
+    ExpectedRenderables: 268
+    ExpectedCullingComponents: 268
+    ExpectedStaticEntities: 268
+    RenderPacketReserve: 268
+    VisibleEntityReserve: 268
+    StaticBatchReserve: 268
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 0, y: 1.5, z: -6.2}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: 0, y: 1, z: 0.6}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.85
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Key Light (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.332401, 0.255576, -0.094083, 0.902961]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.4, y: -0.65, z: 0.65, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 3
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Stage
+      - Component: TransformComponent
+        Position: {x: 0, y: -0.5, z: 1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 12, y: 1, z: 8}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/WoodPlanks.png
+        UV_Slice_X: 0.166667
+        UV_Slice_Y: 0.25
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Backdrop
+      - Component: TransformComponent
+        Position: {x: 0, y: 2.5, z: 5.2}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 14, y: 6, z: 0.3}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.92, z: 0.88, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 0.214286
+        UV_Slice_Y: 0.5
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Guard
+      - Component: TransformComponent
+        Position: {x: -1.6, y: 0, z: 0}
+        Rotation: [0, 0.92388, 0, 0.382683]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.86, y: 0.8, z: 0.74, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Locomotion.animator
+        playbackSpeed: 1
+        logActivity: false
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Sword Idle
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 0.95, z: 0.02}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.8, y: 0.85, z: 0.95, w: 1}
+          Metallic: 0.9
+          Roughness: 0.25
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: FollowComponent
+        TargetEntity: 6
+        BoneName: "mixamorig:RightHand"
+        PositionOffset: {x: 0, y: 0.09, z: 0.4}
+        RotationOffset: {x: 90, y: 0, z: 0}
+        LocalOffset: true
+        FollowPosition: true
+        FollowRotation: true
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: Runner
+      - Component: TransformComponent
+        Position: {x: 0.2, y: 0, z: 0}
+        Rotation: [0, 0.92388, 0, 0.382683]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.86, y: 0.8, z: 0.74, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Running.animator
+        playbackSpeed: 1
+        logActivity: false
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Sword Run
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.05, y: 0.95, z: 0.02}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.8, y: 0.85, z: 0.95, w: 1}
+          Metallic: 0.9
+          Roughness: 0.25
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: FollowComponent
+        TargetEntity: 8
+        BoneName: "mixamorig:RightHand"
+        PositionOffset: {x: 0, y: 0.09, z: 0.4}
+        RotationOffset: {x: 90, y: 0, z: 0}
+        LocalOffset: true
+        FollowPosition: true
+        FollowRotation: true
+      - Component: PhysicsProbe
+        label: Sword
+        reference: {x: 0.2, y: 1, z: 0}
+        logInterval: 1
+        duration: 3
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: Porter
+      - Component: TransformComponent
+        Position: {x: 2.2, y: 0, z: 0}
+        Rotation: [0, 0.92388, 0, 0.382683]
+        Scale: {x: 0.01, y: 0.01, z: 0.01}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.86, y: 0.8, z: 0.74, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Y Bot.fbx
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Locomotion.animator
+        playbackSpeed: 1
+        logActivity: false
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [60, 6, 60]
+            offset: [0, 24, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 1
+            dynamicFriction: 1
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: "mixamorig:Head"
+  - Entity: 11
+    Components:
+      - Component: NameComponent
+        Name: Crate
+      - Component: TransformComponent
+        Position: {x: 2.2, y: 2.6, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/WoodPlanks.png
+        UV_Slice_X: 2.285714
+        UV_Slice_Y: 2.285714
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 1
+            dynamicFriction: 1
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: PhysicsProbe
+        label: Crate
+        reference: {x: 2.2, y: 0, z: 0}
+        logInterval: 1
+        duration: 3

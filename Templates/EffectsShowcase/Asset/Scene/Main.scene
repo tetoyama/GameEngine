@@ -1,0 +1,440 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 280
+    ExpectedTransforms: 280
+    ExpectedRenderables: 280
+    ExpectedCullingComponents: 280
+    ExpectedStaticEntities: 280
+    RenderPacketReserve: 280
+    VisibleEntityReserve: 280
+    StaticBatchReserve: 280
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 0, y: 4.5, z: -13}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: 0, y: 1.2, z: 4}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.9
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Sun (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.423019, 0.26945, -0.133345, 0.854793]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.35, y: -0.8, z: 0.5, w: 0}
+        Diffuse: {x: 0.6, y: 0.65, z: 0.8, w: 1}
+        Ambient: {x: 0.05, y: 0.05, z: 0.07, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 2
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+        Intensity: 0.08
+        SunDisc: false
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Floor
+      - Component: TransformComponent
+        Position: {x: 0, y: -0.5, z: 6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 60, y: 1, z: 60}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.3, y: 0.3, z: 0.34, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Tiles.png
+        UV_Slice_X: 0.05
+        UV_Slice_Y: 0.05
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Backdrop Red
+      - Component: TransformComponent
+        Position: {x: -1.2, y: 1, z: -1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 2, z: 0.2}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.9, y: 0.2, z: 0.15, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Backdrop Green
+      - Component: TransformComponent
+        Position: {x: 0, y: 1, z: -1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 2, z: 0.2}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.2, y: 0.85, z: 0.3, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Backdrop Blue
+      - Component: TransformComponent
+        Position: {x: 1.2, y: 1, z: -1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 2, z: 0.2}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.2, y: 0.35, z: 0.95, w: 1}
+          Metallic: 0
+          Roughness: 0.8
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: Model UV
+      - Component: TransformComponent
+        Position: {x: -5, y: 0.5, z: -3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Model_UV.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Distortion
+      - Component: TransformComponent
+        Position: {x: 0, y: 1, z: -2}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Distortion.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: Turbulence Material
+      - Component: TransformComponent
+        Position: {x: 5, y: 0.5, z: -3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Turbulence_Particles.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 11
+    Components:
+      - Component: NameComponent
+        Name: Laser 01
+      - Component: TransformComponent
+        Position: {x: -7, y: 0.8, z: 1}
+        Rotation: [0, 0.707107, 0, 0.707107]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Laser01.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 12
+    Components:
+      - Component: NameComponent
+        Name: Laser 02
+      - Component: TransformComponent
+        Position: {x: -7, y: 0.8, z: 3}
+        Rotation: [0, 0.707107, 0, 0.707107]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Laser02.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 13
+    Components:
+      - Component: NameComponent
+        Name: Laser 03
+      - Component: TransformComponent
+        Position: {x: -7, y: 0.8, z: 5}
+        Rotation: [0, 0.707107, 0, 0.707107]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Laser03.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 14
+    Components:
+      - Component: NameComponent
+        Name: Track
+      - Component: TransformComponent
+        Position: {x: 5, y: 0.5, z: 2}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Track1.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 15
+    Components:
+      - Component: NameComponent
+        Name: Sprite Billboard
+      - Component: TransformComponent
+        Position: {x: -6, y: 0.5, z: 8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Sprite_BillBoard.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 16
+    Components:
+      - Component: NameComponent
+        Name: Sprite Fixed
+      - Component: TransformComponent
+        Position: {x: -3, y: 0.5, z: 8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Sprite_Fixed.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 17
+    Components:
+      - Component: NameComponent
+        Name: Sprite Fixed Y
+      - Component: TransformComponent
+        Position: {x: 0, y: 0.5, z: 8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Sprite_FixedYAxis.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 18
+    Components:
+      - Component: NameComponent
+        Name: Spawn Method
+      - Component: TransformComponent
+        Position: {x: 3, y: 0.5, z: 8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_SpawnMethod1.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 19
+    Components:
+      - Component: NameComponent
+        Name: Fireworks
+      - Component: TransformComponent
+        Position: {x: 6, y: 0.5, z: 8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Turbulence_Fireworks.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 20
+    Components:
+      - Component: NameComponent
+        Name: Ribbon Parent
+      - Component: TransformComponent
+        Position: {x: -6, y: 1, z: 13}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Ribbon_Parent.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 21
+    Components:
+      - Component: NameComponent
+        Name: Ribbon Sword
+      - Component: TransformComponent
+        Position: {x: -2, y: 1, z: 13}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Ribbon_Sword.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 22
+    Components:
+      - Component: NameComponent
+        Name: Ring 1
+      - Component: TransformComponent
+        Position: {x: 2, y: 1, z: 13}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Ring_Shape1.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0
+  - Entity: 23
+    Components:
+      - Component: NameComponent
+        Name: Ring 2
+      - Component: TransformComponent
+        Position: {x: 6, y: 1, z: 13}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.35, y: 0.35, z: 0.35}
+        Parent: 0
+      - Component: EffectComponent
+        FilePath: Asset/Effect/Simple_Ring_Shape2.efkefc
+        Loop: true
+        Volume: 1
+        PlayOnStart: true
+        TimeScale: 1
+        MaxPlayTime: 0

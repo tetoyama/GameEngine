@@ -11,7 +11,6 @@ Order: 310
 Verification:
   - Name: autopilot
     Scene: Asset/Scene/Autopilot.scene
-    GeneratorArguments: [--autopilot, --goal, 40]
     CaptureView: player
     CaptureFrame: 4200
     Arguments: [--play, --player-view-realtime, 1280x720]
@@ -22,7 +21,6 @@ Verification:
     RejectLog: ['.shardfall. gameover']
   - Name: play
     Scene: Asset/Scene/Autopilot.scene
-    GeneratorArguments: [--autopilot, --goal, 40]
     CaptureView: player
     CaptureFrame: 1500
     Arguments: [--play, --player-view-realtime, 1280x720]
@@ -32,7 +30,6 @@ Verification:
     ExpectLog: ['.shardfall. start cells=200 debris=48 .*debrisMode=physics']
   - Name: cpu-debris
     Scene: Asset/Scene/AutopilotCpu.scene
-    GeneratorArguments: [--autopilot, --goal, 40, --debris, cpu]
     CaptureView: player
     CaptureFrame: 1500
     Arguments: [--play, --player-view-realtime, 1280x720]
@@ -40,3 +37,12 @@ Verification:
     PixelTolerance: 2
     TimeoutSeconds: 600
     ExpectLog: ['.shardfall. start cells=200 debris=48 .*debrisMode=cpu', '.shardfall. clear lines=[1-4] total=']
+  # The time stops while the menu is open, so the picture does not depend on the frame.
+  - Name: pause
+    Scene: Asset/Scene/CheckPause.scene
+    CaptureView: player
+    CaptureFrame: 160
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.menu. screen paused']

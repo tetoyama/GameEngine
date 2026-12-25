@@ -1,0 +1,20 @@
+FormatVersion: 1
+Name: Garden
+Maps:
+  - Name: Garden
+    Actions:
+      - Name: Move
+        Type: Vector2
+        Bindings:
+          - Composite: 2DVector
+            Up: [<Keyboard>/w, <Keyboard>/upArrow]
+            Down: [<Keyboard>/s, <Keyboard>/downArrow]
+            Left: [<Keyboard>/a, <Keyboard>/leftArrow]
+            Right: [<Keyboard>/d, <Keyboard>/rightArrow]
+            Normalize: true
+          - Path: <Gamepad>/leftStick
+      - Name: Sneak
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/leftShift
+          - Path: <Gamepad>/leftTrigger

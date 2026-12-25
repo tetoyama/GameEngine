@@ -13,3 +13,27 @@ Verification:
     Arguments: [--player-view-realtime, 1280x720, --taa, off]
     PerfFrames: 0
     PixelTolerance: 2
+  # 頂点カラーを持つモデル。動く物・まとめて描く静的な物・色を掛けた物・Toon と、頂点カラーの無い箱。
+  - Name: vertex-colors
+    Scene: Asset/Scene/VertexColors.scene
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+  # テクスチャの各マップ (発光・粗さ・法線の強さ) と重ね貼り。奥の静的な列と手前の動く列は同じ絵になる。
+  - Name: surface-maps
+    Scene: Asset/Scene/SurfaceMaps.scene
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
+  # 材質グラフ (Asset/MaterialGraph)。溶岩・苔・タイル 2 色・溶ける箱・光る膜・HLSL・濡れた地面。
+  - Name: material-graphs
+    Scene: Asset/Scene/MaterialGraphs.scene
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2

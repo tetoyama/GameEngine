@@ -1,7 +1,7 @@
 # CharacterPhysics (Test)
 
 A side-view course: flat start → 20° slope → plateau → three 0.3 m steps down → run-out with a trigger volume (yellow
-marker), plus a platform moving up and down behind the lane. The Y Bot uses `PlatformerCharacterController` with an
+marker), plus a platform moving up and down behind the lane. The character (`Characters/Explorer.glb`) uses `PlatformerCharacterController` with an
 `Autopilot` timeline (`[time, inputX, inputZ, jump]` on FixedUpdate time): idle, run right, climb, step down, jump, stop.
 
 Run it with `--play`. In a hidden launch that locksteps time (1 frame = 1 fixed step), so the run is the same every time.
@@ -20,8 +20,7 @@ frames, then 0.22 s airborne) and on each 0.3 m step edge, `airborneChanges=8`. 
 
 ## ISSUE-062 variants
 
-`generate_character_physics.py --variant Main|Cct|Joints` writes `Asset/Scene/<variant>.scene`; the cases pass the
-variant through `GeneratorArguments`.
+`Asset/Scene/` holds `Main`, `Cct`, `Joints`, `Sequence` and `ScriptApi` (every `PhysicsAPI` function, checked by `PhysicsApiCheck`), written by `Tools/TemplateScenes` (`build_template_scenes.ps1 -Name CharacterPhysics`).
 
 - `joints` (`Joints.scene`): a joint gallery driven only by gravity. `PhysicsProbe` scripts log
   `[probe] <label> t=… pos=(…) dist=… joint=active|broken` once a second and `OnJointBreak` when a joint breaks.
@@ -36,3 +35,6 @@ variant through `GeneratorArguments`.
   `PxController`, step offset 0.35, slope limit 50°). `PlatformerCharacterController` moves it with
   `CharacterControllerComponent::Move` instead of a dynamic capsule. The autopilot runs right (slope up, steps down,
   pushes a 2 kg crate), then back left up the steps and down the slope. The crate's probe shows that it moved.
+- `sequence` (`Sequence.scene`): `SequenceComponent` timelines without scripts. Kinematic platforms carry a crate 4 m
+  sideways and the character diagonally up (it then jumps on the platform), the door opens when the crate comes near,
+  the arriving platforms start the lamp's sequence, and the camera and the title are animated too.

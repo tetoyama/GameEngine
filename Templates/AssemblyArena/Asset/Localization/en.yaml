@@ -1,0 +1,54 @@
+LanguageName: English
+menu:
+  paused: Paused
+  resume: Resume
+  settings: Settings
+  quit: Quit
+  back: Back
+settings:
+  bgm: Music
+  se: Sound
+  vibration: Vibration
+  fullscreen: Full screen
+  vsync: VSync
+  controls: Controls
+  quality: "Graphics: {0}"
+quality: {"0": Low, "1": Medium, "2": High, "3": Ultra}
+controls:
+  hint: Choose an action, then press the key or button to use. Esc cancels
+  press: Press a key...
+  reset: Reset to defaults
+action:
+  Arena: {ToggleMode: Garage / drive, CinematicCamera: Camera}
+  ArenaBuild:
+    Modifier: Undo / redo modifier
+    Undo: Undo (with modifier)
+    Redo: Redo (with modifier)
+    CursorForward: Cursor forward
+    CursorBack: Cursor back
+    CursorLeft: Cursor left
+    CursorRight: Cursor right
+    CursorUp: Cursor up
+    CursorDown: Cursor down
+    RotateLeft: Rotate left
+    RotateRight: Rotate right
+    SelectPart1: Part 1
+    SelectPart2: Part 2
+    SelectPart3: Part 3
+    SelectPart4: Part 4
+    SelectPart5: Part 5
+    SelectPart6: Part 6
+    SelectPart7: Part 7
+    Symmetry: Symmetry
+    Place: Place
+    Remove: Remove
+    Save: Save
+    Load: Load
+    OrbitLeft: Orbit left
+    OrbitRight: Orbit right
+  ArenaDrive:
+    Throttle: {Negative: Reverse, Positive: Forward}
+    Steer: {Negative: Steer left, Positive: Steer right}
+    Boost: Thrust
+    Brake: Brake
+    Fire: Fire

@@ -1,0 +1,1098 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 279
+    ExpectedTransforms: 279
+    ExpectedRenderables: 279
+    ExpectedCullingComponents: 279
+    ExpectedStaticEntities: 279
+    RenderPacketReserve: 279
+    VisibleEntityReserve: 279
+    StaticBatchReserve: 279
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 1.5, y: 4.2, z: -15}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: 1.5, y: 3.8, z: 0}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.9
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Sun (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.366328, 0.235206, -0.09626, 0.895107]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.35, y: -0.7, z: 0.62, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 3
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Ground
+      - Component: TransformComponent
+        Position: {x: 1.5, y: -0.5, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 30, y: 1, z: 8}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.9, y: 0.9, z: 0.9, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Grid.png
+        UV_Slice_X: 0.066667
+        UV_Slice_Y: 0.25
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Back Wall
+      - Component: TransformComponent
+        Position: {x: 1.5, y: 4, z: 3.5}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 30, y: 9, z: 0.5}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.82, y: 0.8, z: 0.76, w: 1}
+          Metallic: 0
+          Roughness: 0.9
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Pendulum Pivot
+      - Component: TransformComponent
+        Position: {x: -6, y: 6, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.2, y: 0.2, z: 0.2}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.35, y: 0.35, z: 0.4, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Pendulum
+      - Component: TransformComponent
+        Position: {x: -4, y: 6, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.5, y: 1.5, z: 1.5}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 1
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.2
+            height: 1
+            staticFriction: 0.5
+            dynamicFriction: 0.5
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.3, y: 0.6, z: 0.95, w: 1}
+          Metallic: 0.2
+          Roughness: 0.4
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/ball.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: PhysicsJointComponent
+        Type: Hinge
+        ConnectedEntity: 0
+        Anchor: {x: -1.333333, y: 0, z: 0}
+        Axis: {x: 0, y: 0, z: 1}
+        AutoConfigureConnectedAnchor: true
+        ConnectedAnchor: {x: 0, y: 0, z: 0}
+        EnableCollision: false
+        BreakForce: 0
+        BreakTorque: 0
+      - Component: PhysicsProbe
+        label: Pendulum
+        reference: {x: -6, y: 6, z: 0}
+        logInterval: 1
+        duration: 6
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: Rope Hook
+      - Component: TransformComponent
+        Position: {x: -2, y: 6, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.2, y: 0.2, z: 0.2}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.35, y: 0.35, z: 0.4, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Rope Bob
+      - Component: TransformComponent
+        Position: {x: -0.5, y: 6, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.5, y: 1.5, z: 1.5}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 1
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.2
+            height: 1
+            staticFriction: 0.5
+            dynamicFriction: 0.5
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.55, z: 0.3, w: 1}
+          Metallic: 0.2
+          Roughness: 0.4
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/ball.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: PhysicsJointComponent
+        Type: Distance
+        ConnectedEntity: 0
+        Anchor: {x: 0, y: 0, z: 0}
+        Axis: {x: 1, y: 0, z: 0}
+        AutoConfigureConnectedAnchor: true
+        ConnectedAnchor: {x: -2, y: 6, z: 0}
+        EnableCollision: false
+        BreakForce: 0
+        BreakTorque: 0
+        Limits:
+          Enabled: true
+          MinDistance: 0
+          MaxDistance: 1.5
+      - Component: PhysicsProbe
+        label: Rope
+        reference: {x: -2, y: 6, z: 0}
+        logInterval: 1
+        duration: 6
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: Chain Anchor
+      - Component: TransformComponent
+        Position: {x: 1, y: 7, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.3, y: 0.3, z: 0.3}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.35, y: 0.35, z: 0.4, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 11
+    Components:
+      - Component: NameComponent
+        Name: Chain Link 1
+      - Component: TransformComponent
+        Position: {x: 1.4, y: 7, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.5, y: 0.12, z: 0.12}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.8, y: 0.8, z: 0.35, w: 1}
+          Metallic: 0.6
+          Roughness: 0.35
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.5
+            dynamicFriction: 0.5
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: PhysicsJointComponent
+        Type: Spherical
+        ConnectedEntity: 10
+        Anchor: {x: -0.5, y: 0, z: 0}
+        Axis: {x: 1, y: 0, z: 0}
+        AutoConfigureConnectedAnchor: true
+        ConnectedAnchor: {x: 0, y: 0, z: 0}
+        EnableCollision: false
+        BreakForce: 0
+        BreakTorque: 0
+  - Entity: 12
+    Components:
+      - Component: NameComponent
+        Name: Chain Link 2
+      - Component: TransformComponent
+        Position: {x: 1.9, y: 7, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.5, y: 0.12, z: 0.12}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.8, y: 0.8, z: 0.35, w: 1}
+          Metallic: 0.6
+          Roughness: 0.35
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.5
+            dynamicFriction: 0.5
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: PhysicsJointComponent
+        Type: Spherical
+        ConnectedEntity: 11
+        Anchor: {x: -0.5, y: 0, z: 0}
+        Axis: {x: 1, y: 0, z: 0}
+        AutoConfigureConnectedAnchor: true
+        ConnectedAnchor: {x: 0, y: 0, z: 0}
+        EnableCollision: false
+        BreakForce: 0
+        BreakTorque: 0
+  - Entity: 13
+    Components:
+      - Component: NameComponent
+        Name: Chain Link 3
+      - Component: TransformComponent
+        Position: {x: 2.4, y: 7, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.5, y: 0.12, z: 0.12}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.8, y: 0.8, z: 0.35, w: 1}
+          Metallic: 0.6
+          Roughness: 0.35
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.5
+            dynamicFriction: 0.5
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: PhysicsJointComponent
+        Type: Spherical
+        ConnectedEntity: 12
+        Anchor: {x: -0.5, y: 0, z: 0}
+        Axis: {x: 1, y: 0, z: 0}
+        AutoConfigureConnectedAnchor: true
+        ConnectedAnchor: {x: 0, y: 0, z: 0}
+        EnableCollision: false
+        BreakForce: 0
+        BreakTorque: 0
+  - Entity: 14
+    Components:
+      - Component: NameComponent
+        Name: Chain Link 4
+      - Component: TransformComponent
+        Position: {x: 2.9, y: 7, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.5, y: 0.12, z: 0.12}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.8, y: 0.8, z: 0.35, w: 1}
+          Metallic: 0.6
+          Roughness: 0.35
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.5
+            dynamicFriction: 0.5
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: PhysicsJointComponent
+        Type: Spherical
+        ConnectedEntity: 13
+        Anchor: {x: -0.5, y: 0, z: 0}
+        Axis: {x: 1, y: 0, z: 0}
+        AutoConfigureConnectedAnchor: true
+        ConnectedAnchor: {x: 0, y: 0, z: 0}
+        EnableCollision: false
+        BreakForce: 0
+        BreakTorque: 0
+  - Entity: 15
+    Components:
+      - Component: NameComponent
+        Name: Chain Link 5
+      - Component: TransformComponent
+        Position: {x: 3.4, y: 7, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.5, y: 0.12, z: 0.12}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.8, y: 0.8, z: 0.35, w: 1}
+          Metallic: 0.6
+          Roughness: 0.35
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.5
+            dynamicFriction: 0.5
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: PhysicsJointComponent
+        Type: Spherical
+        ConnectedEntity: 14
+        Anchor: {x: -0.5, y: 0, z: 0}
+        Axis: {x: 1, y: 0, z: 0}
+        AutoConfigureConnectedAnchor: true
+        ConnectedAnchor: {x: 0, y: 0, z: 0}
+        EnableCollision: false
+        BreakForce: 0
+        BreakTorque: 0
+      - Component: PhysicsProbe
+        label: ChainTip
+        reference: {x: 1, y: 7, z: 0}
+        logInterval: 1
+        duration: 6
+  - Entity: 16
+    Components:
+      - Component: NameComponent
+        Name: Wheel Pivot
+      - Component: TransformComponent
+        Position: {x: 5, y: 6.5, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.2, y: 0.2, z: 0.2}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.35, y: 0.35, z: 0.4, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 17
+    Components:
+      - Component: NameComponent
+        Name: Wheel
+      - Component: TransformComponent
+        Position: {x: 5.75, y: 6.5, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.5, y: 0.2, z: 0.2}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.4, y: 0.85, z: 0.5, w: 1}
+          Metallic: 0.3
+          Roughness: 0.4
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.5
+            dynamicFriction: 0.5
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: PhysicsJointComponent
+        Type: Hinge
+        ConnectedEntity: 0
+        Anchor: {x: -0.5, y: 0, z: 0}
+        Axis: {x: 0, y: 0, z: 1}
+        AutoConfigureConnectedAnchor: true
+        ConnectedAnchor: {x: 0, y: 0, z: 0}
+        EnableCollision: false
+        BreakForce: 0
+        BreakTorque: 0
+        Motor:
+          Enabled: true
+          Velocity: 90
+          ForceLimit: 0
+          FreeSpin: false
+      - Component: PhysicsProbe
+        label: Wheel
+        reference: {x: 5, y: 6.5, z: 0}
+        logInterval: 1
+        duration: 6
+  - Entity: 18
+    Components:
+      - Component: NameComponent
+        Name: Slider Rail
+      - Component: TransformComponent
+        Position: {x: -5.6, y: 1.5, z: 0.3}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 2.6, y: 0.05, z: 0.05}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.35, y: 0.35, z: 0.4, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 19
+    Components:
+      - Component: NameComponent
+        Name: Slider
+      - Component: TransformComponent
+        Position: {x: -6, y: 1.5, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.4, y: 0.4, z: 0.4}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.85, y: 0.4, z: 0.85, w: 1}
+          Metallic: 0.3
+          Roughness: 0.4
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.5
+            dynamicFriction: 0.5
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: PhysicsJointComponent
+        Type: D6
+        ConnectedEntity: 0
+        Anchor: {x: 0, y: 0, z: 0}
+        Axis: {x: 1, y: 0, z: 0}
+        AutoConfigureConnectedAnchor: true
+        ConnectedAnchor: {x: 0, y: 0, z: 0}
+        EnableCollision: false
+        BreakForce: 0
+        BreakTorque: 0
+        Limits:
+          Enabled: true
+          Linear: 1
+        D6:
+          Motion: [Limited, Locked, Locked, Locked, Locked, Locked]
+          LinearStiffness: 60
+          LinearDamping: 12
+          AngularStiffness: 0
+          AngularDamping: 0
+          ForceLimit: 0
+          TargetPosition: {x: 0.8, y: 0, z: 0}
+          TargetVelocity: {x: 0, y: 0, z: 0}
+      - Component: PhysicsProbe
+        label: Slider
+        reference: {x: -5.2, y: 1.5, z: 0}
+        logInterval: 1
+        duration: 6
+  - Entity: 20
+    Components:
+      - Component: NameComponent
+        Name: Bracket
+      - Component: TransformComponent
+        Position: {x: 9.45, y: 5, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.3, y: 0.3, z: 0.6}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.35, y: 0.35, z: 0.4, w: 1}
+          Metallic: 0
+          Roughness: 0.6
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 21
+    Components:
+      - Component: NameComponent
+        Name: Breakable
+      - Component: TransformComponent
+        Position: {x: 9, y: 5, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.6, y: 0.6, z: 0.6}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.35, z: 0.3, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: false
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.5
+            dynamicFriction: 0.5
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: PhysicsJointComponent
+        Type: Fixed
+        ConnectedEntity: 20
+        Anchor: {x: 0.5, y: 0, z: 0}
+        Axis: {x: 1, y: 0, z: 0}
+        AutoConfigureConnectedAnchor: true
+        ConnectedAnchor: {x: 0, y: 0, z: 0}
+        EnableCollision: false
+        BreakForce: 60
+        BreakTorque: 60
+      - Component: PhysicsProbe
+        label: Breakable
+        reference: {x: 9, y: 5, z: 0}
+        logInterval: 1
+        duration: 6
+  - Entity: 22
+    Components:
+      - Component: NameComponent
+        Name: Heavy Ball
+      - Component: TransformComponent
+        Position: {x: 8.9, y: 8, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.5, y: 1.5, z: 1.5}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: false
+        Mass: 20
+        colliders:
+          - type: 1
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.2
+            height: 1
+            staticFriction: 0.5
+            dynamicFriction: 0.5
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.2, y: 0.2, z: 0.22, w: 1}
+          Metallic: 0.8
+          Roughness: 0.3
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/ball.obj
+        isBlender: false
+        AnimationTime: 0

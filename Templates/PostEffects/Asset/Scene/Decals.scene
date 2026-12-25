@@ -1,0 +1,387 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 275
+    ExpectedTransforms: 275
+    ExpectedRenderables: 275
+    ExpectedCullingComponents: 275
+    ExpectedStaticEntities: 275
+    RenderPacketReserve: 275
+    VisibleEntityReserve: 275
+    StaticBatchReserve: 275
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 0, y: 2.6, z: -7}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: true
+        Target: {x: 0, y: 1, z: 1}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.95
+        Look:
+          BloomIntensity: 0
+          AOIntensity: 0
+          Vignette: 0
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Sun (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.29914, -0.315664, 0.105592, 0.894272]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: -0.5, y: -0.6, z: 0.62, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 4
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Ground
+      - Component: TransformComponent
+        Position: {x: 0, y: -0.5, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 30, y: 1, z: 30}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.9, y: 0.9, z: 0.88, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Cobblestone.png
+        UV_Slice_X: 0.1
+        UV_Slice_Y: 0.1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Back Wall
+      - Component: TransformComponent
+        Position: {x: 0, y: 2, z: 4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 14, y: 4, z: 0.4}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Bricks.png
+        UV_Slice_X: 0.142857
+        UV_Slice_Y: 0.5
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Slope
+      - Component: TransformComponent
+        Position: {x: 4.2, y: 0.4, z: 0.5}
+        Rotation: [-0.223106, 0, 0, 0.974794]
+        Scale: {x: 3, y: 0.3, z: 3}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.92, z: 0.86, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 0.833333
+        UV_Slice_Y: 0.833333
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Crate
+      - Component: TransformComponent
+        Position: {x: -3.6, y: 0.6, z: 1.2}
+        Rotation: [0, 0.198669, 0, 0.980067]
+        Scale: {x: 1.2, y: 1.2, z: 1.2}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.92, z: 0.86, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 2.083333
+        UV_Slice_Y: 2.083333
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: Ball
+      - Component: TransformComponent
+        Position: {x: 1.6, y: 0.6, z: 1.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 3, y: 3, z: 3}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.8, y: 0.8, z: 0.8, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/ball.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Puddle
+      - Component: TransformComponent
+        Position: {x: -0.4, y: 0, z: -1.2}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 3, y: 0.3, z: 3}
+        Parent: 0
+      - Component: DecalComponent
+        Enabled: true
+        Texture: Asset/Texture/Decal/Puddle.png
+        NormalMap: Asset/Texture/Decal/Puddle_normal.png
+        NormalStrength: 1
+        Roughness: 0.05
+        SurfaceStrength: 1
+        MaxAngle: 60
+        Order: 0
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: Leaves Over Puddle
+      - Component: TransformComponent
+        Position: {x: 0.4, y: 0, z: -0.8}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.8, y: 0.3, z: 1.8}
+        Parent: 0
+      - Component: DecalComponent
+        Enabled: true
+        Texture: Asset/Texture/Decal/Leaves.png
+        NormalMap: Asset/Texture/Decal/Leaves_normal.png
+        NormalStrength: 1
+        Roughness: 0.9
+        SurfaceStrength: 0.3
+        MaxAngle: 60
+        Order: 1
+  - Entity: 11
+    Components:
+      - Component: NameComponent
+        Name: Wall Cracks
+      - Component: TransformComponent
+        Position: {x: -2.4, y: 2.4, z: 3.8}
+        Rotation: [-0.707107, 0, 0, 0.707107]
+        Scale: {x: 2.6, y: 0.4, z: 2.6}
+        Parent: 0
+      - Component: DecalComponent
+        Enabled: true
+        Texture: Asset/Texture/Decal/Cracks.png
+        NormalMap: Asset/Texture/Decal/Cracks_normal.png
+        NormalStrength: 1
+        Roughness: 0.9
+        SurfaceStrength: 0
+        MaxAngle: 60
+        Order: 0
+  - Entity: 12
+    Components:
+      - Component: NameComponent
+        Name: Wall Stripes
+      - Component: TransformComponent
+        Position: {x: 2.2, y: 2.6, z: 3.8}
+        Rotation: [-0.707107, 0, 0, 0.707107]
+        Scale: {x: 2, y: 0.4, z: 1}
+        Parent: 0
+      - Component: DecalComponent
+        Enabled: true
+        Texture: Asset/Texture/Decal/HazardStripes.png
+        NormalMap: Asset/Texture/Decal/HazardStripes_normal.png
+        NormalStrength: 1
+        Roughness: 0.6
+        SurfaceStrength: 1
+        MaxAngle: 60
+        Order: 0
+  - Entity: 13
+    Components:
+      - Component: NameComponent
+        Name: Slope Moss
+      - Component: TransformComponent
+        Position: {x: 4.2, y: 0.55, z: 0.45}
+        Rotation: [-0.223106, 0, 0, 0.974794]
+        Scale: {x: 2.4, y: 0.6, z: 2.4}
+        Parent: 0
+      - Component: DecalComponent
+        Enabled: true
+        Texture: Asset/Texture/Decal/Moss.png
+        NormalMap: Asset/Texture/Decal/Moss_normal.png
+        NormalStrength: 1
+        Roughness: 0.95
+        SurfaceStrength: 0.5
+        MaxAngle: 60
+        Order: 0
+  - Entity: 14
+    Components:
+      - Component: NameComponent
+        Name: Ball Stripes
+      - Component: TransformComponent
+        Position: {x: 1.6, y: 1.2, z: 1.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 0.8, z: 1}
+        Parent: 0
+      - Component: DecalComponent
+        Enabled: true
+        Texture: Asset/Texture/Decal/HazardStripes.png
+        NormalMap: Asset/Texture/Decal/HazardStripes_normal.png
+        NormalStrength: 1
+        Roughness: 0.5
+        SurfaceStrength: 1
+        MaxAngle: 60
+        Order: 0
+  - Entity: 15
+    Components:
+      - Component: NameComponent
+        Name: Crate Stain
+      - Component: TransformComponent
+        Position: {x: -3.6, y: 0.6, z: 1.2}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 3.4, y: 2, z: 3.4}
+        Parent: 0
+      - Component: DecalComponent
+        Enabled: true
+        Texture: Asset/Texture/Decal/Stain.png
+        NormalMap: Asset/Texture/Decal/Stain_normal.png
+        NormalStrength: 1
+        Roughness: 0.9
+        SurfaceStrength: 0.3
+        MaxAngle: 60
+        Order: 0
+  - Entity: 16
+    Components:
+      - Component: NameComponent
+        Name: Mirrored Parent
+      - Component: TransformComponent
+        Position: {x: -3.4, y: 0, z: -2.2}
+        Rotation: [0, 0.29552, 0, 0.955336]
+        Scale: {x: -1, y: 1, z: 1}
+        Parent: 0
+  - Entity: 17
+    Components:
+      - Component: NameComponent
+        Name: Child Leaves
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.6, y: 0.3, z: 1.6}
+        Parent: 16
+      - Component: DecalComponent
+        Enabled: true
+        Texture: Asset/Texture/Decal/Leaves.png
+        NormalMap: Asset/Texture/Decal/Leaves_normal.png
+        NormalStrength: 1
+        Roughness: 0.9
+        SurfaceStrength: 0.3
+        MaxAngle: 60
+        Order: 0
+  - Entity: 18
+    Components:
+      - Component: NameComponent
+        Name: Around Camera
+      - Component: TransformComponent
+        Position: {x: 2.6, y: 0, z: -5}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 9, y: 8, z: 6}
+        Parent: 0
+      - Component: DecalComponent
+        Enabled: true
+        Texture: Asset/Texture/Decal/Leaves.png
+        NormalMap: Asset/Texture/Decal/Leaves_normal.png
+        NormalStrength: 1
+        Roughness: 0.9
+        SurfaceStrength: 0
+        MaxAngle: 60
+        Order: -1

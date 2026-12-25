@@ -1,0 +1,9 @@
+MaterialGraph: 1
+Nodes:
+  - {ID: 0, Type: Output, Position: [980, 80], Inputs: {BaseColor: [1, RGB], Emissive: [6, Out], Opacity: [4, Opacity]}}
+  - {ID: 1, Type: Image, Name: Picture, Position: [640, 0], Image: Asset/Texture/Surface/MetalPanel.png}
+  - {ID: 2, Type: Noise3D, Position: [180, 160], Values: {Scale: [3.5], Detail: [4]}}
+  - {ID: 3, Type: Number, Name: Amount, Position: [180, 300], Values: {Value: [0.5]}}
+  - {ID: 4, Type: Dissolve, Position: [420, 200], Values: {EdgeWidth: [0.05]}, Inputs: {Pattern: [2, Out], Amount: [3, Out]}}
+  - {ID: 5, Type: Color, Name: Edge, Position: [420, 360], Values: {Color: [0.15, 0.6, 1], Strength: [8]}}
+  - {ID: 6, Type: Multiply, Position: [660, 300], Inputs: {A: [4, Edge], B: [5, Out]}}

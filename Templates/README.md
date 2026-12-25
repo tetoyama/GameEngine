@@ -11,11 +11,10 @@ Templates/<Name>/
 ├─ Project.geproject      # 通常のProject manifest
 ├─ thumbnail.png          # Hub表示用 (任意、16:9、推奨 640x360)
 ├─ README.md              # 目的と使い方 (任意)
-├─ generate_*.py          # 生成シーンがある場合のみ。stdlibのみ、`--out <path>` を受ける。高々1つ
 └─ Asset/...
 ```
 
-生成されるシーンは `.gitignore` で除外し、コミットしない。
+シーンはコミットする。検証用と Shardfall / AssemblyArena のシーンは `Tools/TemplateScenes` (C++) が書き出し、ほかはエディタで編集する。
 
 ## Template.yaml
 
@@ -52,6 +51,11 @@ Verification:
 | Template | Category | Cases | 何を見るか |
 |---|---|---|---|
 | StarterScene | Starter | default | 新規プロジェクトの標準シーン (地面・空・太陽・小物)。シーンはコミット済み |
+| ThirdPerson | Starter | start, run | 三人称視点のキャラクターとカメラ。階段・坂・跳び移り・段差での押し付け、同梱の人型モデルと Animator |
+| VoxelWorld | Starter | view, far, walk | ブロックの世界。遠景・水・影、段差を歩く当たり判定、掘る・置く Script、光るブロック |
+| Parkour | Starter | run | 屋上を走り抜けるパルクール。乗り越え・滑り・壁走り・鉄棒・ぶら下がり・レール・ワイヤーの自動走行 |
+| LanternGarden | Sample | title, autopilot, garden | メニュー・設定・セーブ・言語・実績・経路探索がそろった小さなゲーム。Script DLL の UI 購読と Component 操作もここで確かめる |
+| PixelPlatformer | Sample | start, run, goal | ドット絵の 2D アクション。タイルマップ、コマ送りのアニメーション、平行投影のカメラ |
 | MaterialGallery | Test | default | PBR metallic × roughness、Toon / RimToon / PBRToon / Unlit、IBL |
 | ShadowCascades | Test | default (+perf) | CSM 4 カスケード、点光源 / スポットの影、アクネ・ピーターパン |
 | TemporalMotion | Test | taa-on-motion, taa-off-motion, taa-on-static | TAA と速度 (細い形状、移動・回転物体、`--taa-verify-motion`) |
@@ -59,7 +63,7 @@ Verification:
 | ClusteredLightsStress | Test | gpu (+perf), bruteforce, heatmap | 512 灯のクラスタードライティング |
 | RenderTest | Test | gpu, cpu | StaticBatch の GPU / CPU カリング |
 | LodProbes | Test | lod, lod-off (+perf), lod-force2, lod-static-gpu (+perf), lod-static-cpu, probes, probes-off, probes-bake | LOD Group (画面サイズ閾値・ディザ Cross-fade・StaticBatch CPU/GPU) と Bake 済み Light Probe (L2 SH Grid) / Reflection Probe (Box Projection) |
-| CharacterPhysics | Test | autopilot, joints, cct | `--play` でキャラクターを固定入力で走らせ、接地・接触・トリガーをログで判定 (`ExpectLog`)。joints はジョイント (振り子・ロープ・鎖・モーター・D6・破断)、cct は PhysX キャラクターコントローラ (段差・坂・押し出し) |
+| CharacterPhysics | Test | autopilot, joints, cct, script-api | `--play` でキャラクターを固定入力で走らせ、接地・接触・トリガーをログで判定 (`ExpectLog`)。joints はジョイント (振り子・ロープ・鎖・モーター・D6・破断)、cct は PhysX キャラクターコントローラ (段差・坂・押し出し) |
 | SkinnedAnimation | Test | play, bind-pose, animator | GPU スキニングとクリップ / ブレンド、Animator (State Machine / Blend Tree / Event / Layer / Root Motion) |
 | EffectsShowcase | Test | showcase, perf (+perf) | Effekseer の全描画タイプ（`--play`）と、画面内外の多数インスタンス |
 | AssemblyArena | Sample | build, drive, showcase | 組み立て式車両のデモ。ガレージ編集・部位破壊・構造分離・重心再計算を `--play` のオートパイロットとログ (`ExpectLog`) で判定し、ネオンのアリーナを撮影 |
@@ -67,7 +71,4 @@ Verification:
 - 動きのあるケースは `--play` を使う。非対話起動では 1 Frame = 固定 1 Step になり、同じフレームは同じ時刻になる
   (`Tools/Verify/README.md` の「Play mode and engine log lines」)。
 - `ExpectLog: ['<regex>', ...]` はケースの追加キー。エンジンのログ (stderr の `[log] ...` 行) に各正規表現が現れることを要求する。
-  カンマと角括弧は含めない。`Invoke-RenderRegression.ps1` は現状このキーを無視する。
-- 既知のエンジン側の挙動 (2026-11-29 時点、ベースラインはこの状態を写している):
-  - ライトに背を向けた面は ambient が加算されず真っ黒になる (`Source/Shader/Material/MaterialFunc.hlsli` のライトループが
-    `NdotL <= 0` で ambient 加算前に `continue` する)。
+  カンマと角括弧は含めない。

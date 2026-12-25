@@ -33,13 +33,13 @@ Maps:
         Bindings:
           - Path: <Keyboard>/space
           - Path: <Keyboard>/enter
-          - Path: <Gamepad>/start
+          - Path: <Gamepad>/buttonSouth
       - Name: Retry
         Type: Button
         Bindings:
           - Path: <Keyboard>/r
           - Path: <Keyboard>/enter
-          - Path: <Gamepad>/start
+          - Path: <Gamepad>/buttonSouth
       - Name: Respawn
         Type: Button
         Bindings:

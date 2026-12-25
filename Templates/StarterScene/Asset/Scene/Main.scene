@@ -1,15 +1,15 @@
 FormatVersion: 2
 SceneSettings:
   Storage:
-    ExpectedEntities: 74
-    ExpectedTransforms: 74
-    ExpectedRenderables: 74
-    ExpectedCullingComponents: 74
-    ExpectedStaticEntities: 74
+    ExpectedEntities: 167
+    ExpectedTransforms: 167
+    ExpectedRenderables: 167
+    ExpectedCullingComponents: 167
+    ExpectedStaticEntities: 167
     PreallocatedTransformPages: 0
     PreallocatedTagPages: 0
-    RenderPacketReserve: 74
-    VisibleEntityReserve: 74
+    RenderPacketReserve: 167
+    VisibleEntityReserve: 167
     StaticBatchReserve: 16
     AllowRuntimeGrowth: true
     LogCapacityGrowth: false
@@ -19,23 +19,27 @@ Entities:
       - Component: NameComponent
         Name: Main Camera
       - Component: TransformComponent
-        Position: {x: 0, y: 3, z: -8}
+        Position: {x: -1.2, y: 2.5, z: -9.2}
         Rotation: [0, 0, 0, 1]
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: CameraComponent
         isLock: true
-        Target: {x: 0, y: 0.9, z: 0}
+        Target: {x: 0.3, y: 1.25, z: 1}
         NearClip: 0.1
-        FarClip: 1024
-        FOV: 0.9
+        FarClip: 1000
+        FOV: 0.85
+        Look:
+          Enabled: true
+          Exposure: 0
+          ToneMap: Filmic
   - Entity: 2
     Components:
       - Component: NameComponent
-        Name: Directional Light
+        Name: Sun
       - Component: TransformComponent
         Position: {x: 0, y: 20, z: 0}
-        Rotation: [0.315735, 0.264038, -0.091942, 0.906721]
+        Rotation: [0.347222, 0.358796, 0, 0.866431]
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: LightComponent
@@ -43,10 +47,10 @@ Entities:
         LightType: 4
         CastShadow: 1
         Position: {x: 0, y: 0, z: 0, w: 0}
-        Direction: {x: 0.42, y: -0.62, z: 0.66, w: 0}
-        Diffuse: {x: 1.3, y: 1.24, z: 1.12, w: 1}
-        Ambient: {x: 0.24, y: 0.26, z: 0.3, w: 1}
-        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        Direction: {x: 0.62, y: -0.6, z: 0.5, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 120, y: 0, z: 0, w: 0.002}
         CSM:
           CascadeCount: 3
   - Entity: 3
@@ -56,31 +60,18 @@ Entities:
       - Component: TransformComponent
         Position: {x: 0, y: 0, z: 0}
         Rotation: [0, 0, 0, 1]
-        Scale: {x: 500, y: 500, z: 500}
+        Scale: {x: 1, y: 1, z: 1}
         Parent: 0
-      - Component: MaterialComponent
-        ShaderID: 0
-        Material:
-          BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0
-          Roughness: 0
-          AO: 0
-          EmissiveColor: {x: 0, y: 0, z: 0}
-          EmissiveIntensity: 0
-          UseDiffuseTexture: false
-          UseNormalTexture: false
-          UseEnvironmentMap: false
-      - Component: TextureComponent
-        FilePath: {guid: 2d8797cb64583345c24e68af9307923c, path: Asset\Texture\Daylight.png}
-        UV_Slice_X: 1
-        UV_Slice_Y: 1
-        AnimationNum: 0
-      - Component: ModelRendererComponent
-        FilePath: {guid: cfec9a0f3440f22227fd6702002e9a8b, path: Asset\Model\sky.fbx}
-        isBlender: true
-        AnimationTime: 0
       - Component: EnvironmentMapComponent
         enabled: true
+        Sky: Procedural
+        Intensity: 1
+        Haze: 0.3
+        CloudAmount: 0.5
+        Fog: true
+        FogDensity: 0.006
+        FogHeightFalloff: 0.02
+        FogStart: 20
   - Entity: 4
     Components:
       - Component: NameComponent
@@ -88,14 +79,14 @@ Entities:
       - Component: TransformComponent
         Position: {x: 0, y: -0.5, z: 0}
         Rotation: [0, 0, 0, 1]
-        Scale: {x: 400, y: 1, z: 400}
+        Scale: {x: 600, y: 1, z: 600}
         Parent: 0
       - Component: MaterialComponent
         ShaderID: 1
         Material:
-          BaseColor: {x: 0.62, y: 0.76, z: 0.45, w: 1}
+          BaseColor: {x: 0.9, y: 0.92, z: 0.86, w: 1}
           Metallic: 0
-          Roughness: 0.95
+          Roughness: 1
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -103,119 +94,480 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: {guid: 1fa410ddfaf045169387454505f8a0ac, path: Asset\Texture\grass.jpg}
-        UV_Slice_X: 0.02
-        UV_Slice_Y: 0.02
+        FilePath: Asset/Texture/Surface/Grass.png
+        UV_Slice_X: 0.005
+        UV_Slice_Y: 0.005
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
+        FilePath: Asset/Model/Basic/block.obj
         isBlender: false
         AnimationTime: 0
+      - Component: GrassComponent
   - Entity: 5
     Components:
       - Component: NameComponent
-        Name: Plinth
+        Name: Path
       - Component: TransformComponent
-        Position: {x: 0, y: 0.15, z: 0.8}
+        Position: {x: 0.4, y: -0.46, z: -14}
         Rotation: [0, 0, 0, 1]
-        Scale: {x: 7, y: 0.3, z: 5}
+        Scale: {x: 3, y: 1, z: 26}
         Parent: 0
       - Component: MaterialComponent
         ShaderID: 1
         Material:
-          BaseColor: {x: 0.78, y: 0.76, z: 0.72, w: 1}
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
           Metallic: 0
-          Roughness: 0.85
+          Roughness: 1
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
-          UseDiffuseTexture: false
+          UseDiffuseTexture: true
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
+        FilePath: Asset/Texture/Surface/Dirt.png
         UV_Slice_X: 1
-        UV_Slice_Y: 1
+        UV_Slice_Y: 0.11534
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
+        FilePath: Asset/Model/Basic/block.obj
         isBlender: false
         AnimationTime: 0
   - Entity: 6
     Components:
       - Component: NameComponent
-        Name: Cube
+        Name: Courtyard
       - Component: TransformComponent
-        Position: {x: -1.7, y: 0.8, z: 0.9}
-        Rotation: [0, -0.173648, 0, 0.984808]
-        Scale: {x: 1, y: 1, z: 1}
+        Position: {x: 0, y: -0.4, z: 2.5}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 12, y: 1, z: 9}
         Parent: 0
       - Component: MaterialComponent
         ShaderID: 1
         Material:
-          BaseColor: {x: 0.85, y: 0.35, z: 0.25, w: 1}
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
           Metallic: 0
-          Roughness: 0.55
+          Roughness: 1
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
-          UseDiffuseTexture: false
+          UseDiffuseTexture: true
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
-        UV_Slice_X: 1
-        UV_Slice_Y: 1
+        FilePath: Asset/Texture/Surface/Cobblestone.png
+        UV_Slice_X: 0.166667
+        UV_Slice_Y: 0.222222
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
+        FilePath: Asset/Model/Basic/block.obj
         isBlender: false
         AnimationTime: 0
   - Entity: 7
     Components:
       - Component: NameComponent
-        Name: Sphere
+        Name: Brick Wall 1
       - Component: TransformComponent
-        Position: {x: 0, y: 0.95, z: 0.4}
+        Position: {x: -4.5, y: 1.3, z: 6.6}
         Rotation: [0, 0, 0, 1]
-        Scale: {x: 3.25, y: 3.25, z: 3.25}
+        Scale: {x: 3, y: 2.4, z: 0.45}
         Parent: 0
       - Component: MaterialComponent
         ShaderID: 1
         Material:
-          BaseColor: {x: 0.92, y: 0.92, z: 0.95, w: 1}
-          Metallic: 1
-          Roughness: 0.15
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
-          UseDiffuseTexture: false
+          UseDiffuseTexture: true
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
-        UV_Slice_X: 1
-        UV_Slice_Y: 1
+        FilePath: Asset/Texture/Surface/Bricks.png
+        UV_Slice_X: 0.5
+        UV_Slice_Y: 0.625
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset\Model\ball.fbx}
+        FilePath: Asset/Model/Basic/block.obj
         isBlender: false
         AnimationTime: 0
   - Entity: 8
     Components:
       - Component: NameComponent
-        Name: Pillar
+        Name: Wall Cap 1
       - Component: TransformComponent
-        Position: {x: 1.8, y: 1.05, z: 1.2}
-        Rotation: [0, 0.130526, 0, 0.991445]
-        Scale: {x: 0.7, y: 1.5, z: 0.7}
+        Position: {x: -4.5, y: 2.56, z: 6.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 3.02, y: 0.12, z: 0.62}
         Parent: 0
       - Component: MaterialComponent
         ShaderID: 1
         Material:
-          BaseColor: {x: 0.3, y: 0.55, z: 0.85, w: 1}
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
           Metallic: 0
-          Roughness: 0.4
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 0.666667
+        UV_Slice_Y: 3.33333
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Brick Wall 2
+      - Component: TransformComponent
+        Position: {x: -1.5, y: 1.3, z: 6.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 3, y: 2.4, z: 0.45}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Bricks.png
+        UV_Slice_X: 0.5
+        UV_Slice_Y: 0.625
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: Wall Cap 2
+      - Component: TransformComponent
+        Position: {x: -1.5, y: 2.56, z: 6.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 3.02, y: 0.12, z: 0.62}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 0.666667
+        UV_Slice_Y: 3.33333
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 11
+    Components:
+      - Component: NameComponent
+        Name: Brick Wall 3
+      - Component: TransformComponent
+        Position: {x: 1.5, y: 0.9, z: 6.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 3, y: 1.6, z: 0.45}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Bricks.png
+        UV_Slice_X: 0.5
+        UV_Slice_Y: 0.9375
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 12
+    Components:
+      - Component: NameComponent
+        Name: Wall Cap 3
+      - Component: TransformComponent
+        Position: {x: 1.5, y: 1.76, z: 6.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 3.02, y: 0.12, z: 0.62}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 0.666667
+        UV_Slice_Y: 3.33333
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 13
+    Components:
+      - Component: NameComponent
+        Name: Brick Wall 4
+      - Component: TransformComponent
+        Position: {x: 4.5, y: 0.55, z: 6.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 3, y: 0.9, z: 0.45}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Bricks.png
+        UV_Slice_X: 0.5
+        UV_Slice_Y: 1.66667
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 14
+    Components:
+      - Component: NameComponent
+        Name: Wall Cap 4
+      - Component: TransformComponent
+        Position: {x: 4.5, y: 1.06, z: 6.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 3.02, y: 0.12, z: 0.62}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 0.666667
+        UV_Slice_Y: 3.33333
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 15
+    Components:
+      - Component: NameComponent
+        Name: Left Pillar
+      - Component: TransformComponent
+        Position: {x: -6.1, y: 1.7, z: 6.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.7, y: 3.2, z: 0.7}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 2
+        UV_Slice_Y: 0.454545
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 16
+    Components:
+      - Component: NameComponent
+        Name: Left Pillar Top
+      - Component: TransformComponent
+        Position: {x: -6.1, y: 3.39, z: 6.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.95, y: 0.18, z: 0.95}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 1.66667
+        UV_Slice_Y: 1.66667
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 17
+    Components:
+      - Component: NameComponent
+        Name: Right Pillar
+      - Component: TransformComponent
+        Position: {x: 6.1, y: 1.7, z: 6.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.7, y: 3.2, z: 0.7}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 2
+        UV_Slice_Y: 0.454545
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 18
+    Components:
+      - Component: NameComponent
+        Name: Right Pillar Top
+      - Component: TransformComponent
+        Position: {x: 6.1, y: 3.39, z: 6.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.95, y: 0.18, z: 0.95}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Concrete.png
+        UV_Slice_X: 1.66667
+        UV_Slice_Y: 1.66667
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 19
+    Components:
+      - Component: NameComponent
+        Name: Plinth
+      - Component: TransformComponent
+        Position: {x: 0, y: 0.35, z: 2.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 2.2, y: 0.5, z: 2.2}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Tiles.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 20
+    Components:
+      - Component: NameComponent
+        Name: Chrome Sphere
+      - Component: TransformComponent
+        Position: {x: 0, y: 1.35, z: 2.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 3.75, y: 3.75, z: 3.75}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.95, y: 0.95, z: 0.96, w: 1}
+          Metallic: 1
+          Roughness: 0.06
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -223,29 +575,179 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
+        FilePath: Asset/Texture/white.tga
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: {guid: 3ab550e5c6a5d2fdae49684b493970f6, path: Asset\Model\cube.obj}
+        FilePath: Asset/Model/Basic/ball.obj
         isBlender: false
         AnimationTime: 0
-  - Entity: 9
+  - Entity: 21
     Components:
       - Component: NameComponent
-        Name: Small Sphere
+        Name: Crate Large
       - Component: TransformComponent
-        Position: {x: -2.6, y: 0.55, z: -0.6}
+        Position: {x: -3.3, y: 0.7, z: 3.6}
+        Rotation: [0, 0.121869, 0, 0.992546]
+        Scale: {x: 1.2, y: 1.2, z: 1.2}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/WoodPlanks.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 22
+    Components:
+      - Component: NameComponent
+        Name: Crate Small
+      - Component: TransformComponent
+        Position: {x: -3.15, y: 1.7, z: 3.65}
+        Rotation: [0, -0.156434, 0, 0.987688]
+        Scale: {x: 0.8, y: 0.8, z: 0.8}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.92, y: 0.86, z: 0.8, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/WoodPlanks.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 23
+    Components:
+      - Component: NameComponent
+        Name: Crate Front
+      - Component: TransformComponent
+        Position: {x: -4.4, y: 0.55, z: 2.1}
+        Rotation: [0, -0.207912, 0, 0.978148]
+        Scale: {x: 0.9, y: 0.9, z: 0.9}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/WoodPlanks.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 24
+    Components:
+      - Component: NameComponent
+        Name: Metal Container
+      - Component: TransformComponent
+        Position: {x: 3.6, y: 0.9, z: 3.7}
+        Rotation: [0, -0.173648, 0, 0.984808]
+        Scale: {x: 1.6, y: 1.6, z: 1.6}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/MetalPanel.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 25
+    Components:
+      - Component: NameComponent
+        Name: Red Ball
+      - Component: TransformComponent
+        Position: {x: 2, y: 0.42, z: 0.6}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.6, y: 1.6, z: 1.6}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.72, y: 0.05, z: 0.03, w: 1}
+          Metallic: 0
+          Roughness: 0.28
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/ball.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 26
+    Components:
+      - Component: NameComponent
+        Name: Yellow Ball
+      - Component: TransformComponent
+        Position: {x: -1.75, y: 0.35, z: 0.3}
         Rotation: [0, 0, 0, 1]
         Scale: {x: 1.25, y: 1.25, z: 1.25}
         Parent: 0
       - Component: MaterialComponent
         ShaderID: 1
         Material:
-          BaseColor: {x: 0.95, y: 0.75, z: 0.2, w: 1}
+          BaseColor: {x: 0.95, y: 0.55, z: 0.03, w: 1}
           Metallic: 0
-          Roughness: 0.35
+          Roughness: 0.45
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -253,11 +755,1182 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: TextureComponent
-        FilePath: {guid: f19975b2ccaf5fc89ab2267e2cb54e9a, path: Asset\Texture\white.tga}
+        FilePath: Asset/Texture/white.tga
         UV_Slice_X: 1
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset\Model\ball.fbx}
+        FilePath: Asset/Model/Basic/ball.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 27
+    Components:
+      - Component: NameComponent
+        Name: Gold Ball
+      - Component: TransformComponent
+        Position: {x: 2.75, y: 0.3, z: 0.1}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 0.77, z: 0.36, w: 1}
+          Metallic: 1
+          Roughness: 0.22
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/ball.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 28
+    Components:
+      - Component: NameComponent
+        Name: Rock 1
+      - Component: TransformComponent
+        Position: {x: 7.43357, y: -0.08, z: 4.81121}
+        Rotation: [0, 0.225606, 0, 0.974219]
+        Scale: {x: 0.823833, y: 0.823833, z: 0.823833}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Rock.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/rock_a.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 29
+    Components:
+      - Component: NameComponent
+        Name: Rock 2
+      - Component: TransformComponent
+        Position: {x: -8.33589, y: -0.08, z: -2.30401}
+        Rotation: [0, 0.999727, 0, -0.0233579]
+        Scale: {x: 1.03588, y: 1.03588, z: 1.03588}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Rock.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/rock_b.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 30
+    Components:
+      - Component: NameComponent
+        Name: Rock 3
+      - Component: TransformComponent
+        Position: {x: 8.62131, y: -0.08, z: -2.16173}
+        Rotation: [0, 0.281141, 0, 0.959666]
+        Scale: {x: 0.537496, y: 0.537496, z: 0.537496}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Rock.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/rock_a.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 31
+    Components:
+      - Component: NameComponent
+        Name: Rock 4
+      - Component: TransformComponent
+        Position: {x: -10.2728, y: -0.08, z: -1.51438}
+        Rotation: [0, 0.645231, 0, 0.763987]
+        Scale: {x: 0.924519, y: 0.924519, z: 0.924519}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Rock.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/rock_b.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 32
+    Components:
+      - Component: NameComponent
+        Name: Rock 5
+      - Component: TransformComponent
+        Position: {x: 10.7804, y: -0.08, z: 3.92524}
+        Rotation: [0, 0.947782, 0, 0.318918]
+        Scale: {x: 1.12743, y: 1.12743, z: 1.12743}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Rock.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/rock_a.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 33
+    Components:
+      - Component: NameComponent
+        Name: Rock 6
+      - Component: TransformComponent
+        Position: {x: -6.99565, y: -0.08, z: 7.30162}
+        Rotation: [0, 0.789402, 0, 0.613876]
+        Scale: {x: 1.47626, y: 1.47626, z: 1.47626}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Rock.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/rock_b.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 34
+    Components:
+      - Component: NameComponent
+        Name: Rock 7
+      - Component: TransformComponent
+        Position: {x: 7.29473, y: -0.08, z: 0.701782}
+        Rotation: [0, 0.546062, 0, -0.837745]
+        Scale: {x: 0.644255, y: 0.644255, z: 0.644255}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Rock.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/rock_a.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 35
+    Components:
+      - Component: NameComponent
+        Name: Rock 8
+      - Component: TransformComponent
+        Position: {x: -9.24272, y: -0.08, z: 4.66696}
+        Rotation: [0, 0.92072, 0, 0.390224]
+        Scale: {x: 0.680726, y: 0.680726, z: 0.680726}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Rock.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/rock_b.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 36
+    Components:
+      - Component: NameComponent
+        Name: Rock 9
+      - Component: TransformComponent
+        Position: {x: 7.06371, y: -0.08, z: -2.28479}
+        Rotation: [0, 0.602826, 0, 0.797873]
+        Scale: {x: 1.04774, y: 1.04774, z: 1.04774}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Rock.png
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/rock_a.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 37
+    Components:
+      - Component: NameComponent
+        Name: Bush 1
+      - Component: TransformComponent
+        Position: {x: -7.6, y: -0.05, z: 7.2}
+        Rotation: [0, 0.974239, 0, 0.225519]
+        Scale: {x: 1.1402, y: 1.1402, z: 1.1402}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/bush.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 38
+    Components:
+      - Component: NameComponent
+        Name: Bush 2
+      - Component: TransformComponent
+        Position: {x: -8.8, y: -0.05, z: 5.4}
+        Rotation: [0, 0.96409, 0, -0.265575]
+        Scale: {x: 0.957074, y: 0.957074, z: 0.957074}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/bush.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 39
+    Components:
+      - Component: NameComponent
+        Name: Bush 3
+      - Component: TransformComponent
+        Position: {x: 7.4, y: -0.05, z: 7.6}
+        Rotation: [0, 0.808587, 0, 0.588377]
+        Scale: {x: 1.02659, y: 1.02659, z: 1.02659}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/bush.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 40
+    Components:
+      - Component: NameComponent
+        Name: Bush 4
+      - Component: TransformComponent
+        Position: {x: 8.3, y: -0.05, z: 6.1}
+        Rotation: [0, 0.81087, 0, -0.585227]
+        Scale: {x: 1.19719, y: 1.19719, z: 1.19719}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/bush.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 41
+    Components:
+      - Component: NameComponent
+        Name: Bush 5
+      - Component: TransformComponent
+        Position: {x: -3.2, y: -0.05, z: 8}
+        Rotation: [0, 0.972791, 0, -0.231685]
+        Scale: {x: 0.922048, y: 0.922048, z: 0.922048}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/bush.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 42
+    Components:
+      - Component: NameComponent
+        Name: Bush 6
+      - Component: TransformComponent
+        Position: {x: 3.4, y: -0.05, z: 8.2}
+        Rotation: [0, 0.382284, 0, -0.924045]
+        Scale: {x: 1.0626, y: 1.0626, z: 1.0626}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/bush.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 43
+    Components:
+      - Component: NameComponent
+        Name: Bush 7
+      - Component: TransformComponent
+        Position: {x: -7.4, y: -0.05, z: -1.2}
+        Rotation: [0, 0.786168, 0, 0.618013]
+        Scale: {x: 1.16472, y: 1.16472, z: 1.16472}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/bush.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 44
+    Components:
+      - Component: NameComponent
+        Name: Tree 1
+      - Component: TransformComponent
+        Position: {x: 14.8971, y: -0.05, z: 5.42176}
+        Rotation: [0, 0.459537, 0, 0.888159]
+        Scale: {x: 0.959061, y: 1.01304, z: 0.959061}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 45
+    Components:
+      - Component: NameComponent
+        Name: Tree 2
+      - Component: TransformComponent
+        Position: {x: -4.15179, y: -0.05, z: 21.2944}
+        Rotation: [0, 0.615153, 0, -0.788408]
+        Scale: {x: 0.78881, y: 0.804944, z: 0.78881}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_birch.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 46
+    Components:
+      - Component: NameComponent
+        Name: Tree 3
+      - Component: TransformComponent
+        Position: {x: -6.44441, y: -0.05, z: 14.4626}
+        Rotation: [0, 0.214349, 0, 0.976757]
+        Scale: {x: 0.998337, y: 1.06167, z: 0.998337}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 47
+    Components:
+      - Component: NameComponent
+        Name: Tree 4
+      - Component: TransformComponent
+        Position: {x: 5.67708, y: -0.05, z: 11.6663}
+        Rotation: [0, 0.021688, 0, -0.999765]
+        Scale: {x: 1.10075, y: 1.1409, z: 1.10075}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 48
+    Components:
+      - Component: NameComponent
+        Name: Tree 5
+      - Component: TransformComponent
+        Position: {x: -1.4297, y: -0.05, z: 13.6257}
+        Rotation: [0, 0.665466, 0, -0.746428]
+        Scale: {x: 0.808548, y: 0.752444, z: 0.808548}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 49
+    Components:
+      - Component: NameComponent
+        Name: Tree 6
+      - Component: TransformComponent
+        Position: {x: 9.62669, y: -0.05, z: 13.6399}
+        Rotation: [0, 0.499183, 0, 0.866497]
+        Scale: {x: 1.20841, y: 1.21973, z: 1.20841}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 50
+    Components:
+      - Component: NameComponent
+        Name: Tree 7
+      - Component: TransformComponent
+        Position: {x: 2.55028, y: -0.05, z: 20.7076}
+        Rotation: [0, 0.767342, 0, 0.641238]
+        Scale: {x: 1.15964, y: 1.24721, z: 1.15964}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 51
+    Components:
+      - Component: NameComponent
+        Name: Tree 8
+      - Component: TransformComponent
+        Position: {x: 19.6942, y: -0.05, z: 8.41179}
+        Rotation: [0, 0.257761, 0, 0.966209]
+        Scale: {x: 0.940221, y: 0.904055, z: 0.940221}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 52
+    Components:
+      - Component: NameComponent
+        Name: Tree 9
+      - Component: TransformComponent
+        Position: {x: -9.875, y: -0.05, z: 11.6212}
+        Rotation: [0, 0.734848, 0, 0.678232]
+        Scale: {x: 0.992481, y: 1.01833, z: 0.992481}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 53
+    Components:
+      - Component: NameComponent
+        Name: Tree 10
+      - Component: TransformComponent
+        Position: {x: -14.5429, y: -0.05, z: 11.966}
+        Rotation: [0, 0.38411, 0, 0.923288]
+        Scale: {x: 1.05491, y: 1.03101, z: 1.05491}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 54
+    Components:
+      - Component: NameComponent
+        Name: Tree 11
+      - Component: TransformComponent
+        Position: {x: 17.9197, y: -0.05, z: 14.5483}
+        Rotation: [0, 0.949165, 0, 0.314779]
+        Scale: {x: 1.09029, y: 1.11282, z: 1.09029}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 55
+    Components:
+      - Component: NameComponent
+        Name: Tree 12
+      - Component: TransformComponent
+        Position: {x: -13.5709, y: -0.05, z: 6.3218}
+        Rotation: [0, 0.876388, 0, 0.481606]
+        Scale: {x: 0.854382, y: 0.810991, z: 0.854382}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 56
+    Components:
+      - Component: NameComponent
+        Name: Tree 13
+      - Component: TransformComponent
+        Position: {x: 7.05274, y: -0.05, z: 20.601}
+        Rotation: [0, 0.354514, 0, 0.935051]
+        Scale: {x: 1.05114, y: 1.05676, z: 1.05114}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 57
+    Components:
+      - Component: NameComponent
+        Name: Tree 14
+      - Component: TransformComponent
+        Position: {x: -11.4638, y: -0.05, z: 17.5409}
+        Rotation: [0, 0.153376, 0, -0.988168]
+        Scale: {x: 0.830719, y: 0.767715, z: 0.830719}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 58
+    Components:
+      - Component: NameComponent
+        Name: Tree 15
+      - Component: TransformComponent
+        Position: {x: -19.2385, y: -0.05, z: 62.7975}
+        Rotation: [0, 0.805475, 0, 0.59263]
+        Scale: {x: 1.20707, y: 1.27523, z: 1.20707}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 59
+    Components:
+      - Component: NameComponent
+        Name: Tree 16
+      - Component: TransformComponent
+        Position: {x: 16.6154, y: -0.05, z: 35.1479}
+        Rotation: [0, 0.656733, 0, -0.754123]
+        Scale: {x: 0.93335, y: 0.886745, z: 0.93335}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 60
+    Components:
+      - Component: NameComponent
+        Name: Tree 17
+      - Component: TransformComponent
+        Position: {x: 4.87186, y: -0.05, z: 53.4673}
+        Rotation: [0, 0.616873, 0, -0.787063]
+        Scale: {x: 1.06822, y: 1.10067, z: 1.06822}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 61
+    Components:
+      - Component: NameComponent
+        Name: Tree 18
+      - Component: TransformComponent
+        Position: {x: 45.1404, y: -0.05, z: 59.2902}
+        Rotation: [0, 0.998465, 0, -0.0553853]
+        Scale: {x: 1.11994, y: 1.07605, z: 1.11994}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_birch.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 62
+    Components:
+      - Component: NameComponent
+        Name: Tree 19
+      - Component: TransformComponent
+        Position: {x: 39.8252, y: -0.05, z: 74.978}
+        Rotation: [0, 0.571517, 0, 0.82059]
+        Scale: {x: 1.14506, y: 1.15079, z: 1.14506}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 63
+    Components:
+      - Component: NameComponent
+        Name: Tree 20
+      - Component: TransformComponent
+        Position: {x: 43.6636, y: -0.05, z: 28.7315}
+        Rotation: [0, 0.140899, 0, -0.990024]
+        Scale: {x: 1.21851, y: 1.33774, z: 1.21851}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_birch.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 64
+    Components:
+      - Component: NameComponent
+        Name: Tree 21
+      - Component: TransformComponent
+        Position: {x: -24.8738, y: -0.05, z: 17.344}
+        Rotation: [0, 0.998515, 0, 0.0544693]
+        Scale: {x: 0.98504, y: 0.96612, z: 0.98504}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 65
+    Components:
+      - Component: NameComponent
+        Name: Tree 22
+      - Component: TransformComponent
+        Position: {x: 36.01, y: -0.05, z: 39.4511}
+        Rotation: [0, 0.263202, 0, 0.964741]
+        Scale: {x: 1.07649, y: 1.14532, z: 1.07649}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 66
+    Components:
+      - Component: NameComponent
+        Name: Tree 23
+      - Component: TransformComponent
+        Position: {x: 55.7523, y: -0.05, z: 47.0682}
+        Rotation: [0, 0.5319, 0, 0.846807]
+        Scale: {x: 1.12507, y: 1.13187, z: 1.12507}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_birch.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 67
+    Components:
+      - Component: NameComponent
+        Name: Tree 24
+      - Component: TransformComponent
+        Position: {x: -63.7061, y: -0.05, z: 53.6732}
+        Rotation: [0, 0.721718, 0, -0.692187]
+        Scale: {x: 1.11091, y: 1.11465, z: 1.11091}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 68
+    Components:
+      - Component: NameComponent
+        Name: Tree 25
+      - Component: TransformComponent
+        Position: {x: 16.389, y: -0.05, z: 28.9627}
+        Rotation: [0, 0.294484, 0, -0.955656]
+        Scale: {x: 0.813519, y: 0.770571, z: 0.813519}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 69
+    Components:
+      - Component: NameComponent
+        Name: Tree 26
+      - Component: TransformComponent
+        Position: {x: 14.2826, y: -0.05, z: 57.9396}
+        Rotation: [0, 0.470461, 0, 0.882421]
+        Scale: {x: 0.987178, y: 1.07478, z: 0.987178}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 70
+    Components:
+      - Component: NameComponent
+        Name: Tree 27
+      - Component: TransformComponent
+        Position: {x: -18.7702, y: -0.05, z: 15.6383}
+        Rotation: [0, 0.996515, 0, -0.0834098]
+        Scale: {x: 1.23545, y: 1.28108, z: 1.23545}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 71
+    Components:
+      - Component: NameComponent
+        Name: Tree 28
+      - Component: TransformComponent
+        Position: {x: -10.813, y: -0.05, z: 76.203}
+        Rotation: [0, 0.711171, 0, 0.703019]
+        Scale: {x: 1.16308, y: 1.11421, z: 1.16308}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_birch.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 72
+    Components:
+      - Component: NameComponent
+        Name: Tree 29
+      - Component: TransformComponent
+        Position: {x: 0.174548, y: -0.05, z: 70.1116}
+        Rotation: [0, 0.497654, 0, -0.867376]
+        Scale: {x: 0.912995, y: 0.929413, z: 0.912995}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 73
+    Components:
+      - Component: NameComponent
+        Name: Tree 30
+      - Component: TransformComponent
+        Position: {x: 36.0382, y: -0.05, z: 28.6244}
+        Rotation: [0, 0.296151, 0, -0.955141]
+        Scale: {x: 0.97908, y: 1.00356, z: 0.97908}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 74
+    Components:
+      - Component: NameComponent
+        Name: Tree 31
+      - Component: TransformComponent
+        Position: {x: 50.1017, y: -0.05, z: 60.3235}
+        Rotation: [0, 0.999451, 0, -0.0331284]
+        Scale: {x: 0.815382, y: 0.772436, z: 0.815382}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 75
+    Components:
+      - Component: NameComponent
+        Name: Tree 32
+      - Component: TransformComponent
+        Position: {x: 34.3195, y: -0.05, z: 50.5999}
+        Rotation: [0, 0.430206, 0, 0.902731]
+        Scale: {x: 1.13802, y: 1.07766, z: 1.13802}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 76
+    Components:
+      - Component: NameComponent
+        Name: Tree 33
+      - Component: TransformComponent
+        Position: {x: 27.0147, y: -0.05, z: 50.8695}
+        Rotation: [0, 0.98487, 0, -0.173296]
+        Scale: {x: 0.912991, y: 0.925136, z: 0.912991}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 77
+    Components:
+      - Component: NameComponent
+        Name: Tree 34
+      - Component: TransformComponent
+        Position: {x: 21.2097, y: -0.05, z: 17.0289}
+        Rotation: [0, 0.302273, 0, 0.953222]
+        Scale: {x: 0.845653, y: 0.784424, z: 0.845653}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 78
+    Components:
+      - Component: NameComponent
+        Name: Tree 35
+      - Component: TransformComponent
+        Position: {x: 9.22107, y: -0.05, z: 69.3096}
+        Rotation: [0, 0.938161, 0, -0.346199]
+        Scale: {x: 1.20624, y: 1.20598, z: 1.20624}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 79
+    Components:
+      - Component: NameComponent
+        Name: Tree 36
+      - Component: TransformComponent
+        Position: {x: 8.33519, y: -0.05, z: 33.6744}
+        Rotation: [0, 0.568918, 0, -0.822394]
+        Scale: {x: 0.888593, y: 0.898783, z: 0.888593}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 80
+    Components:
+      - Component: NameComponent
+        Name: Tree 37
+      - Component: TransformComponent
+        Position: {x: 54.8972, y: -0.05, z: 40.1054}
+        Rotation: [0, 0.728091, 0, 0.68548]
+        Scale: {x: 1.18827, y: 1.29473, z: 1.18827}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 81
+    Components:
+      - Component: NameComponent
+        Name: Tree 38
+      - Component: TransformComponent
+        Position: {x: 28.1199, y: -0.05, z: 23.1136}
+        Rotation: [0, 0.943371, 0, 0.33174]
+        Scale: {x: 0.973764, y: 0.96889, z: 0.973764}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_birch.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 82
+    Components:
+      - Component: NameComponent
+        Name: Tree 39
+      - Component: TransformComponent
+        Position: {x: -31.8103, y: -0.05, z: 22.6693}
+        Rotation: [0, 0.627848, 0, -0.778336]
+        Scale: {x: 0.78656, y: 0.81842, z: 0.78656}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 83
+    Components:
+      - Component: NameComponent
+        Name: Tree 40
+      - Component: TransformComponent
+        Position: {x: -11.357, y: -0.05, z: 36.4169}
+        Rotation: [0, 0.714439, 0, -0.699698]
+        Scale: {x: 0.818627, y: 0.822059, z: 0.818627}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 84
+    Components:
+      - Component: NameComponent
+        Name: Tree 41
+      - Component: TransformComponent
+        Position: {x: -11.6598, y: -0.05, z: 51.507}
+        Rotation: [0, 0.485785, 0, 0.874079]
+        Scale: {x: 1.24494, y: 1.33188, z: 1.24494}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 85
+    Components:
+      - Component: NameComponent
+        Name: Tree 42
+      - Component: TransformComponent
+        Position: {x: 43.7878, y: -0.05, z: 23.8546}
+        Rotation: [0, 0.285603, 0, 0.958348]
+        Scale: {x: 0.960638, y: 0.945451, z: 0.960638}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_birch.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 86
+    Components:
+      - Component: NameComponent
+        Name: Tree 43
+      - Component: TransformComponent
+        Position: {x: -50.7489, y: -0.05, z: 30.4514}
+        Rotation: [0, 0.863128, 0, 0.504985]
+        Scale: {x: 0.970229, y: 0.895769, z: 0.970229}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 87
+    Components:
+      - Component: NameComponent
+        Name: Tree 44
+      - Component: TransformComponent
+        Position: {x: -34.8169, y: -0.05, z: 75.3061}
+        Rotation: [0, 0.657897, 0, 0.753108]
+        Scale: {x: 0.806425, y: 0.875244, z: 0.806425}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 88
+    Components:
+      - Component: NameComponent
+        Name: Tree 45
+      - Component: TransformComponent
+        Position: {x: 38.4997, y: -0.05, z: 63.5781}
+        Rotation: [0, 0.168829, 0, -0.985645]
+        Scale: {x: 1.17479, y: 1.22375, z: 1.17479}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 89
+    Components:
+      - Component: NameComponent
+        Name: Tree 46
+      - Component: TransformComponent
+        Position: {x: -54.7812, y: -0.05, z: 59.8719}
+        Rotation: [0, 0.277368, 0, 0.960764]
+        Scale: {x: 1.0353, y: 1.083, z: 1.0353}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 90
+    Components:
+      - Component: NameComponent
+        Name: Tree 47
+      - Component: TransformComponent
+        Position: {x: 21.7411, y: -0.05, z: 26.8352}
+        Rotation: [0, 0.0528538, 0, 0.998602]
+        Scale: {x: 1.19764, y: 1.1598, z: 1.19764}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 91
+    Components:
+      - Component: NameComponent
+        Name: Tree 48
+      - Component: TransformComponent
+        Position: {x: 18.3109, y: -0.05, z: 21.5788}
+        Rotation: [0, 0.417875, 0, -0.908504]
+        Scale: {x: 1.17811, y: 1.09799, z: 1.17811}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 92
+    Components:
+      - Component: NameComponent
+        Name: Tree 49
+      - Component: TransformComponent
+        Position: {x: -74.2921, y: -0.05, z: 45.1622}
+        Rotation: [0, 0.927793, 0, -0.373095]
+        Scale: {x: 0.95888, y: 1.04017, z: 0.95888}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 93
+    Components:
+      - Component: NameComponent
+        Name: Tree 50
+      - Component: TransformComponent
+        Position: {x: 2.26093, y: -0.05, z: 36.9606}
+        Rotation: [0, 0.157613, 0, 0.987501]
+        Scale: {x: 0.804726, y: 0.763734, z: 0.804726}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 94
+    Components:
+      - Component: NameComponent
+        Name: Tree 51
+      - Component: TransformComponent
+        Position: {x: 50.6718, y: -0.05, z: 38.2292}
+        Rotation: [0, 0.985478, 0, 0.169803]
+        Scale: {x: 1.01554, y: 0.971932, z: 1.01554}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 95
+    Components:
+      - Component: NameComponent
+        Name: Tree 52
+      - Component: TransformComponent
+        Position: {x: -34.3918, y: -0.05, z: 64.5981}
+        Rotation: [0, 0.0578794, 0, 0.998324]
+        Scale: {x: 1.24725, y: 1.15576, z: 1.24725}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 96
+    Components:
+      - Component: NameComponent
+        Name: Tree 53
+      - Component: TransformComponent
+        Position: {x: -4.3334, y: -0.05, z: 80.7731}
+        Rotation: [0, 0.977386, 0, 0.211462]
+        Scale: {x: 0.803141, y: 0.857277, z: 0.803141}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 97
+    Components:
+      - Component: NameComponent
+        Name: Tree 54
+      - Component: TransformComponent
+        Position: {x: 7.6088, y: -0.05, z: 77.6402}
+        Rotation: [0, 0.625687, 0, 0.780075]
+        Scale: {x: 1.23516, y: 1.20477, z: 1.23516}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 98
+    Components:
+      - Component: NameComponent
+        Name: Tree 55
+      - Component: TransformComponent
+        Position: {x: -24.5791, y: -0.05, z: 70.5357}
+        Rotation: [0, 0.955513, 0, 0.294948]
+        Scale: {x: 1.10336, y: 1.1414, z: 1.10336}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_birch.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 99
+    Components:
+      - Component: NameComponent
+        Name: Tree 56
+      - Component: TransformComponent
+        Position: {x: 65.486, y: -0.05, z: 40.4807}
+        Rotation: [0, 0.36855, 0, -0.929608]
+        Scale: {x: 0.757128, y: 0.781795, z: 0.757128}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_pine.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 100
+    Components:
+      - Component: NameComponent
+        Name: Tree 57
+      - Component: TransformComponent
+        Position: {x: -20.1606, y: -0.05, z: 20.2646}
+        Rotation: [0, 0.859872, 0, -0.51051]
+        Scale: {x: 1.17063, y: 1.26042, z: 1.17063}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_birch.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 101
+    Components:
+      - Component: NameComponent
+        Name: Tree 58
+      - Component: TransformComponent
+        Position: {x: 13.8647, y: -0.05, z: 64.2652}
+        Rotation: [0, 0.748106, 0, 0.663579]
+        Scale: {x: 0.772619, y: 0.736586, z: 0.772619}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 102
+    Components:
+      - Component: NameComponent
+        Name: Tree 59
+      - Component: TransformComponent
+        Position: {x: -39.9436, y: -0.05, z: 72.9549}
+        Rotation: [0, 0.694663, 0, 0.719335]
+        Scale: {x: 1.23631, y: 1.25915, z: 1.23631}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_birch.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 103
+    Components:
+      - Component: NameComponent
+        Name: Tree 60
+      - Component: TransformComponent
+        Position: {x: -20.6038, y: -0.05, z: 27.554}
+        Rotation: [0, 0.768364, 0, 0.640013]
+        Scale: {x: 0.917666, y: 0.85811, z: 0.917666}
+        Parent: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/tree_oak.obj
         isBlender: false
         AnimationTime: 0

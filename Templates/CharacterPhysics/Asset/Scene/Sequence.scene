@@ -1,0 +1,617 @@
+SceneSettings:
+  Storage:
+    ExpectedEntities: 271
+    ExpectedTransforms: 271
+    ExpectedRenderables: 271
+    ExpectedCullingComponents: 271
+    ExpectedStaticEntities: 271
+    RenderPacketReserve: 271
+    VisibleEntityReserve: 271
+    StaticBatchReserve: 271
+    PreallocatedTransformPages: 0
+    PreallocatedTagPages: 0
+    AllowRuntimeGrowth: true
+    LogCapacityGrowth: false
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 0, y: 4.5, z: -13}
+        Rotation: [0.098538, 0, 0, 0.995133]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: false
+        Target: {x: 0, y: 1.5, z: 0}
+        NearClip: 0.1
+        FarClip: 1024
+        FOV: 0.9
+      - Component: SequenceComponent
+        PlayOnStart: true
+        Wrap: Once
+        NearEntity: ""
+        NearDistance: 2.5
+        Tracks:
+          - Target: ""
+            Property: Position
+            Relative: true
+            Keys:
+              - {Time: 0, Value: [0, 0, 0], Ease: Smooth}
+              - {Time: 2, Value: [1, 0.4, 0.6], Ease: Smooth}
+              - {Time: 4, Value: [0, 0, 1], Ease: Smooth}
+          - Target: ""
+            Property: CameraFov
+            Relative: true
+            Keys:
+              - {Time: 0, Value: [0.1], Ease: EaseInOut}
+              - {Time: 4, Value: [0], Ease: EaseInOut}
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Sun (CSM)
+      - Component: TransformComponent
+        Position: {x: 0, y: 30, z: 0}
+        Rotation: [0.366328, 0.235206, -0.09626, 0.895107]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 4
+        CastShadow: 1
+        Position: {x: 0, y: 0, z: 0, w: 0}
+        Direction: {x: 0.35, y: -0.7, z: 0.62, w: 0}
+        Diffuse: {x: 3.4, y: 3.1, z: 2.65, w: 1}
+        Ambient: {x: 0.2, y: 0.22, z: 0.26, w: 1}
+        Param: {x: 500, y: 0, z: 0, w: 0.002}
+        CSM:
+          CascadeCount: 3
+  - Entity: 3
+    Components:
+      - Component: NameComponent
+        Name: Sky
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: EnvironmentMapComponent
+        enabled: true
+        Sky: Procedural
+  - Entity: 4
+    Components:
+      - Component: NameComponent
+        Name: Ground
+      - Component: TransformComponent
+        Position: {x: 0, y: -0.5, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 30, y: 1, z: 12}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.9, y: 0.9, z: 0.9, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/Grid.png
+        UV_Slice_X: 0.066667
+        UV_Slice_Y: 0.166667
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 5
+    Components:
+      - Component: NameComponent
+        Name: Back Wall
+      - Component: TransformComponent
+        Position: {x: 0, y: 2.5, z: 5}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 30, y: 6, z: 0.5}
+        Parent: 0
+      - Component: ColliderComponent
+        isDynamic: false
+        isKinematic: false
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.82, y: 0.8, z: 0.76, w: 1}
+          Metallic: 0
+          Roughness: 0.9
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 6
+    Components:
+      - Component: NameComponent
+        Name: Slider
+      - Component: TransformComponent
+        Position: {x: -6, y: 0.5, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 2.4, y: 0.3, z: 2.4}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.85, y: 0.65, z: 0.25, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: true
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.9
+            dynamicFriction: 0.9
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: SequenceComponent
+        PlayOnStart: true
+        Wrap: Once
+        NearEntity: ""
+        NearDistance: 2.5
+        Tracks:
+          - Target: ""
+            Property: Position
+            Relative: true
+            Keys:
+              - {Time: 0.5, Value: [0, 0, 0], Ease: EaseInOut}
+              - {Time: 3.5, Value: [4, 0, 0], Ease: EaseInOut}
+        Events:
+          - {Time: 3.5, Action: PlaySequence, Name: Lamp}
+  - Entity: 7
+    Components:
+      - Component: NameComponent
+        Name: Crate
+      - Component: TransformComponent
+        Position: {x: -6, y: 0.96, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 0.6, y: 0.6, z: 0.6}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 0
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/Surface/WoodPlanks.png
+        UV_Slice_X: 1.333333
+        UV_Slice_Y: 1.333333
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: false
+        autoMass: false
+        Mass: 2
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.9
+            dynamicFriction: 0.9
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: PhysicsProbe
+        label: Crate
+        reference: {x: -6, y: 0.96, z: 0}
+        logInterval: 1
+        duration: 6
+  - Entity: 8
+    Components:
+      - Component: NameComponent
+        Name: Lift
+      - Component: TransformComponent
+        Position: {x: 3, y: 0.3, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 2.4, y: 0.3, z: 2.4}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.85, y: 0.65, z: 0.25, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: true
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.9
+            dynamicFriction: 0.9
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: SequenceComponent
+        PlayOnStart: true
+        Wrap: Once
+        NearEntity: ""
+        NearDistance: 2.5
+        Tracks:
+          - Target: ""
+            Property: Position
+            Relative: true
+            Keys:
+              - {Time: 0.5, Value: [0, 0, 0], Ease: EaseInOut}
+              - {Time: 3.5, Value: [1.5, 2, 0], Ease: EaseInOut}
+        Events:
+          - {Time: 3.5, Action: PlaySequence, Name: Lamp}
+  - Entity: 9
+    Components:
+      - Component: NameComponent
+        Name: Player
+      - Component: TransformComponent
+        Position: {x: 3, y: 0.5, z: 0}
+        Rotation: [0, 0.707107, 0, 0.707107]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CharacterControllerComponent
+        Radius: 0.25
+        Height: 1.5
+        Center: {x: 0, y: 0.77, z: 0}
+        StepOffset: 0.35
+        SlopeLimit: 50
+        SkinWidth: 0.02
+        MinMoveDistance: 0
+        SlideOnSteepSlopes: false
+        CollisionLayer: 1
+        PushRigidbodies: true
+        PushForce: 60
+        UseGravity: true
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 1
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 1
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Characters/Explorer.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: PlatformerCharacterController
+        maxGroundSpeed: 7
+        killY: -14
+        maxHealth: 3
+        SelfLayerBit: 10
+        Checkpoint: {x: 3, y: 0.5, z: 0}
+        Autopilot:
+          - [0, 0, 0, 0]
+          - [4.4, 0, 0, 1]
+          - [4.7, 0, 0, 0]
+          - [6, 0, 0, 0]
+      - Component: PlatformerAnimationController
+        idleAnimation: Asset/Model/Characters/Motion/Idle.glb
+        runAnimation: Asset/Model/Characters/Motion/Run.glb
+        jumpUpAnimation: Asset/Model/Characters/Motion/JumpUp.glb
+        fallAnimation: Asset/Model/Characters/Motion/Fall.glb
+        blendSpeed: 8
+        runPlaybackScale: 1
+        squashAmount: 0
+  - Entity: 10
+    Components:
+      - Component: NameComponent
+        Name: Door
+      - Component: TransformComponent
+        Position: {x: -1, y: 1, z: 2.4}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.6, y: 2, z: 0.2}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 0.4, y: 0.55, z: 0.8, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 0
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/block.obj
+        isBlender: false
+        AnimationTime: 0
+      - Component: ColliderComponent
+        isDynamic: true
+        isKinematic: true
+        autoMass: true
+        Mass: 1
+        colliders:
+          - type: 0
+            size: [1, 1, 1]
+            offset: [0, 0, 0]
+            rotationOffset: [0, 0, 0]
+            radius: 0.5
+            height: 1
+            staticFriction: 0.8
+            dynamicFriction: 0.6
+            restitution: 0
+            collisionLayer: 0
+            lockRotX: false
+            lockRotY: false
+            lockRotZ: false
+            isTrigger: false
+            boneName: ""
+      - Component: SequenceComponent
+        PlayOnStart: true
+        Wrap: Once
+        NearEntity: "Crate"
+        NearDistance: 3.2
+        Tracks:
+          - Target: ""
+            Property: Position
+            Relative: true
+            Keys:
+              - {Time: 0, Value: [0, 0, 0], Ease: Bounce}
+              - {Time: 1, Value: [0, 2.1, 0], Ease: EaseInOut}
+      - Component: PhysicsProbe
+        label: Door
+        reference: {x: -1, y: 1, z: 2.4}
+        logInterval: 1
+        duration: 6
+  - Entity: 11
+    Components:
+      - Component: NameComponent
+        Name: Bulb
+      - Component: TransformComponent
+        Position: {x: -1, y: 3.6, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1.25, y: 1.25, z: 1.25}
+        Parent: 0
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 0.8, z: 0.5, w: 1}
+          Metallic: 0
+          Roughness: 0.5
+          AO: 0
+          EmissiveColor: {x: 1, y: 0.6, z: 0.2}
+          EmissiveIntensity: 0.05
+          UseDiffuseTexture: false
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: TextureComponent
+        FilePath: Asset/Texture/white.tga
+        UV_Slice_X: 1
+        UV_Slice_Y: 1
+        AnimationNum: 0
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Basic/ball.obj
+        isBlender: false
+        AnimationTime: 0
+  - Entity: 12
+    Components:
+      - Component: NameComponent
+        Name: Lamp
+      - Component: TransformComponent
+        Position: {x: -1, y: 3.2, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: LightComponent
+        Enable: 1
+        LightType: 2
+        CastShadow: 0
+        Position: {x: -1, y: 3.2, z: 0, w: 0}
+        Direction: {x: 0, y: 0, z: 1, w: 0}
+        Diffuse: {x: 8, y: 5, z: 2.4, w: 1}
+        Ambient: {x: 0, y: 0, z: 0, w: 1}
+        Param: {x: 9, y: 0, z: 0, w: 0.002}
+      - Component: SequenceComponent
+        PlayOnStart: false
+        Wrap: Once
+        NearEntity: ""
+        NearDistance: 2.5
+        Tracks:
+          - Target: ""
+            Property: LightColor
+            Relative: true
+            Keys:
+              - {Time: 0, Value: [0, 0, 0], Ease: Overshoot}
+              - {Time: 0.6, Value: [1, 1, 1], Ease: EaseInOut}
+          - Target: "Bulb"
+            Property: Emissive
+            Relative: true
+            Keys:
+              - {Time: 0, Value: [1], Ease: EaseInOut}
+              - {Time: 0.6, Value: [60], Ease: EaseInOut}
+  - Entity: 13
+    Components:
+      - Component: NameComponent
+        Name: Title Canvas
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+      - Component: UICanvasScalerComponent
+        ScaleMode: 1
+        ReferenceResolution: [1280, 720]
+  - Entity: 14
+    Components:
+      - Component: NameComponent
+        Name: Title
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 13
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0]
+        AnchorMax: [0.5, 0]
+        Pivot: [0.5, 0]
+        AnchoredPosition: [0, 40]
+        SizeDelta: [800, 80]
+      - Component: UITextComponent
+        Text: "SEQUENCE"
+        FontSize: 48
+        Color: [1, 1, 1, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+      - Component: SequenceComponent
+        PlayOnStart: true
+        Wrap: Once
+        NearEntity: ""
+        NearDistance: 2.5
+        Tracks:
+          - Target: ""
+            Property: UIColor
+            Relative: true
+            Keys:
+              - {Time: 0, Value: [1, 1, 1, 0], Ease: EaseInOut}
+              - {Time: 1, Value: [1, 1, 1, 1], Ease: Hold}
+              - {Time: 6, Value: [1, 1, 1, 1], Ease: EaseInOut}
+              - {Time: 8, Value: [1, 1, 1, 0], Ease: EaseInOut}
+          - Target: ""
+            Property: UIPosition
+            Relative: true
+            Keys:
+              - {Time: 0, Value: [0, -30], Ease: EaseOut}
+              - {Time: 1, Value: [0, 0], Ease: EaseInOut}

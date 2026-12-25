@@ -1,0 +1,14 @@
+MaterialGraph: 1
+Nodes:
+  - {ID: 0, Type: Output, Position: [760, 80], Inputs: {BaseColor: [1, Out], Emissive: [3, Out]}}
+  - {ID: 1, Type: Color, Position: [480, 0], Values: {Color: [0.01, 0.01, 0.02]}}
+  - {ID: 2, Type: Number, Name: Speed, Position: [60, 160], Values: {Value: [1.5]}}
+  - ID: 3
+    Type: Code
+    Position: [300, 160]
+    Inputs: {A: [2, Out]}
+    Code: |-
+      float2 p = g.uv * 6.0f;
+      float t = g.time * A.x;
+      float v = sin(p.x + t) + sin(p.y * 1.3f - t) + sin(length(p - 3.0f) * 2.0f - t * 1.7f);
+      return float4(0.5f + 0.5f * cos(v * 1.6f + float3(0.0f, 2.1f, 4.2f)), 1.0f);
