@@ -15,11 +15,12 @@ struct Quality {
 	int maxCascades = 4;           // 太陽の影を分ける数の上限
 	bool ambientOcclusion = true;
 	bool fogLight = true;          // 霧に差す光
+	bool indirectLight = true;     // 画面内の間接光
 
 	static constexpr Quality For(QualityLevel level){
 		switch(level){
-		case QualityLevel::Low: return { 0.67f, 2048, 3, false, false };
-		case QualityLevel::Medium: return { 0.8f, 2048, 4, true, true };
+		case QualityLevel::Low: return { 0.67f, 2048, 3, false, false, false };
+		case QualityLevel::Medium: return { 0.8f, 2048, 4, true, true, false };
 		case QualityLevel::Ultra: return { 1.0f, 8192, 4, true, true };
 		default: return {};
 		}

@@ -165,6 +165,25 @@ Scene PostEffects(const std::vector<std::string>& groups){
 	return scene;
 }
 
+// ---- PostEffects/IndirectLight: 赤と緑の壁の部屋。日が床と壁に当たり、その色が白い箱と天井へ跳ね返る ----
+Scene IndirectLight(){
+	Scene scene;
+	scene.Add("Camera", {{0, 2.0, -7.5}}, {Camera({0, 1.7, 0}, {.fov = 0.8, .look = {{"BloomIntensity", "0"}, {"Vignette", "0"}}})});
+	Sun(scene, "Sun (CSM)", {-0.42, -0.62, 0.66}, kDaySun, kDayAmbient, 4, 60);
+	Sky(scene);
+	const Paint white = Plain({0.85, 0.85, 0.85}, 0.9);
+	Box(scene, "Floor", {0, -0.1, 0}, {6, 0.2, 6}, white);
+	Box(scene, "Ceiling", {0, 4.1, 1}, {6, 0.2, 4}, white);
+	Box(scene, "Back Wall", {0, 2, 3.1}, {6.4, 4.4, 0.2}, white);
+	Box(scene, "Red Wall", {-3.1, 2, 0}, {0.2, 4.4, 6}, Plain({0.85, 0.06, 0.04}, 0.9));
+	Box(scene, "Green Wall", {3.1, 2, 0.8}, {0.2, 4.4, 4.4}, Plain({0.08, 0.7, 0.1}, 0.9));
+	Box(scene, "Tall Block", {-1.1, 1.2, 1.2}, {1.3, 2.4, 1.3}, white, Yaw(0.3));
+	Box(scene, "Short Block", {1.2, 0.6, -0.4}, {1.2, 1.2, 1.2}, white, Yaw(-0.3));
+	Sphere(scene, "Ball", {-1.9, 0.45, -1.2}, 0.45, white);
+	Sphere(scene, "Lamp", {2.4, 0.35, 2.3}, 0.35, {.color = {1, 0.5, 0.15}, .roughness = 0.5, .emissive = {1, 0.5, 0.15}, .emissivePower = 6});
+	return scene;
+}
+
 // ---- PostEffects/Decals: 床・壁・斜面・球・重なり・入れ子の親・カメラを含む箱 ----
 Scene Decals(){
 	Scene scene;
@@ -785,6 +804,7 @@ std::vector<Output> TestScenes(){
 		{"PostEffects/Asset/Scene/Main.scene", []{ return PostEffects({"SSAO", "SSR", "Bloom", "Fog", "DOF"}); }},
 		{"PostEffects/Asset/Scene/NoPost.scene", []{ return PostEffects({}); }},
 		{"PostEffects/Asset/Scene/Decals.scene", Decals},
+		{"PostEffects/Asset/Scene/IndirectLight.scene", IndirectLight},
 	};
 	for(const std::string name : {"SSAO", "SSR", "Bloom", "Fog", "DOF"}){
 		outputs.push_back({"PostEffects/Asset/Scene/" + name + ".scene", [name]{ return PostEffects({name}); }});

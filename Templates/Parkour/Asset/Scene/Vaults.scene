@@ -388,6 +388,19 @@ Entities:
       - Component: PoseAdjustComponent
       - Component: FootIKComponent
         LockFeet: true
+      - Component: SpringBoneComponent
+        Chains:
+          - {Bone: "MIRAGE_Hair_*", Frequency: 2.2, Damping: 0.3, Gravity: 0.6, Drag: 0.35, MaxAngle: 30, Radius: 0.004}
+          - {Bone: "MIRAGE_Spring_*", Frequency: 2.6, Damping: 0.3, Gravity: 0.8, Drag: 0.25, MaxAngle: 35, Radius: 0.004}
+        Colliders:
+          - {From: "head", To: "", Offset: {x: 0, y: 0.068, z: 0}, Radius: 0.085}
+          - {From: "neck", To: "", Offset: {x: 0, y: 0, z: 0}, Radius: 0.05}
+          - {From: "chest", To: "neck", Offset: {x: 0, y: 0, z: 0}, Radius: 0.105}
+          - {From: "hips", To: "", Offset: {x: 0, y: -0.055, z: 0}, Radius: 0.12}
+          - {From: "upper_leg.L", To: "lower_leg.L", Offset: {x: 0, y: 0, z: 0}, Radius: 0.067}
+          - {From: "upper_arm.L", To: "lower_arm.L", Offset: {x: 0, y: 0, z: 0}, Radius: 0.037}
+          - {From: "upper_leg.R", To: "lower_leg.R", Offset: {x: 0, y: 0, z: 0}, Radius: 0.067}
+          - {From: "upper_arm.R", To: "lower_arm.R", Offset: {x: 0, y: 0, z: 0}, Radius: 0.037}
       - Component: ScriptComponent
         ParkourCharacter:
           fallHeight: -20

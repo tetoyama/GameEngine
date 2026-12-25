@@ -740,6 +740,11 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
             continue;
         }
 
+        // 接触影は最初の平行光 (太陽) のもの。影を落とす設定の時だけ掛ける。
+        if (gPhysicalLighting && light.CastShadow != 0 && dot(L, SceneLookSunDirection.xyz) > 0.9999f &&
+            (light.LightType == LIGHT_TYPE_DIRECTIONAL || light.LightType == LIGHT_TYPE_DIRECTIONAL_CSM))
+            shadow = min(shadow, input.ContactShadow);
+
         AccumulatePunctualLight(
             result, N, V, F0, roughness, L, NdotL,
             light.Diffuse.rgb, attenuation, shadow);

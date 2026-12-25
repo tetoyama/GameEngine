@@ -16,17 +16,17 @@ DeferredDebug:
     - path: Source/Shader/Material/ProbeLighting.hlsli
       stamp: 5349972638627599229
     - path: Source/Shader/sceneLookDefine.h
-      stamp: -2837438945481943157
+      stamp: -9207646878819213302
     - path: Source/Shader/Material/SceneLook.hlsli
       stamp: -1443343241818922791
     - path: Source/Shader/Material/SurfaceMaps.hlsli
       stamp: -6859194909470832586
     - path: Source/Shader/Material/MaterialDefine.hlsli
-      stamp: -7343645626612784503
+      stamp: -1348896100323806418
     - path: Source/Shader/Material/MaterialFunc.hlsli
-      stamp: -1033794355855771419
+      stamp: 5741467418325756631
     - path: Source/Shader/Material/DeferredFunc.hlsli
-      stamp: -7793556014454018315
+      stamp: 8092832147489172564
     - path: __materialCount__
       stamp: 6
 ForwardDebug:
@@ -47,17 +47,17 @@ ForwardDebug:
     - path: Source/Shader/Material/ProbeLighting.hlsli
       stamp: 5349972638627599229
     - path: Source/Shader/sceneLookDefine.h
-      stamp: -2837438945481943157
+      stamp: -9207646878819213302
     - path: Source/Shader/Material/SceneLook.hlsli
       stamp: -1443343241818922791
     - path: Source/Shader/Material/SurfaceMaps.hlsli
       stamp: -6859194909470832586
     - path: Source/Shader/Material/MaterialDefine.hlsli
-      stamp: -7343645626612784503
+      stamp: -1348896100323806418
     - path: Source/Shader/Material/MaterialFunc.hlsli
-      stamp: -1033794355855771419
+      stamp: 5741467418325756631
     - path: Source/Shader/Material/FowardFunc.hlsli
-      stamp: -2850982712601208994
+      stamp: 689328787451558922
 Version: 2
 Deferred:
   - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_0.hlsl
@@ -77,17 +77,17 @@ Deferred:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/DeferredFunc.hlsli
-        stamp: -7793556014454018315
+        stamp: 8092832147489172564
       - path: Source/Shader/Material/UnlitShader.hlsli
         stamp: -2533823805298522288
   - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_1.hlsl
@@ -107,17 +107,17 @@ Deferred:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/DeferredFunc.hlsli
-        stamp: -7793556014454018315
+        stamp: 8092832147489172564
       - path: Source/Shader/Material/PBRShader.hlsli
         stamp: -7773870967875936187
   - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_2.hlsl
@@ -137,17 +137,17 @@ Deferred:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/DeferredFunc.hlsli
-        stamp: -7793556014454018315
+        stamp: 8092832147489172564
       - path: Source/Shader/Material/PBRToonShader.hlsli
         stamp: 5061188567495496079
   - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_3.hlsl
@@ -167,17 +167,17 @@ Deferred:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/DeferredFunc.hlsli
-        stamp: -7793556014454018315
+        stamp: 8092832147489172564
       - path: Source/Shader/Material/ToonShader.hlsli
         stamp: -1691995751496427946
   - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_4.hlsl
@@ -197,17 +197,17 @@ Deferred:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/DeferredFunc.hlsli
-        stamp: -7793556014454018315
+        stamp: 8092832147489172564
       - path: Source/Shader/Material/RimToonShader.hlsli
         stamp: 3862750004529935929
   - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_5.hlsl
@@ -227,17 +227,17 @@ Deferred:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/DeferredFunc.hlsli
-        stamp: -7793556014454018315
+        stamp: 8092832147489172564
       - path: Source/Shader/Material/MToonShader.hlsli
         stamp: -4949124817519776046
 Forward:
@@ -258,17 +258,17 @@ Forward:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/FowardFunc.hlsli
-        stamp: -2850982712601208994
+        stamp: 689328787451558922
       - path: Source/Shader/Material/UnlitShader.hlsli
         stamp: -2533823805298522288
   - hlsl: Source/Shader/AutoGen/ForwardRenderingPS_1.hlsl
@@ -288,17 +288,17 @@ Forward:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/FowardFunc.hlsli
-        stamp: -2850982712601208994
+        stamp: 689328787451558922
       - path: Source/Shader/Material/PBRShader.hlsli
         stamp: -7773870967875936187
   - hlsl: Source/Shader/AutoGen/ForwardRenderingPS_2.hlsl
@@ -318,17 +318,17 @@ Forward:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/FowardFunc.hlsli
-        stamp: -2850982712601208994
+        stamp: 689328787451558922
       - path: Source/Shader/Material/PBRToonShader.hlsli
         stamp: 5061188567495496079
   - hlsl: Source/Shader/AutoGen/ForwardRenderingPS_3.hlsl
@@ -348,17 +348,17 @@ Forward:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/FowardFunc.hlsli
-        stamp: -2850982712601208994
+        stamp: 689328787451558922
       - path: Source/Shader/Material/ToonShader.hlsli
         stamp: -1691995751496427946
   - hlsl: Source/Shader/AutoGen/ForwardRenderingPS_4.hlsl
@@ -378,17 +378,17 @@ Forward:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/FowardFunc.hlsli
-        stamp: -2850982712601208994
+        stamp: 689328787451558922
       - path: Source/Shader/Material/RimToonShader.hlsli
         stamp: 3862750004529935929
   - hlsl: Source/Shader/AutoGen/ForwardRenderingPS_5.hlsl
@@ -408,16 +408,16 @@ Forward:
       - path: Source/Shader/Material/ProbeLighting.hlsli
         stamp: 5349972638627599229
       - path: Source/Shader/sceneLookDefine.h
-        stamp: -2837438945481943157
+        stamp: -9207646878819213302
       - path: Source/Shader/Material/SceneLook.hlsli
         stamp: -1443343241818922791
       - path: Source/Shader/Material/SurfaceMaps.hlsli
         stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -7343645626612784503
+        stamp: -1348896100323806418
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: -1033794355855771419
+        stamp: 5741467418325756631
       - path: Source/Shader/Material/FowardFunc.hlsli
-        stamp: -2850982712601208994
+        stamp: 689328787451558922
       - path: Source/Shader/Material/MToonShader.hlsli
         stamp: -4949124817519776046

@@ -2091,7 +2091,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\LODGroupComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\LightProbeComponents.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\sequenceComponent.h" />
-    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\footIKComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\springBoneComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\poseAdjustComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\PoseAdjust.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\PoseTransforms.h" />
@@ -2104,6 +2104,8 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceSystem.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceMath.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKMath.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SpringBoneMath.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SpringBone.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKSystem.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\decalComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\textureSurface.h" />
@@ -2995,6 +2997,7 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\PoseAdjust.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\SpringBone.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Tilemap\TilemapSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsScriptAPI.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\SequenceInspector.cpp" />
@@ -3568,6 +3571,18 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\SceneLook\AmbientOcclusionPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\IndirectLightPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\IndirectLightBlurPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\IndirectLightApplyPS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>

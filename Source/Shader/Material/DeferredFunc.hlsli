@@ -40,7 +40,7 @@ Texture2D EnvironmentMap : register(t7);
 SamplerState EnvSampler : register(s3);
 
 // ================= Scene Look =================
-Texture2D<float> AmbientOcclusionTexture : register(t26);
+Texture2D<float2> AmbientOcclusionTexture : register(t26);
 
 uint GetMaterialID(PS_IN In)
 {
@@ -71,9 +71,11 @@ MaterialInput GetMaterialInput(PS_IN In)
     input.Roughness = mat.g;
     // 既存 Scene は AO を使わない時代の 0 を保存しているため、0 は「未設定」とみなす。
     input.AO = mat.b > 0.0f ? mat.b : 1.0f;
-    input.ScreenAO = (SceneLookFlags & SCENE_LOOK_FLAG_AO) != 0u
+    float2 screen = (SceneLookFlags & SCENE_LOOK_FLAG_AO) != 0u
         ? AmbientOcclusionTexture.Load(int3(pixelCoord, 0))
-        : 1.0f;
+        : float2(1.0f, 1.0f);
+    input.ScreenAO = screen.x;
+    input.ContactShadow = screen.y;
     input.Emissive = GEmissive.Sample(PointSampler, input.uv);
 
     uint4 param = GParam.Load(int3(pixelCoord, 0));

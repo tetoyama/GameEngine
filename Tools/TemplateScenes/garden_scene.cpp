@@ -132,7 +132,7 @@ Layout Garden5(){
 // glow は暗がりで見分けるための自発光。
 void Walker(Scene& scene, const std::string& name, const std::string& model, Vec3 position, double yaw, Vec3 color, Vec3 glow){
 	scene.Add(name, {position, {1, 1, 1}, Yaw(yaw)}, {CharacterMaterial(color, glow), Model("Asset/Model/Characters/" + model + ".glb"),
-		Component("AnimatorComponent", {{"controller", "Asset/Animator/Character.animator"}, {"playbackSpeed", "1"}, {"logActivity", "false"}}),
+		Component("AnimatorComponent", {{"controller", "Asset/Animator/Character.animator"}, {"playbackSpeed", "1"}, {"logActivity", "false"}}), CapeSprings(),
 		Component("ScriptComponent", {}, "        WalkAnimator:\n          runSpeed: 4.6\n          turnRate: 12\n")});
 }
 

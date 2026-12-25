@@ -2387,6 +2387,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\footIKComponent.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\springBoneComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\poseAdjustComponent.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2421,6 +2424,12 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKMath.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SpringBoneMath.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SpringBone.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKSystem.h">
@@ -3036,6 +3045,9 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\PoseAdjust.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\SpringBone.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Tilemap\TilemapSystem.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -3548,6 +3560,9 @@
     <FxCompile Include="Source\Shader\commonVS.hlsl" />
     <FxCompile Include="Source\Shader\SceneLook\AmbientOcclusionPS.hlsl" />
     <FxCompile Include="Source\Shader\SceneLook\AmbientOcclusionBlurPS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\IndirectLightPS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\IndirectLightBlurPS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\IndirectLightApplyPS.hlsl" />
     <FxCompile Include="Source\Shader\SceneLook\FogLightPS.hlsl" />
     <FxCompile Include="Source\Shader\SceneLook\AntiAliasPS.hlsl" />
     <FxCompile Include="Source\Shader\SceneLook\BloomDownPS.hlsl" />

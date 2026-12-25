@@ -6024,6 +6024,13 @@ Entities:
         controller: Asset/Animator/Character.animator
         playbackSpeed: 1
         logActivity: false
+      - Component: SpringBoneComponent
+        Chains:
+          - {Bone: "Cape1", Frequency: 1.8, Damping: 0.45, Gravity: 1, Drag: 1.6, MaxAngle: 55, Radius: 0.03}
+        Colliders:
+          - {From: "Hips", To: "Chest", Offset: {x: 0, y: 0, z: 0}, Radius: 0.13}
+          - {From: "LeftUpLeg", To: "LeftLeg", Offset: {x: 0, y: 0, z: 0}, Radius: 0.085}
+          - {From: "RightUpLeg", To: "RightLeg", Offset: {x: 0, y: 0, z: 0}, Radius: 0.085}
       - Component: ScriptComponent
         WalkAnimator:
           runSpeed: 4.6
@@ -6057,6 +6064,13 @@ Entities:
         controller: Asset/Animator/Character.animator
         playbackSpeed: 1
         logActivity: false
+      - Component: SpringBoneComponent
+        Chains:
+          - {Bone: "Cape1", Frequency: 1.8, Damping: 0.45, Gravity: 1, Drag: 1.6, MaxAngle: 55, Radius: 0.03}
+        Colliders:
+          - {From: "Hips", To: "Chest", Offset: {x: 0, y: 0, z: 0}, Radius: 0.13}
+          - {From: "LeftUpLeg", To: "LeftLeg", Offset: {x: 0, y: 0, z: 0}, Radius: 0.085}
+          - {From: "RightUpLeg", To: "RightLeg", Offset: {x: 0, y: 0, z: 0}, Radius: 0.085}
       - Component: ScriptComponent
         WalkAnimator:
           runSpeed: 4.6
@@ -6108,6 +6122,13 @@ Entities:
         controller: Asset/Animator/Character.animator
         playbackSpeed: 1
         logActivity: false
+      - Component: SpringBoneComponent
+        Chains:
+          - {Bone: "Cape1", Frequency: 1.8, Damping: 0.45, Gravity: 1, Drag: 1.6, MaxAngle: 55, Radius: 0.03}
+        Colliders:
+          - {From: "Hips", To: "Chest", Offset: {x: 0, y: 0, z: 0}, Radius: 0.13}
+          - {From: "LeftUpLeg", To: "LeftLeg", Offset: {x: 0, y: 0, z: 0}, Radius: 0.085}
+          - {From: "RightUpLeg", To: "RightLeg", Offset: {x: 0, y: 0, z: 0}, Radius: 0.085}
       - Component: ScriptComponent
         WalkAnimator:
           runSpeed: 4.6

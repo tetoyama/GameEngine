@@ -1,18 +1,52 @@
-// 半解像度 AO を深度を見ながら 4x4 平均し、全解像度へ拡大する (4x4 の回転パターンを消す)。
-#include "../common.hlsl"
-#include "../sceneLookDefine.h"
+// R: 半解像度 AO を深度を見ながら 4x4 平均し、全解像度へ拡大する (4x4 の回転パターンを消す)。
+// G: 太陽の接触影。影の Atlas では粗くて出ない、物と物が触れる所の短い影を、深度をたどって足す。
+#include "ScreenSpace.hlsli"
 
 Texture2D<float2> HalfOcclusion : register(t0);
 Texture2D<float> SceneDepth : register(t1);
+Texture2D SceneNormal : register(t2);
 
-float ViewZ(float depth)
+float ContactShadow(int2 pixel, float z, float slope)
 {
-    return SceneLookProjectionOffset.z > 0.5f
-        ? (depth - SceneLookProjection.w) / SceneLookProjection.z
-        : SceneLookProjection.w / (depth - SceneLookProjection.z);
+    if ((SceneLookFlags & SCENE_LOOK_FLAG_CONTACT) == 0u || z > 60.0f)
+        return 1.0f;
+    float3 L = normalize(mul(float4(SceneLookSunDirection.xyz, 0.0f), View).xyz);
+    float3 N = ViewNormal(SceneNormal.Load(int3(pixel, 0)).xyz);
+    float facing = dot(N, L);
+    if (facing <= 0.0f)
+        return 1.0f;
+    const int STEPS = 14;
+    // 遠くでは同じ長さが 1 画素より短くなるので、少しだけ伸ばす。
+    float reach = SceneLookIndirect.z * clamp(z / 8.0f, 1.0f, 4.0f);
+    float3 start = ViewPosition(float2(pixel) + 0.5f, z) + N * (0.0015f * z + 0.004f);
+    float3 stride = L * (reach / (float) STEPS);
+    float jitter = frac(52.9829189f * frac(dot(float2(pixel), float2(0.06711056f, 0.00583715f))));
+    float bias = 0.001f * z + 0.002f + slope * 1.5f;    // 斜めに見える面が、自分自身を影にしないように
+    float thickness = bias + reach * 0.35f + 0.02f;
+    [loop]
+    for (int index = 0; index < STEPS; ++index)
+    {
+        float t = (float) index + 0.3f + jitter * 0.7f;
+        float3 at = start + stride * t;
+        if (at.z <= 0.01f)
+            break;
+        int2 p = int2(ViewToPixel(at));
+        if (any(p < 0) || any(p >= int2(SceneLookScreen.xy)))
+            break;
+        if (all(p == pixel))
+            continue;
+        float behind = at.z - ViewZ(SceneDepth.Load(int3(p, 0)));
+        if (behind > bias && behind < thickness)
+        {
+            float along = t / (float) STEPS;
+            float amount = SceneLookIndirect.w * (1.0f - along * along) * (1.0f - saturate(z / 20.0f - 2.0f)) * saturate(facing * 5.0f);
+            return 1.0f - saturate(amount);
+        }
+    }
+    return 1.0f;
 }
 
-float main(PS_IN In) : SV_Target
+float2 main(PS_IN In) : SV_Target
 {
     int2 pixel = int2(In.Position.xy);
     float depth = SceneDepth.Load(int3(pixel, 0));
@@ -44,5 +78,5 @@ float main(PS_IN In) : SV_Target
             weightSum += weight;
         }
     }
-    return sum / weightSum;
+    return float2(sum / weightSum, ContactShadow(pixel, z, slope));
 }

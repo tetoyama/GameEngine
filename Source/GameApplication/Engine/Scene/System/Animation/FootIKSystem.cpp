@@ -17,12 +17,14 @@
 #include "Scene/Component/EntityStateComponents.h"
 #include "Scene/Component/entityNameComponent.h"
 #include "Scene/Component/footIKComponent.h"
+#include "Scene/Component/springBoneComponent.h"
 #include "Scene/Component/modelRendererComponent.h"
 #include "Scene/Component/transformComponent.h"
 #include "Scene/Registry/componentRegistry.h"
 #include "Scene/Component/poseAdjustComponent.h"
 #include "Scene/System/Animation/FootIKMath.h"
 #include "Scene/System/Animation/PoseAdjust.h"
+#include "Scene/System/Animation/SpringBone.h"
 #include "Scene/System/Animation/PoseTransforms.h"
 #include "Scene/System/Physic/physicSystem.h"
 #include "Scene/System/Render/Animation/AnimationPoseEvaluator.h"
@@ -307,6 +309,7 @@ void FootIKSystem::RegisterTasks(SystemScheduleBuilder& builder){
 		.WriteComponent<ModelRendererComponent>()
 		.WriteComponent<FootIKComponent>()
 		.WriteComponent<PoseAdjustComponent>()
+		.WriteComponent<SpringBoneComponent>()
 		.ReadComponent<TransformComponent>()
 		.ReadComponent<NameComponent>()
 		.ReadResource<SceneManager>()
@@ -350,6 +353,13 @@ void FootIKSystem::Solve(float deltaTime){
 				PhysicsQueryFilter filter;
 				filter.TryIgnore(entity, context->contextID);
 				return SolveEntity(*physics, filter, matrix, title, deltaTime, m_context->debug, *ik, renderer);
+			});
+		}
+		// 髪や服は、姿勢が決まった後。
+		for(const Entity entity : components.FindEntitiesWithComponent<SpringBoneComponent>()){
+			SpringBoneComponent* spring = components.GetComponent<SpringBoneComponent>(entity);
+			if(spring && spring->enabled) each(entity, [&](ModelRendererComponent& renderer, const DirectX::XMMATRIX& matrix, const std::string& title){
+				return ApplySpringBone(matrix, title, deltaTime, m_context->debug, *spring, renderer);
 			});
 		}
 	}

@@ -4,9 +4,10 @@
 //
 // リニア HDR の描画と画作り (Render Feature 契約: Rendering_Roadmap.md §4)。Player / Editor の両 View で動く。
 //
-//   BeforeLighting   : SceneLook.AO / AOBlur   半解像度の GTAO → 全解像度 (t26)
+//   BeforeLighting   : SceneLook.AO / AOBlur   半解像度の GTAO → 全解像度、太陽の接触影 (t26)
 //                      SceneLook.Bind          b7 / t25 / t27
-//   AfterLighting    : SceneLook.FogLight      霧に差す光 (半解像度、影の Atlas を読む)
+//   AfterLighting    : SceneLook.Indirect*     画面内の間接光 (半解像度) → SceneColor へ足す
+//                      SceneLook.FogLight      霧に差す光 (半解像度、影の Atlas を読む)
 //                      SceneLook.SkyFog        背景の空と霧 (Forward の前なので半透明の後ろにも出る)
 //   EndView          : SceneLook.Unbind
 //
@@ -43,7 +44,10 @@ public:
 	void AddPasses(RenderStage stage, RenderFrameGraphBuilder& graph, RenderFrameView& view) override {
 		switch(stage){
 		case RenderStage::BeforeLighting: AddLightingInputs(graph, view); break;
-		case RenderStage::AfterLighting: AddSky(graph, view); break;
+		case RenderStage::AfterLighting:
+			AddIndirectLight(graph, view);
+			AddSky(graph, view);
+			break;
 		case RenderStage::EndView:
 			graph.AddPass("SceneLook.Unbind", [](RenderFramePassBuilder&){},
 				[](RenderFramePassContext& pass){ SceneLookRuntime::Instance().BindDisabled(pass.Context()); });
@@ -57,45 +61,72 @@ private:
 
 	// 全画面の 1 Pass。constants は Setup 時の値を写して持つ。
 	static void AddFullscreen(RenderFrameGraph& graph, const char* name, Shader shader, const CbSceneLook& constants,
-		std::vector<FrameResourceHandle> inputs, FrameResourceHandle output, uint32_t width, uint32_t height){
+		std::vector<FrameResourceHandle> inputs, FrameResourceHandle output, uint32_t width, uint32_t height, bool add = false){
 		graph.AddPass(name,
 			[&](RenderFramePassBuilder& builder){
 				for(FrameResourceHandle input : inputs) builder.ReadTexture(input);
 				builder.WriteRenderTarget(output);
 			},
-			[shader, constants, inputs, output, width, height](RenderFramePassContext& pass){
+			[shader, constants, inputs, output, width, height, add](RenderFramePassContext& pass){
 				SceneLookRuntime& runtime = SceneLookRuntime::Instance();
 				ID3D11DeviceContext* dc = pass.Context();
 				ID3D11RenderTargetView* rtv = pass.RTV(output);
 				dc->OMSetRenderTargets(1, &rtv, nullptr);
 				runtime.Upload(dc, constants);
 				runtime.BeginFullscreen(*pass.Graphics(), width, height);
-				ID3D11ShaderResourceView* srvs[4] = {};
-				const UINT count = static_cast<UINT>((std::min)(inputs.size(), std::size_t{4}));
+				if(add) runtime.BeginAdd(*pass.Graphics());
+				ID3D11ShaderResourceView* srvs[5] = {};
+				const UINT count = static_cast<UINT>((std::min)(inputs.size(), std::size(srvs)));
 				for(UINT index = 0; index < count; ++index) srvs[index] = pass.SRV(inputs[index]);
 				dc->PSSetShaderResources(0, count, srvs);
 				pass.Graphics()->DrawQuad(runtime.Get(shader), nullptr);
-				ID3D11ShaderResourceView* nulls[4] = {};
+				ID3D11ShaderResourceView* nulls[std::size(srvs)] = {};
 				dc->PSSetShaderResources(0, count, nulls);
+				if(add) runtime.EndAdd(*pass.Graphics());
 			});
+	}
+
+	// Lighting の結果を光源とみなし、面から面へ 1 回跳ね返る光を足す。空と霧、半透明より前。
+	static void AddIndirectLight(RenderFrameGraph& graph, RenderFrameView& view){
+		const CbSceneLook* shared = view.GetBlackboard<CbSceneLook>();
+		if(!shared || SceneLookRuntime::Instance().Look().giIntensity <= 0.001f || !render::CurrentQuality().indirectLight) return;
+		CbSceneLook constants = *shared;
+		const uint32_t width = (std::max)(1u, view.width / 2);
+		const uint32_t height = (std::max)(1u, view.height / 2);
+		const FrameResourceHandle color = view.Get(FrameResource::SceneColor);
+		const FrameResourceHandle depth = view.Get(FrameResource::SceneDepth);
+		const FrameResourceHandle normal = view.Get(FrameResource::GBufferNormal);
+		const auto target = [&](const char* name){
+			return graph.CreateTexture(name, RHI::FrameResourceDesc::Texture(width, height, RHI::Format::RGBA16_Float));
+		};
+		const FrameResourceHandle raw = target("SceneLook.Indirect"), near4 = target("SceneLook.IndirectNear"), smooth = target("SceneLook.IndirectSmooth");
+		AddFullscreen(graph, "SceneLook.Indirect", Shader::IndirectLight, constants, {depth, normal, color}, raw, width, height);
+		constants.SceneLookIndirect.z = 1.0f;
+		AddFullscreen(graph, "SceneLook.IndirectBlur1", Shader::IndirectLightBlur, constants, {raw, normal}, near4, width, height);
+		constants.SceneLookIndirect.z = 4.0f;
+		AddFullscreen(graph, "SceneLook.IndirectBlur2", Shader::IndirectLightBlur, constants, {near4, normal}, smooth, width, height);
+		AddFullscreen(graph, "SceneLook.IndirectApply", Shader::IndirectLightApply, constants,
+			{smooth, depth, view.Get(FrameResource::GBufferAlbedo), view.Get(FrameResource::GBufferMaterial), view.Get(FrameResource::GBufferParam)},
+			color, view.width, view.height, true);
 	}
 
 	void AddLightingInputs(RenderFrameGraph& graph, RenderFrameView& view){
 		SceneLookRuntime& runtime = SceneLookRuntime::Instance();
 		CbSceneLook constants = runtime.MakeViewConstants(*view.passContext, view.width, view.height, view.frameIndex);
 
-		if(runtime.Look().aoIntensity > 0.001f && render::CurrentQuality().ambientOcclusion){
+		if((runtime.Look().aoIntensity > 0.001f || runtime.HasContactShadow()) && render::CurrentQuality().ambientOcclusion){
+			if(runtime.HasContactShadow()) constants.SceneLookFlags |= SCENE_LOOK_FLAG_CONTACT;
 			const uint32_t halfWidth = (std::max)(1u, view.width / 2);
 			const uint32_t halfHeight = (std::max)(1u, view.height / 2);
 			const FrameResourceHandle depth = view.Get(FrameResource::SceneDepth);
 			const FrameResourceHandle half = graph.CreateTexture("SceneLook.AOHalf",
 				RHI::FrameResourceDesc::Texture(halfWidth, halfHeight, RHI::Format::RG16_Float));
 			const FrameResourceHandle full = graph.CreateTexture("SceneLook.AO",
-				RHI::FrameResourceDesc::Texture(view.width, view.height, RHI::Format::R8_UNorm));
+				RHI::FrameResourceDesc::Texture(view.width, view.height, RHI::Format::RG8_UNorm));
 			AddFullscreen(graph, "SceneLook.AO", Shader::AmbientOcclusion, constants,
 				{depth, view.Get(FrameResource::GBufferNormal)}, half, halfWidth, halfHeight);
 			AddFullscreen(graph, "SceneLook.AOBlur", Shader::AmbientOcclusionBlur, constants,
-				{half, depth}, full, view.width, view.height);
+				{half, depth, view.Get(FrameResource::GBufferNormal)}, full, view.width, view.height);
 			view.AddLightingInput(SceneLookSlot_AmbientOcclusion, full);
 			constants.SceneLookFlags |= SCENE_LOOK_FLAG_AO;
 		}

@@ -162,7 +162,8 @@ bool SceneLookRuntime::EnsureResources(SceneManagerContext& context){
 	if(FAILED(device->CreateDepthStencilState(&depth, m_noDepth.ReleaseAndGetAddressOf()))) return false;
 
 	static constexpr const char* kShaderFiles[static_cast<int>(Shader::Count)] = {
-		"AmbientOcclusionPS.cso", "AmbientOcclusionBlurPS.cso", "FogLightPS.cso"
+		"AmbientOcclusionPS.cso", "AmbientOcclusionBlurPS.cso", "FogLightPS.cso",
+		"IndirectLightPS.cso", "IndirectLightBlurPS.cso", "IndirectLightApplyPS.cso"
 	};
 	for(int index = 0; index < static_cast<int>(Shader::Count); ++index){
 		m_shaders[index] = LoadFullscreen(*context.resource, kShaderFiles[index]);
@@ -243,6 +244,8 @@ void SceneLookRuntime::Synchronize(SceneManagerContext& context, const CameraCom
 		}
 	}
 
+	m_hasSun = foundSun;
+
 	// ---- 定数 ----
 	CbSceneLook c{};
 	c.SceneLookFlags = SCENE_LOOK_FLAG_LINEAR;
@@ -250,6 +253,7 @@ void SceneLookRuntime::Synchronize(SceneManagerContext& context, const CameraCom
 	c.SceneLookSunDirection = {sunDirection.x, sunDirection.y, sunDirection.z, 0.0f};
 	c.SceneLookSunColor = {sunColor.x, sunColor.y, sunColor.z, SunCosAngle};
 	c.SceneLookAO = {m_look.aoRadius, m_look.aoIntensity, 150.0f, 0.0f};
+	c.SceneLookIndirect = {m_look.giRadius, m_look.giIntensity, m_look.contactLength, m_look.contactShadow};
 	if(environment){
 		const bool procedural = environment->sky == EnvironmentMapComponent::Sky::Procedural;
 		m_drawsSky = true;
@@ -393,14 +397,27 @@ void SceneLookRuntime::BeginFullscreen(GraphicsContext& graphics, std::uint32_t 
 	dc->PSSetSamplers(6, 1, &clamp);
 }
 
+void SceneLookRuntime::BeginAdd(GraphicsContext& graphics){
+	const float factor[4] = {};
+	graphics.GetDeviceContext()->OMSetBlendState(m_skyBlend.Get(), factor, 0xffffffffu);
+}
+
+void SceneLookRuntime::EndAdd(GraphicsContext& graphics){
+	// 直接 Bind した Blend を GraphicsContext の記録と一致させる。
+	graphics.SetBlendMode(BlendMode::Alpha);
+	graphics.SetBlendMode(BlendMode::None);
+	graphics.SetDepthMode(DepthMode::Write);
+	ID3D11RenderTargetView* nullRtv = nullptr;
+	graphics.GetDeviceContext()->OMSetRenderTargets(1, &nullRtv, nullptr);
+}
+
 void SceneLookRuntime::DrawSky(GraphicsContext& graphics, ID3D11RenderTargetView* color, ID3D11ShaderResourceView* depth,
 	ID3D11ShaderResourceView* fogLight, std::uint32_t width, std::uint32_t height){
 	if(!color || !depth || (!DrawsSky() && !HasFog())) return;
 	ID3D11DeviceContext* dc = graphics.GetDeviceContext();
 	dc->OMSetRenderTargets(1, &color, nullptr);
 	BeginFullscreen(graphics, width, height);
-	const float factor[4] = {};
-	dc->OMSetBlendState(m_skyBlend.Get(), factor, 0xffffffffu);
+	BeginAdd(graphics);
 	ID3D11ShaderResourceView* inputs[3] = {depth, m_skyTexture ? m_skyTexture->pTexture.Get() : nullptr, fogLight};
 	dc->PSSetShaderResources(0, 3, inputs);
 	ID3D11ShaderResourceView* specular = m_specular.srv.Get();
@@ -408,12 +425,7 @@ void SceneLookRuntime::DrawSky(GraphicsContext& graphics, ID3D11RenderTargetView
 	graphics.DrawQuad(m_skyShader.get(), nullptr);
 	ID3D11ShaderResourceView* nullInputs[3] = {};
 	dc->PSSetShaderResources(0, 3, nullInputs);
-	// 直接 Bind した Blend を GraphicsContext の記録と一致させる。
-	graphics.SetBlendMode(BlendMode::Alpha);
-	graphics.SetBlendMode(BlendMode::None);
-	graphics.SetDepthMode(DepthMode::Write);
-	ID3D11RenderTargetView* nullRtv = nullptr;
-	dc->OMSetRenderTargets(1, &nullRtv, nullptr);
+	EndAdd(graphics);
 }
 
 void SceneLookRuntime::BeginCapture(GraphicsContext& graphics, const RenderPassContext& view){

@@ -36,6 +36,10 @@ struct CameraLook {
 
 	float aoIntensity = 1.2f;       // 0 で無効
 	float aoRadius = 0.9f;          // m
+	float contactShadow = 0.7f;     // 太陽の接触影の濃さ。0 で無効
+	float contactLength = 0.2f;     // m
+	float giIntensity = 1.5f;       // 画面内の間接光 (1 が 1 回の跳ね返り分。既定は残りの跳ね返りも補う)。0 で無効
+	float giRadius = 8.0f;          // m
 
 	float vignette = 0.2f;
 	float filmGrain = 0.0f;
@@ -54,6 +58,10 @@ inline YAML::Node Encode(const CameraLook& look){
 	node["Enabled"] = look.enabled;
 	node["AOIntensity"] = look.aoIntensity;
 	node["AORadius"] = look.aoRadius;
+	node["ContactShadow"] = look.contactShadow;
+	node["ContactLength"] = look.contactLength;
+	node["GIIntensity"] = look.giIntensity;
+	node["GIRadius"] = look.giRadius;
 	return node;
 }
 
@@ -79,6 +87,10 @@ inline void Decode(CameraLook& look, const YAML::Node& node){
 	number("BloomScatter", look.bloomScatter, 0.0f, 1.0f);
 	number("AOIntensity", look.aoIntensity, 0.0f, 8.0f);
 	number("AORadius", look.aoRadius, 0.01f, 50.0f);
+	number("ContactShadow", look.contactShadow, 0.0f, 1.0f);
+	number("ContactLength", look.contactLength, 0.01f, 5.0f);
+	number("GIIntensity", look.giIntensity, 0.0f, 8.0f);
+	number("GIRadius", look.giRadius, 0.1f, 50.0f);
 	number("Vignette", look.vignette, 0.0f, 1.0f);
 	number("FilmGrain", look.filmGrain, 0.0f, 1.0f);
 	if(node["AntiAliasing"]) look.antiAliasing = node["AntiAliasing"].as<bool>(look.antiAliasing);
@@ -99,6 +111,10 @@ inline schema::FieldDesc Schema(){
 		sc::Float("BloomScatter", "How far the glow spreads.").Range(0, 1).Legacy(),
 		sc::Float("AOIntensity", "Screen-space ambient occlusion. 0 = off.").Range(0, 8),
 		sc::Float("AORadius", "Ambient occlusion radius in metres.").Range(0.01, 50),
+		sc::Float("ContactShadow", "Strength of the short sun shadows where objects touch, traced on screen. 0 = off.").Range(0, 1),
+		sc::Float("ContactLength", "Length of the contact shadows in metres.").Range(0.01, 5),
+		sc::Float("GIIntensity", "Light bounced between surfaces on screen (one bounce, PBR materials). 0 = off.").Range(0, 8),
+		sc::Float("GIRadius", "How far bounced light reaches, in metres.").Range(0.1, 50),
 		sc::Float("Vignette").Range(0, 1).Legacy(),
 		sc::Float("FilmGrain").Range(0, 1).Legacy(),
 		sc::Bool("AntiAliasing", "FXAA. Not used while temporal anti-aliasing runs.").Legacy(),
@@ -115,6 +131,13 @@ inline void Inspect(CameraLook& look){
 	ImGui::SeparatorText("Ambient Occlusion");
 	ImGui::UndoDragFloat("Intensity##AO", &look.aoIntensity, 0.01f, 0.0f, 8.0f);
 	ImGui::UndoDragFloat("Radius (m)##AO", &look.aoRadius, 0.01f, 0.01f, 50.0f);
+	ImGui::SeparatorText("Contact Shadow");
+	ImGui::UndoDragFloat("Strength##Contact", &look.contactShadow, 0.01f, 0.0f, 1.0f);
+	ImGui::UndoDragFloat("Length (m)##Contact", &look.contactLength, 0.005f, 0.01f, 5.0f);
+	ImGui::SeparatorText("Indirect Light");
+	ImGui::UndoDragFloat("Intensity##GI", &look.giIntensity, 0.01f, 0.0f, 8.0f);
+	ImGui::UndoDragFloat("Radius (m)##GI", &look.giRadius, 0.05f, 0.1f, 50.0f);
+	ImGui::SetItemTooltip("Light bounced between surfaces on the screen");
 	ImGui::EndDisabled();
 	ImGui::PopItemWidth();
 	ImGui::PopID();

@@ -4,8 +4,8 @@
 
 Scene / Prefab YAML stores each component as an item of an entity's `Components` list: `- Component: <Name>` followed by the fields below at the same level. Machine-readable form: [components.schema.json](components.schema.json), [scene.schema.json](scene.schema.json). Validate a file with `GameEngine.exe --validate-scene <file>`.
 
-- Components: 112 (112 fully described; 31 use REFLECT_FIELD, 77 have a schema descriptor)
-- Fields: 778
+- Components: 113 (113 fully described; 31 use REFLECT_FIELD, 78 have a schema descriptor)
+- Fields: 783
 - Types: `vector3 {x, y, z}` is a map, `[3 numbers]` is a flow sequence, `assetRef` is a path string or `{guid, path}` (FormatVersion 2), `entityRef` is the `Entity` ID of another entity in the same file (0 = none).
 - Flags: *optional* = only written in some states (not in the default encode); *runtime state* = saved but overwritten at runtime; *editor-only* = editor state with no runtime effect; *legacy* = read by decode, never written.
 
@@ -50,6 +50,7 @@ Scene / Prefab YAML stores each component as an item of an entity's `Components`
 | [SequenceComponent](#sequencecomponent) | Animation | 9 | declared |
 | [FootIKComponent](#footikcomponent) | Animation | 11 | declared |
 | [PoseAdjustComponent](#poseadjustcomponent) | Animation | 22 | declared |
+| [SpringBoneComponent](#springbonecomponent) | Animation | 5 | declared |
 | [SpriteAnimatorComponent](#spriteanimatorcomponent) | Animation | 3 | declared |
 | [ColliderComponent](#collidercomponent) | Physics | 5 | declared |
 | [PhysicsJointComponent](#physicsjointcomponent) | Physics | 13 | declared |
@@ -612,6 +613,10 @@ Scene camera and its post-effect graph.
 | `Look.BloomScatter` | float |  | 0 .. 1 | legacy (read only) | How far the glow spreads. |
 | `Look.AOIntensity` | float |  | 0 .. 8 |  | Screen-space ambient occlusion. 0 = off. |
 | `Look.AORadius` | float |  | 0.01 .. 50 |  | Ambient occlusion radius in metres. |
+| `Look.ContactShadow` | float |  | 0 .. 1 |  | Strength of the short sun shadows where objects touch, traced on screen. 0 = off. |
+| `Look.ContactLength` | float |  | 0.01 .. 5 |  | Length of the contact shadows in metres. |
+| `Look.GIIntensity` | float |  | 0 .. 8 |  | Light bounced between surfaces on screen (one bounce, PBR materials). 0 = off. |
+| `Look.GIRadius` | float |  | 0.1 .. 50 |  | How far bounced light reaches, in metres. |
 | `Look.Vignette` | float |  | 0 .. 1 | legacy (read only) |  |
 | `Look.FilmGrain` | float |  | 0 .. 1 | legacy (read only) |  |
 | `Look.AntiAliasing` | bool |  |  | legacy (read only) | FXAA. Not used while temporal anti-aliasing runs. |
@@ -751,6 +756,29 @@ Adds bone movement on top of the animated pose: turns bones in place, or bends a
 | `Pull` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` |  |  | World direction the body moves along so that the limbs with Pulls reach. |
 | `PullWeight` | float | `0.0` | 0 .. 1 |  | 0 = no pull. |
 | `PullRange` | vector2 {x, y} | `{"x":0.0,"y":0.600000024}` | m |  | Least and most movement along Pull. A negative least also moves the body the other way. |
+
+### SpringBoneComponent
+
+Lets hair, clothes, tails and straps swing behind the body's movement (visual only; needs a ModelRenderer with bones for them on the same entity). Applied after PoseAdjustComponent and FootIKComponent, in Play mode.
+
+| Key | Type | Default | Range / Units / Values | Flags | Description |
+|---|---|---|---|---|---|
+| `Enabled` | bool | `true` |  |  |  |
+| `Weight` | float | `1.0` | 0 .. 1 |  | 0 = the animated pose, 1 = full swing. |
+| `Wind` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` | m/s |  | World wind velocity. Moves the chains that have Drag. |
+| `Chains` | array<object> | `[]` |  |  | Bones that swing. |
+| `Chains[].Bone` | string |  |  |  | First bone of the chain; everything below it swings too. A name ending in * picks every chain whose bones start with it, such as Hair_*. |
+| `Chains[].Frequency` | float |  | 0 .. 15 Hz |  | How fast it returns to the animated pose. Lower is softer. |
+| `Chains[].Damping` | float |  | >= 0 |  | How quickly the swing dies out. 1 = no swinging back. |
+| `Chains[].Gravity` | float |  | >= 0 m/s2 |  | Extra downward pull. |
+| `Chains[].Drag` | float |  | >= 0 1/s |  | How strongly the air holds it back: fast movement and wind make it stream. |
+| `Chains[].MaxAngle` | float |  | 0 .. 180 deg |  | Most each bone turns away from the animated pose. |
+| `Chains[].Radius` | float |  | >= 0 m |  | Thickness used against the colliders. |
+| `Colliders` | array<object> | `[]` |  |  | Parts of the body that the chains stay out of. |
+| `Colliders[].From` | string |  |  |  | Bone the collider is attached to. |
+| `Colliders[].To` | string |  |  |  | Second bone for a capsule. Empty = a ball. |
+| `Colliders[].Offset` | vector3 {x, y, z} |  | m |  | Moves the collider from the bones, along the axes of the rest pose. |
+| `Colliders[].Radius` | float |  | >= 0 m |  |  |
 
 ### SpriteAnimatorComponent
 

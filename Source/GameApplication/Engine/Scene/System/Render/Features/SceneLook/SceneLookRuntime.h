@@ -70,7 +70,13 @@ public:
 	// 影の Atlas を比べて読む Sampler (s1)。
 	void BindShadowSampler(ID3D11DeviceContext* context) const { context->PSSetSamplers(1, 1, m_shadowCompare.GetAddressOf()); }
 
-	enum class Shader { AmbientOcclusion, AmbientOcclusionBlur, FogLight, Count };
+	// 描く結果を足す (BeginFullscreen の後に呼ぶ)。終わったら EndAdd。
+	void BeginAdd(GraphicsContext& graphics);
+	void EndAdd(GraphicsContext& graphics);
+	// 接触影を計算する Scene か (平行光がある)。
+	bool HasContactShadow() const noexcept { return m_active && m_hasSun && m_look.contactShadow > 0.001f; }
+
+	enum class Shader { AmbientOcclusion, AmbientOcclusionBlur, FogLight, IndirectLight, IndirectLightBlur, IndirectLightApply, Count };
 	PostEffectShader* Get(Shader shader) const noexcept { return m_shaders[static_cast<int>(shader)].get(); }
 
 	ID3D11Texture2D* IrradianceTexture() const noexcept { return m_irradiance.texture.Get(); }
@@ -94,6 +100,7 @@ private:
 
 	bool m_active = false;
 	bool m_drawsSky = false;
+	bool m_hasSun = false;
 	bool m_resourcesReady = false;
 	bool m_resourcesFailed = false;
 	bool m_environmentReady = false;

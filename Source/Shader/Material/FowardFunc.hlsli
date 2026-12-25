@@ -54,6 +54,7 @@ MaterialInput GetMaterialInput(PS_IN In)
     input.Roughness = Material.Roughness;
     input.AO = Material.AO > 0.0f ? Material.AO : 1.0f;
     input.ScreenAO = 1.0f;
+    input.ContactShadow = 1.0f;
     input.Emissive = float4(Material.EmissiveColor, Material.EmissiveIntensity);
     ApplySurfaceMaps(
         LinearSampler, In.TexCoord, In.WorldPosition.xyz, Material.MaterialFlags,

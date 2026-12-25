@@ -71,7 +71,7 @@ Ordering (task: runs after)
 | `EntityCommandCommitSystem.Editor.Prepare` | Earliest | -2147483648 | MainThread | None | Exclusive | - | - |
 | `TilemapSystem.Sprite.Animate` | Earliest | 0 | AnyWorker | None | None | - | SpriteAnimatorComponent, TextureComponent |
 | `RenderSystem.Animation.Pose.Calculate` | Earliest | 0 | AnyWorker | None | None | - | ModelRendererComponent |
-| `FootIKSystem.Solve` | Earliest | 1 | AnyWorker | None | None | NameComponent, TransformComponent | FootIKComponent, ModelRendererComponent, PoseAdjustComponent |
+| `FootIKSystem.Solve` | Earliest | 1 | AnyWorker | None | None | NameComponent, TransformComponent | FootIKComponent, ModelRendererComponent, PoseAdjustComponent, SpringBoneComponent |
 | `RenderSystem.Animation.Upload` | Early | 0 | MainThread | None | None | - | ModelRendererComponent |
 | `ScriptSystem.Editor.Dispatch` | Default | 0 | MainThread | None | Exclusive | - | - |
 | `CustomScriptSystem.Editor.Dispatch` | Default | 0 | MainThread | None | Exclusive | - | - |

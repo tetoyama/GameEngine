@@ -7,7 +7,7 @@
 //
 //   b7  CbSceneLook        View ごとに更新
 //   t25 SkyIrradiance      Equirect、余弦畳み込み済み (アルベド 1 の拡散面の放射輝度)
-//   t26 AmbientOcclusion   Deferred Lighting のみ (画面空間 AO、R)
+//   t26 AmbientOcclusion   Deferred Lighting のみ (R: 画面空間 AO、G: 太陽の接触影)
 //   t27 SkySpecular        Equirect + mip (Roughness = mip / (mip 数 - 1) の GGX Prefilter)
 //
 //   色の契約: 材質色・テクスチャ・ライト色は sRGB の見た目の値 (Editor の色選択と同じ) で保存する。
@@ -29,6 +29,8 @@
 #define SCENE_LOOK_FLAG_SKY_LINEAR      (1u << 8)   // 空のテクスチャがリニア (.hdr)
 #define SCENE_LOOK_FLAG_DISPLAY_INPUT   (1u << 7)   // Camera PostEffect の入力はトーンマップ済み
 #define SCENE_LOOK_FLAG_FOG_LIGHT       (1u << 9)   // SkyFogPS の t2 (霧に差す光) が有効
+
+#define SCENE_LOOK_FLAG_CONTACT         (1u << 10)  // t26 の G (太陽の接触影) が有効
 
 #define SCENE_LOOK_TONEMAP_FILMIC       (0)
 #define SCENE_LOOK_TONEMAP_ACES         (1)
@@ -65,6 +67,7 @@ CBUFFER(CbSceneLook, 7)
     float4 SceneLookGrade;           // x: 露出の倍率、y: コントラスト、z: 彩度、w: 色温度 (-1..1)
     float4 SceneLookFinish;          // x: 周辺減光、y: 粒子、z: Tone Map、w: 輪郭の締め
     float4 SceneLookBloomTexel;      // xy: 入力の 1 / 解像度、zw: 出力の 1 / 解像度
+    float4 SceneLookIndirect;        // 間接光 x: 半径 (m)、y: 強さ、z: 平均の間隔。AO の Pass では z: 接触影の長さ (m)、w: 接触影の濃さ
     float4 SceneLookFogLight;        // x: 太陽の光の強さ、y: 点光源の強さ、z: 前方への偏り (g)、w: 計算する距離 (m)
 };
 

@@ -41,6 +41,7 @@ Engine の `Script.dll` は構成ごとに `Script/Bin/Debug` と `Script/Bin/Re
 | 経路探索 | `ScriptNavigationAPI` と `NavAgent` (`Navigation/NavigationScriptAPI.h`) |
 | 立ち・走りの切り替え | `WalkAnimator` を付ける (`Script/Script/WalkAnimator.h`) |
 | 足を坂や階段に合わせる | モデルと同じ Entity に `FootIKComponent` を付ける (Mixamo などの人型は設定不要。原点が足元にあること) |
+| 髪・マント・紐を揺らす | モデルと同じ Entity に `SpringBoneComponent` を付け、`Chains` に付け根の骨の名前を書く (`Hair_*` で同じ名前の列をまとめて選べる)。体にめり込むなら `Colliders` に胴や脚の骨を足す。速さと風で後ろへなびく強さは `Drag` |
 | 手に武器を持たせる・頭や手に当たり判定を付ける | 武器に `FollowComponent` (相手と `Bone Name`、`Follow Rotation` と `Offset Along Target` を入れて握りを合わせる)。当たり判定は `ColliderComponent` の Bone Name (見本は SkinnedAnimation の `Attach.scene`) |
 | 扉・動く足場・カメラの演出 | `SequenceComponent` を付ける (下の「動きを付ける」)。スクリプトからは `if(auto* door = GetComponent<SequenceComponent>(FindEntity("Door"))) door->Play();` |
 | 物を調べる・動かす・押す | `const PhysicsAPI physics(GetModuleTable<ScriptPhysicsAPI>(), ref);` で `Raycast`、`OverlapSphere`、`MoveCharacter`、`AddImpulse`、`Contacts` (触れた相手)。動かす処理と `Contacts` は `OnFixedUpdate` から呼ぶ (`Scene/System/Physic/PhysicsScriptAPI.h`) |

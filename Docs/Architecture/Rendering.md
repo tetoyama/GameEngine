@@ -344,11 +344,23 @@ CPU参照実装と全3456 Clusterで一致（不一致0、最大107 Light / Clus
 
 ## Scene Look と空
 
-カメラの `Look` (`Scene/Component/cameraLook.h`) が HDR と AO を決める。露出・Bloom・トーンマップなどはポストエフェクトのノードが持つ (後述)。
+カメラの `Look` (`Scene/Component/cameraLook.h`) が HDR、AO、接触影、間接光を決める。露出・Bloom・トーンマップなどはポストエフェクトのノードが持つ (後述)。
 描画は `Features/SceneLook`、CPU と GPU の契約は `Shader/sceneLookDefine.h`。
 
-- AO → ライティング → 空と霧 → ポストエフェクトのグラフ (既定は 露出 → Bloom → 色 → 周辺減光 → トーンマップ → AA)。
+- AO と接触影 → ライティング → 間接光 → 空と霧 → ポストエフェクトのグラフ (既定は 露出 → Bloom → 色 → 周辺減光 → トーンマップ → AA)。
 - `Enabled: false` で、導入前と同じ描き方 (トーンマップなし) に戻る。
+
+**接触影** (`ContactShadow` 濃さ、`ContactLength` 長さ m) は、深度を太陽の方へ短くたどり、影の画像では粗くて出ない物の根元の影を足す。
+AO と同じ画像の G に入り、最初の平行光が影を落とす時だけ掛かる。
+
+**間接光** (`GIIntensity`、`GIRadius` m) は、照らし終えた画面を光源とみなし、日の当たった面の色を周りの面へ移す。
+
+- 半解像度で集め、4×4 の平均を 2 回掛け、面の色を掛けて足す。前のフレームは使わないので、尾を引かず、同じ場面なら同じ絵になる。
+- 計算するのは 1 回の跳ね返り。`GIIntensity` は 1 がその分で、既定の 1.5 は残りの跳ね返りも補う。
+- 画面に写っていない面からの光は来ない。暗い部屋の空の光も遮らない。そこは Light Probe を焼いて補う。
+- 掛かるのは不透明の PBR だけ (Toon、Unlit、半透明、金属には掛からない)。
+- 画質 Low と Medium では計算しない。1280×720 の RTX 3050 Laptop で約 1.4 ms、接触影は約 0.2 ms。
+- 見本は `Templates/PostEffects` の `IndirectLight.scene`。
 
 `EnvironmentMapComponent` の `Sky: Procedural` は、最初の平行光の向きから空・雲・環境光・反射を計算する。
 `Fog` は距離と高さの霧で、`FogUseSkyColor: false` なら `FogColor` を使う。
@@ -395,7 +407,7 @@ CPU参照実装と全3456 Clusterで一致（不一致0、最大107 Light / Clus
 
 ## Post effect
 
-最後の画作りは、すべてカメラの Post-Process Graph のノードで決まる。グラフの外で掛かる効果はない (AO だけは照明の一部)。
+最後の画作りは、すべてカメラの Post-Process Graph のノードで決まる。グラフの外で掛かる効果はない (AO、接触影、間接光は照明の一部)。
 
 - **1 ノード = 1 Shader**。内蔵ノードは `Source/Shader/PostGraph/Nodes/<名前>.hlsli`、周りの画素を読むものは `PostFilterPS.hlsl` など。
 - **実際に描くのは、グラフからまとめて作った Shader**。`PostGraphCompiler.h` が、つながっていないノードと何も変えないノードを捨て、

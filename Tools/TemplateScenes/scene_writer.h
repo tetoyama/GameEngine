@@ -218,6 +218,22 @@ inline std::vector<std::string> BlockParts(Vec3 size, const Paint& paint){
 	return {Material(paint), texture, Model(kBlock)};
 }
 inline std::vector<std::string> BallParts(const Paint& paint){ return {Material(paint), Texture(), Model(kBall)}; }
+// 揺れる骨 (髪、服、マント)。body は骨に付く当たり。
+struct Swing { std::string bone; double frequency = 3, damping = 0.35, gravity = 0, drag = 0.5, maxAngle = 60, radius = 0.02; };
+struct BodyPart { std::string from, to; double radius = 0.1; Vec3 offset; };
+inline std::string SpringBones(const std::vector<Swing>& chains, const std::vector<BodyPart>& body){
+	std::string raw = "        Chains:\n";
+	for(const Swing& c : chains) raw += "          - {Bone: \"" + c.bone + "\", Frequency: " + Num(c.frequency) + ", Damping: " + Num(c.damping) + ", Gravity: " + Num(c.gravity) +
+		", Drag: " + Num(c.drag) + ", MaxAngle: " + Num(c.maxAngle) + ", Radius: " + Num(c.radius) + "}\n";
+	raw += "        Colliders:\n";
+	for(const BodyPart& b : body) raw += "          - {From: \"" + b.from + "\", To: \"" + b.to + "\", Offset: " + Xyz(b.offset) + ", Radius: " + Num(b.radius) + "}\n";
+	return Component("SpringBoneComponent", {}, raw);
+}
+// Asset/Model/Characters の、背中へ流れるマフラー (Keeper) とマント (Guard)。
+inline std::string CapeSprings(){
+	return SpringBones({{.bone = "Cape1", .frequency = 1.8, .damping = 0.45, .gravity = 1, .drag = 1.6, .maxAngle = 55, .radius = 0.03}},
+		{{.from = "Hips", .to = "Chest", .radius = 0.13}, {.from = "LeftUpLeg", .to = "LeftLeg", .radius = 0.085}, {.from = "RightUpLeg", .to = "RightLeg", .radius = 0.085}});
+}
 // GPU カリングされる静的バッチに入れる印。
 inline std::string Static(){ return Component("StaticEntityComponent") + Component("CullingComponent"); }
 

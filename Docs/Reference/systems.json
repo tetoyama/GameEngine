@@ -1553,7 +1553,8 @@
       "componentWrites": [
         "FootIKComponent",
         "ModelRendererComponent",
-        "PoseAdjustComponent"
+        "PoseAdjustComponent",
+        "SpringBoneComponent"
       ],
       "domain": "Editor",
       "name": "FootIKSystem.Solve",

@@ -451,7 +451,11 @@
           "default": {
             "AOIntensity": 1.20000005,
             "AORadius": 0.899999976,
-            "Enabled": true
+            "ContactLength": 0.200000003,
+            "ContactShadow": 0.699999988,
+            "Enabled": true,
+            "GIIntensity": 1.5,
+            "GIRadius": 8.0
           },
           "description": "Linear HDR lighting and ambient occlusion. The other keys are shortcuts that set the matching post-effect nodes when loaded.",
           "properties": {
@@ -493,6 +497,18 @@
               "minimum": 0.0,
               "type": "number"
             },
+            "ContactLength": {
+              "description": "Length of the contact shadows in metres.",
+              "maximum": 5.0,
+              "minimum": 0.01,
+              "type": "number"
+            },
+            "ContactShadow": {
+              "description": "Strength of the short sun shadows where objects touch, traced on screen. 0 = off.",
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
             "Contrast": {
               "deprecated": true,
               "maximum": 3.0,
@@ -514,6 +530,18 @@
               "deprecated": true,
               "maximum": 1.0,
               "minimum": 0.0,
+              "type": "number"
+            },
+            "GIIntensity": {
+              "description": "Light bounced between surfaces on screen (one bounce, PBR materials). 0 = off.",
+              "maximum": 8.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "GIRadius": {
+              "description": "How far bounced light reaches, in metres.",
+              "maximum": 50.0,
+              "minimum": 0.1,
               "type": "number"
             },
             "Saturation": {
@@ -6209,6 +6237,124 @@
       "type": "object",
       "x-category": "Game: Demo Games"
     },
+    "SpringBoneComponent": {
+      "additionalProperties": false,
+      "description": "Lets hair, clothes, tails and straps swing behind the body's movement (visual only; needs a ModelRenderer with bones for them on the same entity). Applied after PoseAdjustComponent and FootIKComponent, in Play mode.",
+      "properties": {
+        "Chains": {
+          "default": [],
+          "description": "Bones that swing.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "Bone": {
+                "description": "First bone of the chain; everything below it swings too. A name ending in * picks every chain whose bones start with it, such as Hair_*.",
+                "type": "string"
+              },
+              "Damping": {
+                "description": "How quickly the swing dies out. 1 = no swinging back.",
+                "minimum": 0.0,
+                "type": "number"
+              },
+              "Drag": {
+                "description": "How strongly the air holds it back: fast movement and wind make it stream. [1/s]",
+                "minimum": 0.0,
+                "type": "number",
+                "x-units": "1/s"
+              },
+              "Frequency": {
+                "description": "How fast it returns to the animated pose. Lower is softer. [Hz]",
+                "maximum": 15.0,
+                "minimum": 0.0,
+                "type": "number",
+                "x-units": "Hz"
+              },
+              "Gravity": {
+                "description": "Extra downward pull. [m/s2]",
+                "minimum": 0.0,
+                "type": "number",
+                "x-units": "m/s2"
+              },
+              "MaxAngle": {
+                "description": "Most each bone turns away from the animated pose. [deg]",
+                "maximum": 180.0,
+                "minimum": 0.0,
+                "type": "number",
+                "x-units": "deg"
+              },
+              "Radius": {
+                "description": "Thickness used against the colliders. [m]",
+                "minimum": 0.0,
+                "type": "number",
+                "x-units": "m"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "Colliders": {
+          "default": [],
+          "description": "Parts of the body that the chains stay out of.",
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "From": {
+                "description": "Bone the collider is attached to.",
+                "type": "string"
+              },
+              "Offset": {
+                "$ref": "#/$defs/vector3",
+                "description": "Moves the collider from the bones, along the axes of the rest pose. [m]",
+                "x-units": "m"
+              },
+              "Radius": {
+                "description": "[m]",
+                "minimum": 0.0,
+                "type": "number",
+                "x-units": "m"
+              },
+              "To": {
+                "description": "Second bone for a capsule. Empty = a ball.",
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "type": "array"
+        },
+        "Component": {
+          "const": "SpringBoneComponent"
+        },
+        "Enabled": {
+          "default": true,
+          "type": "boolean"
+        },
+        "Weight": {
+          "default": 1.0,
+          "description": "0 = the animated pose, 1 = full swing.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Wind": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "description": "World wind velocity. Moves the chains that have Drag. [m/s]",
+          "x-units": "m/s"
+        }
+      },
+      "required": [
+        "Component"
+      ],
+      "title": "SpringBoneComponent",
+      "type": "object",
+      "x-category": "Animation"
+    },
     "SpriteAnimatorComponent": {
       "additionalProperties": false,
       "description": "Plays sprite-sheet clips by changing the AnimationNum of the TextureComponent on the same entity.",
@@ -9099,6 +9245,18 @@
           "if": {
             "properties": {
               "Component": {
+                "const": "SpringBoneComponent"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/SpringBoneComponent"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "Component": {
                 "const": "SpriteAnimatorComponent"
               }
             }
@@ -9443,6 +9601,7 @@
             "SequenceComponent",
             "SetScene",
             "ShardfallGame",
+            "SpringBoneComponent",
             "SpriteAnimatorComponent",
             "SpriteRendererComponent",
             "StaticEntityComponent",

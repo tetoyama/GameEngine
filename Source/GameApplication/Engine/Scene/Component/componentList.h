@@ -41,6 +41,7 @@
 #include "Component/voxelWorldComponent.h"
 #include "Component/sequenceComponent.h"
 #include "Component/footIKComponent.h"
+#include "Component/springBoneComponent.h"
 #include "Component/poseAdjustComponent.h"
 #include "Component/tilemapComponent.h"
 #include "Component/spriteAnimatorComponent.h"
@@ -236,6 +237,7 @@ struct ComponentStoragePreference<TransformComponent> {
     X(SequenceComponent,COMPONENT_SPARSE)\
     X(FootIKComponent,COMPONENT_SPARSE)\
     X(PoseAdjustComponent,COMPONENT_SPARSE)\
+    X(SpringBoneComponent,COMPONENT_SPARSE)\
     X(TilemapComponent,COMPONENT_SPARSE)\
     X(SpriteAnimatorComponent,COMPONENT_SPARSE)\
     X(UIRectComponent,COMPONENT_SPARSE)\

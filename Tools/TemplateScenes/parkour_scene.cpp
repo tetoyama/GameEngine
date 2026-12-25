@@ -63,6 +63,18 @@ void Parapet(Scene& scene, const std::string& name, double x, double nearZ, doub
 	StaticBox(scene, name + " Cap", {x, top + 0.93, (nearZ + farZ) / 2}, {0.42, 0.08, farZ - nearZ + 0.1}, kPanel);
 }
 
+// 髪・胸元と腰の飾り。値と当たりの大きさは元の VRM に合わせてある。
+std::string MirageSprings(){
+	std::vector<BodyPart> body = {{.from = "head", .radius = 0.085, .offset = {0, 0.068, 0}}, {.from = "neck", .radius = 0.05}, {.from = "chest", .to = "neck", .radius = 0.105},
+		{.from = "hips", .radius = 0.12, .offset = {0, -0.055, 0}}};
+	for(const std::string side : {".L", ".R"}){
+		body.push_back({.from = "upper_leg" + side, .to = "lower_leg" + side, .radius = 0.067});
+		body.push_back({.from = "upper_arm" + side, .to = "lower_arm" + side, .radius = 0.037});
+	}
+	return SpringBones({{.bone = "MIRAGE_Hair_*", .frequency = 2.2, .damping = 0.3, .gravity = 0.6, .drag = 0.35, .maxAngle = 30, .radius = 0.004},
+		{.bone = "MIRAGE_Spring_*", .frequency = 2.6, .damping = 0.3, .gravity = 0.8, .drag = 0.25, .maxAngle = 35, .radius = 0.004}}, body);
+}
+
 // 走る人。legs があれば、その区間をひとりで走る。
 void Runner(Scene& scene, Vec3 at, double fallHeight, const std::vector<std::string>& legs){
 	// 糸。普段は大きさ 0
@@ -77,7 +89,7 @@ void Runner(Scene& scene, Vec3 at, double fallHeight, const std::vector<std::str
 			{"PushRigidbodies", "true"}, {"PushForce", "60"}, {"UseGravity", "false"}}),
 		ToonCharacterMaterial(0.5, 0.06), Model("Asset/Model/MIRAGE/MIRAGE.glb"),
 		Component("AnimatorComponent", {{"controller", "Asset/Animator/Mirage.animator"}}),
-		Component("PoseAdjustComponent"), Component("FootIKComponent", {{"LockFeet", "true"}}),
+		Component("PoseAdjustComponent"), Component("FootIKComponent", {{"LockFeet", "true"}}), MirageSprings(),
 		Component("ScriptComponent", {}, script)});
 }
 

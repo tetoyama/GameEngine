@@ -1,23 +1,9 @@
 // Ground Truth AO (Jimenez et al. 2016) の半解像度版。出力: R = 遮蔽 (1 = 遮蔽なし)、G = View Z。
-#include "../common.hlsl"
-#include "../sceneLookDefine.h"
+#include "ScreenSpace.hlsli"
 
 Texture2D<float> SceneDepth : register(t0);
 Texture2D SceneNormal : register(t1);
 
-float ViewZ(float depth)
-{
-    return SceneLookProjectionOffset.z > 0.5f
-        ? (depth - SceneLookProjection.w) / SceneLookProjection.z
-        : SceneLookProjection.w / (depth - SceneLookProjection.z);
-}
-
-float3 ViewPosition(float2 pixel, float z)
-{
-    float2 ndc = float2(pixel.x * SceneLookScreen.z * 2.0f - 1.0f, 1.0f - pixel.y * SceneLookScreen.w * 2.0f);
-    float scale = SceneLookProjectionOffset.z > 0.5f ? 1.0f : z;
-    return float3((ndc - SceneLookProjectionOffset.xy) / SceneLookProjection.xy * scale, z);
-}
 
 float3 LoadViewPosition(int2 pixel)
 {
@@ -39,7 +25,7 @@ float2 main(PS_IN In) : SV_Target
 
     float3 P = ViewPosition(float2(pixel) + 0.5f, z);
     float3 V = normalize(-P);
-    float3 N = normalize(mul(float4(SceneNormal.Load(int3(pixel, 0)).xyz * 2.0f - 1.0f, 0.0f), View).xyz);
+    float3 N = ViewNormal(SceneNormal.Load(int3(pixel, 0)).xyz);
 
     float perspective = SceneLookProjectionOffset.z > 0.5f ? 1.0f : 1.0f / max(z, 0.05f);
     float radiusPixels = SceneLookAO.x * SceneLookProjection.y * SceneLookScreen.y * 0.5f * perspective;
@@ -49,9 +35,8 @@ float2 main(PS_IN In) : SV_Target
 
     const int SLICES = 3;
     const int STEPS = 6;
-    int2 cell = int2(In.Position.xy) & 3;
-    float rotation = (float) (((cell.x + cell.y) & 3) * 4 + cell.x) / 16.0f;
-    float jitter = frac((float) ((cell.y - cell.x) & 3) * 0.25f + 0.125f);
+    float rotation, jitter;
+    CellNoise(int2(In.Position.xy), rotation, jitter);
 
     float visibility = 0.0f;
     [unroll]
