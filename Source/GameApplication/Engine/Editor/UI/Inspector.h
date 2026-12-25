@@ -28,6 +28,7 @@ public:
 
 private:
 	// 複数選択時 (ISSUE-055、InspectorMulti.cpp)。共通コンポーネントの共通プロパティを一括編集する。
+	void DrawComponentValueMenu(const std::string& componentName);
 	void DrawMulti();
 	void DrawMultiEntityStateToggles();
 	void DrawMultiTransform();

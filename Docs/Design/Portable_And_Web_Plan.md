@@ -1,7 +1,7 @@
 # Portable Player と Web (WebAssembly / WebGPU) 計画
 
 作成日: 2026-11-30
-状態: **Phase P1 実装済み** (`claude/portable-platform-f6357b`)。Web は計画のみ。
+状態: **Phase P1 と Web の W1〜W3 を実装済み** (§4.0)。動くのは静止した Scene の描画まで。Script、物理、アニメーションは未対応。
 関連: `Docs/Design/Rendering_Roadmap.md` (Frame Graph / Render Feature 契約)、
 `Docs/Design/Hub_Project_Module_Platform.md` (Project / Module)、`Tools/Verify/README.md`。
 

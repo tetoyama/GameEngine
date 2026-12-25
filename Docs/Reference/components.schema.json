@@ -5264,6 +5264,44 @@
       "additionalProperties": false,
       "description": "Adds bone movement on top of the animated pose: turns bones in place, or bends an arm or a leg so that its end reaches a point (visual only; needs a ModelRenderer on the same entity). Meant to be driven by scripts. Applied before FootIKComponent.",
       "properties": {
+        "BlockDepth": {
+          "default": 0.0,
+          "description": "Depth of the box behind its front. 0 = no far side. [m]",
+          "type": "number",
+          "x-units": "m"
+        },
+        "BlockEdge": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "description": "A point on the top front edge of a box, such as a crate being vaulted, that the body and limbs are kept out of (world). [m]",
+          "x-units": "m"
+        },
+        "BlockMost": {
+          "default": 0.600000024,
+          "description": "Most the body moves out of the box. [m]",
+          "type": "number",
+          "x-units": "m"
+        },
+        "BlockNormal": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "description": "Horizontal world direction out of the front of the box."
+        },
+        "BlockWeight": {
+          "default": 0.0,
+          "description": "0 = the box is not used.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "Component": {
           "const": "PoseAdjustComponent"
         },
@@ -5277,6 +5315,10 @@
           "items": {
             "additionalProperties": false,
             "properties": {
+              "Body": {
+                "description": "The whole body moves so that this bone stays out of the block. Turn it off for knees and elbows: limbs avoid the block by themselves.",
+                "type": "boolean"
+              },
               "Bone": {
                 "type": "string"
               },
@@ -5335,6 +5377,11 @@
               "Bone": {
                 "description": "The end of the limb, such as a wrist. Its parent and grandparent bend.",
                 "type": "string"
+              },
+              "Clear": {
+                "description": "Distance kept between the end of the limb and the block. [m]",
+                "type": "number",
+                "x-units": "m"
               },
               "Forward": {
                 "$ref": "#/$defs/vector3",
@@ -6767,6 +6814,12 @@
           "minItems": 4,
           "type": "array"
         },
+        "HoverScale": {
+          "description": "Size while the pointer is over the widget (default 1.04, 1 = does not move). A slider moves only its handle.",
+          "maximum": 2.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
         "Interactable": {
           "default": true,
           "type": "boolean"
@@ -6826,6 +6879,12 @@
           "maxItems": 4,
           "minItems": 4,
           "type": "array"
+        },
+        "PressScale": {
+          "description": "Size while the widget is held down (default 0.95). It springs back on release.",
+          "maximum": 2.0,
+          "minimum": 0.5,
+          "type": "number"
         },
         "PressedColor": {
           "default": [
@@ -7396,6 +7455,12 @@
           "minItems": 4,
           "type": "array"
         },
+        "HoverScale": {
+          "description": "Size while the pointer is over the widget (default 1.04, 1 = does not move). A slider moves only its handle.",
+          "maximum": 2.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
         "Interactable": {
           "default": true,
           "type": "boolean"
@@ -7469,6 +7534,12 @@
           "maxItems": 4,
           "minItems": 4,
           "type": "array"
+        },
+        "PressScale": {
+          "description": "Size while the widget is held down (default 0.95). It springs back on release.",
+          "maximum": 2.0,
+          "minimum": 0.5,
+          "type": "number"
         },
         "PressedColor": {
           "default": [
@@ -7670,6 +7741,12 @@
           "minItems": 4,
           "type": "array"
         },
+        "HoverScale": {
+          "description": "Size while the pointer is over the widget (default 1.04, 1 = does not move). A slider moves only its handle.",
+          "maximum": 2.0,
+          "minimum": 0.5,
+          "type": "number"
+        },
         "Interactable": {
           "default": true,
           "type": "boolean"
@@ -7733,6 +7810,12 @@
           "maxItems": 4,
           "minItems": 4,
           "type": "array"
+        },
+        "PressScale": {
+          "description": "Size while the widget is held down (default 0.95). It springs back on release.",
+          "maximum": 2.0,
+          "minimum": 0.5,
+          "type": "number"
         },
         "PressedColor": {
           "default": [

@@ -5,7 +5,7 @@
 Scene / Prefab YAML stores each component as an item of an entity's `Components` list: `- Component: <Name>` followed by the fields below at the same level. Machine-readable form: [components.schema.json](components.schema.json), [scene.schema.json](scene.schema.json). Validate a file with `GameEngine.exe --validate-scene <file>`.
 
 - Components: 112 (112 fully described; 31 use REFLECT_FIELD, 77 have a schema descriptor)
-- Fields: 767
+- Fields: 778
 - Types: `vector3 {x, y, z}` is a map, `[3 numbers]` is a flow sequence, `assetRef` is a path string or `{guid, path}` (FormatVersion 2), `entityRef` is the `Entity` ID of another entity in the same file (0 = none).
 - Flags: *optional* = only written in some states (not in the default encode); *runtime state* = saved but overwritten at runtime; *editor-only* = editor state with no runtime effect; *legacy* = read by decode, never written.
 
@@ -49,7 +49,7 @@ Scene / Prefab YAML stores each component as an item of an entity's `Components`
 | [AnimatorComponent](#animatorcomponent) | Animation | 4 | reflected+declared |
 | [SequenceComponent](#sequencecomponent) | Animation | 9 | declared |
 | [FootIKComponent](#footikcomponent) | Animation | 11 | declared |
-| [PoseAdjustComponent](#poseadjustcomponent) | Animation | 17 | declared |
+| [PoseAdjustComponent](#poseadjustcomponent) | Animation | 22 | declared |
 | [SpriteAnimatorComponent](#spriteanimatorcomponent) | Animation | 3 | declared |
 | [ColliderComponent](#collidercomponent) | Physics | 5 | declared |
 | [PhysicsJointComponent](#physicsjointcomponent) | Physics | 13 | declared |
@@ -62,9 +62,9 @@ Scene / Prefab YAML stores each component as an item of an entity's `Components`
 | [UIRectComponent](#uirectcomponent) | UI | 8 | declared |
 | [UIImageComponent](#uiimagecomponent) | UI | 5 | declared |
 | [UITextComponent](#uitextcomponent) | UI | 6 | declared |
-| [UIButtonComponent](#uibuttoncomponent) | UI | 16 | declared |
-| [UIToggleComponent](#uitogglecomponent) | UI | 18 | declared |
-| [UISliderComponent](#uislidercomponent) | UI | 24 | declared |
+| [UIButtonComponent](#uibuttoncomponent) | UI | 18 | declared |
+| [UIToggleComponent](#uitogglecomponent) | UI | 20 | declared |
+| [UISliderComponent](#uislidercomponent) | UI | 26 | declared |
 | [UIScrollViewComponent](#uiscrollviewcomponent) | UI | 6 | declared |
 | [UILayoutGroupComponent](#uilayoutgroupcomponent) | UI | 12 | declared |
 | [UICanvasScalerComponent](#uicanvasscalercomponent) | UI | 5 | declared |
@@ -729,6 +729,7 @@ Adds bone movement on top of the animated pose: turns bones in place, or bends a
 | `Reaches[].BendLimit` | float |  | 0 .. 180 deg |  | Most bend of the wrist or ankle from the rest pose. |
 | `Reaches[].TwistLimit` | float |  | 0 .. 180 deg |  | Most twist of the wrist or ankle from the rest pose. |
 | `Reaches[].Pulls` | bool |  |  |  | The body moves along Pull until this limb reaches. |
+| `Reaches[].Clear` | float |  | m |  | Distance kept between the end of the limb and the block. |
 | `SwayBone` | string | `""` |  |  | Bone, such as the chest, that keeps its pose together with everything below it while the rest of the body swings about it. Empty = no sway. |
 | `SwayBody` | string | `""` |  |  | Bone, such as the hips, whose position scripts can read before the sway. |
 | `SwayTurn` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` | deg |  | World axis times the angle of the swing. |
@@ -741,6 +742,12 @@ Adds bone movement on top of the animated pose: turns bones in place, or bends a
 | `KeepOut` | array<object> | `[]` |  |  | Bones that stay in front of the wall. |
 | `KeepOut[].Bone` | string |  |  |  |  |
 | `KeepOut[].Radius` | float |  | m |  | Distance kept between the bone and the wall. |
+| `KeepOut[].Body` | bool |  |  |  | The whole body moves so that this bone stays out of the block. Turn it off for knees and elbows: limbs avoid the block by themselves. |
+| `BlockEdge` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` | m |  | A point on the top front edge of a box, such as a crate being vaulted, that the body and limbs are kept out of (world). |
+| `BlockNormal` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` |  |  | Horizontal world direction out of the front of the box. |
+| `BlockDepth` | float | `0.0` | m |  | Depth of the box behind its front. 0 = no far side. |
+| `BlockWeight` | float | `0.0` | 0 .. 1 |  | 0 = the box is not used. |
+| `BlockMost` | float | `0.600000024` | m |  | Most the body moves out of the box. |
 | `Pull` | vector3 {x, y, z} | `{"x":0.0,"y":0.0,"z":0.0}` |  |  | World direction the body moves along so that the limbs with Pulls reach. |
 | `PullWeight` | float | `0.0` | 0 .. 1 |  | 0 = no pull. |
 | `PullRange` | vector2 {x, y} | `{"x":0.0,"y":0.600000024}` | m |  | Least and most movement along Pull. A negative least also moves the body the other way. |
@@ -1008,6 +1015,8 @@ Clickable button.
 | `ShowHighlight` | bool | `true` |  |  | Draw a frame while selected. |
 | `HighlightColor` | color (rgba) [4 numbers] | `[0.200000003,0.949999988,1.0,1.0]` |  |  |  |
 | `HighlightThickness` | float | `2.0` | 0 .. 32 px |  |  |
+| `HoverScale` | float |  | 0.5 .. 2 | optional | Size while the pointer is over the widget (default 1.04, 1 = does not move). A slider moves only its handle. |
+| `PressScale` | float |  | 0.5 .. 2 | optional | Size while the widget is held down (default 0.95). It springs back on release. |
 
 ### UIToggleComponent
 
@@ -1031,6 +1040,8 @@ On / off toggle.
 | `ShowHighlight` | bool | `true` |  |  | Draw a frame while selected. |
 | `HighlightColor` | color (rgba) [4 numbers] | `[0.200000003,0.949999988,1.0,1.0]` |  |  |  |
 | `HighlightThickness` | float | `2.0` | 0 .. 32 px |  |  |
+| `HoverScale` | float |  | 0.5 .. 2 | optional | Size while the pointer is over the widget (default 1.04, 1 = does not move). A slider moves only its handle. |
+| `PressScale` | float |  | 0.5 .. 2 | optional | Size while the widget is held down (default 0.95). It springs back on release. |
 | `IsOn` | bool | `false` |  |  |  |
 | `Checkmark` | string | `""` |  |  | Entity name shown while on. |
 
@@ -1056,6 +1067,8 @@ Slider.
 | `ShowHighlight` | bool | `true` |  |  | Draw a frame while selected. |
 | `HighlightColor` | color (rgba) [4 numbers] | `[0.200000003,0.949999988,1.0,1.0]` |  |  |  |
 | `HighlightThickness` | float | `2.0` | 0 .. 32 px |  |  |
+| `HoverScale` | float |  | 0.5 .. 2 | optional | Size while the pointer is over the widget (default 1.04, 1 = does not move). A slider moves only its handle. |
+| `PressScale` | float |  | 0.5 .. 2 | optional | Size while the widget is held down (default 0.95). It springs back on release. |
 | `MinValue` | float | `0.0` |  |  |  |
 | `MaxValue` | float | `1.0` |  |  |  |
 | `Value` | float | `0.0` |  |  |  |

@@ -435,9 +435,17 @@ void Inspector::DrawMulti(){
 			componentName.c_str(),
 			m_editor->icons.GetForComponent(componentName),
 			&open,
-			ImGui::GetContentRegionAvail().x
+			(std::max)(80.0f, ImGui::GetContentRegionAvail().x - 32.0f - ImGui::GetStyle().ItemSpacing.x)
 		);
 		sectionStorage->SetBool(openStateID, open);
+		ImGui::SameLine();
+		if(MImGui::Button("...##ComponentActions", ImVec2(32.0f, modernTheme.compactHeight), MImGui::ButtonKind::Ghost)) ImGui::OpenPopup("ComponentActionsPopup");
+		if(ImGui::BeginPopup("ComponentActionsPopup")){
+			ImGui::TextDisabled("%s", componentName.c_str());
+			ImGui::Separator();
+			DrawComponentValueMenu(componentName);
+			ImGui::EndPopup();
+		}
 		if(open){
 			ImGui::Indent(8.0f);
 			ImGui::Dummy(ImVec2(0.0f, 4.0f));
@@ -452,6 +460,9 @@ void Inspector::DrawMulti(){
 		ImGui::PopID();
 	}
 	ImGui::TextDisabled("Only components shared by every selected object are shown.");
+	if(const std::string copied = SelectionOperations::CopiedComponentName(); !copied.empty()){
+		if(MImGui::Button(("Paste " + copied).c_str(), ImVec2(ImGui::GetContentRegionAvail().x, modernTheme.controlHeight))) SelectionOperations::PasteComponent(m_editor);
+	}
 	ImGui::EndChild();
 }
 

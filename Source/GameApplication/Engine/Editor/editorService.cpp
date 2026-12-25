@@ -10,6 +10,7 @@
 #include "UI/Hierarchy.h"
 #include "UI/Inspector.h"
 #include "UI/AssetsBrowser.h"
+#include "UI/CommandPalette.h"
 #include "UI/DebugLogWindow.h"
 #include "UI/ViewWindow.h"
 #include "UI/SystemSetting.h"
@@ -49,6 +50,8 @@ void EditorService::Initialize(EditorServiceContext context) {
 	}
 
 	UIs.clear();
+	// Scene の入れ替えを他の画面より先に行うので、先頭に置く。
+	UIs.push_back({"CommandPalette", new CommandPalette()});
 	UIs.push_back({"MenuBar", new MenuBar()});
 	UIs.push_back({"PerformanceMonitor", new PerformanceMonitor()});
 	UIs.push_back({"Hierarchy", new Hierarchy()});

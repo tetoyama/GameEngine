@@ -39,6 +39,18 @@ std::size_t ParentSelection(EditorService* editor, Entity newParent);
 // componentName は登録名。変更した数を返す。
 std::size_t SetTagOnSelection(EditorService* editor, const std::string& componentName, bool shouldExist);
 
+// ---- Component の控え ----
+// 選択中の Entity 全部に効き、1 回の Undo で戻る。Prefab の結び付きと名前は対象外。
+
+// entity の Component の値を控える。
+bool CopyComponent(SceneContext* context, Entity entity, const std::string& componentName);
+// 控えている Component の登録名 (無ければ空)。
+std::string CopiedComponentName();
+// 控えた値を入れる。その Component を持たない Entity には追加する。変えた数を返す。
+std::size_t PasteComponent(EditorService* editor);
+// 選択中の Entity の Component を、追加した直後の値に戻す。変えた数を返す。
+std::size_t ResetComponent(EditorService* editor, const std::string& componentName);
+
 // 祖先をたどって ancestor に当たるか (循環しても止まる)。
 bool IsDescendantOf(SceneContext* context, Entity entity, Entity ancestor);
 

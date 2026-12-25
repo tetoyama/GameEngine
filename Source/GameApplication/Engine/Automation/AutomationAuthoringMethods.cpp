@@ -39,40 +39,6 @@ namespace {
 using namespace authoring;
 
 // ---------------------------------------------------------------------
-// Undo コマンド
-// ---------------------------------------------------------------------
-
-// 作成済みの Entity 階層 (スナップショット) を Undo で消し、Redo で作り直す。
-// entity.create は失敗しうる (Component の decode) ので、先に作ってから CommandManager::Push で積む。
-class EntityRecreateCommand final : public ICommand {
-public:
-	EntityRecreateCommand(SceneContext* context, Entity entity, std::string description)
-		: m_context(context), m_entity(entity), m_description(std::move(description)) {
-		EntityCommandHelper::SnapshotRecursive(entity, context, m_snapshots);
-	}
-
-	void Execute() override {
-		if(!m_context || !m_context->entity || m_context->entity->IsAlive(m_entity)) return;
-		const auto restored = EntityCommandHelper::RestoreAll(m_snapshots, m_context);
-		if(auto root = restored.find(m_entity.GetIndex()); root != restored.end()) m_entity = root->second;
-	}
-
-	void Undo() override {
-		if(!m_context || !m_context->entity || !m_context->entity->IsAlive(m_entity)) return;
-		EntityCommandHelper::DestroyRecursive(m_entity, m_context);
-	}
-
-	bool ClearsRedoOnUndo() const override { return true; }
-	std::string GetDescription() const override { return m_description; }
-
-private:
-	SceneContext* m_context = nullptr;
-	Entity m_entity{};
-	std::string m_description;
-	std::vector<EntityCommandHelper::EntitySnapshot> m_snapshots;
-};
-
-// ---------------------------------------------------------------------
 // Component の読み書き
 // ---------------------------------------------------------------------
 

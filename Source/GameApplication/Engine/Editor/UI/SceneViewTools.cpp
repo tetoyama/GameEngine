@@ -15,6 +15,7 @@
 #include <cmath>
 #include <cstring>
 #include <memory>
+#include <unordered_map>
 #include <unordered_set>
 
 #include "Editor/editorService.h"
@@ -26,7 +27,14 @@
 #include "Scene/Registry/entityRegistry.h"
 #include "Scene/Component/transformComponent.h"
 #include "Scene/Component/CullingComponent.h"
+#include "Scene/Component/modelRendererComponent.h"
 #include "Scene/Component/2DspriteRendererComponent.h"
+#include "Scene/Registry/systemRegistry.h"
+#include "Scene/System/Physic/physicSystem.h"
+#include "Scene/System/Render/Culling/CullingBoundsRuntime.h"
+#include "Scene/System/Render/Culling/MeshCullingBoundsProvider.h"
+#include "Scene/System/Render/Culling/ModelCullingBoundsProvider.h"
+#include "Scene/System/Render/Culling/TerrainCullingBoundsProvider.h"
 
 using namespace DirectX;
 
@@ -358,6 +366,172 @@ bool ApplyDelta(
 	return true;
 }
 
+bool EntityWorldBounds(ComponentRegistry* registry, Entity entity, EntityAABB* bounds){
+	const TransformComponent* transform = registry ? registry->GetComponent<TransformComponent>(entity) : nullptr;
+	if(!transform || !bounds || IsSprite(registry, entity)) return false;
+	const CullingComponent* culling = registry->GetComponent<CullingComponent>(entity);
+	if(culling && culling->boundsValid && culling->worldBounds.IsValid()){
+		*bounds = culling->worldBounds;
+		return true;
+	}
+
+	EntityAABB local;
+	bool found = false;
+	if(const ModelRendererComponent* renderer = registry->GetComponent<ModelRendererComponent>(entity); renderer && renderer->model){
+		// 頂点を全部見るので、モデルごとに 1 度だけ計算する。
+		static std::unordered_map<std::uint64_t, std::pair<bool, EntityAABB>> known;
+		if(known.size() > 4096) known.clear();
+		const std::uint64_t key = ModelCullingBoundsProvider::MakeSourceRevision(*renderer) * 31 + renderer->model->GetGeometryRevision();
+		const auto [entry, inserted] = known.try_emplace(key);
+		if(inserted){
+			for(const ModelMeshGeometryCpuData& mesh : renderer->model->MeshGeometry){
+				for(const VERTEX_3D& vertex : mesh.vertices){
+					ModelCullingBoundsProvider::ExpandBounds(entry->second.second, entry->second.first,
+						Vector3(vertex.Position.x, vertex.Position.y, vertex.Position.z));
+				}
+			}
+		}
+		found = entry->second.first;
+		local = entry->second.second;
+	}
+	if(const MeshRendererComponent* mesh = found ? nullptr : registry->GetComponent<MeshRendererComponent>(entity)){
+		found = MeshCullingBoundsProvider::TryBuildLocalBounds(*mesh, local);
+	}
+	if(const TerrainComponent* terrain = found ? nullptr : registry->GetComponent<TerrainComponent>(entity)){
+		found = TerrainCullingBoundsProvider::TryBuildLocalBounds(*terrain, local);
+	}
+	if(!found) return false;
+	*bounds = CullingBoundsRuntime::TransformBounds(local, transform->CalculateWorldMatrix(transform, registry));
+	return bounds->IsValid();
+}
+
+namespace {
+
+// root と子孫を順に渡す。親子が循環していても止まる。
+template<class Visit>
+void ForEachInHierarchy(ComponentRegistry* registry, std::vector<Entity> stack, Visit&& visit){
+	std::unordered_set<uint32_t> visited;
+	while(!stack.empty() && visited.size() < 100000){
+		const Entity entity = stack.back();
+		stack.pop_back();
+		if(!visited.insert(entity.GetIndex()).second) continue;
+		const TransformComponent* transform = registry->GetComponent<TransformComponent>(entity);
+		if(!transform) continue;
+		visit(entity, *transform);
+		for(Entity child : transform->children) stack.push_back(child);
+	}
+}
+
+void Include(EntityAABB& total, bool& any, const EntityAABB& part){
+	ModelCullingBoundsProvider::ExpandBounds(total, any, part.min);
+	ModelCullingBoundsProvider::ExpandBounds(total, any, part.max);
+}
+
+} // namespace
+
+bool HierarchyWorldBounds(ComponentRegistry* registry, Entity root, EntityAABB* bounds){
+	bool any = false;
+	ForEachInHierarchy(registry, { root }, [&](Entity entity, const TransformComponent&){
+		EntityAABB part;
+		if(EntityWorldBounds(registry, entity, &part)) Include(*bounds, any, part);
+	});
+	if(any) return true;
+	if(const TransformComponent* transform = registry->GetComponent<TransformComponent>(root)){
+		bounds->min = bounds->max = Translation(transform->CalculateWorldMatrix(transform, registry));
+	}
+	return false;
+}
+
+namespace {
+
+// 停止中は物理の形が無いので、モデルの三角形へ真下に線を下ろす。骨で動くモデルは見ない。
+bool ModelGroundBelow(ComponentRegistry* registry, const std::vector<Entity>& entities, const std::unordered_set<uint32_t>& own, const Vector3& origin, float* height){
+	bool found = false;
+	for(const Entity entity : entities){
+		if(own.contains(entity.GetIndex())) continue;
+		const ModelRendererComponent* renderer = registry->GetComponent<ModelRendererComponent>(entity);
+		const TransformComponent* transform = renderer ? registry->GetComponent<TransformComponent>(entity) : nullptr;
+		EntityAABB bounds;
+		if(!transform || !renderer->model || !renderer->model->AiScene || ModelCullingBoundsProvider::HasSkinnedMesh(*renderer->model->AiScene) || !EntityWorldBounds(registry, entity, &bounds)) continue;
+		if(origin.x < bounds.min.x || origin.x > bounds.max.x || origin.z < bounds.min.z || origin.z > bounds.max.z || bounds.min.y > origin.y || (found && bounds.max.y <= *height)) continue;
+		const XMMATRIX world = transform->CalculateWorldMatrix(transform, registry);
+		const aiScene& scene = *renderer->model->AiScene;
+		for(unsigned int m = 0; m < scene.mNumMeshes; ++m){
+			const aiMesh* mesh = scene.mMeshes[m];
+			if(!mesh || !mesh->HasPositions()) continue;
+			std::vector<XMFLOAT3> points(mesh->mNumVertices);
+			for(unsigned int i = 0; i < mesh->mNumVertices; ++i){
+				const Vector3 local = ModelCullingBoundsProvider::ToRenderPosition(mesh->mVertices[i], renderer->model->isBlender);
+				XMStoreFloat3(&points[i], XMVector3TransformCoord(XMVectorSet(local.x, local.y, local.z, 1.0f), world));
+			}
+			for(unsigned int f = 0; f < mesh->mNumFaces; ++f){
+				const aiFace& face = mesh->mFaces[f];
+				if(face.mNumIndices != 3) continue;
+				const XMFLOAT3 &a = points[face.mIndices[0]], &b = points[face.mIndices[1]], &c = points[face.mIndices[2]];
+				const float area = (b.x - a.x) * (c.z - a.z) - (c.x - a.x) * (b.z - a.z);
+				if(std::fabs(area) < 1.0e-9f) continue;
+				const float u = ((origin.x - a.x) * (c.z - a.z) - (c.x - a.x) * (origin.z - a.z)) / area;
+				const float v = ((b.x - a.x) * (origin.z - a.z) - (origin.x - a.x) * (b.z - a.z)) / area;
+				if(u < 0.0f || v < 0.0f || u + v > 1.0f) continue;
+				const float y = a.y + (b.y - a.y) * u + (c.y - a.y) * v;
+				if(y > origin.y || (found && y <= *height)) continue;
+				*height = y;
+				found = true;
+			}
+		}
+	}
+	return found;
+}
+
+} // namespace
+
+std::size_t SnapSelectionToGround(EditorService* editor){
+	if(!editor || !editor->sceneManager) return 0;
+	EditorSelection& selection = editor->selection;
+	SceneContext* context = selection.Context();
+	SystemRegistry* systems = editor->sceneManager->GetSystemRegistry();
+	const PhysicSystem* physics = systems ? systems->GetSystem<PhysicSystem>() : nullptr;
+	if(!SceneUsable(context) || selection.Empty()) return 0;
+	ComponentRegistry* registry = context->component;
+	const std::vector<Entity> entities(context->entity->GetAllAlive().begin(), context->entity->GetAllAlive().end());
+
+	auto composite = std::make_unique<CompositeCommand>("床に置く");
+	for(Entity root : selection.TopLevelEntities()){
+		TransformComponent* transform = registry->GetComponent<TransformComponent>(root);
+		if(!transform || IsSprite(registry, root)) continue;
+		EntityAABB bounds;
+		HierarchyWorldBounds(registry, root, &bounds);
+		std::unordered_set<uint32_t> own;
+		ForEachInHierarchy(registry, { root }, [&](Entity entity, const TransformComponent&){ own.insert(entity.GetIndex()); });
+
+		// 上端から下ろすので、床に埋まっている物は床の上まで上がる。
+		const Vector3 origin((bounds.min.x + bounds.max.x) * 0.5f, bounds.max.y + 0.01f, (bounds.min.z + bounds.max.z) * 0.5f);
+		std::vector<PhysicsQueryHit> hits;
+		if(physics) physics->RaycastAll(origin, Vector3(0.0f, -1.0f, 0.0f), 10000.0f, hits);
+		const auto ground = std::find_if(hits.begin(), hits.end(), [&](const PhysicsQueryHit& hit){
+			return hit.normal.y > 0.0f && !(hit.entity.GetScene() == context && own.contains(hit.entity.GetEntityID().GetIndex()));
+		});
+		float height = ground == hits.end() ? 0.0f : ground->point.y;
+		if(float seen = 0.0f; ModelGroundBelow(registry, entities, own, origin, &seen)) height = ground == hits.end() ? seen : (std::max)(height, seen);
+		else if(ground == hits.end()) continue;
+		const float offset = height - bounds.min.y;
+		if(std::fabs(offset) < 1.0e-4f) continue;
+
+		// 世界の上下の移動を、親の座標へ直す。
+		XMVECTOR move = XMVectorSet(0.0f, offset, 0.0f, 0.0f);
+		if(const TransformComponent* parent = transform->parent ? registry->GetComponent<TransformComponent>(transform->parent) : nullptr){
+			move = XMVector3TransformNormal(move, XMMatrixInverse(nullptr, parent->CalculateWorldMatrix(parent, registry)));
+		}
+		const Vector3 target = transform->position + Vector3(XMVectorGetX(move), XMVectorGetY(move), XMVectorGetZ(move));
+		composite->Add(std::make_unique<TransformChangeCommand>(context, root,
+			transform->position, transform->GetRotation(), transform->scale,
+			target, transform->GetRotation(), transform->scale));
+	}
+	const std::size_t count = composite->Size();
+	if(count > 0) editor->commandManager.Execute(std::move(composite));
+	return count;
+}
+
 bool ComputeSelectionBounds(EditorService* editor, Vector3* center, float* radius){
 	if(!editor || !center || !radius) return false;
 	EditorSelection& selection = editor->selection;
@@ -366,36 +540,17 @@ bool ComputeSelectionBounds(EditorService* editor, Vector3* center, float* radiu
 	ComponentRegistry* registry = context->component;
 
 	bool any = false;
-	Vector3 minimum(FLT_MAX, FLT_MAX, FLT_MAX);
-	Vector3 maximum(-FLT_MAX, -FLT_MAX, -FLT_MAX);
-	auto include = [&](const Vector3& point){
-		minimum = Vector3((std::min)(minimum.x, point.x), (std::min)(minimum.y, point.y), (std::min)(minimum.z, point.z));
-		maximum = Vector3((std::max)(maximum.x, point.x), (std::max)(maximum.y, point.y), (std::max)(maximum.z, point.z));
-		any = true;
-	};
-
-	std::unordered_set<uint32_t> visited;
-	std::vector<Entity> stack(selection.Entities().begin(), selection.Entities().end());
-	while(!stack.empty() && visited.size() < 100000){
-		const Entity entity = stack.back();
-		stack.pop_back();
-		if(!visited.insert(entity.GetIndex()).second) continue;
-		const TransformComponent* transform = registry->GetComponent<TransformComponent>(entity);
-		if(!transform || IsSprite(registry, entity)) continue;
-
-		const CullingComponent* culling = registry->GetComponent<CullingComponent>(entity);
-		if(culling && culling->boundsValid && culling->worldBounds.IsValid()){
-			include(culling->worldBounds.min);
-			include(culling->worldBounds.max);
-		} else{
-			include(Translation(transform->CalculateWorldMatrix(transform, registry)));
-		}
-		for(Entity child : transform->children) stack.push_back(child);
-	}
+	EntityAABB total;
+	ForEachInHierarchy(registry, selection.Entities(), [&](Entity entity, const TransformComponent& transform){
+		if(IsSprite(registry, entity)) return;
+		EntityAABB part;
+		if(!EntityWorldBounds(registry, entity, &part)) part.min = part.max = Translation(transform.CalculateWorldMatrix(&transform, registry));
+		Include(total, any, part);
+	});
 	if(!any) return false;
 
-	*center = (minimum + maximum) * 0.5f;
-	*radius = (std::max)((maximum - minimum).length() * 0.5f, 0.5f);
+	*center = (total.min + total.max) * 0.5f;
+	*radius = (std::max)((total.max - total.min).length() * 0.5f, 0.5f);
 	return true;
 }
 
@@ -451,9 +606,8 @@ RectSelectResult EntitiesInRect(
 			if(!transform || IsSprite(registry, entity)) continue;
 
 			Vector3 point;
-			const CullingComponent* culling = registry->GetComponent<CullingComponent>(entity);
-			if(culling && culling->boundsValid && culling->worldBounds.IsValid()){
-				point = (culling->worldBounds.min + culling->worldBounds.max) * 0.5f;
+			if(EntityAABB bounds; EntityWorldBounds(registry, entity, &bounds)){
+				point = (bounds.min + bounds.max) * 0.5f;
 			} else{
 				point = Translation(transform->CalculateWorldMatrix(transform, registry));
 			}

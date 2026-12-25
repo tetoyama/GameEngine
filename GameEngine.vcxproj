@@ -2062,6 +2062,10 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\CompositeCommand.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\ComponentYamlChangeCommand.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\SceneViewTools.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\CommandPalette.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\AssetThumbnails.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ScenePlacement.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\EditorCameraBookmarks.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\PropertyChangeCommand.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\EntityCommand.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\ComponentCommand.h" />
@@ -2947,6 +2951,10 @@
     <ClCompile Include="Source\GameApplication\Engine\Editor\Selection\MultiEdit.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\InspectorMulti.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\SceneViewTools.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\CommandPalette.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\AssetThumbnails.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\ScenePlacement.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\EditorCameraBookmarks.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\SceneRecovery.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\editorService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\assetsBrowser.cpp" />

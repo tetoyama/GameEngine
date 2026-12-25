@@ -42,6 +42,8 @@ public:
 
 	void Register(MenuEvent event, const Callback& callback);
 	void Invoke(MenuEvent event);
+	// 貼り付けや配置の先になる Scene。選択のある Scene、無ければ開いている最初の Scene。
+	SceneContext* PasteTarget() const;
 
 	bool showSceneHierarchy = IMGUI_SHOW_DEFAULT;
 	bool showInspector = IMGUI_SHOW_DEFAULT;
@@ -68,7 +70,6 @@ private:
 	std::unordered_map<MenuEvent, Callback> m_eventCallbacks;
 
 	void HandleShortcuts();
-	SceneContext* PasteTarget() const;
 	void RenderFileMenu();
 	void RenderEditMenu();
 };

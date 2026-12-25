@@ -152,6 +152,7 @@ void ViewWindow::EditorView(const EditorDrawContext ctx){
 
 	// クリック判定の情報を一時保存（ギズモ操作が確定した後に Pick するため）
 	m_viewportHovered = ImGui::IsItemHovered();
+	AcceptAssetDrop(ImGui::GetItemRectMin(), ImGui::GetItemRectSize());
 	const bool imagePressed = m_viewportHovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left);
 	const ImVec2 imagePos = ImGui::GetItemRectMin();
 	const ImVec2 imageSize = ImGui::GetItemRectSize();
@@ -251,6 +252,7 @@ void ViewWindow::EditorView(const EditorDrawContext ctx){
 		debugPass->editorGridSpacing = sceneView.gridSpacing;
 	}
 
+	UpdateSavedCameras();
 	HandleSceneViewShortcuts();
 
 	// --- ギズモおよび選択オブジェクトの更新 ---
@@ -353,6 +355,14 @@ void ViewWindow::HandleSceneViewShortcuts(){
 	if(ImGui::IsMouseDown(ImGuiMouseButton_Right) || ImGui::IsAnyItemActive()) return;
 	if(m_drag.active) return;
 	const ImGuiIO& io = ImGui::GetIO();
+	// 1〜9: 覚えたカメラへ。Ctrl + 1〜9: 今のカメラを覚える。
+	if(!io.KeyAlt && !io.KeyShift){
+		for(int slot = 1; slot <= EditorCameraBookmarks::kSlots; ++slot){
+			if(!ImGui::IsKeyPressed(static_cast<ImGuiKey>(ImGuiKey_0 + slot), false)) continue;
+			if(io.KeyCtrl) StoreCamera(slot);
+			else RecallCamera(slot);
+		}
+	}
 	if(io.KeyCtrl || io.KeyAlt){
 		if(m_viewportFocused) Hierarchy::HandleSelectionShortcuts(m_editor);
 		return;
@@ -367,6 +377,7 @@ void ViewWindow::HandleSceneViewShortcuts(){
 	if(ImGui::IsKeyPressed(ImGuiKey_Z, false)){
 		sceneView.pivot = sceneView.pivot == GizmoPivot::Pivot ? GizmoPivot::Center : GizmoPivot::Pivot;
 	}
+	if(ImGui::IsKeyPressed(ImGuiKey_End, false)) SnapSelectionToGround(m_editor);
 	// F / Delete / Ctrl+D
 	if(m_viewportFocused || m_viewportHovered) Hierarchy::HandleSelectionShortcuts(m_editor);
 }
@@ -683,6 +694,104 @@ void ViewWindow::DrawSelectionOverlay(const ImVec2& imagePos, const ImVec2& imag
 		}
 	}
 	m_viewportDrawList->PopClipRect();
+}
+
+void ViewWindow::SurfaceAt(const ImVec2& mousePos, const ImVec2& imagePos, const ImVec2& imageSize, ScenePlacement::Surface* surface){
+	*surface = {};
+	SceneContext* context = nullptr;
+	Entity entity{};
+	if(PickAt(mousePos, imagePos, imageSize, &context, &entity) && context){
+		GraphicsContext* graphics = m_editor->sceneManager->GetContext()->graphics;
+		auto* gBuffer = m_editor->sceneManager->GetSystemRegistry()->GetSystem<RenderSystem>()->m_EditorPass->gBufferPass;
+		const Vector2 uv((mousePos.x - imagePos.x) / imageSize.x, (mousePos.y - imagePos.y) / imageSize.y);
+		const PickResult position = gBuffer->pRenderTargets[GBufferSlot_Position]->Pick(uv, graphics);
+		const PickResult normal = gBuffer->pRenderTargets[GBufferSlot_Normal]->Pick(uv, graphics);
+		surface->position = Vector3(position.f[0], position.f[1], position.f[2]);
+		surface->normal = Vector3(normal.f[0] * 2.0f - 1.0f, normal.f[1] * 2.0f - 1.0f, normal.f[2] * 2.0f - 1.0f).normalize();
+		surface->context = context;
+		surface->entity = entity;
+		return;
+	}
+
+	const float aspect = imageSize.y > 0.0f ? imageSize.x / imageSize.y : 1.0f;
+	const float x = (mousePos.x - imagePos.x) / imageSize.x * 2.0f - 1.0f;
+	const float y = 1.0f - (mousePos.y - imagePos.y) / imageSize.y * 2.0f;
+	const XMMATRIX inverse = XMMatrixInverse(nullptr,
+		SceneViewTools::EditorViewMatrix(m_EditorCameraPosition, m_editorCameraRotation) * SceneViewTools::EditorProjectionMatrix(aspect));
+	const XMVECTOR start = m_EditorCameraPosition.ToXMVECTOR();
+	const XMVECTOR direction = XMVector3Normalize(XMVector3TransformCoord(XMVectorSet(x, y, 0.5f, 1.0f), inverse) - start);
+	float distance = 10.0f;
+	if(const float down = XMVectorGetY(direction); std::fabs(down) > 1.0e-4f){
+		const float plane = -m_EditorCameraPosition.y / down;
+		if(plane > 0.0f && plane < 200.0f) distance = plane;
+	}
+	const XMVECTOR point = start + direction * distance;
+	surface->position = Vector3(XMVectorGetX(point), XMVectorGetY(point), XMVectorGetZ(point));
+}
+
+void ViewWindow::AcceptAssetDrop(const ImVec2& imagePos, const ImVec2& imageSize){
+	if(!ImGui::BeginDragDropTarget()) return;
+	if(const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_PATH", ImGuiDragDropFlags_AcceptBeforeDelivery)){
+		const std::filesystem::path path = static_cast<const char*>(payload->Data);
+		ScenePlacement::Surface surface;
+		SurfaceAt(ImGui::GetIO().MousePos, imagePos, imageSize, &surface);
+		if(payload->IsDelivery()){
+			if(!surface.context) surface.context = m_editor->GetUI<MenuBar>()->PasteTarget();
+			std::string error;
+			// Shift: 面の向きに合わせて傾ける。Ctrl / 設定のスナップ: 位置を刻みに揃える。
+			const float grid = sceneView.snapEnabled || ImGui::GetIO().KeyCtrl ? sceneView.translateSnap : 0.0f;
+			if(!ScenePlacement::Place(m_editor, project::PathToUtf8(path), surface, ImGui::GetIO().KeyShift, grid, &error) && m_editor->debugLogSystem){
+				m_editor->debugLogSystem->LOG_WARNING(error);
+			}
+		} else{
+			const float aspect = imageSize.y > 0.0f ? imageSize.x / imageSize.y : 1.0f;
+			const char* action = ScenePlacement::Describe(m_editor, path, surface);
+			// 置く場所に、面に沿った輪を描く。
+			const XMMATRIX viewProjection = SceneViewTools::EditorViewMatrix(m_EditorCameraPosition, m_editorCameraRotation) * SceneViewTools::EditorProjectionMatrix(aspect);
+			const XMVECTOR up = surface.normal.ToXMVECTOR();
+			const XMVECTOR side = XMVector3Normalize(XMVector3Cross(up, std::fabs(surface.normal.y) < 0.9f ? XMVectorSet(0, 1, 0, 0) : XMVectorSet(1, 0, 0, 0)));
+			const XMVECTOR front = XMVector3Cross(up, side);
+			const float radius = (surface.position - m_EditorCameraPosition).length() * 0.03f;
+			ImVec2 points[24];
+			bool visible = action != nullptr;
+			for(int i = 0; i < 24 && visible; ++i){
+				const float angle = XM_2PI * static_cast<float>(i) / 24.0f;
+				const XMVECTOR world = surface.position.ToXMVECTOR() + (side * std::cos(angle) + front * std::sin(angle)) * radius;
+				const XMVECTOR clip = XMVector4Transform(XMVectorSetW(world, 1.0f), viewProjection);
+				const float w = XMVectorGetW(clip);
+				visible = w > SceneViewTools::kEditorCameraNear;
+				if(visible) points[i] = ImVec2(imagePos.x + (XMVectorGetX(clip) / w * 0.5f + 0.5f) * imageSize.x, imagePos.y + (0.5f - XMVectorGetY(clip) / w * 0.5f) * imageSize.y);
+			}
+			if(visible) ImGui::GetWindowDrawList()->AddPolyline(points, 24, IM_COL32(255, 170, 40, 255), ImDrawFlags_Closed, 2.5f);
+			ImGui::SetTooltip("%s", action ? action : "この種類は、画面には置けません");
+		}
+	}
+	ImGui::EndDragDropTarget();
+}
+
+void ViewWindow::StoreCamera(int slot){
+	m_cameras.Store(slot, { m_EditorCameraPosition, m_editorCameraRotation });
+	if(m_editor->debugLogSystem) m_editor->debugLogSystem->LOG_INFO("カメラの位置を " + std::to_string(slot) + " に覚えました");
+}
+
+bool ViewWindow::RecallCamera(int slot){
+	const EditorCameraBookmarks::Pose* pose = m_cameras.Find(slot);
+	if(!pose) return false;
+	m_EditorCameraPosition = pose->position;
+	m_editorCameraRotation = pose->rotation;
+	return true;
+}
+
+void ViewWindow::UpdateSavedCameras(){
+	std::string scene;
+	for(const auto& [name, opened] : m_editor->sceneManager->GetActiveScenes()){
+		if(opened && !opened->ScenePath.empty() && (scene.empty() || opened->ScenePath < scene)) scene = opened->ScenePath;
+	}
+	EditorCameraBookmarks::Pose pose{ m_EditorCameraPosition, m_editorCameraRotation };
+	if(m_cameras.Update(scene, &pose)){
+		m_EditorCameraPosition = pose.position;
+		m_editorCameraRotation = pose.rotation;
+	}
 }
 
 bool ViewWindow::PickAt(const ImVec2& mousePos, const ImVec2& imagePos, const ImVec2& imageSize, SceneContext** context, Entity* entity){

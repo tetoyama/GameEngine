@@ -26,7 +26,9 @@
 #include "Hierarchy.h"
 #include "InputActionsInspector.h"
 #include "AnimatorEditorPanel.h"
+#include "CommandPalette.h"
 #include "MaterialGraphPanel.h"
+#include "Graphics/graphicsContext.h"
 #include "DebugTools/DebugSystem.h"
 
 #include "Resources/resourceService.h"
@@ -87,7 +89,19 @@ void AssetsBrowser::Initialize(EditorService* editor){
 	fileIcon[FileIconType::FILE_TTF] = resourceService->Load<TextureData>(project::EngineAssetPath("Asset\\Texture\\UI\\FileIcon\\file_ttf.png"));
 }
 
+void AssetsBrowser::Reveal(const std::string& path){
+	const std::filesystem::path file = FromUtf8(path);
+	m_selectedPath = file.parent_path().string();
+	m_selectedAsset = ToUtf8(file);
+	m_searchText[0] = '\0';
+	m_importerFilter = 0;
+	m_scrollToSelected = true;
+	m_editor->GetUI<MenuBar>()->showAssetsBrowser = true;
+	ImGui::SetWindowFocus("Assets Browser");
+}
+
 void AssetsBrowser::Finalize(){
+	m_thumbnails.Stop();
 	for(int i = 0; i < FileIconType::FILE_MAX; i++){
 		fileIcon[i].reset();
 	}
@@ -129,6 +143,7 @@ void AssetsBrowser::Draw(const EditorDrawContext ctx){
 		m_assetCache.clear();
 		m_searchRevision = UINT64_MAX;
 		m_fileSystemCacheInvalidationPending = false;
+		m_thumbnails.Recheck();
 	}
 
 	const MImGui::Theme& modernTheme = MImGui::GetTheme();
@@ -407,7 +422,7 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 	if(ImGui::GetContentRegionAvail().x * 0.34f > searchWidth){
 		searchWidth = ImGui::GetContentRegionAvail().x * 0.34f;
 	}
-	static char searchBuffer[256] = "";
+	char (&searchBuffer)[256] = m_searchText;
 	const std::string importer = m_importerFilter > 0 ? kImporterFilters[m_importerFilter] : "";
 	const bool searching = searchBuffer[0] != '\0' || !importer.empty();
 
@@ -480,10 +495,9 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 					MaterialGraphPanel::Open(ToUtf8(entry.path));
 				}
 			}
-			// ISSUE-056: .prefab をダブルクリックすると Prefab 編集モードで開く。
-			if(IsPrefabFile(entry.path) && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)){
-				m_editor->sceneManager->RequestOpenPrefabStage(ToUtf8(entry.path));
-				PrefabInspectorPanel::Invalidate();
+			// ISSUE-056: .prefab をダブルクリックすると Prefab 編集モードで、.scene は今の Scene を閉じて開く。
+			if((IsPrefabFile(entry.path) || entry.path.extension() == L".scene") && ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)){
+				if(CommandPalette* palette = m_editor->GetUI<CommandPalette>()) palette->OpenAsset(ToUtf8(entry.path));
 			}
 			if(ImGui::BeginDragDropSource(ImGuiDragDropFlags_SourceAllowNullID)){
 				const std::string fullPath = entry.path.string();
@@ -514,8 +528,16 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 				tileActive ? 0.58f : (tileHovered ? 1.0f : 0.76f)
 			);
 		} else{
-			TextureData* icon = GetIconTexture(entry.path.string());
-			if(icon && icon->pTexture){
+			// 画面に出ている物だけ描く。モデルと Prefab は裏で描いた絵、無ければ種類の印。
+			ID3D11ShaderResourceView* thumbnail = nullptr;
+			if(AssetThumbnails::Supports(entry.path) && ImGui::IsRectVisible(tileMin, tileMax)){
+				if(GraphicsContext* graphics = resourceService->GetGraphicsContext()) thumbnail = m_thumbnails.Get(graphics->GetDevice(), entry.path);
+			}
+			TextureData* icon = thumbnail ? nullptr : GetIconTexture(entry.path.string());
+			if(thumbnail){
+				ImGui::GetWindowDrawList()->AddImage(thumbnail, ImVec2(tileMin.x + 3.0f, tileMin.y + 3.0f), ImVec2(tileMax.x - 3.0f, tileMax.y - 3.0f),
+					ImVec2(0, 0), ImVec2(1, 1), ImGui::GetColorU32(ImVec4(1, 1, 1, tileActive ? 0.7f : 1.0f)));
+			} else if(icon && icon->pTexture){
 				ImVec2 iconSize(static_cast<float>(icon->Width), static_cast<float>(icon->Height));
 				if(iconSize.x < iconSize.y){
 					iconSize.x = iconSize.x * itemSize / iconSize.y;
@@ -531,6 +553,10 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 					: (tileHovered ? ImVec4(1, 1, 1, 0.88f) : ImVec4(1, 1, 1, 1));
 				ImGui::Image(icon->pTexture.Get(), iconSize, ImVec2(0, 0), ImVec2(1, 1), imageColor, ImVec4(0, 0, 0, 0));
 				ImGui::SetCursorPos(afterCursorPos);
+			}
+			if(!m_selectedAsset.empty() && m_selectedAsset == ToUtf8(entry.path)){
+				ImGui::GetWindowDrawList()->AddRect(tileMin, tileMax, ImGui::GetColorU32(MImGui::GetTheme().accent), 6.0f, 0, 2.0f);
+				if(std::exchange(m_scrollToSelected, false)) ImGui::SetScrollHereY(0.5f);
 			}
 		}
 

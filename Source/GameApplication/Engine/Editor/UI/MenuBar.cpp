@@ -8,6 +8,7 @@
 #include "MenuBar.h"
 #include "Graphics/ShaderCompileBatch.h"
 #include "AnimatorEditorPanel.h"
+#include "CommandPalette.h"
 #include "MaterialGraphPanel.h"
 #include "ScriptEditorPanel.h"
 #include "GameExportPanel.h"
@@ -356,6 +357,8 @@ void MenuBar::RenderEditMenu(){
 		if(ImGui::MenuItem("Copy", "Ctrl+C", false, hasSelection)) SelectionOperations::CopySelection(m_editor);
 		if(ImGui::MenuItem("Paste", "Ctrl+V", false, SelectionOperations::CanPaste())) SelectionOperations::Paste(m_editor, PasteTarget());
 
+		ImGui::Separator();
+		if(ImGui::MenuItem("Find...", "Ctrl+P") && m_editor) if(CommandPalette* palette = m_editor->GetUI<CommandPalette>()) palette->Open();
 		ImGui::Separator();
 		if(ImGui::MenuItem("Scene Settings...")){
 			showSceneSettings = true;

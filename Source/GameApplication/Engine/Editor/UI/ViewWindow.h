@@ -20,6 +20,8 @@
 #include <DirectXMath.h>
 
 #include "Backends/ImGui/imgui.h"
+#include "Editor/UI/EditorCameraBookmarks.h"
+#include "Editor/UI/ScenePlacement.h"
 
 struct TextureData;
 struct SceneContext;
@@ -45,6 +47,10 @@ public:
 	// 選択が無ければ false。
 	bool FrameSelected();
 
+	// カメラの位置の記憶 (1〜9)。Scene ごとに Library/EditorCameras.yaml へ残す。覚えていなければ false。
+	void StoreCamera(int slot);
+	bool RecallCamera(int slot);
+
 private:
 	EditorService* m_editor = nullptr;
 
@@ -61,9 +67,15 @@ private:
 	void UpdateSpriteGizmo(const ImVec2& viewportSize);
 	void DrawSelectionOverlay(const ImVec2& imagePos, const ImVec2& imageSize);
 	void UpdatePicking(bool imagePressed, const ImVec2& imagePos, const ImVec2& imageSize);
+	// Assets Browser から落とした物を、カーソルの下の面に置く。
+	void AcceptAssetDrop(const ImVec2& imagePos, const ImVec2& imageSize);
+	// カーソルの下に見えている面。何も無ければ高さ 0 の平面か、カメラの前方。
+	void SurfaceAt(const ImVec2& mousePos, const ImVec2& imagePos, const ImVec2& imageSize, ScenePlacement::Surface* surface);
+	void UpdateSavedCameras();
 	// GBuffer の ID で 1 点を選ぶ。背景なら context は nullptr。
 	bool PickAt(const ImVec2& mousePos, const ImVec2& imagePos, const ImVec2& imageSize, SceneContext** context, Entity* entity);
 
+	EditorCameraBookmarks m_cameras;
 	float m_MouseWheel = 0.0f;
 
 	// 複数選択ギズモのドラッグ (Undo 1 回分の開始状態)

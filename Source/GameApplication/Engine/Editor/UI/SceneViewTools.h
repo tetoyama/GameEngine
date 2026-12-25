@@ -17,9 +17,11 @@
 #include <Backends/myVector3.h>
 
 #include "Entity/Entity.h"
+#include "Scene/Component/CullingComponent.h"
 #include "Scene/sceneManager.h"
 
 class EditorService;
+class ComponentRegistry;
 struct SceneContext;
 
 namespace SceneViewTools {
@@ -97,7 +99,16 @@ bool ApplyDelta(
 	bool snap
 );
 
-// 選択 (と子孫) の境界球。CullingComponent の境界があればそれを使い、無ければ位置の点を使う。
+// entity だけの (子孫を含まない) 世界座標の境界。形を持たなければ false。
+// CullingComponent の境界があればそれを、無ければモデルや Mesh の頂点から求める。
+bool EntityWorldBounds(ComponentRegistry* registry, Entity entity, EntityAABB* bounds);
+// root と子孫をまとめた境界。形が 1 つも無ければ false (bounds は root の位置の点)。
+bool HierarchyWorldBounds(ComponentRegistry* registry, Entity root, EntityAABB* bounds);
+
+// 選択中の Entity を、真下にある当たり判定の上に置く。1 回の Undo で戻る。動かした数を返す。
+std::size_t SnapSelectionToGround(EditorService* editor);
+
+// 選択 (と子孫) の境界球。形の無い物は位置の点を使う。
 bool ComputeSelectionBounds(EditorService* editor, Vector3* center, float* radius);
 
 // カメラの向きを保ったまま、境界球が画面に収まる位置を返す。

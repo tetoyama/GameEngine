@@ -34,6 +34,8 @@
 #include "Editor/editorService.h"
 #include "Editor/Selection/MultiEdit.h"
 #include "Editor/Selection/SelectionOperations.h"
+#include "Editor/UI/MenuBar.h"
+#include "Editor/UI/ScenePlacement.h"
 #include "Editor/UI/SceneViewTools.h"
 #include "Editor/UI/ViewWindow.h"
 
@@ -611,6 +613,39 @@ const MethodSpec kEditorMethods[] = {
 		"undo": {"type": "string", "description": "Undo description of the command"}
 	  }, "required": ["snap", "undo"]})json",
 	  R"json([{"code": -32000, "when": "nothing is selected, the selection has no Transform, or the editor is unavailable"}])json" },
+	{ "editor.placeAsset",
+	  "Place an asset like dropping it on the Editor View, as one undoable command. A model or prefab becomes a new entity whose bottom "
+	  "rests on position; a texture or .matgraph is assigned to the entity target. The entity becomes the selection.",
+	  R"json({"properties": {
+		"path": {"type": "string", "minLength": 1, "description": "Asset path, e.g. Asset/Model/Basic/block.obj"},
+		"position": {"$ref": "#/$defs/vec3", "description": "Point on the surface (default [0, 0, 0])"},
+		"normal": {"$ref": "#/$defs/vec3", "description": "Surface direction; the asset is tilted to it when given (default up)"},
+		"grid": {"$ref": "#/$defs/positiveNumber", "description": "Round x and z to this step"},
+		"target": {"$ref": "#/$defs/entityId", "description": "Entity to change (texture / .matgraph)"},
+		"scene": {"$ref": "#/$defs/sceneFilter", "description": "Scene to place in (default: the selection's scene, else any active one)"}
+	  }, "required": ["path"]})json",
+	  R"json({"$ref": "#/$defs/selection", "properties": {"undo": {"type": "string"}}, "required": ["undo"]})json",
+	  R"json([{"code": -32000, "when": "the asset cannot be placed or read, or the play state is not stopped"},
+		{"code": -32602, "when": "a vector is malformed or the target / scene is not found"}])json" },
+	{ "editor.snapToGround",
+	  "Move each selected entity up or down so its bounds rest on the collider below it (the End key), as one undoable command.",
+	  nullptr,
+	  R"json({"$ref": "#/$defs/selection", "properties": {"moved": {"type": "integer"}}, "required": ["moved"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.component.copy", "Copy the values of a component of the active entity (Inspector > Copy Component).",
+	  R"json({"properties": {"component": {"type": "string", "minLength": 1}}, "required": ["component"]})json",
+	  R"json({"type": "object", "properties": {"copied": {"type": "boolean"}}, "required": ["copied"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.component.paste",
+	  "Paste the copied component into every selected entity as one undoable command; entities without the component get it added.",
+	  nullptr,
+	  R"json({"$ref": "#/$defs/selection", "properties": {"changed": {"type": "integer"}}, "required": ["changed"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
+	{ "editor.component.reset",
+	  "Return a component of every selected entity to its default values as one undoable command.",
+	  R"json({"properties": {"component": {"type": "string", "minLength": 1}}, "required": ["component"]})json",
+	  R"json({"$ref": "#/$defs/selection", "properties": {"changed": {"type": "integer"}}, "required": ["changed"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
 	{ "editor.frameSelected",
 	  "Move the editor camera so the selection fills the view (rotation kept), like the F key.",
 	  nullptr,
@@ -817,6 +852,51 @@ MethodResult DispatchEditor(SceneManager* scenes, const std::string& method, con
 		Json result = SelectionJson(scenes, editor);
 		result["snap"] = snap;
 		result["undo"] = editor->commandManager.PeekUndoDescription();
+		return MethodResult::Ok(std::move(result));
+	}
+
+	if(method == "editor.placeAsset"){
+		ScenePlacement::Surface surface;
+		if(params.contains("position") && !ReadVec3(params["position"], surface.position)) return MethodResult::InvalidParams("position must be [x, y, z]");
+		const bool align = params.contains("normal");
+		if(align && (!ReadVec3(params["normal"], surface.normal) || surface.normal.length() < 1.0e-4f)) return MethodResult::InvalidParams("normal must be a non-zero [x, y, z]");
+		if(params.contains("target")){
+			Json ids{ { "ids", Json::array({ params["target"] }) } };
+			if(params.contains("scene")) ids["scene"] = params["scene"];
+			std::vector<Entity> entities;
+			std::string error;
+			if(!ResolveIds(scenes, ids, &surface.context, &entities, &error)) return MethodResult::InvalidParams(error);
+			surface.entity = entities.front();
+		} else if(params.contains("scene")){
+			const auto& active = scenes->GetActiveScenes();
+			const auto found = active.find(params["scene"].get<std::string>());
+			if(found == active.end() || !found->second) return MethodResult::InvalidParams("scene is not active");
+			surface.context = found->second->GetSceneContext();
+		} else if(MenuBar* menu = editor->GetUI<MenuBar>()) surface.context = menu->PasteTarget();
+		std::string error;
+		if(!ScenePlacement::Place(editor, params["path"].get<std::string>(), surface, align, params.value("grid", 0.0f), &error)) return MethodResult::AppError(error);
+		Json result = SelectionJson(scenes, editor);
+		result["undo"] = editor->commandManager.PeekUndoDescription();
+		return MethodResult::Ok(std::move(result));
+	}
+
+	if(method == "editor.snapToGround"){
+		const std::size_t moved = SceneViewTools::SnapSelectionToGround(editor);
+		Json result = SelectionJson(scenes, editor);
+		result["moved"] = moved;
+		return MethodResult::Ok(std::move(result));
+	}
+
+	if(method == "editor.component.copy"){
+		return MethodResult::Ok(Json{ { "copied", SelectionOperations::CopyComponent(selection.Context(), selection.Active(), params["component"].get<std::string>()) } });
+	}
+
+	if(method == "editor.component.paste" || method == "editor.component.reset"){
+		const std::size_t changed = method == "editor.component.paste"
+			? SelectionOperations::PasteComponent(editor)
+			: SelectionOperations::ResetComponent(editor, params["component"].get<std::string>());
+		Json result = SelectionJson(scenes, editor);
+		result["changed"] = changed;
 		return MethodResult::Ok(std::move(result));
 	}
 

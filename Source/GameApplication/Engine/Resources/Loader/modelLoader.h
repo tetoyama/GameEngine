@@ -113,6 +113,9 @@ inline void LoadModelTextures(ModelData& model, const std::string& modelPath, Gr
 	}
 }
 
+// ImportCache の Key に入る。サムネイルなど、同じ Cache を使う側も同じ値で読む。
+inline constexpr unsigned int kModelImportFlags = aiProcessPreset_TargetRealtime_MaxQuality | aiProcess_ConvertToLeftHanded /* | aiProcess_GenBoundingBoxes */;
+
 inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, bool isBlender, GraphicsContext* context){
 
 	auto model = std::make_shared<ModelData>();
@@ -128,9 +131,9 @@ inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, boo
 	model->FilePath = path;
 	model->SetTexture = false;
 	model->isBlender = isBlender;
-	constexpr unsigned int kImportFlags = aiProcessPreset_TargetRealtime_MaxQuality | aiProcess_ConvertToLeftHanded /* | aiProcess_GenBoundingBoxes */;
+
 	// ISSUE-096: 後処理済みの aiScene を Library/ImportCache に保存し、次回からはそれを読む (modelImportCache.h)。
-	model->AiScene = model_import_cache::ImportScene(path, kImportFlags, import.scale);
+	model->AiScene = model_import_cache::ImportScene(path, kModelImportFlags, import.scale);
 
 	if(!model->AiScene){
 		model.reset();

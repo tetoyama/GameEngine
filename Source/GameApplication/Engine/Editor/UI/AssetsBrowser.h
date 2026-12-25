@@ -7,6 +7,7 @@
 
 #include "Editor/editorService.h"
 #include "Editor/InterFace/IEditorUI.h"
+#include "Editor/UI/AssetThumbnails.h"
 #include "Assets/AssetMeta.h"
 
 #include <cstdint>
@@ -40,6 +41,9 @@ public:
 	void Finalize() override;
 	void Draw(const EditorDrawContext ctx) override;
 
+	// そのファイルのあるフォルダを開いて選ぶ。path は UTF-8。
+	void Reveal(const std::string& path);
+
 private:
 	struct CachedAssetEntry {
 		std::filesystem::path path;
@@ -57,6 +61,10 @@ private:
 	void DrawDirectoryTree(const std::filesystem::path& directory, std::string& selectedPath);
 	void DrawAssetsInDirectory(std::string& selectedPath);
 	TextureData* GetIconTexture(std::string filepath);
+
+	AssetThumbnails m_thumbnails;
+	char m_searchText[256] = "";
+	bool m_scrollToSelected = false;
 
 	// ---- ISSUE-053: AssetDatabase 操作 ----
 	void DrawAssetContextMenu(const CachedAssetEntry& entry);

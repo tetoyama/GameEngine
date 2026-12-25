@@ -82,6 +82,16 @@ void SetEntityHeaderTag(
 
 } // namespace
 
+// Component の値の控え / 貼り付け / 初期化。選択が複数なら全部に効く。
+void Inspector::DrawComponentValueMenu(const std::string& componentName){
+	EditorSelection& selection = m_editor->selection;
+	if(ImGui::MenuItem("Copy Component")) SelectionOperations::CopyComponent(selection.Context(), selection.Active(), componentName);
+	if(ImGui::MenuItem("Paste Values", nullptr, false, SelectionOperations::CopiedComponentName() == componentName)){
+		SelectionOperations::PasteComponent(m_editor);
+	}
+	if(ImGui::MenuItem("Reset to Defaults")) SelectionOperations::ResetComponent(m_editor, componentName);
+}
+
 void Inspector::Draw(const EditorDrawContext ctx){
 	(void)ctx;
 
@@ -381,6 +391,8 @@ void Inspector::Draw(const EditorDrawContext ctx){
 		if(ImGui::BeginPopup("ComponentActionsPopup")){
 			ImGui::TextDisabled("%s", componentName.c_str());
 			ImGui::Separator();
+			DrawComponentValueMenu(componentName);
+			ImGui::Separator();
 			ImGui::PushStyleColor(ImGuiCol_Text, modernTheme.dangerHover);
 			if(ImGui::MenuItem("Remove Component")){
 				componentsToRemove.push_back(component);
@@ -426,6 +438,10 @@ void Inspector::Draw(const EditorDrawContext ctx){
 	}
 
 	if(ImGui::BeginPopup("AddComponentPopup")){
+		if(const std::string copied = SelectionOperations::CopiedComponentName(); !copied.empty()){
+			if(ImGui::MenuItem(("Paste " + copied).c_str())) SelectionOperations::PasteComponent(m_editor);
+			ImGui::Separator();
+		}
 		static char searchBuffer[128]{};
 		MImGui::SearchField(
 			"##ComponentSearch",

@@ -229,13 +229,13 @@ void BuildAssets(Author& a, const fs::path& work){
 }
 
 void CreateScript(Author& a){
-	const fs::path project = kScript / "Script.vcxproj", header = kScript / "Script" / (kSpinner + ".h");
+	const fs::path project = kScript / "Script.vcxproj", header = a.File("Script/" + kSpinner + ".h");     // Project のフォルダに作り、vcxproj は触らない
 	const std::string before = Read(project);
 	a.Call("script.create", {{"name", kSpinner}, {"fields", {{{"name", "turnSpeed"}, {"type", "float"}, {"default", 90}}}}, {"onUpdate", "(void)deltaTime;"}});
-	Check(Read(header).find("SCRIPT_REFLECT_FIELD(float, turnSpeed") != std::string::npos && Read(project) != before, "script.create");
+	Check(Read(header).find("SCRIPT_REFLECT_FIELD(float, turnSpeed") != std::string::npos && Read(project) == before, "script.create");
 	a.Refused("script.create", -32602, {{"name", "1bad"}});
 	a.UndoRedo("script.create", [&]{ return !fs::exists(header) && Read(project) == before; }, [&]{ return fs::exists(header); });
-	Check(a.Call("editor.undo")["undone"] == true && Read(project) == before, "undo restores Script.vcxproj byte for byte");
+	Check(a.Call("editor.undo")["undone"] == true && Read(project) == before, "script.create leaves Script.vcxproj alone");
 	const Json scripts = a.Call("script.list");
 	Check(scripts["loaded"] == true && a.Call("script.reload")["reloaded"] == true, "script.reload");
 }
@@ -292,6 +292,19 @@ void OtherScenes(Author& a, const fs::path& work){
 	a.Call("editor.selection.duplicate");
 	a.Call("editor.undo");
 	a.Call("editor.frameSelected");
+
+	a.Call("scene.load", {{"path", "Asset/Scene/CoinGarden.scene"}});
+	const Json placed = a.Call("editor.placeAsset", {{"path", kCube}, {"position", {4, 3, -4}}});
+	const Json block = placed["active"];
+	auto height = [&]{ return a.Call("entity.get", {{"id", block}})["transform"]["position"][1].get<double>(); };
+	Check(Near(height(), 3.5), "editor.placeAsset rests the bottom on the point");
+	Check(a.Call("editor.snapToGround")["moved"] == 1 && Near(height(), 0.5), "editor.snapToGround while stopped");
+	a.UndoRedo("editor.snapToGround", [&]{ return Near(height(), 3.5); }, [&]{ return Near(height(), 0.5); });
+	a.Call("editor.component.copy", {{"component", "TransformComponent"}});
+	a.Call("editor.component.reset", {{"component", "TransformComponent"}});
+	Check(Near(height(), 0), "editor.component.reset");
+	a.Call("editor.component.paste");
+	Check(Near(height(), 0.5), "editor.component.copy / paste");
 	a.Call("input.actions");
 	a.Call("ui.widgets");
 	a.Call("log.tail", {{"since", 0}, {"limit", 5}});

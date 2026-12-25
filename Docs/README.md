@@ -32,6 +32,7 @@ Archive内の文書は当時の判断や実装経緯を残すためのもので�
 
 ### Editor / AI
 - [Modern ImGui Editor](Editor/ModernImGui.md)
+- [Scene を組む時の道具](Editor/Scene_Editing.md)
 - [AgentOS / B.R.A.I.N.](AgentOS/README.md)
 
 ### Game projects
