@@ -46,6 +46,7 @@ private:
 	void Select(int step);
 	void NextShape(int step);
 	void Check(const VoxelAPI& voxel);
+	bool Loaded(const VoxelAPI& voxel, const Vector3& at) const;
 	void CheckShapes(const VoxelAPI& voxel);
 	float Ground(const VoxelAPI& voxel, float x, float z) const;
 	void Save(const VoxelAPI& voxel, float dt);

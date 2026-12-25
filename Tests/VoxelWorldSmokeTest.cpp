@@ -733,6 +733,20 @@ int main(){
 	Receive(streamer, meshes, ready);
 	Check(deep() == 0, "deep cubes are dropped after going back up");
 
+	// 保存を読み戻した直後 (範囲を調べ直している間) も、中身と立てる高さをすぐ答える。
+	{
+		const auto place = [&]{ return std::pair{streamer.GetCell(x, 3000, z), streamer.GetCell(x, top - 30, z)}; };
+		const auto before = place();
+		const float height = streamer.SurfaceHeight(x, z);
+		all = before.first && before.second && before.first->block == stone;
+		for(int n = 0; n < 20; ++n){
+			streamer.SetChanges(streamer.GetWorld().AllChanges());
+			const auto after = place();
+			all &= after.first && after.second && after.first->Same(*before.first) && after.second->Same(*before.second) && streamer.SurfaceHeight(x, z) == height;
+		}
+		Check(all, "blocks can be read right after a save is loaded");
+	}
+
 	streamer.ClearChanges();
 	Receive(streamer, meshes, ready);
 	Check(std::floor(streamer.SurfaceHeight(x, z)) == static_cast<float>(top) && Different(rules, streamer, meshes) == 0, "clearing the changes restores the world");

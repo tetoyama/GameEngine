@@ -310,3 +310,57 @@ extern "C" __declspec(dllexport)
 int GetRegisteredScriptCount(){
 	return (int)ScriptRegistry::Instance().m_factories.size();
 }
+
+// =======================================================================
+// Script は Engine とは別の CRT を使う。自動実行 (Engine が例外ダイアログを止めている時) では、
+// Script の assert もダイアログを出さず、理由と呼び出し元を stderr へ書く。
+// =======================================================================
+#ifdef _DEBUG
+#include <windows.h>
+#include <dbghelp.h>
+#include <crtdbg.h>
+#include <cstdio>
+#pragma comment(lib, "dbghelp.lib")
+
+namespace {
+
+int __cdecl OnCrtReport(int type, char* message, int*){
+	static bool writing = false;
+	if(type == _CRT_WARN || writing) return FALSE;
+	writing = true;
+	std::fprintf(stderr, "[script] CRT %s: %s\n", type == _CRT_ASSERT ? "assert" : "error", message ? message : "");
+	void* frames[40];
+	const USHORT count = CaptureStackBackTrace(1, static_cast<DWORD>(std::size(frames)), frames, nullptr);
+	const HANDLE process = GetCurrentProcess();
+	SymSetOptions(SYMOPT_LOAD_LINES | SYMOPT_UNDNAME);
+	SymInitialize(process, nullptr, TRUE);
+	for(USHORT i = 0; i < count; ++i){
+		alignas(SYMBOL_INFO) char buffer[sizeof(SYMBOL_INFO) + 512] = {};
+		auto* symbol = reinterpret_cast<SYMBOL_INFO*>(buffer);
+		symbol->SizeOfStruct = sizeof(SYMBOL_INFO);
+		symbol->MaxNameLen = 512;
+		IMAGEHLP_LINE64 line{sizeof(IMAGEHLP_LINE64)};
+		DWORD offset = 0;
+		const auto address = reinterpret_cast<DWORD64>(frames[i]);
+		const bool named = SymFromAddr(process, address, nullptr, symbol), placed = SymGetLineFromAddr64(process, address, &offset, &line);
+		std::fprintf(stderr, "[script]   %s  %s:%lu\n", named ? symbol->Name : "?", placed ? line.FileName : "?", placed ? line.LineNumber : 0ul);
+	}
+	std::fflush(stderr);
+	writing = false;
+	return FALSE;    // 続きは CRT に任せる (stderr に書いて異常終了)
+}
+
+const bool g_quiet = []{
+	if(!(GetErrorMode() & SEM_NOGPFAULTERRORBOX)) return false;
+	_set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+	_set_error_mode(_OUT_TO_STDERR);
+	for(const int type : {_CRT_ERROR, _CRT_ASSERT}){
+		_CrtSetReportMode(type, _CRTDBG_MODE_FILE | _CRTDBG_MODE_DEBUG);
+		_CrtSetReportFile(type, _CRTDBG_FILE_STDERR);
+	}
+	_CrtSetReportHook2(_CRT_RPTHOOK_INSTALL, &OnCrtReport);
+	return true;
+}();
+
+} // namespace
+#endif

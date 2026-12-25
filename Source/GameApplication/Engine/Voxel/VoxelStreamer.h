@@ -91,7 +91,8 @@ public:
 
 private:
 	struct Build { std::uint32_t wanted = 1, built = 0; bool running = false; bool Waiting() const { return built != wanted; } };
-	struct ColumnState { bool built = false, running = false, warm = false; int low = 0, high = -1, left = 0; };     // left: まだ 1 度も作っていない立方体の数
+	// replaced: 変更を丸ごと差し替え、見える高さの範囲を調べ直している間 (built は false)。中身は尋ねられればその場で作る。
+	struct ColumnState { bool built = false, running = false, warm = false, replaced = false; int low = 0, high = -1, left = 0; };     // left: まだ 1 度も作っていない立方体の数
 	// Warm: ディスクから読んだ列の、ブロックの中身を先に作る (近くでは、掘ったり調べたりするのですぐ要る)。
 	struct Job { enum class Kind { Body, Column, Cube, Far, Warm } kind; int x, y, z; };
 	template<typename T> struct Slot { std::once_flag once; std::shared_ptr<const T> value; std::atomic<bool> ready{false}; };

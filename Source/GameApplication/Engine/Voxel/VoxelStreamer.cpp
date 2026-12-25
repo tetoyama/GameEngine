@@ -303,6 +303,7 @@ void Streamer::RunColumn(int cx, int cz){
 			return;
 		}
 		column.built = true;
+		column.replaced = false;
 		column.low = low;
 		column.high = high;
 		column.left = 0;
@@ -552,10 +553,12 @@ std::optional<Cell> Streamer::GetCell(int x, int y, int z) const {
 	{
 		std::scoped_lock lock(m_mutex);
 		const auto column = m_columns.find({key.x, key.z});
-		if(column == m_columns.end() || !column->second.built) return std::nullopt;
-		// 何も無い高い空は、立方体を作っていない。
-		if(key.y > column->second.high) return Cell{};
-		if(!m_cache) return std::nullopt;
+		if(column == m_columns.end() || (!column->second.built && !column->second.replaced)) return std::nullopt;
+		if(column->second.built){
+			// 何も無い高い空は、立方体を作っていない。
+			if(key.y > column->second.high) return Cell{};
+			if(!m_cache) return std::nullopt;
+		}
 	}
 	// メッシュだけをディスクから読んだ所は、中身を今作る。
 	return CubeAt(key)->CellAt(x & 15, y & 15, z & 15);
@@ -671,7 +674,10 @@ void Streamer::SetChanges(World::Changes next){
 	}
 	std::scoped_lock lock(m_mutex);
 	++m_epoch;
-	for(const ColumnKey& key : own) if(const auto at = m_columns.find(key); at != m_columns.end()) at->second.built = at->second.warm = false;      // 見える高さの範囲を調べ直す
+	for(const ColumnKey& key : own) if(const auto at = m_columns.find(key); at != m_columns.end()){      // 見える高さの範囲を調べ直す
+		at->second.replaced |= at->second.built;
+		at->second.built = at->second.warm = false;
+	}
 	for(auto& [key, state] : m_cubes) if(around.contains({key.x, key.z})) ++state.wanted;
 	for(auto& [key, state] : m_bodies) ++state.wanted;
 	Refresh();
@@ -684,7 +690,7 @@ float Streamer::SurfaceHeight(int x, int z) const {
 	{
 		std::scoped_lock lock(m_mutex);
 		const auto column = m_columns.find({CubeOf(x), CubeOf(z)});
-		if(column == m_columns.end() || !column->second.built) return land;
+		if(column == m_columns.end() || (!column->second.built && !column->second.replaced)) return land;
 		top = (column->second.high + 1) * kChunk - 1;
 	}
 	const Rules& rules = m_world.GetRules();

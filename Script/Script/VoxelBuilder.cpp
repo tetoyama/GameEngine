@@ -66,7 +66,7 @@ void VoxelBuilder::OnUpdate(float dt){
 		UISetText("Biome", ("@biome." + biome).c_str());
 	}
 	m_time += dt;
-	if(checkAt > 0.0f && !m_checked && m_time >= checkAt) Check(voxel);
+	if(checkAt > 0.0f && !m_checked && m_time >= checkAt && Loaded(voxel, checkPit) && Loaded(voxel, checkTower)) Check(voxel);
 	Save(voxel, dt);
 
 	if(WasPressed("Player/NextBlock")) Select(1);
@@ -97,6 +97,14 @@ void VoxelBuilder::OnUpdate(float dt){
 	}
 	if(changed){ m_unsaved = 0.0f; ++m_edits; }
 	m_wait = repeat;
+}
+
+// 確認で触る範囲 (縦横 ±8 m、高さ ±16 m) の地形が、読み込み終わっているか。
+bool VoxelBuilder::Loaded(const VoxelAPI& voxel, const Vector3& at) const {
+	const float ground = voxel.SurfaceHeight(at.x, at.z);
+	for(int y = -1; y <= 1; ++y) for(int z = -1; z <= 1; ++z) for(int x = -1; x <= 1; ++x)
+		if(!voxel.GetCell({at.x + static_cast<float>(x) * 8.0f, ground + static_cast<float>(y) * 16.0f, at.z + static_cast<float>(z) * 8.0f})) return false;
+	return true;
 }
 
 // 自動の確認: 5 × 5 × 6 m の穴を掘り、光る塔を建てて、立てる高さで確かめる。
@@ -133,6 +141,7 @@ float VoxelBuilder::Ground(const VoxelAPI& voxel, float x, float z) const {
 void VoxelBuilder::CheckShapes(const VoxelAPI& voxel){
 	const float x0 = std::floor(checkTower.x) + 0.5f, z0 = std::floor(checkTower.z) + 0.5f, base = std::ceil(Ground(voxel, x0 + 5.0f, z0)) + 0.5f;
 	const uint32_t brick = voxel.Find("brick"), framed = voxel.Find("framed_brick"), planks = voxel.Find("planks"), water = voxel.Find("water");
+	const auto at = [&](const Vector3& position){ return voxel.GetCell(position).value_or(ScriptVoxelCell{}); };
 	int right = 0, wrong = 0;
 	const auto count = [&](bool ok){ ok ? ++right : ++wrong; };
 	const auto fill = [&](float x, float y, float z, uint32_t id, uint32_t form = 0, uint32_t liquid = 0){ voxel.SetCell({{x, y, z}, id, form, liquid}); };
@@ -144,12 +153,12 @@ void VoxelBuilder::CheckShapes(const VoxelAPI& voxel){
 		return voxel.GetCell(cell->position);
 	};
 	for(int z = -1; z <= 1; ++z){
-		const float at = z0 + static_cast<float>(z);
+		const float row = z0 + static_cast<float>(z);
 		for(int x = 3; x <= 4; ++x){
-			const auto cell = put(x0 + static_cast<float>(x), at, brick, VoxelBuild::Stairs, {-1, 0, 0});
+			const auto cell = put(x0 + static_cast<float>(x), row, brick, VoxelBuild::Stairs, {-1, 0, 0});
 			count(cell && cell->form == voxel::MakeStairs({voxel::Facing::West}) && std::abs(cell->position.y - (base + static_cast<float>(4 - x))) < 0.1f);
 		}
-		auto cell = put(x0 + 2.0f, at, planks, VoxelBuild::Slab, {-1, 0, 0});
+		auto cell = put(x0 + 2.0f, row, planks, VoxelBuild::Slab, {-1, 0, 0});
 		count(cell && cell->form == voxel::kSlab);
 	}
 	// スラブ 2 枚で丸ごとになり、壊せば消える。
@@ -157,7 +166,7 @@ void VoxelBuilder::CheckShapes(const VoxelAPI& voxel){
 	const Vector3 top(x0 + 2.0f, base + 2.0f, z0);
 	auto cell = voxel.GetCell(top);
 	count(cell && cell->id == planks && cell->form == 0);
-	count(voxel.Break(top) && voxel.GetCell(top)->id == 0);
+	count(voxel.Break(top) && at(top).id == 0);
 	put(x0 + 2.0f, z0, planks, VoxelBuild::Slab, {-1, 0, 0});
 	// 水の中へ置いた階段は水に浸かり、壊すと水が残る。
 	const Vector3 pool(x0 + 3.0f, base, z0 + 3.0f);
@@ -166,11 +175,11 @@ void VoxelBuilder::CheckShapes(const VoxelAPI& voxel){
 	cell = put(pool.x, pool.z, brick, VoxelBuild::Stairs, {0, 0, 1});
 	count(cell && cell->liquid == water && voxel::IsStairs(static_cast<voxel::State>(cell->form)));
 	count(voxel.LiquidAt({pool.x, base + 0.2f, pool.z - 0.3f}) == water && voxel.LiquidAt({pool.x, base + 0.2f, pool.z + 0.3f}) == 0);
-	count(voxel.Break(pool) && voxel.GetCell(pool)->id == water);
+	count(voxel.Break(pool) && at(pool).id == water);
 	put(pool.x, pool.z, brick, VoxelBuild::Stairs, {0, 0, 1});
 	// 保存して消し、戻す。
 	const std::string data = voxel.Save();
 	fill(pool.x, pool.y, pool.z, 0);
-	count(voxel.Load(data) && voxel.GetCell(pool)->liquid == water);
+	count(voxel.Load(data) && at(pool).liquid == water);
 	Say("check: shapes " + std::to_string(right) + " right " + std::to_string(wrong) + " wrong, saved " + std::to_string(data.size()) + " bytes");
 }
