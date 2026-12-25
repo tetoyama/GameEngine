@@ -1,0 +1,48 @@
+# 洞窟のバイオームと鉱石。conditions は真上の気候の好みと、地表からの深さ (m)。
+caveBiomes:
+  lush:            # 湿った土地の下。苔と光るつる
+    conditions: {temperature: 0.45, humidity: 0.85, minDepth: 6, maxDepth: 120}
+    floor: cave_moss
+    ceiling: cave_moss
+    onFloor: [{block: fern, chance: 0.12}, {block: short_grass, chance: 0.14}]
+    onCeiling: [{block: vine, tip: glow_vine, chance: 0.09, minLength: 2, maxLength: 9}]
+  dripstone:       # 石灰岩のつらら
+    conditions: {temperature: 0.3, humidity: 0.35, minDepth: 12, maxDepth: 160}
+    rarity: {weight: 1.3}
+    floor: limestone
+    wall: limestone
+    ceiling: limestone
+    onFloor: [{block: dripstone, chance: 0.05, minLength: 1, maxLength: 5}]
+    onCeiling: [{block: dripstone, chance: 0.075, minLength: 1, maxLength: 7}]
+  frozen:
+    conditions: {temperature: -0.75, humidity: 0.5, minDepth: 0, maxDepth: 90}
+    rarity: {weight: 2}
+    floor: packed_ice
+    wall: ice
+    ceiling: ice
+    onCeiling: [{block: ice, chance: 0.08, minLength: 1, maxLength: 5}]
+  crystal:
+    conditions: {temperature: 0.1, humidity: 0.4, minDepth: 45, maxDepth: 1000}
+    rarity: {weight: 0.55}
+    floor: basalt
+    wall: basalt
+    ceiling: basalt
+    onFloor: [{block: crystal, chance: 0.022, minLength: 1, maxLength: 4}, {block: crystal_bud, chance: 0.08}]
+    onCeiling: [{block: crystal, chance: 0.02, minLength: 1, maxLength: 3}]
+  mushroom:        # 深い所の光るキノコ
+    conditions: {temperature: 0.2, humidity: 0.65, minDepth: 55, maxDepth: 1000}
+    rarity: {weight: 0.8}
+    floor: glow_moss
+    onFloor: [{block: glow_mushroom, chance: 0.07}]
+  plain:           # 岩のまま
+    conditions: {temperature: 0.1, humidity: 0.5, minDepth: 0, maxDepth: 1000}
+    rarity: {weight: 2.2}
+
+ores:
+  - {block: gravel, perChunk: 2.5, size: 60, minY: -60, maxY: 300}
+  - {block: granite, perChunk: 2.5, size: 260, minY: -256, maxY: 400}
+  - {block: limestone, perChunk: 1.0, size: 300, minY: 40, maxY: 300}
+  - {block: coal_ore, perChunk: 14, size: 14, minY: 40, maxY: 380}
+  - {block: iron_ore, perChunk: 14, size: 8, minY: -120, maxY: 220}
+  - {block: gold_ore, perChunk: 7, size: 7, minY: -230, maxY: 40}
+  - {block: crystal_ore, perChunk: 5, size: 6, minY: -250, maxY: -40}

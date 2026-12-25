@@ -1,0 +1,132 @@
+# ブロック。texture / top / side / bottom は下の textures の名前。color はその画像に掛ける色 (リニア)。
+# shape: cube / leaves (すきまのある葉) / cross (草や花) / liquid   tint: grass / foliage = 気候で色が変わる
+# connect: 隣の同じブロックとつながる絵。column (縦) / frame (外側の枠) / slope (草の斜面)
+# tile / sideTile: 画像 1 枚を何ブロックに広げるか (上下 / 横)   light: 光る強さ
+textures:
+  Bark: Asset/Voxel/Texture/Bark.png
+  BirchBark: Asset/Voxel/Texture/BirchBark.png
+  Bricks: Asset/Texture/Surface/Bricks.png
+  Cactus: Asset/Voxel/Texture/Cactus.png
+  Cobblestone: Asset/Texture/Surface/Cobblestone.png
+  Coral: Asset/Voxel/Texture/Coral.png
+  Crystal: Asset/Voxel/Texture/Crystal.png
+  Dirt: Asset/Texture/Surface/Dirt.png
+  Dripstone: Asset/Voxel/Texture/Dripstone.png
+  ForestFloor: Asset/Voxel/Texture/ForestFloor.png
+  GlowMoss: Asset/Voxel/Texture/GlowMoss.png
+  Grass: Asset/Texture/Surface/Grass.png
+  GrassSide: Asset/Voxel/Texture/GrassSide.png
+  Gravel: Asset/Voxel/Texture/Gravel.png
+  Ice: Asset/Voxel/Texture/Ice.png
+  Lava: Asset/Voxel/Texture/Lava.png
+  Leaves: Asset/Voxel/Texture/Leaves.png
+  LogTop: Asset/Voxel/Texture/LogTop.png
+  Moss: Asset/Voxel/Texture/Moss.png
+  MossyRock: Asset/Voxel/Texture/MossyRock.png
+  Needles: Asset/Voxel/Texture/Needles.png
+  NeedlesSnow: Asset/Voxel/Texture/NeedlesSnow.png
+  OreCoal: Asset/Voxel/Texture/OreCoal.png
+  OreCrystal: Asset/Voxel/Texture/OreCrystal.png
+  OreGold: Asset/Voxel/Texture/OreGold.png
+  OreIron: Asset/Voxel/Texture/OreIron.png
+  PlantBlueBell: Asset/Voxel/Texture/PlantBlueBell.png
+  PlantCrystal: Asset/Voxel/Texture/PlantCrystal.png
+  PlantDaisy: Asset/Voxel/Texture/PlantDaisy.png
+  PlantDeadBush: Asset/Voxel/Texture/PlantDeadBush.png
+  PlantFern: Asset/Voxel/Texture/PlantFern.png
+  PlantGlowMushroom: Asset/Voxel/Texture/PlantGlowMushroom.png
+  PlantGlowVine: Asset/Voxel/Texture/PlantGlowVine.png
+  PlantGlowVineEnd: Asset/Voxel/Texture/PlantGlowVineEnd.png
+  PlantGrass: Asset/Voxel/Texture/PlantGrass.png
+  PlantLavender: Asset/Voxel/Texture/PlantLavender.png
+  PlantPoppy: Asset/Voxel/Texture/PlantPoppy.png
+  PlantReed: Asset/Voxel/Texture/PlantReed.png
+  PlantReedMiddle: Asset/Voxel/Texture/PlantReedMiddle.png
+  PlantReedRoot: Asset/Voxel/Texture/PlantReedRoot.png
+  PlantReedTip: Asset/Voxel/Texture/PlantReedTip.png
+  PlantSeaweed: Asset/Voxel/Texture/PlantSeaweed.png
+  PlantSeaweedMiddle: Asset/Voxel/Texture/PlantSeaweedMiddle.png
+  PlantSeaweedRoot: Asset/Voxel/Texture/PlantSeaweedRoot.png
+  PlantSeaweedTip: Asset/Voxel/Texture/PlantSeaweedTip.png
+  PlantTallGrass: Asset/Voxel/Texture/PlantTallGrass.png
+  PlantVine: Asset/Voxel/Texture/PlantVine.png
+  PlantVineEnd: Asset/Voxel/Texture/PlantVineEnd.png
+  Rock: Asset/Texture/Surface/Rock.png
+  Sand: Asset/Texture/Surface/Sand.png
+  Sandstone: Asset/Voxel/Texture/Sandstone.png
+  Snow: Asset/Texture/Surface/Snow.png
+  WoodPlanks: Asset/Texture/Surface/WoodPlanks.png
+
+blocks:
+  stone: {texture: Rock, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
+  deepslate: {texture: Rock, color: [0.42, 0.43, 0.48], mapColor: [0.16, 0.16, 0.18]}
+  bedrock: {texture: Rock, color: [0.2, 0.19, 0.2]}
+  granite: {texture: Rock, color: [1.0, 0.78, 0.7], mapColor: [0.42, 0.32, 0.28]}
+  basalt: {texture: Rock, color: [0.36, 0.35, 0.37], mapColor: [0.14, 0.13, 0.14]}
+  limestone: {texture: Rock, color: [1.25, 1.18, 1.02], mapColor: [0.55, 0.52, 0.45]}
+  gravel: {texture: Gravel, mapColor: [0.36, 0.34, 0.32]}
+  dirt: {texture: Dirt, mapColor: [0.25, 0.17, 0.1]}
+  mud: {texture: Dirt, color: [0.55, 0.52, 0.5], mapColor: [0.13, 0.1, 0.08]}
+  clay: {texture: Sand, color: [0.62, 0.68, 0.76], mapColor: [0.36, 0.4, 0.45]}
+  grass: {sideTile: 1, top: Grass, side: GrassSide, bottom: Dirt, tint: grass, connect: {type: slope}, mapColor: [0.2, 0.3, 0.09]}
+  podzol: {top: ForestFloor, side: Dirt, bottom: Dirt, mapColor: [0.2, 0.14, 0.07]}
+  moss: {texture: Moss, mapColor: [0.14, 0.23, 0.06]}
+  sand: {texture: Sand, mapColor: [0.66, 0.54, 0.35]}
+  red_sand: {texture: Sand, color: [1.05, 0.62, 0.38], mapColor: [0.6, 0.29, 0.13]}
+  sandstone: {turn: false, texture: Sandstone, mapColor: [0.6, 0.49, 0.32]}
+  red_sandstone: {turn: false, texture: Sandstone, color: [1.05, 0.6, 0.4], mapColor: [0.52, 0.24, 0.12]}
+  ochre_clay: {turn: false, texture: Sandstone, color: [1.1, 0.72, 0.38], mapColor: [0.56, 0.32, 0.12]}
+  white_clay: {turn: false, texture: Sandstone, color: [1.2, 1.12, 1.05], mapColor: [0.62, 0.56, 0.48]}
+  brown_clay: {turn: false, texture: Sandstone, color: [0.62, 0.42, 0.33], mapColor: [0.27, 0.15, 0.09]}
+  snow: {texture: Snow, mapColor: [0.86, 0.89, 0.94]}
+  ice: {texture: Ice, tile: 4, sideTile: 4, color: [0.72, 0.8, 0.86], mapColor: [0.5, 0.68, 0.84]}
+  packed_ice: {texture: Ice, color: [0.8, 0.9, 1.05], mapColor: [0.42, 0.6, 0.82]}
+  mossy_stone: {texture: MossyRock, mapColor: [0.24, 0.29, 0.17]}
+  cobble: {tile: 2, sideTile: 2, texture: Cobblestone, mapColor: [0.3, 0.3, 0.3]}
+  brick: {turn: false, tile: 2, sideTile: 2, texture: Bricks, mapColor: [0.4, 0.18, 0.12]}
+  planks: {turn: false, tile: 2, sideTile: 2, texture: WoodPlanks, mapColor: [0.36, 0.23, 0.12]}
+  framed_brick: {turn: false, tile: 2, sideTile: 2, texture: Bricks, connect: {type: frame, texture: Sandstone, width: 0.14}, mapColor: [0.4, 0.18, 0.12]}   # 並べると、外側にだけ縁が付く
+  coal_ore: {texture: OreCoal, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
+  iron_ore: {texture: OreIron, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
+  gold_ore: {texture: OreGold, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
+  crystal_ore: {texture: OreCrystal, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34], light: 0.4}
+
+  water: {shape: liquid, texture: Sand, mapColor: [0.03, 0.11, 0.18]}
+  lava: {texture: Lava, light: 5.0, mapColor: [1.0, 0.3, 0.05]}
+
+  oak_log: {tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, mapColor: [0.2, 0.14, 0.08]}
+  birch_log: {tile: 1, sideTile: 1, side: BirchBark, top: LogTop, bottom: LogTop, mapColor: [0.6, 0.58, 0.52]}
+  spruce_log: {tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, color: [0.7, 0.58, 0.5], mapColor: [0.14, 0.09, 0.06]}
+  palm_log: {tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, color: [1.35, 1.12, 0.85], mapColor: [0.36, 0.27, 0.17]}
+  oak_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, tint: foliage, mapColor: [0.1, 0.19, 0.05]}
+  autumn_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, color: [2.3, 0.95, 0.32], mapColor: [0.42, 0.16, 0.04]}
+  blossom_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, color: [3.2, 1.7, 2.3], mapColor: [0.62, 0.34, 0.42]}
+  birch_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, color: [1.15, 1.18, 0.7], tint: foliage, mapColor: [0.16, 0.26, 0.07]}
+  spruce_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Needles, mapColor: [0.05, 0.12, 0.06]}
+  snowy_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: NeedlesSnow, mapColor: [0.55, 0.62, 0.64]}
+  palm_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, color: [1.1, 1.25, 0.65], mapColor: [0.15, 0.27, 0.06]}
+  cactus: {tile: 1, sideTile: 1, side: Cactus, top: Cactus, bottom: Cactus, mapColor: [0.12, 0.27, 0.09]}
+
+  short_grass: {shape: cross, texture: PlantGrass, tint: grass}
+  tall_grass: {shape: cross, texture: PlantTallGrass, tint: grass}
+  fern: {shape: cross, texture: PlantFern, tint: foliage}
+  dry_grass: {shape: cross, texture: PlantGrass, color: [1.6, 1.25, 0.7]}
+  dead_bush: {shape: cross, texture: PlantDeadBush}
+  reed: {shape: cross, texture: PlantReed, connect: {type: column, bottom: PlantReedRoot, middle: PlantReedMiddle, top: PlantReedTip}}
+  poppy: {shape: cross, texture: PlantPoppy}
+  daisy: {shape: cross, texture: PlantDaisy}
+  blue_bell: {shape: cross, texture: PlantBlueBell}
+  lavender: {shape: cross, texture: PlantLavender}
+  seaweed: {shape: cross, texture: PlantSeaweed, connect: {type: column, bottom: PlantSeaweedRoot, middle: PlantSeaweedMiddle, top: PlantSeaweedTip}}
+  coral: {tile: 2, sideTile: 2, texture: Coral, color: [1.0, 0.45, 0.42], mapColor: [0.6, 0.2, 0.2]}
+  coral_blue: {tile: 2, sideTile: 2, texture: Coral, color: [0.35, 0.6, 1.1], mapColor: [0.15, 0.3, 0.6]}
+
+  dripstone: {tile: 2, sideTile: 2, texture: Dripstone, mapColor: [0.42, 0.33, 0.25]}
+  cave_moss: {texture: Moss, color: [0.8, 1.1, 0.8], mapColor: [0.12, 0.23, 0.07]}
+  glow_moss: {texture: GlowMoss, light: 1.6}
+  glow_mushroom: {shape: cross, texture: PlantGlowMushroom, light: 3.5}
+  vine: {shape: cross, texture: PlantVine, connect: {type: column, group: vine, hang: true, bottom: PlantVineEnd}}
+  glow_vine: {shape: cross, texture: PlantGlowVine, light: 3.0, connect: {type: column, group: vine, hang: true, bottom: PlantGlowVineEnd}}
+  crystal: {tile: 2, sideTile: 2, texture: Crystal, light: 1.2, mapColor: [0.5, 0.25, 0.8]}
+  crystal_bud: {shape: cross, texture: PlantCrystal, light: 2.5}
+  lamp: {tile: 1, sideTile: 1, texture: Sandstone, color: [1.9, 1.5, 0.8], light: 4.5, mapColor: [1.0, 0.75, 0.3]}   # 置くための明かり

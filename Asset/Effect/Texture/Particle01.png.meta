@@ -3,5 +3,5 @@ Guid: 5cf00ff5c7f3cceee6226b5cccac83cf
 Importer: Texture
 Settings:
   sRGB: false
-  GenerateMips: false
+  GenerateMips: true
   Compression: None

@@ -1,0 +1,39 @@
+# 世界の入口。種・大きさ・気候の広さをここで決め、中身は include で読む。
+include:
+  - Asset/Voxel/Default/Blocks.yaml
+  - Asset/Voxel/Default/Trees.yaml
+  - Asset/Voxel/Default/Plants.yaml
+  - Asset/Voxel/Default/Structures.yaml
+  - Asset/Voxel/Default/Biomes.yaml
+  - Asset/Voxel/Default/Caves.yaml
+
+terrain:
+  seed: 1
+  seaLevel: 112          # 海面の高さ (m = ブロック)
+  topLevel: 2000         # 山頂はこれを超えない
+  bottomLevel: -256      # 奈落。下げればどこまでも深くできる
+  deepLevel: 40          # これより下は深い所の岩
+  continentScale: 11000  # 大陸と大陸の間隔 (m)
+  landAmount: 0.0        # 大きいほど陸が増える (-0.5 .. 0.5)
+  poleDistance: 20000    # 赤道から極まで (m)
+  originLatitude: 42     # 座標 0 の緯度 (度)。+Z が北
+  plateScale: 3600       # 山脈と山脈の間隔 (m)
+  mountainHeight: 230
+  hillHeight: 26
+  erosion: 1.0           # 0 で侵食なし
+  riverSpacing: 360      # 川の間隔 (m)
+  riverWidth: 1.0
+  climateScale: 4200
+
+# 自然の斜面の、1 m の段の間に半分の段 (スラブ) を挟む。地面の本当の高さの端数で決めるので、つなぎ目は出ない。
+# バイオームごとの多さは Biomes.yaml の slabs (掛け算。0 で無し)。
+slabs:
+  amount: 1.0            # 0 でスラブなし、1 で挟める段の全部
+  maxSlope: 0.95         # これより急な所 (崖) には置かない (高さ / 距離)
+  reach: 3               # 段からこの距離 (m) までに置く
+
+caves:
+  amount: 1.0            # 0 で洞窟なし
+  water: 1.0             # 地下水の多さ
+  lavaLevel: -244        # これより下の空洞は溶岩で満ちる
+  ravines: 1.0

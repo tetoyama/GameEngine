@@ -1,0 +1,13 @@
+# 同梱素材 (Asset/) のうち、出どころを確かめてあるもの。
+# ゲームを書き出すと、ここに無い画像・音・モデル・エフェクト・フォントを使っていれば警告が出る。
+# 出どころと使える条件を確かめたら足す。Path の末尾が / ならフォルダの中すべて。
+Origins:
+  - {Path: Asset/Model/Basic/, Origin: Tools/SurfaceTextures/generate_models.cpp が計算で作る}
+  - {Path: Asset/Model/Characters/, Origin: Tools/Characters/generate_characters.cpp が計算で作る}
+  - {Path: Asset/Texture/Surface/, Origin: Tools/SurfaceTextures/generate_surfaces.cpp が計算で作る}
+  - {Path: Asset/Texture/Decal/, Origin: Tools/SurfaceTextures/generate_surfaces.cpp が計算で作る}
+  - {Path: Asset/Effect/Basic/, Origin: Tools/Effects/generate_effects.cpp が計算で作る}
+  - {Path: Asset/Audio/Synth/, Origin: Tools/Sounds/generate_sounds.cpp が計算で作る}
+  - {Path: Asset/Texture/white.tga, Origin: 白一色の画像}
+  - {Path: Asset/Model/cube.obj, Origin: 1 m の箱 (数値だけの単純な形)}
+  - {Path: Asset/Font/NotoSansJP-Regular.ttf, Origin: Noto Sans JP. SIL Open Font License 1.1 (表記はフォントの中にある)}

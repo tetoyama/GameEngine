@@ -1,0 +1,72 @@
+# 植物と装飾。生成時のアルゴリズムは持たない。どこに生えるかはバイオームが決める。
+plants:
+  - {name: short_grass, block: short_grass, rarity: 10}
+  - {name: tall_grass, block: tall_grass, rarity: 5}
+  - {name: fern, block: fern, rarity: 4}
+  - {name: dry_grass, block: dry_grass, rarity: 6}
+  - {name: dead_bush, block: dead_bush, rarity: 2}
+  - {name: poppy, block: poppy, rarity: 0.7}
+  - {name: daisy, block: daisy, rarity: 0.8}
+  - {name: blue_flower, block: blue_bell, rarity: 0.7}
+  - {name: lavender, block: lavender, rarity: 1}
+  - name: reed
+    positionType: water
+    rarity: 3
+    blocks: [{id: 1, block: reed}]
+    data: [["1"], ["1"], ["1"]]
+  - {name: seaweed, block: seaweed, positionType: water, rarity: 6}
+  - name: tall_seaweed
+    positionType: water
+    rarity: 3
+    scaleVariation: 0.5
+    blocks: [{id: 1, block: seaweed}]
+    data: [["1"], ["1"], ["1"], ["1"], ["1"]]
+
+decorations:
+  - name: small_rock
+    category: rock
+    rarity: 8
+    positionType: ground
+    rotation: true
+    blocks: [{id: 0, block: air}, {id: 1, block: stone}, {id: 2, block: mossy_stone}]
+    data:
+      - ["010", "121", "011"]
+      - ["000", "010", "000"]
+  - name: fallen_log
+    category: wood
+    rarity: 4
+    rotation: true
+    blocks: [{id: 0, block: air}, {id: 1, block: oak_log}, {id: 2, block: moss}]
+    data:
+      - ["11111"]
+  - name: bush
+    category: bush
+    rarity: 8
+    rotation: true
+    blocks: [{id: 0, block: air}, {id: 1, block: oak_leaves}]
+    data:
+      - ["0110", "1111", "0111"]
+      - ["0000", "0110", "0010"]
+  - name: coral_fan
+    positionType: water
+    maxY: 108
+    rarity: 4
+    rotation: true
+    scaleVariation: 0.3
+    blocks: [{id: 0, block: air}, {id: 1, block: coral}]
+    data:
+      - ["00000", "00100", "00000"]
+      - ["00100", "01110", "00100"]
+      - ["01010", "10101", "01010"]
+      - ["10001", "00100", "10001"]
+  - name: coral_head
+    positionType: water
+    maxY: 108
+    rarity: 4
+    rotation: true
+    scaleVariation: 0.4
+    blocks: [{id: 0, block: air}, {id: 1, block: coral_blue}]
+    data:
+      - ["0110", "1111", "1111", "0110"]
+      - ["0110", "1111", "1111", "0110"]
+      - ["0000", "0110", "0110", "0000"]
