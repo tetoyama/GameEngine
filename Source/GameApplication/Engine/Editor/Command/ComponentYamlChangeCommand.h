@@ -18,7 +18,6 @@
 #include <yaml-cpp/yaml.h>
 
 #include <string>
-#include <utility>
 
 class ComponentYamlChangeCommand : public ICommand {
 public:
@@ -26,14 +25,15 @@ public:
 		SceneContext* context,
 		Entity entity,
 		ComponentTypeID typeID,
-		YAML::Node before,
-		YAML::Node after
+		const YAML::Node& before,
+		const YAML::Node& after
 	)
 		: m_context(context)
 		, m_entity(entity)
 		, m_typeID(typeID)
-		, m_before(std::move(before))
-		, m_after(std::move(after))
+		// YAML::Node は写しても中身を共有し、代入すると共有先まで書き換わる。履歴は自分の複製を持つ。
+		, m_before(YAML::Clone(before))
+		, m_after(YAML::Clone(after))
 	{}
 
 	void Execute() override { Apply(m_after); }

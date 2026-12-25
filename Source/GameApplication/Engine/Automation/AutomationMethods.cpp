@@ -30,6 +30,7 @@
 #include "Diagnostics/LaunchDiagnostics.h"
 #include "Module/ModuleRegistry.h"
 #include "Project/ProjectPaths.h"
+#include "Backends/ImGui/imgui.h"
 #include "Editor/editorService.h"
 #include "Editor/Selection/MultiEdit.h"
 #include "Editor/Selection/SelectionOperations.h"
@@ -97,18 +98,21 @@ const MethodSpec kCoreMethods[] = {
 		"scenes": {"type": "array", "items": {"type": "object", "properties": {
 			"name": {"type": "string"}, "path": {"type": "string"}, "entityCount": {"type": "integer"}
 		}, "required": ["name", "path", "entityCount"]}},
-		"playState": {"$ref": "#/$defs/playState"}
+		"playState": {"$ref": "#/$defs/playState"},
+		"backgroundLoadProgress": {"type": "number", "description": "0..1 while scene.load background is running; otherwise absent"}
 	  }, "required": ["scenes", "playState"]})json" },
 	{ "scene.load",
 	  "Load a scene file. Replaces the open scenes unless additive. Requires the stopped play state. "
+	  "With background, returns at once in any play state and switches when the scene is ready; poll scene.list. "
 	  "Relative paths resolve against the project root, then the engine root.",
 	  R"json({"properties": {
 		"path": {"type": "string", "minLength": 1, "description": "Scene file path (absolute, or relative to the project / engine root)"},
-		"additive": {"type": "boolean", "description": "Add to the open scenes instead of replacing them (default false)"}
+		"additive": {"type": "boolean", "description": "Add to the open scenes instead of replacing them (default false)"},
+		"background": {"type": "boolean", "description": "Read the file and its assets without stopping the current scene, then switch (default false)"}
 	  }, "required": ["path"]})json",
 	  R"json({"type": "object", "properties": {
-		"name": {"type": "string"}, "path": {"type": "string"}, "entityCount": {"type": "integer"}
-	  }, "required": ["name", "path", "entityCount"]})json",
+		"name": {"type": "string"}, "path": {"type": "string"}, "entityCount": {"type": "integer"}, "background": {"type": "boolean"}
+	  }, "required": ["name", "path"]})json",
 	  R"json([{"code": -32000, "when": "not in the stopped state (call play.stop and wait for play.state 'stopped')"},
 		{"code": -32000, "when": "the scene file does not exist or fails to load"}])json" },
 	{ "play.start",
@@ -661,6 +665,29 @@ const MethodSpec kEditorMethods[] = {
 	  }, "required": ["changed", "undo"]})json",
 	  R"json([{"code": -32602, "when": "neither a valid field nor path is given, or field is used with a non-number value"},
 		{"code": -32000, "when": "the editor is unavailable"}])json" },
+	{ "editor.mouse",
+	  "Move the mouse over the editor UI and optionally press / release a button or turn the wheel, as a person would. "
+	  "Works in a hidden window; coordinates match capture.view 'final'. The UI reacts from the next frame, so press and release in separate calls.",
+	  R"json({"properties": {
+		"x": {"type": "number", "description": "Pixels from the left of the window"},
+		"y": {"type": "number", "description": "Pixels from the top of the window"},
+		"button": {"type": "string", "enum": ["left", "right", "middle"], "description": "Default left; used with down"},
+		"down": {"type": "boolean", "description": "true = press, false = release; omit to leave the buttons as they are"},
+		"wheel": {"type": "number", "description": "Notches; positive = up"},
+		"text": {"type": "string", "description": "Typed into the active text field"}
+	  }, "required": ["x", "y"]})json",
+	  R"json({"type": "object", "properties": {
+		"wantCapture": {"type": "boolean", "description": "The mouse was over an editor window in the last frame"}
+	  }, "required": ["wantCapture"]})json",
+	  R"json([{"code": -32000, "when": "the editor is unavailable"}])json" },
+	{ "editor.key",
+	  "Tap a key in the editor UI, optionally with modifiers (menu shortcuts such as Ctrl+S). Works in a hidden window; the UI reacts from the next frame.",
+	  R"json({"properties": {
+		"key": {"type": "string", "minLength": 1, "description": "Dear ImGui key name, e.g. S, Delete, Escape, F3, Enter"},
+		"ctrl": {"type": "boolean"}, "shift": {"type": "boolean"}, "alt": {"type": "boolean"}
+	  }, "required": ["key"]})json",
+	  R"json({"type": "object", "properties": {"key": {"type": "string"}}, "required": ["key"]})json",
+	  R"json([{"code": -32602, "when": "the key name is unknown"}, {"code": -32000, "when": "the editor is unavailable"}])json" },
 	{ "editor.undo", "Undo the last editor command (if any).",
 	  nullptr,
 	  R"json({"$ref": "#/$defs/selection", "properties": {
@@ -869,6 +896,39 @@ MethodResult DispatchEditor(SceneManager* scenes, const std::string& method, con
 		return MethodResult::Ok(std::move(result));
 	}
 
+	if(method == "editor.mouse"){
+		if(!ImGui::GetCurrentContext()) return MethodResult::AppError("the editor UI is not available");
+		ImGuiIO& io = ImGui::GetIO();
+		const ImVec2 origin = (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) ? ImGui::GetMainViewport()->Pos : ImVec2();
+		io.AddMousePosEvent(origin.x + params["x"].get<float>(), origin.y + params["y"].get<float>());
+		if(params.contains("down")){
+			const std::string button = params.value("button", "left");
+			io.AddMouseButtonEvent(button == "right" ? 1 : button == "middle" ? 2 : 0, params["down"].get<bool>());
+		}
+		if(params.contains("wheel")) io.AddMouseWheelEvent(0.0f, params["wheel"].get<float>());
+		if(params.contains("text")) io.AddInputCharactersUTF8(params["text"].get_ref<const std::string&>().c_str());
+		return MethodResult::Ok(Json{ { "wantCapture", io.WantCaptureMouse } });
+	}
+
+	if(method == "editor.key"){
+		if(!ImGui::GetCurrentContext()) return MethodResult::AppError("the editor UI is not available");
+		const std::string name = params["key"].get<std::string>();
+		ImGuiKey key = ImGuiKey_None;
+		for(int k = ImGuiKey_NamedKey_BEGIN; k < ImGuiKey_NamedKey_END && key == ImGuiKey_None; ++k){
+			if(name == ImGui::GetKeyName(static_cast<ImGuiKey>(k))) key = static_cast<ImGuiKey>(k);
+		}
+		if(key == ImGuiKey_None) return MethodResult::InvalidParams("unknown key: " + name);
+		ImGuiIO& io = ImGui::GetIO();
+		for(const bool down : { true, false }){
+			if(!down) io.AddKeyEvent(key, false);
+			if(params.value("ctrl", false)) io.AddKeyEvent(ImGuiMod_Ctrl, down);
+			if(params.value("shift", false)) io.AddKeyEvent(ImGuiMod_Shift, down);
+			if(params.value("alt", false)) io.AddKeyEvent(ImGuiMod_Alt, down);
+			if(down) io.AddKeyEvent(key, true);
+		}
+		return MethodResult::Ok(Json{ { "key", name } });
+	}
+
 	if(method == "editor.undo" || method == "editor.redo"){
 		const bool undo = method == "editor.undo";
 		CommandManager& commands = editor->commandManager;
@@ -960,12 +1020,22 @@ MethodResult AutomationService::Impl::Dispatch(const std::string& method, const 
 				{ "entityCount", sceneContext && sceneContext->entity ? sceneContext->entity->GetAllAlive().size() : 0 },
 			});
 		}
-		return MethodResult::Ok(Json{ { "scenes", list }, { "playState", StateName(scenes->State) } });
+		Json result{ { "scenes", list }, { "playState", StateName(scenes->State) } };
+		if(const float progress = scenes->BackgroundSceneLoadProgress(); progress >= 0.0f) result["backgroundLoadProgress"] = progress;
+		return MethodResult::Ok(std::move(result));
 	}
 
 	if(method == "scene.load"){
 		if(!params.contains("path") || !params["path"].is_string()){
 			return MethodResult::InvalidParams("params.path (scene file path) is required");
+		}
+		if(params.value("background", false)){
+			if(params.value("additive", false)) return MethodResult::InvalidParams("background and additive cannot be combined");
+			std::string error;
+			const std::filesystem::path path = ResolveScenePath(params["path"].get<std::string>(), &error);
+			if(path.empty()) return MethodResult::AppError(error);
+			scenes->LoadSceneInBackground(PathToUtf8(path));
+			return MethodResult::Ok(Json{ { "name", PathToUtf8(path.stem()) }, { "path", PathToUtf8(path) }, { "background", true } });
 		}
 		if(scenes->State != SceneManagerState::Stopped || scenes->OldState != SceneManagerState::Stopped){
 			return MethodResult::AppError("scene.load requires the stopped state; call play.stop and wait for play.state 'stopped'");
@@ -985,7 +1055,8 @@ MethodResult AutomationService::Impl::Dispatch(const std::string& method, const 
 			scene->SceneName = PathToUtf8(path.stem());
 			scenes->LoadScene(scene); // 既存Sceneを全て破棄して置き換える
 		}
-		if(!scene) return MethodResult::AppError("scene load failed: " + pathText);
+		// 読み込めなかった Scene は ScenePath が空になる (Scene::LoadSceneFromYAML)。
+		if(!scene || scene->ScenePath.empty()) return MethodResult::AppError("scene load failed (see log.tail): " + pathText);
 		SceneContext* sceneContext = scene->GetSceneContext();
 		return MethodResult::Ok(Json{
 			{ "name", scene->SceneName },

@@ -128,6 +128,7 @@ void GraphicsContext::Shutdown(){
 	SAFE_RELEASE(m_CbPerFrame);
 	SAFE_RELEASE(m_CbPerCamera);
 	SAFE_RELEASE(m_CbPerObject);
+	SAFE_RELEASE(m_CbSurface);
 
 	SAFE_RELEASE(m_RenderTargetView);
 	SAFE_RELEASE(m_DepthStencilView);
@@ -556,6 +557,14 @@ bool GraphicsContext::CreateSamplerState(){
 		postDesc.MaxLOD = D3D11_FLOAT32_MAX;
 		hr = m_Device->CreateSamplerState(&postDesc, m_PostEffectSampler.ReleaseAndGetAddressOf());
 	}
+	if(SUCCEEDED(hr)){
+		D3D11_SAMPLER_DESC pixelDesc{};
+		pixelDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_POINT;
+		pixelDesc.AddressU = pixelDesc.AddressV = pixelDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
+		pixelDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
+		pixelDesc.MaxLOD = 0.0f;   // 縮めた画像では隣のタイルが混ざるので、いつも元の画像から
+		hr = m_Device->CreateSamplerState(&pixelDesc, m_PixelSampler.ReleaseAndGetAddressOf());
+	}
 
 	if(FAILED(hr)){
 		GRAPHICS_LOG(LogLevel::Error, "サンプラーステートの作成に失敗しました");
@@ -608,6 +617,11 @@ bool GraphicsContext::CreateConstantBuffers(){
 	if(!created) return false;
 	m_DeviceContext->VSSetConstantBuffers(2, 1, &m_CbPerObject);
 	m_DeviceContext->PSSetConstantBuffers(2, 1, &m_CbPerObject);
+
+	// b10: CbSurface — 重ね貼りを使う描画だけが更新する
+	created = D3D11ConstantBufferUpload::Create(m_Device.Get(), sizeof(CbSurface), kConstantBufferUploadStrategy, &m_CbSurface);
+	assert(created && "CreateConstantBuffers: CbSurface creation failed");
+	if(!created) return false;
 
 	// ライト初期化
 	LightBuffer light{};

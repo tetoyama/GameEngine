@@ -32,6 +32,7 @@
 #include "Scene/Component/BillBoardRendererComponent.h"
 #include "Scene/Component/2DspriteRendererComponent.h"
 #include "Scene/Component/terrainComponent.h"
+#include "Scene/Component/tilemapComponent.h"
 #include "Scene/Component/waveComponent.h"
 #include "Scene/Component/particleComponent.h"
 #include "Scene/Component/EffectComponent.h"
@@ -83,6 +84,8 @@ struct RenderInputSnapshot {
 	std::uint64_t meshLocalBoundsRevision;
 	const void* meshTextureData;
 	const void* meshTextureView;
+	std::uint64_t surfaceKey;
+	std::uint64_t graphKey;
 
 	RenderInputSnapshot() noexcept {
 		std::memset(this, 0, sizeof(RenderInputSnapshot));
@@ -194,6 +197,7 @@ inline RenderInputSnapshot CaptureInputs(const EntityRecord& record) noexcept {
 	inputs.orderInLayer = record.order ? record.order->order : 0;
 	if(const MaterialComponent* material = record.material){
 		inputs.shaderID = material->ShaderID;
+		inputs.graphKey = material->graph.Key();
 		inputs.customMaterialCount =
 			static_cast<std::uint32_t>(material->materials.size());
 		if(!material->materials.empty()){
@@ -215,7 +219,9 @@ inline RenderInputSnapshot CaptureInputs(const EntityRecord& record) noexcept {
 			: nullptr;
 		inputs.uvSliceX = texture->UV_Slice_X;
 		inputs.uvSliceY = texture->UV_Slice_Y;
-		inputs.uvAnimation = texture->AnimationNum;
+		// Batch の Key に入る Model だけ。Sprite 類は描く時に読むので、コマが進んでも抽出をやり直さない。
+		inputs.surfaceKey = record.model ? texture->SurfaceKey() : 0;
+		inputs.uvAnimation = record.model ? texture->AnimationNum * 2 + (texture->FlipX ? 1 : 0) : 0;
 	}
 	if(const ModelRendererComponent* renderer = record.model){
 		const ModelData* model = renderer->model.get();
@@ -549,6 +555,8 @@ private:
 					findComponent.template operator()<ParticleComponent>();
 				TerrainComponent* terrain =
 					findComponent.template operator()<TerrainComponent>();
+				TilemapComponent* tilemap =
+					findComponent.template operator()<TilemapComponent>();
 				WaveComponent* wave =
 					findComponent.template operator()<WaveComponent>();
 				EffectComponent* effect =
@@ -642,6 +650,7 @@ private:
 					packet.bindings.billboardRenderer = billboardRenderer;
 					packet.bindings.particle = particle;
 					packet.bindings.terrain = terrain;
+					packet.bindings.tilemap = tilemap;
 					packet.bindings.wave = wave;
 					packet.bindings.effect = effect;
 					worker.Add(std::move(packet));
@@ -652,7 +661,7 @@ private:
 				if(spriteRenderer) appendPacket(RenderPacketKind::Sprite);
 				if(billboardRenderer) appendPacket(RenderPacketKind::Billboard);
 				if(particle) appendPacket(RenderPacketKind::Particle);
-				if(terrain) appendPacket(RenderPacketKind::Terrain);
+				if(terrain || tilemap) appendPacket(RenderPacketKind::Terrain);
 				if(wave) appendPacket(RenderPacketKind::Wave);
 				// Effekseer は Render Packet にしない（Features/Effekseer が View ごとにまとめて描く）。
 			}

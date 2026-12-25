@@ -2702,7 +2702,7 @@ Entities:
           XyMinScale: 0.5
           XyScaleExponent: 1.5
       - Component: ModelRendererComponent
-        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset\Model\ball.fbx}
+        FilePath: Asset/Model/Basic/ball.obj
         isBlender: false
         AnimationTime: 0
   - Entity: 34
@@ -2840,7 +2840,7 @@ Entities:
           XyMinScale: 0.5
           XyScaleExponent: 1.5
       - Component: ModelRendererComponent
-        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset\Model\ball.fbx}
+        FilePath: Asset/Model/Basic/ball.obj
         isBlender: false
         AnimationTime: 0
   - Entity: 35
@@ -2978,7 +2978,7 @@ Entities:
           XyMinScale: 0.5
           XyScaleExponent: 1.5
       - Component: ModelRendererComponent
-        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset\Model\ball.fbx}
+        FilePath: Asset/Model/Basic/ball.obj
         isBlender: false
         AnimationTime: 0
   - Entity: 36

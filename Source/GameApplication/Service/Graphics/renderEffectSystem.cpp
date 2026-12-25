@@ -312,6 +312,7 @@ EffekseerDrawStats RenderEffectSystem::RecordView(const EffekseerViewDraw& draw)
 	const Effekseer::Matrix44 view = ToEffekseer(draw.view);
 	renderer->SetProjectionMatrix(projection);
 	renderer->SetCameraMatrix(view);
+	renderer->SetMaintainGammaColorInLinearColorSpace(draw.linearColor);
 
 	EffekseerRenderer::DepthReconstructionParameter depthParameter;
 	depthParameter.ProjectionMatrix33 = projection.Values[2][2];

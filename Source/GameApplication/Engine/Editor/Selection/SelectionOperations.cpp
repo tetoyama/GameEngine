@@ -110,6 +110,71 @@ std::size_t DuplicateSelection(EditorService* editor){
 	return targets.size();
 }
 
+namespace {
+
+// 控えた時点の内容。元の Entity を消しても、別の Scene を開いても残る。
+struct Clipboard {
+	SceneContext* source = nullptr;   // 同じ Scene かの比較だけに使う (参照しない)
+	std::vector<std::vector<EntityCommandHelper::EntitySnapshot>> items;
+};
+
+Clipboard& GetClipboard(){
+	static Clipboard clipboard;
+	return clipboard;
+}
+
+} // namespace
+
+bool CanPaste(){ return !GetClipboard().items.empty(); }
+
+std::size_t CopySelection(EditorService* editor){
+	if(!editor) return 0;
+	EditorSelection& selection = editor->selection;
+	selection.Prune();
+	SceneContext* context = selection.Context();
+	if(!SceneUsable(context) || selection.Empty()) return 0;
+
+	Clipboard copied;
+	copied.source = context;
+	for(Entity entity : selection.TopLevelEntities()){
+		EntityCommandHelper::SnapshotRecursive(entity, context, copied.items.emplace_back());
+	}
+	if(copied.items.empty()) return 0;
+	GetClipboard() = std::move(copied);
+	return GetClipboard().items.size();
+}
+
+std::size_t CutSelection(EditorService* editor){
+	return CopySelection(editor) > 0 ? DeleteSelection(editor) : 0;
+}
+
+std::size_t Paste(EditorService* editor, SceneContext* context){
+	const Clipboard& clipboard = GetClipboard();
+	if(!editor || !SceneUsable(context) || clipboard.items.empty()) return 0;
+
+	EditorSelection& selection = editor->selection;
+	const std::size_t count = clipboard.items.size();
+	auto pasted = std::make_shared<CollectedEntities>();
+	auto composite = std::make_unique<CompositeCommand>(
+		count == 1 ? "エンティティを貼り付け" : "エンティティを貼り付け (" + std::to_string(count) + ")"
+	);
+	for(const auto& item : clipboard.items){
+		composite->Add(std::make_unique<EntityDuplicateCommand>(
+			context,
+			item,
+			clipboard.source == context,
+			[pasted](Entity created, SceneContext*){ pasted->entities.push_back(created); }
+		));
+	}
+	composite->afterExecute = [&selection, pasted, context](){
+		selection.SetMany(context, pasted->entities, false);
+		pasted->entities.clear();
+	};
+	composite->afterUndo = [&selection](){ selection.Prune(); };
+	editor->commandManager.Execute(std::move(composite));
+	return count;
+}
+
 std::size_t ParentSelection(EditorService* editor, Entity newParent){
 	if(!editor) return 0;
 	EditorSelection& selection = editor->selection;

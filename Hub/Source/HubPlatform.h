@@ -43,7 +43,7 @@ struct ProcessResult {
 // 終了まで最大 timeoutMs 待つ。タイムアウト時、または cancel が true になった時はプロセスツリーごと終了させる。
 ProcessResult RunAndWait(const ProcessOptions& options, std::uint32_t timeoutMs, const std::atomic<bool>* cancel = nullptr);
 
-// PATH から実行ファイルを探す (例: L"python.exe")。見つからなければ空。
+// PATH から実行ファイルを探す (例: L"powershell.exe")。見つからなければ空。
 std::filesystem::path FindOnPath(const wchar_t* fileName);
 
 // 既定のアプリで開く (HTMLレポートなど)。

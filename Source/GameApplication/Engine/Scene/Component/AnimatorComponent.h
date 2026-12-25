@@ -116,6 +116,7 @@ private:
 	void PublishEvents();
 	void LogTransitions();
 	void Log(const std::string& message) const;
+	void LogProblem(const std::string& message) const;   // 設定や素材の不足。Warning で出す
 	std::string EntityLabel() const;
 	void ResetRendererOutput();
 

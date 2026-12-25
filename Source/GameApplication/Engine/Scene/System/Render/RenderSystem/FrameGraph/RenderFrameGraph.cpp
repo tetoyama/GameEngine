@@ -12,6 +12,7 @@
 #include "System/Render/RenderSystem/RenderTarget/renderTarget.h"
 
 #include "RenderFrameGraphRuntime.h"
+#include "Diagnostics/Profiler/ProfilerMarkers.h"
 
 namespace {
 
@@ -417,7 +418,10 @@ bool RenderFrameGraph::Execute(GraphicsContext* graphics, GpuPassTimingProfiler*
 		if(profiler){
 			namedTiming.emplace(*profiler, context, m_viewName + "/" + pass.name);
 		}
-		if(pass.execute) pass.execute(passContext);
+		if(pass.execute){
+			PROFILE_SCOPE_DYNAMIC(pass.name);   // CPU 側の描画発行時間 (GPU 時間は GpuPassTimingProfiler)
+			pass.execute(passContext);
+		}
 	}
 	// View単位でCommandをGPUへ送る。D3D11のTimestampは実際にFlushされるまでGPUで実行されないため、
 	// 送らないとこのViewのPass計測区間が、Present前に積まれるEditor UI構築等のCPU時間まで含んでしまう

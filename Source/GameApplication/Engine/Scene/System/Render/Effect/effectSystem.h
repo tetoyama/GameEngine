@@ -142,9 +142,17 @@ public:
 					radius = comp->CullRadius > 0.0f ? comp->CullRadius * scale : 0.0f;
 				}
 
-				// Base Matrixは更新の前に置く（同じFrameの更新で反映される）。
+				// 位置は更新の前に置く（同じFrameの更新で反映される）。再生中は発生元だけを動かすので、出た粒はその場に残る
+				// （軌跡や煙）。時間の進まない編集画面では、Entityを動かすと全体が付いてくるようBase Matrixに入れる。
 				if(comp->Playing && transform && manager->Exists(comp->m_Handle)){
-					manager->SetBaseMatrix(comp->m_Handle, MakeBaseMatrix(*transform));
+					if(advance && comp->m_WorldHandle != comp->m_Handle){
+						Effekseer::Matrix43 identity;
+						identity.Indentity();
+						manager->SetBaseMatrix(comp->m_Handle, identity);
+						comp->m_WorldHandle = comp->m_Handle;
+					}
+					if(comp->m_WorldHandle == comp->m_Handle) manager->SetMatrix(comp->m_Handle, MakeBaseMatrix(*transform));
+					else manager->SetBaseMatrix(comp->m_Handle, MakeBaseMatrix(*transform));
 				}
 
 				// 画面外（直近に描いたどのViewにも入らない）なら止める。

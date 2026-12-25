@@ -149,6 +149,17 @@ CBUFFER(CbPerFrame, 0)
     LIGHT Lights[LIGHT_MAX_COUNT];
 };
 
+#ifndef __cplusplus
+// Lights[] は必ずこの番号で読む: Lights[LightSlot(i)]
+// ループ変数で直接読むと、fxc が配列全体 (64 個) を読んでマスクで選ぶコードを出し、
+// 1 か所で 1000 命令を超える。コンパイル時に 0 と分からない 0 を足して避ける
+// (ActiveLightCount は 0..LIGHT_MAX_COUNT なので >> 30 は常に 0)。
+int LightSlot(int index)
+{
+    return index + (ActiveLightCount >> 30);
+}
+#endif
+
 // b1: カメラ/パスごとに更新 (ビュー・プロジェクション・カメラ位置)
 CBUFFER(CbPerCamera, 1)
 {
@@ -186,6 +197,18 @@ CBUFFER(CbLightingDebug, 3)
     // 接地影(Peter Panning)と遠方Acneのバランス調整用。Sceneへは保存しない。
     float LightingDebugCsmTexelBiasScale;
     float3 _LightingDebugPad;
+};
+
+// b10: 表面の追加設定 (法線の強さと重ね貼り)。MATERIAL_FLAG_USE_SURFACE_LAYERS の描画だけが使う。
+CBUFFER(CbSurface, 10)
+{
+    float4 SurfaceLayerUV[SURFACE_LAYER_MAX];     // xy = 繰り返し, zw = ずらし
+    float4 SurfaceLayerTint[SURFACE_LAYER_MAX];   // rgb = 色, w = 濃さ
+    uint4 SurfaceLayerMode[SURFACE_LAYER_MAX];    // x = 混ぜ方, y = 場所の決め方, z = SURFACE_LAYER_HAS_*, w = マスクの成分
+    float4 SurfaceLayerShape[SURFACE_LAYER_MAX];  // x = 境目の崩し, y = 上向きのしきい値
+    uint SurfaceLayerCount;
+    float SurfaceNormalStrength;
+    float2 _SurfacePad;
 };
 
 #ifdef __cplusplus

@@ -20,6 +20,7 @@ class SpriteRendererComponent;
 class BillBoardRendererComponent;
 class ParticleComponent;
 class TerrainComponent;
+struct TilemapComponent;
 class WaveComponent;
 class EffectComponent;
 
@@ -223,6 +224,7 @@ struct RenderPacketComponentBindings {
 	BillBoardRendererComponent* billboardRenderer = nullptr;
 	ParticleComponent* particle = nullptr;
 	TerrainComponent* terrain = nullptr;
+	TilemapComponent* tilemap = nullptr;   // kind は Terrain (描き方が同じ)
 	WaveComponent* wave = nullptr;
 	EffectComponent* effect = nullptr;
 };

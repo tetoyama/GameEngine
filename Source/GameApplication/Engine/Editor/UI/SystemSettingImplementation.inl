@@ -257,7 +257,7 @@ void SystemSetting::Draw(const EditorDrawContext ctx) {
 	windowClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoWindowMenuButton;
 	ImGui::SetNextWindowClass(&windowClass);
 	ImGui::SetNextWindowSize(ImVec2(900.0f, 760.0f), ImGuiCond_FirstUseEver);
-	if(!ImGui::Begin("Project Settings", showProjectSettings)) {
+	if(!ImGui::Begin("Project Settings", showProjectSettings, MImGui::StartupWindowFlags())) {
 		ImGui::End();
 		return;
 	}

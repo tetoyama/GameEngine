@@ -29,10 +29,10 @@ class PlayerController: public CustomScriptComponent {
 		REFLECT_FIELD(Vector3, goalPosition, Vector3(-5.5f, 0.0f, 0.0f))
 
 		// アニメーションファイルパス
-		REFLECT_FIELD(std::string, idleAnimFile, std::string("Asset/Model/Akai_Idle.fbx"))
-		REFLECT_FIELD(std::string, runAnimFile, std::string("Asset/Model/Akai_Run.fbx"))
-		REFLECT_FIELD(std::string, jumpUpAnimFile, std::string("Asset/Model/Jumping Up.fbx"))
-		REFLECT_FIELD(std::string, jumpDownAnimFile, std::string("Asset/Model/Jumping Down.fbx"))
+		REFLECT_FIELD(std::string, idleAnimFile, std::string("Asset/Model/Characters/Motion/Idle.glb"))
+		REFLECT_FIELD(std::string, runAnimFile, std::string("Asset/Model/Characters/Motion/Run.glb"))
+		REFLECT_FIELD(std::string, jumpUpAnimFile, std::string("Asset/Model/Characters/Motion/JumpUp.glb"))
+		REFLECT_FIELD(std::string, jumpDownAnimFile, std::string("Asset/Model/Characters/Motion/Fall.glb"))
 
 	// ランタイム状態（非シリアライズ）
 	float  currentSpeed = 0.0f;

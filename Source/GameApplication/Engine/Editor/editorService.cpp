@@ -16,6 +16,7 @@
 #include "UI/SceneStorageSettingsPanel.h"
 #include "UI/ModuleManagerPanel.h"
 #include "UI/AnimatorEditorPanel.h"
+#include "UI/MaterialGraphPanel.h"
 #include "UI/AudioMixerPanel.h"
 #include "UI/ProfilerWindow.h"
 #include "UI/ScriptEditorPanel.h"
@@ -28,6 +29,7 @@
 #include "Analysis/AnalyzerManager.h"
 #include "Diagnostics/PerfCounters.h"
 #include "Diagnostics/Profiler/ProfilerMarkers.h"
+#include "UI/GameExportPanel.h"
 
 #include <chrono>
 
@@ -37,6 +39,7 @@ void EditorService::Initialize(EditorServiceContext context) {
 	sceneManager = context.sceneManager;
 	llamaService = context.llamaService;
 	icons.Initialize(resourceService);
+	recovery.Initialize(this);
 
 	analyzer = new AnalyzerManager();
 	if (analyzer) {
@@ -57,10 +60,12 @@ void EditorService::Initialize(EditorServiceContext context) {
 	UIs.push_back({"SceneStorageSettings", new SceneStorageSettingsPanel()});
 	UIs.push_back({"ModuleManager", new ModuleManagerPanel()});
 	UIs.push_back({"AnimatorEditor", new AnimatorEditorPanel()});
+	UIs.push_back({"MaterialGraph", new MaterialGraphPanel()});
 	UIs.push_back({"AudioMixer", new AudioMixerPanel()});
 	UIs.push_back({"Profiler", new ProfilerWindow()});
 	// Script.dll の Editor ウィンドウ (ISSUE-069。メニューは MenuBar が ScriptEditorPanel::DrawMenu で出す)。
 	UIs.push_back({"ScriptEditor", new ScriptEditorPanel()});
+	UIs.push_back({"GameExport", new GameExportPanel()});
 	// AgentOSPanel: BRAIN後継のLLMエージェント基盤UI。
 	// 表示トグルは MenuBar::showBRAIN を共有する。
 	UIs.push_back({"BRAIN", new agentos::AgentOSPanel()});
@@ -82,6 +87,7 @@ void EditorService::Draw(EditorDrawContext ctx) {
 	m_CurrentPanelTimings.clear();
 	// 破棄された Entity を選択から外す (Undo や Play 停止で消えた Entity)。
 	selection.Prune();
+	recovery.Draw();
 
 	using Clock = std::chrono::steady_clock;
 	for (auto& panel : UIs) {
@@ -110,6 +116,7 @@ void EditorService::Draw(EditorDrawContext ctx) {
 }
 
 void EditorService::Shutdown() {
+	recovery.Finish();
 	if (analyzer) {
 		analyzer->Finalize();
 		delete analyzer;

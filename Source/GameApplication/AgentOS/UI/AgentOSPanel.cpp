@@ -4,6 +4,7 @@
 //
 // =======================================================================
 #include "AgentOSPanel.h"
+#include "Engine/Editor/UI/ModernImGui/ModernImGui.h"
 
 #include <algorithm>
 #include <array>
@@ -860,7 +861,7 @@ void AgentOSPanel::Draw(const EditorDrawContext) {
 	ImGui::SetNextWindowSizeConstraints(
 		ImVec2(300.0f, 300.0f),
 		ImVec2(1600.0f, 1600.0f));
-	if(!ImGui::Begin("B.R.A.I.N.", show)) {
+	if(!ImGui::Begin("B.R.A.I.N.", show, MImGui::StartupWindowFlags())) {
 		ImGui::End();
 		return;
 	}
@@ -868,10 +869,8 @@ void AgentOSPanel::Draw(const EditorDrawContext) {
 	DrawBackgroundLogo();
 
 	if(!m_service) {
-		ImGui::TextColored(kErrorColor, "AgentOSService is not attached to this panel.");
-		ImGui::TextWrapped(
-			"Docs/AgentOS/02_VS_Integration.md の手順に従い、"
-			"EditorService::Initialize() の後で SetService() を呼び出してください。");
+		ImGui::TextUnformatted("B.R.A.I.N. is turned off.");
+		ImGui::TextWrapped("To use it, enable engine.agentos in Window > Module Manager and restart the editor.");
 		ImGui::End();
 		return;
 	}

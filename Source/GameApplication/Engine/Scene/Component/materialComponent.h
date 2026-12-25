@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "Interface/IComponent.h"
+#include "materialGraphSettings.h"
 #include "Operations/CustomMaterialCollection.h"
 #include "Resources/Data/modelMaterialTypes.h"
 #include "Shader/Common.hlsl"
@@ -19,15 +20,20 @@
 // 旧ShaderID / MATERIALは移行期間中の単一Material互換経路として維持する。
 class MaterialComponent {
 public:
-	int ShaderID = 0;
+	int ShaderID = 1;	// 0 = Unlit, 1 = PBR
 	MATERIAL Material{};
 
 	// Custom Materialの定義だけを所有する。
 	// SubMeshへの適用範囲はModelRendererComponentが所有する。
 	std::vector<CustomMaterialEntry> materials;
 
+	// 材質グラフ (.matgraph)。上の値とテクスチャで決まった表面を、グラフで作り変える。
+	MaterialGraphSettings graph;
+
 	MaterialComponent(){
 		Material.BaseColor = float4(1.0f, 1.0f, 1.0f, 1.0f);
+		Material.Roughness = 0.6f;
+		Material.MaterialFlags = MATERIAL_FLAG_USE_ENVIRONMENT_MAP;
 	}
 
 	CustomMaterialID AllocateMaterialID() const {

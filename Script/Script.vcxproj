@@ -71,18 +71,18 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <OutDir>$(SolutionDir)Script\</OutDir>
+    <OutDir>$(SolutionDir)Script\Bin\$(Configuration)\</OutDir>
     <LinkIncremental>true</LinkIncremental>
   </PropertyGroup>
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
-    <OutDir>$(SolutionDir)Script\</OutDir>
+    <OutDir>$(SolutionDir)Script\Bin\$(Configuration)\</OutDir>
     <LinkIncremental>true</LinkIncremental>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>WIN32;_DEBUG;SCRIPT_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;WIN32;_DEBUG;SCRIPT_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -101,7 +101,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>WIN32;NDEBUG;SCRIPT_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;WIN32;NDEBUG;SCRIPT_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>Use</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -118,7 +118,7 @@
     <ClCompile>
       <WarningLevel>Level3</WarningLevel>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>_DEBUG;SCRIPT_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;_DEBUG;SCRIPT_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -144,7 +144,7 @@
       <FunctionLevelLinking>true</FunctionLevelLinking>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <SDLCheck>true</SDLCheck>
-      <PreprocessorDefinitions>NDEBUG;SCRIPT_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <PreprocessorDefinitions>_CRT_SECURE_NO_WARNINGS;NDEBUG;SCRIPT_EXPORTS;_WINDOWS;_USRDLL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
@@ -164,14 +164,37 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClInclude Include="Script\Character.h" />
+    <ClInclude Include="Script\GameMenu.h" />
+    <ClInclude Include="Script\PauseMenu.h" />
     <ClInclude Include="Script\HelloWorld.h" />
+    <ClInclude Include="Script\LanternGarden.h" />
+    <ClInclude Include="Script\WalkAnimator.h" />
+    <ClInclude Include="Script\PhysicsApiCheck.h" />
+    <ClInclude Include="Script\PixelPlatformer.h" />
+    <ClInclude Include="Script\ThirdPersonCharacter.h" />
+    <ClInclude Include="Script\ParkourCharacter.h" />
+    <ClInclude Include="Script\ParkourMath.h" />
+    <ClInclude Include="Script\ParkourSpot.h" />
+    <ClInclude Include="Script\ParkourVaultPath.h" />
+    <ClInclude Include="Script\VoxelBuilder.h" />
     <ClInclude Include="Script\ReflectionShowcase.h" />
     <ClInclude Include="ScriptRegistry.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="Script\Character.cpp" />
     <ClCompile Include="dllmain.cpp" />
+    <ClCompile Include="Script\GameMenu.cpp" />
+    <ClCompile Include="Script\PauseMenu.cpp" />
     <ClCompile Include="Script\HelloWorld.cpp" />
+    <ClCompile Include="Script\LanternGarden.cpp" />
+    <ClCompile Include="Script\WalkAnimator.cpp" />
+    <ClCompile Include="Script\PhysicsApiCheck.cpp" />
+    <ClCompile Include="Script\PixelPlatformer.cpp" />
+    <ClCompile Include="Script\ThirdPersonCharacter.cpp" />
+    <ClCompile Include="Script\ParkourCharacter.cpp" />
+    <ClCompile Include="Script\ParkourMoves.cpp" />
+    <ClCompile Include="Script\ParkourSpot.cpp" />
+    <ClCompile Include="Script\VoxelBuilder.cpp" />
     <ClCompile Include="Script\ReflectionShowcase.cpp" />
   </ItemGroup>
   <ItemGroup>
@@ -184,6 +207,7 @@
       <ExcludedFromBuild Condition="'$(Configuration)|$(Platform)'=='Release|x64'">true</ExcludedFromBuild>
     </Library>
   </ItemGroup>
+  <Import Project="ProjectScripts.targets" />
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>

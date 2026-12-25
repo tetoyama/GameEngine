@@ -14,7 +14,7 @@
 // (Skinning / Animation / Material 正規化 / Static Batch ...) は何も変わらない。
 //
 //   - Key: Assimp の版 + Cache 形式の版 + 絶対パス + Import Flags + Scale (pathHash) と
-//          元ファイルのサイズ + 更新時刻 (stampHash)。元ファイルを書き換えると別 Key になり、
+//          元ファイルのサイズ + 更新時刻 (stampHash。OBJ は .mtl も含む)。元ファイルを書き換えると別 Key になり、
 //          作り直すときに同じ pathHash の古い Cache を消す
 //   - 作った直後に Cache を読み戻して元の aiScene と比べ (Mesh / Material / Bone / Animation / Node)、
 //     1 つでも違えば Cache を使わない印 (.nocache) を残して以後は毎回 Import する

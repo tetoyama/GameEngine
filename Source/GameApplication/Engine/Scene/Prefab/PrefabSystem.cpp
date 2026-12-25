@@ -427,6 +427,15 @@ prefab::DocumentLoader PrefabSystem::Loader(SceneContext* /*context*/){
 	return [](const std::string& path) -> std::optional<YAML::Node> { return LoadDocument(path); };
 }
 
+prefab::DocumentLoader PrefabSystem::PrivateLoader(){
+	auto documents = std::make_shared<std::unordered_map<std::string, std::optional<YAML::Node>>>();
+	return [documents](const std::string& path) -> std::optional<YAML::Node> {
+		const auto [entry, added] = documents->try_emplace(CacheKey(path));
+		if(added) entry->second = LoadDocumentUncached(path);
+		return entry->second;
+	};
+}
+
 std::shared_ptr<const prefab::Expanded> PrefabSystem::GetExpanded(SceneContext* context, const std::string& path, std::string* error){
 	const std::string key = CacheKey(path);
 	{

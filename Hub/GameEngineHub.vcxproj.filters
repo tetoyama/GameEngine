@@ -42,6 +42,12 @@
     <ClCompile Include="Source\HubNewProject.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
+    <ClCompile Include="Source\EngineBuild.cpp">
+      <Filter>Hub</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\HubBuildPanel.cpp">
+      <Filter>Hub</Filter>
+    </ClCompile>
     <ClCompile Include="Source\HubTextures.cpp">
       <Filter>Hub</Filter>
     </ClCompile>
@@ -177,6 +183,9 @@
       <Filter>Hub</Filter>
     </ClInclude>
     <ClInclude Include="Source\HubPlatform.h">
+      <Filter>Hub</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\EngineBuild.h">
       <Filter>Hub</Filter>
     </ClInclude>
     <ClInclude Include="Source\ModuleCatalog.h">

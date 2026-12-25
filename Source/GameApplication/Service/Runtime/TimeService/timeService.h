@@ -69,6 +69,15 @@ public:
 	float GetTotalTime() const;
 	float GetFixedDeltaTime() const;
 
+	// ゲームの時間の速さ (0 = 止める、1 = 普通)。FixedUpdate の回数と、Scene へ渡す時間に掛かる。
+	void SetTimeScale(float scale){ timeScale_ = scale; }
+	float GetTimeScale() const { return timeScale_; }
+	// 1 Frame を固定の長さで進める検証用。Tick() で貯めた分を捨てて、固定 1 Step 分を貯め直す。
+	void UseLockstep(){
+		fixedTimeAccumulator_ = lockstepAccumulator_ += fixedDeltaTime_ * timeScale_;
+	}
+	void EndLockstep(){ lockstepAccumulator_ = fixedTimeAccumulator_; }
+
 	// 各処理区間の計測を終了して所要時間/FPSを更新する
 	void BeginDeltaUpdate();
 	void EndDeltaUpdate();
@@ -157,6 +166,9 @@ private:
 	double frameFPS_ = 0.0;
 
 	// 固定更新用
+	static constexpr double kMaxDeltaTime = 0.1;   // 秒。10 fps を下回ったら、ゲームをゆっくり進める
 	float fixedDeltaTime_ = 1.0f / (float)TARGET_FPS;
 	float fixedTimeAccumulator_ = 0.0f;
+	float lockstepAccumulator_ = 0.0f;
+	float timeScale_ = 1.0f;
 };

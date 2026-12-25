@@ -132,6 +132,15 @@ public:
 		return entries;
 	}
 
+	// Brings a copy made by an earlier call up to date: only new entries are copied. Returns the revision.
+	uint64_t Sync(std::vector<LogEntry>& copy, uint64_t& generation) const{
+		std::lock_guard<std::mutex> lock(mutex);
+		if(generation != clearCount || copy.size() > entries.size()) copy.clear();
+		copy.insert(copy.end(), entries.begin() + static_cast<std::ptrdiff_t>(copy.size()), entries.end());
+		generation = clearCount;
+		return revision;
+	}
+
 	uint64_t GetRevision() const{
 		std::lock_guard<std::mutex> lock(mutex);
 		return revision;
@@ -141,11 +150,13 @@ public:
 		std::lock_guard<std::mutex> lock(mutex);
 		entries.clear();
 		++revision;
+		++clearCount;
 	}
 
 private:
 	std::vector<LogEntry> entries;
 	uint64_t revision = 0;
+	uint64_t clearCount = 0;
 	mutable std::mutex mutex;
 };
 

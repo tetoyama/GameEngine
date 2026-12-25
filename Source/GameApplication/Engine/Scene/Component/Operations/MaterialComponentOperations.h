@@ -25,6 +25,9 @@
 
 namespace MaterialComponentOperations {
 
+// 材質グラフの欄。エディタ (MaterialGraphPanel) が起動時に入れる。
+inline void (*DrawGraphSettings)(MaterialGraphSettings& settings, SceneContext* context) = nullptr;
+
 inline YAML::Node OptionalChild(
 	const YAML::Node& node,
 	const char* key
@@ -70,6 +73,16 @@ inline YAML::Node Encode(const MaterialComponent& component){
 	if(materials.size() != 0){
 		node["Materials"] = materials;
 	}
+	if(component.graph.Used()){
+		node["Graph"] = component.graph.path;
+		for(const auto& [name, value] : component.graph.values){
+			YAML::Node item;
+			for(const float part : value) item.push_back(part);
+			item.SetStyle(YAML::EmitterStyle::Flow);
+			node["GraphValues"][name] = item;
+		}
+		for(const auto& [name, image] : component.graph.images) node["GraphImages"][name] = image;
+	}
 	return node;
 }
 
@@ -94,6 +107,21 @@ inline bool Decode(MaterialComponent& component, const YAML::Node& node){
 	);
 	component.SanitizeMaterials();
 	component.ShaderID = (std::max)(component.ShaderID, 0);
+
+	component.graph = {};
+	TryDecodeValue(node, "Graph", component.graph.path);
+	try{
+		if(const YAML::Node values = OptionalChild(node, "GraphValues"); values.IsMap()){
+			for(const auto& entry : values){
+				std::array<float, 4>& value = component.graph.values[entry.first.as<std::string>()];
+				for(std::size_t part = 0; part < entry.second.size() && part < value.size(); ++part) value[part] = entry.second[part].as<float>();
+			}
+		}
+		if(const YAML::Node images = OptionalChild(node, "GraphImages"); images.IsMap()){
+			for(const auto& entry : images) component.graph.images[entry.first.as<std::string>()] = entry.second.as<std::string>();
+		}
+	}catch(const YAML::Exception&){
+	}
 	return true;
 }
 
@@ -217,6 +245,8 @@ inline void Inspect(MaterialComponent& component, SceneContext* context){
 		ImGui::EndTable();
 	}
 
+	if(DrawGraphSettings) DrawGraphSettings(component.graph, context);
+
 	ImGui::Separator();
 	MaterialDescriptorInspector::DrawCustomMaterials(
 		component.materials,
@@ -308,5 +338,8 @@ inline void DescribeComponentSchema(schema::Tag<MaterialComponent>, schema::Comp
 			sc::String("Name").Conditional(),
 			MaterialDescriptorSchema("Descriptor"),
 		}), "Custom materials. Omitted when there are none.").Conditional(),
+		sc::AssetRef("Graph", "materialGraph", "Material graph (.matgraph) that reshapes the surface after the values and textures above.").Conditional(),
+		sc::Map("GraphValues", sc::Item(sc::FieldType::Any), "Values of the graph's named nodes for this material: name -> [x, y, z, w].").Conditional(),
+		sc::Map("GraphImages", sc::Item(sc::FieldType::Any), "Pictures of the graph's named nodes for this material: name -> texture path.").Conditional(),
 	});
 }

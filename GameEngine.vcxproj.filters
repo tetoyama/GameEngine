@@ -108,6 +108,9 @@
     <ClInclude Include="Source\GameApplication\Service\Graphics\graphicsContext.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Service\Graphics\ShaderCompileBatch.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Service\DebugTools\ImGuiSystem.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -1515,6 +1518,9 @@
     <ClInclude Include="Source\GameApplication\Service\Audio\AudioMixerGraph.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Service\Audio\AudioLimiter.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Service\Audio\AudioStream.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -1537,6 +1543,12 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\sceneManager.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\SceneBackgroundLoad.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\SceneDocument.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\scene.h">
@@ -2094,6 +2106,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\ShadowMap\ShadowMapPass.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderQuality.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\FrameGraph\RenderFrameGraph.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2131,6 +2146,9 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Backends\convertMatrix.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Editor\SceneRecovery.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Editor\editorService.h">
@@ -2250,6 +2268,50 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\PrefabCommand.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\SceneLook\SceneLookRuntime.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\MaterialGraph\MaterialNodeTypes.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\MaterialGraph\MaterialGraph.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\MaterialGraph\MaterialGraphYaml.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\MaterialGraph\MaterialGraphSource.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\ShaderText\ShaderSource.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\GeneratedShaderLibrary.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\materialGraphSettings.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\MaterialGraph\MaterialGraphRuntime.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\MaterialGraphPanel.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphShaderLibrary.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphExport.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphRenderer.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\PostGraph\PostGraphShaderSource.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\PostGraph\PostGraphCompiler.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\PostGraph\PostNodeTypes.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\Operations\CameraPostEffectNodes.h" />
+    <ClInclude Include="Source\Shader\postGraphDefine.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\cameraLook.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Resources\Loader\textureImage.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\SurfaceMapBinding.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Navigation\NavGrid.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Navigation\NavigationScriptAPI.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Script\SceneScriptAPI.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Navigation\NavigationService.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\Shader\sceneLookDefine.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\TemporalAA\TemporalAAFeature.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2305,6 +2367,99 @@
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\LightProbeComponents.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\sequenceComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\footIKComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\poseAdjustComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\PoseAdjust.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\PoseTransforms.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\tilemapComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsScriptAPI.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\spriteAnimatorComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\Operations\TilemapComponentInspector.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Tilemap\TilemapMath.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Tilemap\TilemapSystem.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceSystem.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceMath.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKMath.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKSystem.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\decalComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\textureSurface.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelNoise.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelForm.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelEdit.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelSave.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelTerrain.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelRules.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelWorld.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelMesh.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelStreamer.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Voxel\voxelSystem.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelScriptAPI.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\Voxel\VoxelRenderer.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\voxelWorldComponent.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\grassComponent.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodSelection.h">
@@ -2405,6 +2560,9 @@
     <ClCompile Include="Source\GameApplication\Service\Graphics\graphicsContext.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Service\Graphics\ShaderCompileBatch.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Service\DebugTools\ImGuiSystem.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -2481,6 +2639,12 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\sceneManager.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\SceneBackgroundLoad.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\SceneDocument.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\Prefab\PrefabDocument.cpp">
@@ -2672,6 +2836,33 @@
     <ClCompile Include="Source\GameApplication\Engine\Assets\AssetHotReloadService.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Build\BackgroundJob.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Export\GameExporter.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\GameExportPanel.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Script\SceneScriptAPI.cpp">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Navigation\NavigationService.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\GameRuntime\CrashReporter.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\GameRuntime\GameRuntimeService.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\GameRuntime\SteamClient.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Build\ScriptHotReloadService.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Assets\FileWatchService.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -2753,6 +2944,9 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\EditorView\EditorPass.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Editor\SceneRecovery.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Editor\editorService.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -2796,6 +2990,62 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\Forward\ForwardPass.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\SceneLook\SceneLookRuntime.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\GeneratedShaderLibrary.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\MaterialGraph\MaterialGraphRuntime.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\MaterialGraphPanel.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphShaderLibrary.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphExport.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphRenderer.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Resources\Loader\pixelShaderReflection.cpp" />
+    <ClInclude Include="Source\GameApplication\Engine\Resources\Data\pixelShaderInterface.h" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\SceneLook\SceneLookFeature.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\Component\sequenceComponent.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceSystem.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKSystem.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\PoseAdjust.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Tilemap\TilemapSystem.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsScriptAPI.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\SequenceInspector.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Decal\DecalFeature.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Voxel\VoxelStreamer.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Voxel\voxelSystem.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelScriptAPI.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Voxel\VoxelRenderer.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Voxel\VoxelFeature.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Grass\GrassFeature.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\TemporalAA\TemporalAAFeature.cpp">
@@ -3225,18 +3475,77 @@
     <None Include="Source\Shader\Material\MaterialFunc.hlsli" />
     <None Include="Source\Shader\probeLightingDefine.h" />
     <None Include="Source\Shader\Material\ProbeLighting.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Blend.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Color.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\ColorAdjust.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\ColorFilter.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Depth.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\DepthOfField.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Dither.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Exposure.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\FilmGrain.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Fog.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\GBuffer.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Gradient.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\GradientMap.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Image.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Invert.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\LiftGammaGain.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Lut.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Noise.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Outline.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Posterize.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Scanlines.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Threshold.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\ToneMap.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Vignette.hlsli" />
+    <None Include="Source\Shader\PostGraph\PostCommon.hlsli" />
+    <None Include="Source\Shader\PostGraph\PostMath.hlsli" />
+    <None Include="Source\Shader\PostGraph\PostNode.hlsli" />
+    <None Include="Source\Shader\PostGraph\PostStack.hlsli" />
     <None Include="Source\Shader\Material\DeferredFunc.hlsli" />
     <None Include="Source\Shader\Material\FowardFunc.hlsli" />
     <None Include="Source\Shader\Material\UnlitShader.hlsli" />
     <None Include="Source\Shader\Material\PBRShader.hlsli" />
     <None Include="Source\Shader\Material\ToonShader.hlsli" />
     <None Include="Source\Shader\Material\PBRToonShader.hlsli" />
+    <None Include="Source\Shader\Material\MToonShader.hlsli" />
     <None Include="Source\Shader\Material\RimToonShader.hlsli" />
     <None Include="Source\Shader\PostEffect\PostEffectFunc.hlsli" />
     <None Include="Source\Shader\PostEffect\SSAOCommon.hlsli" />
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Source\Shader\commonVS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\AmbientOcclusionPS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\AmbientOcclusionBlurPS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\FogLightPS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\AntiAliasPS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\BloomDownPS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\BloomUpPS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\EnvironmentPrefilterPS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\EnvironmentSourcePS.hlsl" />
+    <FxCompile Include="Source\Shader\Decal\DecalPS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelVS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelCardVS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelFarVS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelWaterVS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelFarWaterVS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelScreenVS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelPS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelLeafPS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelCardPS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelFarPS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelWaterPS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelUnderwaterPS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelShadowPS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelFarTreePS.hlsl" />
+    <FxCompile Include="Source\Shader\Voxel\VoxelFarTreeVS.hlsl" />
+    <FxCompile Include="Source\Shader\Grass\GrassPS.hlsl" />
+    <FxCompile Include="Source\Shader\Decal\DecalVS.hlsl" />
+    <FxCompile Include="Source\Shader\Grass\GrassVS.hlsl" />
+    <FxCompile Include="Source\Shader\SceneLook\SkyFogPS.hlsl" />
+    <FxCompile Include="Source\Shader\PostGraph\PostStackPS.hlsl" />
+    <FxCompile Include="Source\Shader\PostGraph\PostFilterPS.hlsl" />
     <FxCompile Include="Source\Shader\unlitUVTexturePS.hlsl" />
     <FxCompile Include="Source\Shader\PhysX\DebugLinePS.hlsl" />
     <FxCompile Include="Source\Shader\PostEffect\PostEffectVS.hlsl" />
@@ -3269,6 +3578,7 @@
     <FxCompile Include="Source\Shader\PostEffect\OutlineByNormal.hlsl" />
     <FxCompile Include="Source\Shader\PostEffect\SSAO.hlsl" />
     <FxCompile Include="Source\Shader\PostEffect\SSAOComposite.hlsl" />
+    <FxCompile Include="Source\Shader\PostEffect\HeightFog.hlsl" />
     <FxCompile Include="Source\Shader\TemporalAA\VelocityCameraPS.hlsl" />
     <FxCompile Include="Source\Shader\TemporalAA\VelocityObjectVS.hlsl" />
     <FxCompile Include="Source\Shader\TemporalAA\VelocityObjectPS.hlsl" />

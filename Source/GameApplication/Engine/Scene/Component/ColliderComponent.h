@@ -60,6 +60,7 @@ public:
 
 	bool needsUpdate = true;
 	bool isDynamic = false;
+	bool isKinematic = false;   // Dynamic の時だけ。力では動かず Transform の動きに従い、触れた物を押し、載せて運ぶ
 	bool autoMass = true;
 	float Mass = 0.0f;
 	std::vector<ColliderShape> colliders;

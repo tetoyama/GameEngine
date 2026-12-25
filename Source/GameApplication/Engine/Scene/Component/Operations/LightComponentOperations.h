@@ -819,7 +819,7 @@ inline void DescribeComponentSchema(schema::Tag<LightComponent>, schema::Compone
 		sc::Matrix4x4("LightProjection", "Shadow projection matrix (recomputed every frame).").RuntimeState(),
 		sc::Object("CSM", {
 			sc::Int("CascadeCount").Range(1, 4),
-			sc::Float("ShadowDistance", "Shadow far distance (<= 0 = camera far).").Units("m"),
+			sc::Float("ShadowDistance", "Shadow far distance (<= 0 = automatic: 160 m or the camera far clip, whichever is nearer).").Units("m"),
 			sc::IntEnum("SplitMode", { { "0", "Practical" }, { "1", "Manual" } }),
 			sc::Float("SplitLambda", "Practical split blend (0 = uniform, 1 = logarithmic).").Range(0, 1),
 			sc::Vec4("ManualSplitRatios", "Cascade end ratios for SplitMode Manual."),

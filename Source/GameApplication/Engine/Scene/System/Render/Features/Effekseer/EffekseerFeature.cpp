@@ -5,6 +5,7 @@
 // =======================================================================
 #include "EffekseerFeature.h"
 
+#include "System/Render/Features/SceneLook/SceneLookRuntime.h"
 #include "System/Render/RenderSystem/FrameGraph/RenderFrameGraph.h"
 #include "System/Render/RenderSystem/FrameGraph/RenderFrameView.h"
 #include "System/Render/RenderSystem/RenderPass/RenderPassContext.h"
@@ -87,6 +88,7 @@ void EffekseerFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& gra
 	draw.cameraPosition = {view.passContext->CameraPosition.x, view.passContext->CameraPosition.y, view.passContext->CameraPosition.z};
 	draw.width = view.width;
 	draw.height = view.height;
+	draw.linearColor = SceneLookRuntime::Instance().Active();
 	const uint64_t frame = view.frameIndex;
 
 	graph.AddPass("Effekseer.Draw",

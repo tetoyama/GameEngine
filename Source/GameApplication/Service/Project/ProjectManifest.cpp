@@ -111,6 +111,15 @@ std::optional<ProjectManifest> ParseManifest(std::string_view text, std::string*
 			}
 		}
 	}
+	if(const YAML::Node game = root["Game"]; game && game.IsMap()){
+		manifest.game.version = ReadString(game, "Version", manifest.game.version);
+		manifest.game.company = ReadString(game, "Company");
+		manifest.game.icon = ReadString(game, "Icon");
+		if(const YAML::Node appId = game["SteamAppId"]; appId && appId.IsScalar()) manifest.game.steamAppId = appId.as<uint32_t>(0);
+		if(const YAML::Node include = game["IncludeAssets"]; include && include.IsSequence()){
+			for(const YAML::Node& entry : include) if(entry.IsScalar()) manifest.game.includeAssets.push_back(entry.as<std::string>());
+		}
+	}
 	return manifest;
 }
 
@@ -132,6 +141,16 @@ ManifestResult SaveManifest(const ProjectManifest& manifest, const std::filesyst
 		out << YAML::EndMap;
 	}
 	out << YAML::EndSeq;
+	if(manifest.game != GameInfo{}){
+		const GameInfo& game = manifest.game;
+		out << YAML::Key << "Game" << YAML::Value << YAML::BeginMap;
+		out << YAML::Key << "Version" << YAML::Value << YAML::DoubleQuoted << game.version;
+		if(!game.company.empty()) out << YAML::Key << "Company" << YAML::Value << game.company;
+		if(game.steamAppId != 0) out << YAML::Key << "SteamAppId" << YAML::Value << game.steamAppId;
+		if(!game.icon.empty()) out << YAML::Key << "Icon" << YAML::Value << game.icon;
+		if(!game.includeAssets.empty()) out << YAML::Key << "IncludeAssets" << YAML::Value << game.includeAssets;
+		out << YAML::EndMap;
+	}
 	out << YAML::EndMap;
 
 	std::error_code ec;

@@ -1,0 +1,126 @@
+// 水面: 波、屈折して見える底、深さで吸われる光、空と周りの映り込み、太陽のきらめき。
+#include "../common.hlsl"
+#include "../Material/SceneLook.hlsli"
+#include "VoxelFar.hlsli"
+#include "VoxelWater.hlsli"
+
+Texture2D SceneColorCopy : register(t5);
+Texture2D ScenePosition : register(t6);
+SamplerState ClampSampler : register(s1);
+SamplerState WrapSampler : register(s3);
+
+// 向きの違う波を重ねた傾き。遠いほど細かい波を消す。
+float2 WaveSlope(float2 p, float time, float distance)
+{
+    float2 slope = 0.0f;
+    float frequency = 0.55f, amplitude = 0.034f, angle = 0.4f;
+    [unroll] for (int i = 0; i < 8; ++i)
+    {
+        float2 direction;
+        sincos(angle, direction.y, direction.x);
+        float phase = dot(p, direction) * frequency + time * sqrt(9.8f * frequency) * 0.55f + VoxelNoise(p * frequency * 0.11f + i * 7.1f) * 9.0f;
+        slope += direction * cos(phase) * amplitude * saturate(1.6f - distance * frequency * 0.006f);
+        frequency *= 1.55f;
+        amplitude *= 0.92f;
+        angle += 2.21f;
+    }
+    return slope * VoxelWater.w;
+}
+
+float4 main(WaterVertex input) : SV_Target
+{
+    if (input.far > 0.5f && FarHidden(input.world.xz)) discard;
+    float3 toCamera = VoxelCamera.xyz - input.world;
+    float distance = length(toCamera);
+    float3 V = toCamera / max(distance, 1.0e-3f);
+    bool below = V.y < 0.0f && input.normal.y > 0.5f;     // 水の中から見上げている
+
+    float3 N = input.normal;
+    if (N.y > 0.5f)
+    {
+        float2 slope = WaveSlope(input.world.xz, VoxelCamera.w, distance);
+        N = normalize(float3(-slope.x, 1.0f, -slope.y));
+    }
+    else
+    {
+        float2 flow = float2(dot(input.world.xz, float2(1.0f, 1.0f)) * 1.7f, input.world.y * 0.5f + VoxelCamera.w * 2.4f);   // 滝
+        N = normalize(N + float3(0.0f, VoxelNoise(flow) - 0.5f, VoxelNoise(flow + 9.0f) - 0.5f) * 0.5f);
+    }
+    if (below) N = -N;
+
+    float2 uv = input.position.xy * VoxelScreen.xy;
+    float4 behind = ScenePosition.Load(int3(input.position.xy, 0));
+    float thickness = behind.w > 0.5f ? length(behind.xyz - input.world) : 400.0f;
+    float2 bend = N.xz * saturate(thickness * 0.35f) * 0.055f / (1.0f + distance * 0.02f);
+    float2 refracted = saturate(uv + bend);
+    float4 bent = ScenePosition.SampleLevel(ClampSampler, refracted, 0);
+    // 手前の物を拾ったら曲げない。
+    if (bent.w > 0.5f && dot(bent.xyz - input.world, V) > 0.05f) refracted = uv;
+    else thickness = bent.w > 0.5f ? length(bent.xyz - input.world) : 400.0f;
+    float3 bottom = SceneColorCopy.SampleLevel(ClampSampler, refracted, 0).rgb;
+
+    float sky = input.sky * input.sky;
+    float3 sunDirection = SceneLookSunDirection.xyz;
+    float3 ambient = SampleSkyIrradiance(WrapSampler, float3(0.0f, 1.0f, 0.0f)) * sky;
+    float daylight = saturate(sunDirection.y * 1.4f + 0.1f) * sky;
+    float3 scatter = VoxelWaterColor.rgb * (ambient * 0.9f + SceneLookSunColor.rgb * daylight * 0.32f);
+    float3 color;
+    if (below)
+    {
+        // 水中のかすみは画面全体の Pass が付ける。水面では外の景色だけを通す。
+        color = SceneColorCopy.SampleLevel(ClampSampler, saturate(uv + N.xz * 0.06f), 0).rgb;
+        float leave = saturate(1.0f - pow(saturate(1.0f - abs(dot(N, V))) * 1.35f, 4.0f));
+        color = lerp(scatter, color, leave);
+    }
+    else
+    {
+        float3 absorb = exp(-VoxelWater.xyz * thickness);
+        color = bottom * absorb + scatter * (1.0f - exp(-thickness * 0.16f));
+
+        float3 R = reflect(-V, N);
+        R.y = abs(R.y);
+        float NdotV = saturate(dot(N, V));
+        float rough = saturate(0.04f + distance * 0.00012f);
+        float fresnel = 0.02f + 0.98f * pow(1.0f - NdotV, 5.0f) * (1.0f - rough * 0.6f);
+        float3 mirror = SampleSkySpecular(WrapSampler, normalize(R), rough) * sky;
+        // 画面に見えている岸や山を映す。
+        float reach = 1.5f;
+        float hit = 0.0f;
+        float3 seen = 0.0f;
+        [loop] for (int i = 0; i < 26; ++i)
+        {
+            float3 p = input.world + R * reach;
+            float4 clip = mul(float4(p, 1.0f), VoxelViewProjection);
+            if (clip.w <= 0.0f) break;
+            float2 at = clip.xy / clip.w * float2(0.5f, -0.5f) + 0.5f;
+            if (any(at < 0.0f) || any(at > 1.0f)) break;
+            float4 surface = ScenePosition.SampleLevel(ClampSampler, at, 0);
+            if (surface.w > 0.5f)
+            {
+                float gap = length(p - VoxelCamera.xyz) - length(surface.xyz - VoxelCamera.xyz);
+                if (gap > 0.0f && gap < reach * 0.32f + 0.8f && surface.y > input.world.y - 0.2f)
+                {
+                    float2 edge = smoothstep(0.0f, 0.08f, at) * smoothstep(1.0f, 0.92f, at);
+                    seen = SceneColorCopy.SampleLevel(ClampSampler, at, 0).rgb;
+                    hit = edge.x * edge.y;
+                    break;
+                }
+            }
+            reach *= 1.24f;
+        }
+        mirror = lerp(mirror, seen, hit);
+        color = lerp(color, mirror, fresnel);
+
+        float3 H = normalize(V + sunDirection);
+        float gloss = lerp(1400.0f, 260.0f, saturate(distance / 700.0f));
+        color += SceneLookSunColor.rgb * pow(saturate(dot(N, H)), gloss) * gloss * 0.012f * fresnel * daylight * (1.0f - hit);
+        // 岸と段差の泡。両隣が深い物 (水面から出た草の茎) の周りには付けない。
+        float wide = clamp(0.09f / max(length(ddx(input.world)), 1.0e-5f), 2.0f, 80.0f) * VoxelScreen.x;
+        float4 left = ScenePosition.SampleLevel(ClampSampler, uv - float2(wide, 0.0f), 0), right = ScenePosition.SampleLevel(ClampSampler, uv + float2(wide, 0.0f), 0);
+        float deep = min(left.w > 0.5f ? length(left.xyz - input.world) : 400.0f, right.w > 0.5f ? length(right.xyz - input.world) : 400.0f);
+        float foam = saturate(1.0f - max(thickness, deep) * 1.7f) * smoothstep(0.35f, 0.75f, VoxelNoise(input.world.xz * 3.1f + VoxelCamera.w * 0.35f)) * (1.0f - input.far);
+        if (input.normal.y < 0.5f) foam = smoothstep(0.45f, 0.8f, VoxelNoise(float2(dot(input.world.xz, 1.0f) * 3.0f, input.world.y * 0.9f + VoxelCamera.w * 5.0f))) * 0.8f;
+        color = lerp(color, (ambient + SceneLookSunColor.rgb * daylight * 0.35f) * 0.75f, foam * 0.6f);
+    }
+    return float4(color, 1.0f);
+}

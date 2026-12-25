@@ -935,6 +935,17 @@ const MethodSpec kSceneMethods[] = {
 		"bytes": {"type": "integer"}, "guid": {"type": "string"}
 	  }, "required": ["bytes", "guid"]})json",
 	  R"json([{"code": -32000, "when": "not stopped, the path is outside the project / engine roots or not .scene, or writing failed"}])json" },
+	{ "scene.recovery",
+	  "Unsaved edits left by an editor that did not exit normally. The editor copies unsaved scenes to Library/Recovery while editing and when play starts. "
+	  "action status (default) = list them; restore = open them (the scene files stay unchanged until scene.save); discard = delete them.",
+	  R"json({"properties": {"action": {"type": "string", "enum": ["status", "restore", "discard"]}}})json",
+	  R"json({"type": "object", "properties": {
+		"found": {"type": "array", "items": {"type": "object", "properties": {"name": {"type": "string"}, "path": {"type": "string"}}, "required": ["name", "path"]}},
+		"time": {"type": "string", "description": "When the copy was made (empty when nothing was found)"},
+		"unsaved": {"type": "boolean", "description": "The open scenes have unsaved edits"},
+		"copied": {"type": "boolean", "description": "A copy of the unsaved edits exists"}
+	  }, "required": ["found", "time", "unsaved", "copied"]})json",
+	  R"json([{"code": -32000, "when": "nothing to restore, not in the stopped state, or a copy cannot be read"}])json" },
 };
 
 #undef AUTHORING_COMMON_ERRORS
@@ -949,21 +960,14 @@ MethodResult SaveSceneTo(SceneManager* scenes, const SceneTarget& target, const 
 	std::filesystem::path file;
 	if(newFile){
 		file = *newFile;
-		try{
-			scene->ScenePath = file.string(); // Scene::Save は std::filesystem::path(std::string) で開く (ANSI)
-		} catch(const std::exception&){
-			return MethodResult::AppError("the path cannot be represented in the system code page; use an ASCII path");
-		}
+		scene->ScenePath = PathToUtf8(file);
 	} else{
 		if(scene->ScenePath.empty()) return MethodResult::AppError("the scene has no file yet; use scene.saveAs");
 		file = project::PathFromEngineString(scene->ScenePath);
 	}
 	std::error_code ec;
 	std::filesystem::create_directories(file.parent_path(), ec);
-	const bool existed = std::filesystem::exists(file, ec);
-	const auto before = existed ? std::filesystem::last_write_time(file, ec) : std::filesystem::file_time_type{};
-	scene->Save();
-	if(!std::filesystem::exists(file, ec) || (existed && std::filesystem::last_write_time(file, ec) == before)){
+	if(!scene->Save()){
 		return MethodResult::AppError("writing the scene failed: " + PathToUtf8(file));
 	}
 	// Scene::Save は SceneName をファイル名にする。Active Scene の登録名も合わせる。
@@ -985,7 +989,7 @@ MethodResult SaveSceneTo(SceneManager* scenes, const SceneTarget& target, const 
 }
 
 MethodResult DispatchScene(SceneManager* scenes, const std::string& method, const Json& params){
-	if(!IsStopped(scenes)) return MethodResult::AppError("scene.new / save / saveAs require the stopped state; call play.stop first");
+	if(method != "scene.recovery" && !IsStopped(scenes)) return MethodResult::AppError("scene.new / save / saveAs require the stopped state; call play.stop first");
 	std::string error;
 
 	if(method == "scene.new"){
@@ -1007,6 +1011,18 @@ MethodResult DispatchScene(SceneManager* scenes, const std::string& method, cons
 			editor->selection.Prune();
 		}
 		return MethodResult::Ok(Json{ { "name", scene->SceneName }, { "path", "" }, { "entityCount", EntityCount(scene) } });
+	}
+
+	if(method == "scene.recovery"){
+		EditorService* editor = EditorOf(scenes);
+		if(!editor) return MethodResult::AppError("the editor is unavailable");
+		const std::string action = params.value("action", std::string("status"));
+		if(action == "restore" && !editor->recovery.Restore(&error)) return MethodResult::AppError(error);
+		if(action == "discard") editor->recovery.Discard();
+		Json found = Json::array();
+		for(const SceneRecovery::SavedScene& scene : editor->recovery.Found()) found.push_back({ { "name", scene.name }, { "path", scene.path } });
+		return MethodResult::Ok(Json{ { "found", found }, { "time", found.empty() ? "" : editor->recovery.FoundTime() },
+			{ "unsaved", editor->commandManager.HasUnsavedChanges() }, { "copied", editor->recovery.HasCopy() } });
 	}
 
 	const std::optional<SceneTarget> target = ResolveScene(scenes, params, &error);

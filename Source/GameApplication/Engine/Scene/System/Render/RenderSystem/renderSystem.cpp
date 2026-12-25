@@ -72,6 +72,7 @@
 #include <Component/BillBoardRendererComponent.h>
 #include <Component/2DspriteRendererComponent.h>
 #include <Component/terrainComponent.h>
+#include <Component/tilemapComponent.h>
 #include <Component/waveComponent.h>
 #include <Component/particleComponent.h>
 #include <Component/EffectComponent.h>

@@ -74,7 +74,7 @@ public:
 	}
 
 	void OnUpdate(float dt) override {
-		SampleActions();
+		SampleActions(dt);
 		UpdateCamera(dt);
 		UpdateLightsAndVisuals();
 		UpdateAudio(dt);
@@ -150,6 +150,7 @@ private:
 		bool grounded = false;
 		bool onRoad = true;
 		float hitDistance = 0.0f;
+		float spin = 0.0f;   // rolling angle (rad), presentation only
 	};
 
 	struct GhostFrame {
@@ -270,13 +271,13 @@ private:
 		m_checkpointSound = DemoSynth::Chime({1318.5f, 1760.0f}, 0.06f, 0.3f);
 		m_crashSound = DemoSynth::Crash(0.75f);
 		m_boostSound = DemoSynth::Whoosh(0.5f, 0.55f);
-		m_lapSound = m_audio.Load("Asset/Game/Platformer/Sound/Checkpoint.wav");
-		m_finishSound = m_audio.Load("Asset/Game/Platformer/Sound/Clear.wav");
+		m_lapSound = m_audio.Load("Asset/Audio/Synth/Checkpoint.wav");
+		m_finishSound = m_audio.Load("Asset/Audio/Synth/Clear.wav");
 		DemoAudio::StartLoop(context, m_engineLoop, DemoSynth::EngineLoop(), 0.0f, 0.8f);
 		DemoAudio::StartLoop(context, m_screechLoop, DemoSynth::ScreechLoop(), 0.0f, 1.0f);
 		if(AudioComponent* music = m_music.TryGet()) {
 			if(!music->m_AudioData && !music->FilePath.empty()) music->m_AudioData = m_audio.Load(music->FilePath.c_str());
-			DemoAudio::StartLoop(context, m_music, music->m_AudioData, 0.22f);
+			DemoAudio::StartLoop(context, m_music, music->m_AudioData, 0.45f);
 		}
 
 		m_bound = true;
@@ -536,6 +537,7 @@ private:
 			const PhysicsQueryHit hit = m_physics->Raycast(Vector3(mount.x, mount.y, mount.z), Vector3(-up.x, -up.y, -up.z),
 				rayLength, filter);
 			wheel.previousCompression = wheel.compression;
+			wheel.spin = std::remainder(wheel.spin + car.forwardSpeed * dt / kWheelRadius, 6.2831853f);
 			wheel.grounded = hit.hit;
 			if(!hit.hit) {
 				wheel.compression = 0.0f;
@@ -819,14 +821,14 @@ private:
 				light->light.Param.x = braking ? 8.0f : 5.0f;
 				light->dirty = true;
 			}
-			// wheels: suspension travel and steering
+			// wheels: suspension travel, steering and rolling
 			for(Wheel& wheel : car.wheels) {
 				TransformComponent* wt = wheel.visual.TryGet();
 				if(!wt) continue;
 				const float travel = wheel.grounded ? wheel.hitDistance - kWheelRadius : kRestLength;
 				wt->position = Vector3(wheel.visualBase.x, wheel.mount.y - travel, wheel.visualBase.z);
 				const float steer = wheel.front ? car.steerSmoothed * MaxSteer(car.speed) : 0.0f;
-				wt->SetRotation(YawQuaternion(steer));
+				wt->SetRotation(EulerQuaternion(wheel.spin, steer, 0.0f));
 			}
 		}
 	}
@@ -857,7 +859,7 @@ private:
 
 		const float orbitAngle = m_time * 0.18f;
 		const Vector3 center = player.gridPosition + Vector3(14.0f, 0.0f, 0.0f);
-		Vector3 orbitPos = center + Vector3(std::cos(orbitAngle) * 18.0f, 5.5f, std::sin(orbitAngle) * 18.0f);
+		Vector3 orbitPos = center + Vector3(std::cos(orbitAngle) * 14.0f, 4.6f, std::sin(orbitAngle) * 14.0f);
 		Vector3 orbitLook = center + Vector3(0, 0.8f, 0);
 
 		Vector3 wantPos = chasePos, wantLook = chaseLook;
@@ -901,8 +903,12 @@ private:
 
 	void UpdateAudio(float dt) {
 		using namespace DemoGames;
-		(void)dt;
 		if(!m_bound) return;
+		if(dt <= 0.0f) { // paused
+			DemoAudio::SetLoop(m_engineLoop, 0.0f, 1.0f);
+			DemoAudio::SetLoop(m_screechLoop, 0.0f, 1.0f);
+			return;
+		}
 		const Car& p = m_cars[m_player];
 		static constexpr float gearTop[] = {13.0f, 22.0f, 31.0f, 40.0f, 49.0f, 99.0f};
 		float low = 0.0f;
@@ -941,18 +947,23 @@ private:
 		const D2D1::ColorF cyan = Rgba(0.35f, 0.9f, 1.0f);
 
 		if(m_session.Is(DemoPhase::Title)) {
-			const float w = 640.0f, h = 330.0f;
+			const float w = 640.0f, h = 356.0f;
 			hud.Card(w, h, accent, 0.25f);
 			const float x = hud.CardX(w), y = hud.CardY(h);
 			hud.TextCenter("NIGHT APEX", W * 0.5f, y + 34.0f, 64.0f, Rgba(1, 1, 1));
 			hud.TextCenter("ARCADE NIGHT RACE", W * 0.5f, y + 110.0f, 20.0f, accent);
 			hud.TextCenter(Format("%d LAPS  -  4 CARS  -  BEAT THE GHOST", laps), W * 0.5f, y + 146.0f, 18.0f, Rgba(0.8f, 0.85f, 0.95f));
-			hud.Text("W / UP      THROTTLE", x + 120.0f, y + 190.0f, 16.0f, Rgba(0.75f, 0.8f, 0.9f));
-			hud.Text("S / DOWN    BRAKE / REVERSE", x + 120.0f, y + 212.0f, 16.0f, Rgba(0.75f, 0.8f, 0.9f));
-			hud.Text("A D         STEER", x + 120.0f, y + 234.0f, 16.0f, Rgba(0.75f, 0.8f, 0.9f));
-			hud.Text("SPACE       DRIFT (RELEASE FOR BOOST)   R  RESET CAR", x + 120.0f, y + 256.0f, 16.0f, Rgba(0.75f, 0.8f, 0.9f));
+			const std::pair<const char*, const char*> help[] = {
+				{"{NightApex/Throttle}", "THROTTLE"}, {"{NightApex/Brake}", "BRAKE / REVERSE"}, {"{NightApex/Steer}", "STEER"},
+				{"{NightApex/Handbrake}", "DRIFT (RELEASE FOR BOOST)"}, {"{NightApex/Respawn}", "RESET CAR"}};
+			float ly = y + 182.0f;
+			for(const auto& [control, action] : help) {
+				hud.Text(Prompt(control), x + 150.0f, ly, 16.0f, Rgba(1.0f, 1.0f, 1.0f));
+				hud.Text(action, x + 280.0f, ly, 16.0f, Rgba(0.75f, 0.8f, 0.9f));
+				ly += 20.0f;
+			}
 			const float pulse = 0.55f + 0.45f * std::sin(m_time * 4.0f);
-			hud.TextCenter("PRESS SPACE TO START", W * 0.5f, y + h - 44.0f, 22.0f, Rgba(1, 1, 1, pulse));
+			hud.TextCenter(Prompt("press {NightApex/Start} to start"), W * 0.5f, y + h - 44.0f, 22.0f, Rgba(1, 1, 1, pulse));
 			return;
 		}
 

@@ -6,7 +6,7 @@
 
 float4 main(PS_IN In) : SV_Target
 {
-    if (GetMaterialID(In) < 5u)
+    if (GetMaterialID(In) < 6u)
     {
         discard;
     }

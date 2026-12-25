@@ -11,6 +11,8 @@
 #include <string>
 #include <sstream>
 #include <type_traits>
+#include <mutex>
+#include <unordered_set>
 
 #include "Service/IService.h"
 #include "Service/DebugTools/DebugSystem.h"
@@ -19,6 +21,7 @@
 
 class GraphicsContext;
 class AudioContext;
+class AudioData;
 
 // リソースの読み込み・キャッシュ・解放を管理するサービス
 class ResourceService : public IService {
@@ -38,7 +41,10 @@ public:
                 m_DebugLog->LOG_TRACE(oss.str());
             }
             auto loader = static_cast<ResourceLoader<T>*>(it->second.get());
-            return loader->Load(path, std::forward<Args>(args)...);
+            auto resource = loader->Load(path, std::forward<Args>(args)...);
+            // 音は無くてもゲームが進むので、書き出しで抜けても遊ぶまで気付けない。書き出しの起動確認がこの警告を拾う。
+            if constexpr (std::is_same_v<T, AudioData>) if (!resource) WarnMissing(path);
+            return resource;
         }
         if (m_DebugLog) {
             std::ostringstream oss;
@@ -120,6 +126,16 @@ public:
     }
 
 private:
+    // 同じ物は 1 度だけ知らせる (無い音を毎 Frame 探す呼び出し側がある)。
+    void WarnMissing(const std::string& path) {
+        if (path.empty() || !m_DebugLog) return;
+        {
+            std::lock_guard<std::mutex> lock(m_MissingMutex);
+            if (!m_Missing.insert(path).second) return;
+        }
+        m_DebugLog->LOG_WARNING("音を読めません (ファイルが無いか、対応していない形式): " + path);
+    }
+
     template<typename T>
     void RegisterLoader() {
         auto loader = std::make_shared<ResourceLoader<T>>();
@@ -130,6 +146,8 @@ private:
     GraphicsContext* m_Graphics = nullptr;
 	AudioContext* m_Audio = nullptr;
     DebugLogService* m_DebugLog = nullptr;
+    std::mutex m_MissingMutex;
+    std::unordered_set<std::string> m_Missing;
 
     std::unordered_map<std::type_index, std::shared_ptr<IResourceLoader>> m_Loaders;
 };

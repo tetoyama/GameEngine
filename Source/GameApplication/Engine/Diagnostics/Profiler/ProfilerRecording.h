@@ -16,7 +16,7 @@
 //   renderMs   = frameSetup + imguiBegin + renderSchedule + debugDraw + editorUIBuild + imguiRender
 //   presentMs  = present
 // perf report は Frame N の BeforePresent で「前 Frame (serial N-1)」の値を集計するので、
-// 同じ serial の Frame どうしを比べれば値は一致する (Tools/Verify/Compare-ProfilerRecording.py)。
+// 同じ serial の Frame どうしを比べれば値は一致する (Tools/Verify/Compare-ProfilerRecording.ps1)。
 //
 // =======================================================================
 #pragma once

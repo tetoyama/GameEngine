@@ -100,6 +100,7 @@ void RenderableSprite::Execute(const RenderPassContext& ctx, const RenderPacket&
 
 	GraphicsContext* graphicsContext = sceneContext->manager->graphics;
 	ID3D11DeviceContext* deviceContext = graphicsContext->GetDeviceContext();
+	const GraphicsContext::PixelSamplerScope sampler(*graphicsContext, packet.bindings.texture && packet.bindings.texture->PointFilter);
 
 	MATERIAL material{};
 	material.BaseColor = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);

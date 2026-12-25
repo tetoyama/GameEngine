@@ -6,6 +6,7 @@
 #include "ProjectPaths.h"
 #include "ProjectAssetPaths.h"
 
+#include <algorithm>
 #include <cstdlib>
 #include <cwchar>
 #include <optional>
@@ -136,6 +137,8 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		if(auto value = next()) options.quitAfterFrames = std::strtoull(toNarrow(*value).c_str(), nullptr, 10);
 	} else if(is("--quit-after-seconds")){
 		if(auto value = next()) options.quitAfterSeconds = std::strtod(toNarrow(*value).c_str(), nullptr);
+	} else if(is("--autosave-seconds")){
+		if(auto value = next()) options.autosaveSeconds = std::strtod(toNarrow(*value).c_str(), nullptr);
 	} else if(is("--disable-module")){
 		if(auto value = next()) options.disabledModules.push_back(toNarrow(*value));
 	} else if(is("--module-path")){
@@ -154,10 +157,27 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		}
 	} else if(is("--deploy-target")){
 		if(auto value = next()) options.deployTarget = toNarrow(*value);
+	} else if(is("--export-game")){
+		if(auto value = next()) options.exportGamePath = std::filesystem::absolute(toPath(*value)).lexically_normal();
+	} else if(is("--export-configuration")){
+		if(auto value = next()) options.exportConfiguration = toNarrow(*value);
+	} else if(is("--export-no-build")){
+		options.exportNoBuild = true;
+	} else if(is("--export-no-check")){
+		options.exportNoCheck = true;
 	} else if(is("--imgui-ini")){
 		if(auto value = next()) options.imguiIniPath = toPath(*value);
 	} else if(is("--play")){
 		options.playOnStart = true;
+	} else if(is("--game")){
+		options.gameMode = true;
+		options.playOnStart = true;
+	} else if(is("--user-data")){
+		if(auto value = next()) options.userDataPath = std::filesystem::absolute(toPath(*value));
+	} else if(is("--window-mouse")){
+		options.windowMouse = true;
+	} else if(is("--language")){
+		if(auto value = next()) options.language = toNarrow(*value);
 	} else if(is("--scene")){
 		if(auto value = next()) options.startScene = toNarrow(*value);
 	} else if(is("--capture-frame")){
@@ -226,9 +246,19 @@ ProjectLaunchOptions ParseLaunchOptions(std::wstring_view commandLine) {
 				return std::wstring_view(argv[++i]);
 			},
 			[](std::wstring_view value) { return std::filesystem::path(value); },
-			[](std::wstring_view value) { return std::filesystem::path(value).string(); });
+			[](std::wstring_view value) { return PathToUtf8(std::filesystem::path(value)); });
 	}
 	LocalFree(argv);
+	// 書き出したゲーム: <Game>.exe の隣の GameData が Project。
+	if(options.projectRoot.empty()){
+		const std::filesystem::path directory = ExecutableDirectory();
+		if(!directory.empty() && IsProjectDirectory(directory / "GameData")){
+			options.projectRoot = directory / "GameData";
+			options.engineRoot = directory;
+			options.gameMode = true;
+			options.playOnStart = true;
+		}
+	}
 #else
 	(void)commandLine;
 #endif
@@ -319,6 +349,29 @@ bool IsInteractiveLaunch() {
 	return LaunchOptions().windowMode == WindowLaunchMode::Normal;
 }
 
+std::filesystem::path DefaultUserDataDirectory() {
+	std::filesystem::path base;
+#if defined(_WIN32) && !defined(GAMEENGINE_PORTABLE)
+	wchar_t* appData = nullptr;
+	size_t length = 0;
+	if(_wdupenv_s(&appData, &length, L"APPDATA") == 0 && appData){
+		base = appData;
+		free(appData);
+	}
+#endif
+	if(base.empty()) return {};
+	auto folder = [](std::string name, const char* fallback) {
+		for(char& c : name){
+			if(static_cast<unsigned char>(c) < 0x20 || std::string_view("/\\:*?\"<>|").find(c) != std::string_view::npos) c = '_';
+		}
+		// 末尾の . と空白は Windows のフォルダ名に使えない ("." ".." も防ぐ)。
+		while(!name.empty() && (name.back() == '.' || name.back() == ' ')) name.pop_back();
+		return PathFromEngineString(name.empty() ? std::string(fallback) : name);
+	};
+	const ProjectManifest& manifest = GetState().manifest;
+	return base / folder(manifest.game.company, "GameEngine") / folder(manifest.name, "Default");
+}
+
 ManifestResult SaveActiveManifest(const ProjectManifest& manifest) {
 	State& state = GetState();
 	if(!state.hasProject) return { false, "No project is open" };
@@ -331,8 +384,12 @@ std::filesystem::path PathFromEngineString(std::string_view path) {
 	if(!IsAscii(path) && IsValidUtf8(path)){
 		return std::filesystem::path(std::u8string(reinterpret_cast<const char8_t*>(path.data()), path.size()));
 	}
-	// ASCII、またはANSI (CP_ACP) の文字列。
-	return std::filesystem::path(std::string(path));
+	// ASCII、またはANSI (CP_ACP) の文字列。std::filesystem::path(std::string) は変換できないバイト列で例外を投げるので使わない。
+	// そういう名前 (壊れた参照、バイナリから拾った並び) は代替文字になり、「存在しないファイル」として扱われる。
+	const int length = ::MultiByteToWideChar(CP_ACP, 0, path.data(), static_cast<int>(path.size()), nullptr, 0);
+	std::wstring wide(static_cast<size_t>((std::max)(length, 0)), L'\0');
+	if(length > 0) ::MultiByteToWideChar(CP_ACP, 0, path.data(), static_cast<int>(path.size()), wide.data(), length);
+	return std::filesystem::path(std::move(wide));
 }
 
 std::string PathToUtf8(const std::filesystem::path& path) {

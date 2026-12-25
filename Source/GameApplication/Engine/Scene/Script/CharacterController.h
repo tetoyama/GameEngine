@@ -37,10 +37,10 @@ class CharacterController : public CustomScriptComponent {
 		REFLECT_FIELD(float, gravity, 9.0f)         // 重力加速度
 
 		// アニメーションファイルパス
-		REFLECT_FIELD(std::string, idleAnimFile,     std::string("Asset/Model/Akai_Idle.fbx"))
-		REFLECT_FIELD(std::string, runAnimFile,      std::string("Asset/Model/Akai_Run.fbx"))
-		REFLECT_FIELD(std::string, jumpUpAnimFile,   std::string("Asset/Model/Jumping Up.fbx"))
-		REFLECT_FIELD(std::string, jumpDownAnimFile, std::string("Asset/Model/Jumping Down.fbx"))
+		REFLECT_FIELD(std::string, idleAnimFile,     std::string("Asset/Model/Characters/Motion/Idle.glb"))
+		REFLECT_FIELD(std::string, runAnimFile,      std::string("Asset/Model/Characters/Motion/Run.glb"))
+		REFLECT_FIELD(std::string, jumpUpAnimFile,   std::string("Asset/Model/Characters/Motion/JumpUp.glb"))
+		REFLECT_FIELD(std::string, jumpDownAnimFile, std::string("Asset/Model/Characters/Motion/Fall.glb"))
 
 	// ランタイム状態（非シリアライズ）
 	float  currentSpeed   = 0.0f;

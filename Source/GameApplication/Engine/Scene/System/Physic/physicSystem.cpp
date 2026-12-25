@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #include "physicSystem.h"
+#include "System/Render/Animation/AnimationPoseEvaluator.h"
 #include "PhysicsBackendConversion.h"
 #include "PhysicsCharacterCallbacks.h"
 #include <mutex>
@@ -13,6 +14,7 @@
 #include <Scene/Component/transformComponent.h>
 #include <Scene/Component/modelRendererComponent.h>
 #include <Scene/Component/terrainComponent.h>
+#include <Scene/Component/tilemapComponent.h>
 #include <Scene/Component/CustomScriptComponent.h>
 #include <d3dcompiler.h>
 #include <cmath>
@@ -274,6 +276,42 @@ static void BuildTerrainHeightField(ColliderShape& col, TerrainComponent* terrai
 	}
 }
 
+
+// タイルマップの外周を、奥行きのある壁にする。面は両側から当たるので、向きは問わない。
+static void BuildTilemapCollider(physx::PxPhysics& physics, ColliderShape& col, const TilemapComponent& map) {
+	if (col.pxTriangleMesh) {
+		col.pxTriangleMesh->release();
+		col.pxTriangleMesh = nullptr;
+	}
+	std::vector<physx::PxVec3> vertices;
+	std::vector<physx::PxU32> indices;
+	const float half = map.colliderDepth * 0.5f;
+	for (const tilemap::Edge& edge : tilemap::SolidEdges(map.columns, map.rows, [&map](int c, int r) { return map.IsSolid(c, r); })) {
+		const physx::PxU32 base = static_cast<physx::PxU32>(vertices.size());
+		for (const float z : {-half, half}) {
+			vertices.push_back(physx::PxVec3(edge.x0 * map.tileSize, edge.y0 * map.tileSize, z));
+			vertices.push_back(physx::PxVec3(edge.x1 * map.tileSize, edge.y1 * map.tileSize, z));
+		}
+		// 表を外側 (nx, ny) へ向ける。
+		const bool flip = edge.nx > 0 || edge.ny < 0;
+		for (const physx::PxU32 i : flip ? std::initializer_list<physx::PxU32>{0, 1, 2, 2, 1, 3} : std::initializer_list<physx::PxU32>{0, 2, 1, 1, 2, 3}) indices.push_back(base + i);
+	}
+	if (indices.empty()) return;
+	physx::PxTriangleMeshDesc desc;
+	desc.points.count = static_cast<physx::PxU32>(vertices.size());
+	desc.points.stride = sizeof(physx::PxVec3);
+	desc.points.data = vertices.data();
+	desc.triangles.count = static_cast<physx::PxU32>(indices.size() / 3);
+	desc.triangles.stride = sizeof(physx::PxU32) * 3;
+	desc.triangles.data = indices.data();
+	col.pxTriangleMesh = PxCreateTriangleMesh(physx::PxCookingParams(physics.getTolerancesScale()), desc, physics.getPhysicsInsertionCallback());
+}
+
+// Mesh の形: タイルマップがあればその外周、無ければモデルの面。
+void PhysicSystem::BuildMeshShape(ColliderShape& col, ModelRendererComponent* modelRenderer, const TilemapComponent* map) {
+	if (map) BuildTilemapCollider(*g_pPhysics, col, *map);
+	else BuildMeshCollider(col, modelRenderer);
+}
 
 void PhysicSystem::BuildMeshCollider(ColliderShape& col, ModelRendererComponent* modelRenderer) {
 	if (!modelRenderer || !modelRenderer->model || !modelRenderer->model->AiScene) return;
@@ -617,9 +655,6 @@ void PhysicSystem::Initialize(){
 
 	g_pScene = g_pPhysics->createScene(scene_desc);
 	if(g_pScene){
-		g_pScene->setVisualizationParameter(physx::PxVisualizationParameter::eSCALE, 1.0f);
-		g_pScene->setVisualizationParameter(physx::PxVisualizationParameter::eCOLLISION_SHAPES, 1.0f);
-		g_pScene->setVisualizationParameter(physx::PxVisualizationParameter::eACTOR_AXES, 1.0f);
 
 		if(physx::PxPvdSceneClient* pvd_client = g_pScene->getScenePvdClient()){
 			pvd_client->setScenePvdFlag(physx::PxPvdSceneFlag::eTRANSMIT_CONSTRAINTS, true);
@@ -703,6 +738,42 @@ void PhysicSystem::Finalize(){
 
 	m_simCallback.reset();
 	m_simulationInFlight.store(false, std::memory_order_release);
+}
+
+physx::PxTriangleMesh* PhysicSystem::CookStaticMesh(const std::vector<float>& vertices, const std::vector<uint32_t>& indices) const {
+	if(!g_pPhysics || vertices.empty() || indices.empty()) return nullptr;
+	physx::PxTriangleMeshDesc desc;
+	desc.points.count = static_cast<physx::PxU32>(vertices.size() / 3);
+	desc.points.stride = sizeof(float) * 3;
+	desc.points.data = vertices.data();
+	desc.triangles.count = static_cast<physx::PxU32>(indices.size() / 3);
+	desc.triangles.stride = sizeof(physx::PxU32) * 3;
+	desc.triangles.data = indices.data();
+	return PxCreateTriangleMesh(physx::PxCookingParams(g_pPhysics->getTolerancesScale()), desc, g_pPhysics->getPhysicsInsertionCallback());
+}
+
+physx::PxRigidStatic* PhysicSystem::AddStaticMesh(physx::PxTriangleMesh* mesh, const Vector3& position, Entity entity, SceneContext* context, uint32_t layerBit){
+	if(!g_pScene || !g_pPhysics || !mesh) return nullptr;
+	physx::PxRigidStatic* actor = g_pPhysics->createRigidStatic(physx::PxTransform(physx::PxVec3(position.x, position.y, position.z)));
+	physx::PxMaterial* material = g_pPhysics->createMaterial(0.6f, 0.6f, 0.0f);
+	if(physx::PxShape* shape = physx::PxRigidActorExt::createExclusiveShape(*actor, physx::PxTriangleMeshGeometry(mesh), *material)){
+		physx::PxFilterData filter;
+		filter.word0 = layerBit;
+		shape->setSimulationFilterData(filter);
+		shape->setQueryFilterData(filter);
+	}
+	material->release();   // 形が参照を持つ
+	AttachActorEntityInfo(*actor, entity, context);
+	physx::PxSceneWriteLock lock(*g_pScene);
+	g_pScene->addActor(*actor);
+	return actor;
+}
+
+void PhysicSystem::RemoveStaticMesh(physx::PxRigidStatic* actor){
+	if(!g_pScene || !actor) return;
+	DetachActorEntityInfo(actor);
+	physx::PxSceneWriteLock lock(*g_pScene);
+	actor->release();
 }
 
 //======================================================================
@@ -1119,7 +1190,7 @@ void PhysicSystem::UpdateCollider() {
 					// Mesh タイプは ModelRendererComponent からトライアングルメッシュを構築
 					if (col.type == ColliderType::Mesh) {
 						auto* mr = context->component->GetComponent<ModelRendererComponent>(entity);
-						BuildMeshCollider(col, mr);
+						BuildMeshShape(col, mr, context->component->GetComponent<TilemapComponent>(entity));
 					}
 
 					// マテリアル作成して保存
@@ -1164,7 +1235,7 @@ void PhysicSystem::UpdateCollider() {
 					// Mesh タイプは ModelRendererComponent からトライアングルメッシュを構築
 					if (col.type == ColliderType::Mesh) {
 						auto* mr = context->component->GetComponent<ModelRendererComponent>(entity);
-						BuildMeshCollider(col, mr);
+						BuildMeshShape(col, mr, context->component->GetComponent<TilemapComponent>(entity));
 					}
 
 					// マテリアル作成して保存
@@ -1191,6 +1262,8 @@ void PhysicSystem::UpdateCollider() {
 			if (!Transform) continue;
 
 			if (Collider->needsUpdate) {
+				// 形より先に決める。HeightMap と Mesh は Shape を作る時に必要なら自分で Kinematic にする。
+				if (Collider->pRigidbodyDynamic) Collider->pRigidbodyDynamic->setRigidBodyFlag(physx::PxRigidBodyFlag::eKINEMATIC, Collider->isKinematic);
 				for (size_t i = 0; i < Collider->colliders.size(); ++i) {
 					// HeightMap タイプは再構築前に PxHeightField を更新
 					if (Collider->colliders[i].type == ColliderType::HeightMap) {
@@ -1200,7 +1273,7 @@ void PhysicSystem::UpdateCollider() {
 					// Mesh タイプは ModelRendererComponent からトライアングルメッシュを再構築
 					if (Collider->colliders[i].type == ColliderType::Mesh) {
 						auto* mr = context->component->GetComponent<ModelRendererComponent>(entity);
-						BuildMeshCollider(Collider->colliders[i], mr);
+						BuildMeshShape(Collider->colliders[i], mr, context->component->GetComponent<TilemapComponent>(entity));
 					}
 					UpdateColliderParam(Transform, Collider, entity, i);
 				}
@@ -1214,8 +1287,13 @@ void PhysicSystem::UpdateCollider() {
 			physx::PxQuat quatRot(qf.x, qf.y, qf.z, qf.w);
 			physx::PxTransform pxTransform(pos, quatRot);
 
-			if (Collider->pRigidbodyDynamic) Collider->pRigidbodyDynamic->setGlobalPose(pxTransform);
-			if (Collider->pRigidbodyStatic) Collider->pRigidbodyStatic->setGlobalPose(pxTransform);
+			if (Collider->pRigidbodyDynamic) {
+				// 目標として渡すと、そこまでの速さで動いたことになり、触れた物を押したり載せて運んだりする。
+				if (Collider->isKinematic && Collider->pRigidbodyDynamic->getRigidBodyFlags().isSet(physx::PxRigidBodyFlag::eKINEMATIC)) Collider->pRigidbodyDynamic->setKinematicTarget(pxTransform);
+				else Collider->pRigidbodyDynamic->setGlobalPose(pxTransform);
+			}
+			// 書くたびに PhysX が当たり判定の木を組み直すので、動いた時だけ書く。
+			if (Collider->pRigidbodyStatic && !(Collider->pRigidbodyStatic->getGlobalPose() == pxTransform.getNormalized())) Collider->pRigidbodyStatic->setGlobalPose(pxTransform);
 
 			// ボーン名が指定されているコライダシェイプのローカルポーズをボーンのワールド変換から更新
 			auto* ModelRenderer = context->component->GetComponent<ModelRendererComponent>(entity);
@@ -1229,13 +1307,9 @@ void PhysicSystem::UpdateCollider() {
 					for (auto& col : Collider->colliders) {
 						if (col.boneName.empty() || !col.pxShape) continue;
 
-						auto& boneIndexMap = ModelRenderer->model->m_BoneIndexMap;
-						auto boneIt = boneIndexMap.find(col.boneName);
-						if (boneIt == boneIndexMap.end()) continue;
-
-						uint32_t boneIdx = boneIt->second;
 						// WorldMatrix はモデル空間（ルート補正済み、スケール未適用）のボーン変換
-						const aiMatrix4x4& boneModelMat = ModelRenderer->model->m_Bones[boneIdx].WorldMatrix;
+						aiMatrix4x4 boneModelMat;
+						if (!AnimationPoseEvaluator::BoneTransform(*ModelRenderer->model, ModelRenderer->evaluatedBones, col.boneName, boneModelMat)) continue;
 
 						// ボーンのモデル空間変換を位置とクォータニオンに分解
 						aiVector3D boneScale, bonePos;

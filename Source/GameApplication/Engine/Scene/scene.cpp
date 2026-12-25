@@ -5,6 +5,7 @@
 // =======================================================================
 
 #include "scene.h"
+#include "System/Animation/SequenceSystem.h"
 
 #include <commdlg.h> // GetOpenFileName
 #include <filesystem>
@@ -12,7 +13,6 @@
 #include <unordered_map>
 
 #include "Backends/Taskbar/taskbar.h"
-#include "Backends/convertWString.h"
 
 #include "gameApplication.h"
 
@@ -37,14 +37,15 @@
 
 #include "sceneManager.h"
 #include "Project/ProjectPaths.h"
+#include "Project/ProjectAssetPaths.h"
 
 #include "Registry/entityRegistry.h"
 #include "Registry/componentRegistry.h"
 #include "Registry/systemRegistry.h"
 #include "Prefab/PrefabSystem.h"
+#include "SceneDocument.h"
 
 #include "Component/componentList.h"
-#include "Config/SceneStoragePreloader.h"
 #include "Config/SceneStorageRuntime.h"
 #include "Config/SceneStorageYaml.h"
 #include "Assets/AssetDatabase.h"
@@ -117,13 +118,11 @@ void Scene::Initialize(SceneManagerContext* set){
 	// オプトイン Module の API Table (ISSUE-104)。Table は Module が Engine 共通の Registry に登録する。
 	m_SceneContext.scriptModules = { &m_SceneContext, &module::ScriptModuleTableRegistry::FindForScript };
 
-	// Scene固有のStorage設定は、Registry生成と最初のEntity生成より前に先読みする。
+	// Scene固有のStorage設定は、Registry生成と最初のEntity生成より前に反映する。
 	// 設定Nodeがない旧Sceneや解析失敗時は既定値を維持する。
-	if(!ScenePath.empty()){
-		SceneStoragePreloader::DecodeFromFile(
-			ScenePath,
-			m_SceneContext.storageConfig
-		);
+	if(!ScenePath.empty() && !IsPrefabStage()){
+		if(!m_document) m_document = ReadDocument(ScenePath);
+		if(m_document->valid) SceneStorageYaml::DecodeFromRoot(m_document->root, m_SceneContext.storageConfig);
 	}
 	m_SceneContext.storageConfig.Normalize();
 
@@ -189,6 +188,7 @@ void Scene::Draw(){
 }
 
 void Scene::Shutdown(){
+	sequence::preview::End();
 	// 二重Shutdownを安全に無視する。
 	if(!m_SceneManagerContext) return;
 
@@ -210,6 +210,8 @@ void Scene::Shutdown(){
 	ResetAll();
 
 	// ComponentRegistryはEntityRegistryを参照するため、Component側を先に破棄する。
+	m_resources.clear();
+	m_document.reset();
 	m_componentRegistry.reset();
 	m_prefabSystem.reset();
 	m_entityRegistry.reset();
@@ -262,20 +264,20 @@ void Scene::BuildDefaultScene(){
 
 		// ModelRendererComponentを追加
 		auto modelRenderer = componentRegistry->AddComponent<ModelRendererComponent>(entity);
-		modelRenderer->modelFilePath = "Asset\\Model\\cube.obj";
+		modelRenderer->modelFilePath = "Asset\\Model\\Basic\\block.obj";
 
 		// TextureComponentを追加
 		auto texture = componentRegistry->AddComponent<TextureComponent>(entity);
-		texture->m_TextureData = m_SceneManagerContext->resource->Load<TextureData>("Asset\\Texture\\mesh.png");
-		texture->UV_Slice_X = 0.04f;
-		texture->UV_Slice_Y = 0.04f;
+		texture->m_TextureData = m_SceneManagerContext->resource->Load<TextureData>("Asset\\Texture\\Surface\\Grid.png");
+		texture->UV_Slice_X = 0.02f;	// 1 枚 = 1 m
+		texture->UV_Slice_Y = 0.02f;
 
 		// MaterialComponentを追加
 		auto material = componentRegistry->AddComponent<MaterialComponent>(entity);
 		material->ShaderID = 1;
-		material->Material.BaseColor = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
-		material->Material.Metallic = 0.25f;
-		material->Material.Roughness = 0.5f;
+		material->Material.BaseColor = DirectX::XMFLOAT4(0.92f, 0.92f, 0.92f, 1.0f);
+		material->Material.Metallic = 0.0f;
+		material->Material.Roughness = 1.0f;
 		material->Material.MaterialFlags |= MATERIAL_FLAG_USE_ENVIRONMENT_MAP;
 
 		// ColliderComponentを追加
@@ -305,38 +307,24 @@ void Scene::BuildDefaultScene(){
 		// LightComponentを追加
 		auto light = componentRegistry->AddComponent<LightComponent>(entity);
 		light->light.LightType = LIGHT_TYPE_DIRECTIONAL_CSM;
-		light->light.Diffuse = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
-		light->light.Ambient = DirectX::XMFLOAT4(0.05f, 0.05f, 0.05f, 1.0f);
-		light->light.Param = DirectX::XMFLOAT4(0.02f, 0.00f, 0.00f, 0.02f);
-		light->light.Param.x = 500.0f;
+		light->light.Diffuse = DirectX::XMFLOAT4(3.2f, 2.98f, 2.65f, 1.0f);
+		light->light.Ambient = DirectX::XMFLOAT4(0.2f, 0.22f, 0.26f, 1.0f);
+		light->light.Param = DirectX::XMFLOAT4(150.0f, 0.00f, 0.00f, 0.002f);
 		light->light.CastShadow = true;
 	}
 	{
 		Entity entity = entityRegistry->Create();
 
 		auto name = componentRegistry->AddComponent<NameComponent>(entity);
-		name->name = "SkyBox";
+		name->name = "Sky";
 
-		// TransformComponentを追加
-		auto transform = componentRegistry->AddComponent<TransformComponent>(entity);
-		transform->position = Vector3(0.0f, 0.0f, 0.0f);
-		transform->scale = Vector3(500.0f, 500.0f, 500.0f);
-		transform->SetRotationEuler(Vector3(0.0f, 0.0f, 0.0f));
+		componentRegistry->AddComponent<TransformComponent>(entity);
 
-		auto texture = componentRegistry->AddComponent<TextureComponent>(entity);
-		texture->m_TextureData = m_SceneManagerContext->resource->Load<TextureData>("Asset\\Texture\\Daylight.png");
-
-		auto material = componentRegistry->AddComponent<MaterialComponent>(entity);
-
-		material->Material.BaseColor = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
-
-		// ModelRendererComponentを追加
-		auto modelRenderer = componentRegistry->AddComponent<ModelRendererComponent>(entity);
-		modelRenderer->isBlender = true;
-		modelRenderer->model = m_SceneManagerContext->resource->Load<ModelData>("Asset\\Model\\sky.fbx", true);
-
+		// 太陽 (Light) の向きから空・環境光・映り込みを計算する。
 		auto env = componentRegistry->AddComponent<EnvironmentMapComponent>(entity);
 		env->enabled = true;
+		env->sky = EnvironmentMapComponent::Sky::Procedural;
+		env->fog = true;
 	}
 	{
 		Entity entity = entityRegistry->Create();
@@ -347,17 +335,17 @@ void Scene::BuildDefaultScene(){
 		// TransformComponentを追加
 		auto transform = componentRegistry->AddComponent<TransformComponent>(entity);
 		transform->position = Vector3(0.0f, 0.0f, 0.0f);
-		transform->scale = Vector3(0.01f, 0.01f, 0.01f);
+		transform->scale = Vector3(1.0f, 1.0f, 1.0f);
 		transform->SetRotationEuler(Vector3(0.0f, 0.0f, 0.0f));
 
 
 		// ModelRendererComponentを追加
 		auto modelRenderer = componentRegistry->AddComponent<ModelRendererComponent>(entity);
-		modelRenderer->modelFilePath = "Asset\\Model\\Y Bot.fbx";
+		modelRenderer->modelFilePath = "Asset/Model/Characters/Explorer.glb";
 		modelRenderer->isBlender = false;
 
-		modelRenderer->animations.push_back(std::make_pair("Idle", "Asset\\Model\\Akai_Idle.fbx"));
-		modelRenderer->animations.push_back(std::make_pair("Run", "Asset\\Model\\Akai_Run.fbx"));
+		modelRenderer->animations.push_back(std::make_pair("Idle", "Asset/Model/Characters/Motion/Idle.glb"));
+		modelRenderer->animations.push_back(std::make_pair("Run", "Asset/Model/Characters/Motion/Run.glb"));
 		modelRenderer->CreateModel(&m_SceneContext);
 
 		// ColliderComponentを追加
@@ -367,9 +355,9 @@ void Scene::BuildDefaultScene(){
 		// カプセルコライダーを追加
 		ColliderShape col;
 		col.type = ColliderType::Capsule;
-		col.offset = Vector3(0, 75, 0);
-		col.height = 100.0f;
-		col.radius = 25.0f;
+		col.offset = Vector3(0, 0.75f, 0);
+		col.height = 1.0f;
+		col.radius = 0.25f;
 		col.rotationOffset = Vector3(0, 0, 90.0f);
 		col.staticFriction = 0.0f;
 		col.dynamicFriction = 0.0f;
@@ -385,6 +373,8 @@ void Scene::BuildDefaultScene(){
 		// マテリアルコンポーネントを追加
 		auto material = componentRegistry->AddComponent<MaterialComponent>(entity);
 		material->Material.BaseColor = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
+		material->Material.Metallic = 1.0f;
+		material->Material.Roughness = 1.0f;
 		material->ShaderID = 1;
 	}
 
@@ -439,17 +429,16 @@ bool Scene::LoadFromYAMLFile(){
 	std::string filepath = LoadSceneFileDialog();
 	if (filepath != "") {
 		ResetAll();
-		std::filesystem::path path(filepath);
-		SceneName = path.stem().string();  // 拡張子を除いたファイル名
+		SceneName = project::PathToUtf8(project::PathFromEngineString(filepath).stem());  // 拡張子を除いたファイル名
 		LoadSceneFromYAML(filepath);
 		SetTaskBarState(TBPF_NOPROGRESS); // タスクバーの状態を通常に戻す
-		return true;
+		return !ScenePath.empty(); // 読み込めなければ空
 	}
 	SetTaskBarState(TBPF_NOPROGRESS); // タスクバーの状態を通常に戻す
 	return false;
 }
 
-void Scene::Save(){
+bool Scene::Save(){
 	// ISSUE-056: Prefab 編集モードでは Prefab へ保存し、依存するインスタンスへ伝搬する。
 	if(IsPrefabStage()){
 		std::string error;
@@ -458,7 +447,7 @@ void Scene::Save(){
 		} else {
 			m_SceneManagerContext->debug->LOG_ERROR(("Prefab を保存できません: " + prefabStagePath + " " + error).c_str());
 		}
-		return;
+		return error.empty();
 	}
 	SetTaskBarState(TBPF_INDETERMINATE); // タスクバーの状態をインジケーターに設定
 	std::wstring savePath;
@@ -468,20 +457,60 @@ void Scene::Save(){
 		if (!SaveSceneFileDialog(savePath)) {
 			SetTaskBarState(TBPF_NOPROGRESS); // タスクバーの状態を通常に戻す
 			m_SceneManagerContext->debug->LOG_INFO("ユーザーがキャンセルしました。");
-			return;
+			return false;
 		}
 	} else {
-		savePath = std::filesystem::path(ScenePath);
+		savePath = project::PathFromEngineString(ScenePath).wstring();
 	}
 	std::filesystem::path filepath = std::filesystem::path(savePath);
-	ScenePath = filepath.string();
-	SceneName = filepath.stem().string();  // 拡張子を除いたファイル名
+	ScenePath = project::PathToUtf8(filepath);
+	SceneName = project::PathToUtf8(filepath.stem());  // 拡張子を除いたファイル名
 
+	m_SceneManagerContext->debug->LOG_INFO(("Scene[" + SceneName + "]を保存します").c_str());
+	size_t prefabEntries = 0;
+	const YAML::Node root = Encode(&prefabEntries);
+	m_SceneManagerContext->debug->LOG_INFO(("保存したエンティティ数: " + std::to_string(root["Entities"].size())).c_str());
+	if(prefabEntries > 0){
+		m_SceneManagerContext->debug->LOG_INFO(("Prefab インスタンスを差分で保存: " + std::to_string(prefabEntries) + " Entity").c_str());
+	}
+
+	const bool written = WriteFileSafely(filepath, root);
+	SetTaskBarState(TBPF_NOPROGRESS); // タスクバーの状態を通常に戻す
+	if(!written){
+		m_SceneManagerContext->debug->LOG_ERROR(("ファイルの保存に失敗しました: " + ScenePath).c_str());
+		return false;
+	}
+	// 複数の Scene を開いている時は、全部を保存する SceneManager::SaveScenes が印を付ける。
+	if(m_SceneManagerContext->editor && m_SceneManagerContext->sceneManager->GetActiveScenes().size() == 1){
+		m_SceneManagerContext->editor->commandManager.MarkSaved();
+	}
+	return true;
+}
+
+bool Scene::WriteFileSafely(const std::filesystem::path& file, const YAML::Node& root){
+	std::filesystem::path temporary = file;
+	temporary += L".tmp";
+	{
+		std::ofstream stream(temporary, std::ios::binary);
+		stream << root;
+		stream.close();
+		if(!stream){
+			std::error_code ignored;
+			std::filesystem::remove(temporary, ignored);
+			return false;
+		}
+	}
+	if(MoveFileExW(temporary.c_str(), file.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) return true;
+	std::error_code ignored;
+	std::filesystem::remove(temporary, ignored);
+	return false;
+}
+
+YAML::Node Scene::Encode(size_t* prefabEntities){
+	sequence::preview::End();   // タイムラインの下見の姿を保存しない
 	YAML::Node root;
 	YAML::Node entitiesNode = YAML::Node(YAML::NodeType::Sequence);
 	const auto& entities = m_entityRegistry->GetAllAlive();
-	m_SceneManagerContext->debug->LOG_INFO(("Scene[" + SceneName + "]を保存します").c_str());
-	m_SceneManagerContext->debug->LOG_INFO(("保存対象エンティティ数: " + std::to_string(entities.size())).c_str());
 
 	// ISSUE-056: Prefab インスタンスはソースの GUID と差分 (Override) だけを書く。
 	PrefabSceneWriter prefabWriter(&m_SceneContext);
@@ -518,74 +547,55 @@ void Scene::Save(){
 	root["FormatVersion"] = assets::kSceneFormatVersion;
 	SceneStorageYaml::EncodeIntoRoot(root, m_SceneContext.storageConfig);
 	root["Entities"] = entitiesNode;
-	const assets::ReferenceStats references = assets::EncodeSceneDocument(root);
-	m_SceneManagerContext->debug->LOG_INFO(("資産参照を GUID で保存: " + std::to_string(references.converted) + " 件").c_str());
-	if(prefabEntries > 0){
-		m_SceneManagerContext->debug->LOG_INFO(("Prefab インスタンスを差分で保存: " + std::to_string(prefabEntries) + " Entity").c_str());
-	}
-
-	std::string utf8Path = std::filesystem::path(savePath).string();
-
-
-	std::ofstream fout(utf8Path, std::ios::binary);
-	if (!fout.is_open()) {
-		m_SceneManagerContext->debug->LOG_ERROR(("ファイルの保存に失敗しました: " + utf8Path).c_str());
-		SetTaskBarState(TBPF_NOPROGRESS); // タスクバーの状態を通常に戻す
-
-		return;
-	}
-	fout << root;
-
-	SetTaskBarState(TBPF_NOPROGRESS); // タスクバーの状態を通常に戻す
+	assets::EncodeSceneDocument(root);
+	if(prefabEntities) *prefabEntities = prefabEntries;
+	return root;
 }
 
 void Scene::TempSave(){
 
 	// 保存先は SceneManager::TempSaveDirectory() (通常 Asset/Temp/、非対話起動ではプロセス専用の %TEMP% 配下)。
-	std::wstring savePath = (SceneManager::TempSaveDirectory() / (L"Temp_" + StringToWString(SceneName) + L".yaml")).wstring();
+	std::wstring savePath = (SceneManager::TempSaveDirectory() / (L"Temp_" + project::PathFromEngineString(SceneName).wstring() + L".yaml")).wstring();
 
-	YAML::Node root;
-	YAML::Node entitiesNode = YAML::Node(YAML::NodeType::Sequence);
 	const auto& entities = m_entityRegistry->GetAllAlive();
 	m_SceneManagerContext->debug->LOG_INFO(("保存対象エンティティ数: " + std::to_string(entities.size())).c_str());
 
+	// 全体を 1 つの YAML::Node に組み立てると、Node をつなぐたびに中身の持ち主をまとめ直すので、Entity が増えるほど遅い。
+	// Component ごとに書き出す。できる文字列は同じ。
+	YAML::Emitter out;
+	out << YAML::BeginMap;
+	YAML::Node storage;
+	SceneStorageYaml::EncodeIntoRoot(storage, m_SceneContext.storageConfig);
+	for(const auto& item : storage) out << YAML::Key << item.first << YAML::Value << item.second;
+	out << YAML::Key << "Entities" << YAML::Value << YAML::BeginSeq;
 	for(Entity e : entities){
-		YAML::Node entityNode;
-		entityNode["Entity"] = static_cast<int>(e);
-		YAML::Node componentsNode = YAML::Node(YAML::NodeType::Sequence);
+		out << YAML::BeginMap << YAML::Key << "Entity" << YAML::Value << static_cast<int>(e);
+		out << YAML::Key << "Components" << YAML::Value << YAML::BeginSeq;
 		for(ComponentView component : m_componentRegistry->GetAllComponentsOfEntitySorted(e)){
 			const std::string componentName = m_componentRegistry->GetComponentName(component);
 			if(componentName.empty()) continue;
 
-			YAML::Node componentNode;
-			componentNode["Component"] = componentName;
+			out << YAML::BeginMap << YAML::Key << "Component" << YAML::Value << componentName;
 			const YAML::Node encoded = m_componentRegistry->EncodeComponent(component);
 			if(encoded && encoded.IsMap()){
-				for(auto iterator = encoded.begin(); iterator != encoded.end(); ++iterator){
-					componentNode[iterator->first.as<std::string>()] = iterator->second;
-				}
+				for(const auto& item : encoded) out << YAML::Key << item.first << YAML::Value << item.second;
 			}
-			componentsNode.push_back(componentNode);
+			out << YAML::EndMap;
 		}
-
-		entityNode["Components"] = componentsNode;
-		entitiesNode.push_back(entityNode);
+		out << YAML::EndSeq << YAML::EndMap;
 	}
+	out << YAML::EndSeq << YAML::EndMap;
 
-	SceneStorageYaml::EncodeIntoRoot(root, m_SceneContext.storageConfig);
-	root["Entities"] = entitiesNode;
+	const std::string utf8Path = project::PathToUtf8(savePath);
 
-	std::string utf8Path = std::filesystem::path(savePath).string();
-
-
-	std::ofstream fout(utf8Path, std::ios::binary);
-	if(!fout.is_open()){
-		m_SceneManagerContext->debug->LOG_ERROR(("ファイルの保存に失敗しました: " + utf8Path).c_str());
+	std::ofstream fout(std::filesystem::path(savePath), std::ios::binary);
+	if(!out.good() || !fout.is_open()){
+		m_SceneManagerContext->debug->LOG_ERROR(("ファイルの保存に失敗しました: " + utf8Path + " " + out.GetLastError()).c_str());
 		SetTaskBarState(TBPF_NOPROGRESS); // タスクバーの状態を通常に戻す
 
 		return;
 	}
-	fout << root;
+	fout.write(out.c_str(), static_cast<std::streamsize>(out.size()));
 
 	SetTaskBarState(TBPF_NOPROGRESS); // タスクバーの状態を通常に戻す
 }
@@ -601,58 +611,36 @@ void Scene::ResetAll(){
 	m_entityRegistry->ResetAll();
 }
 
+// ディスクの Prefab が変わっていてもよいよう、読込のたびに Prefab のキャッシュを捨てる。
+std::shared_ptr<SceneDocument> Scene::ReadDocument(const std::string& path){
+	PrefabSystem::InvalidateCache();
+	return SceneDocument::Read(path, PrefabSystem::Loader(&m_SceneContext));
+}
+
 void Scene::LoadSceneFromYAML(std::string path) {
-	std::ifstream fin(path);
-	if(!fin.is_open()){
-		m_SceneContext.manager->debug->LOG_ERROR(("Failed to open file: " + path).c_str());
-		return;
+	const std::filesystem::path file = project::PathFromEngineString(path);
+	// 読み込めなかった Scene は空なので、元のファイルとの対応を外す (Save で中身を失わないように)。
+	ScenePath.clear();
+	const std::shared_ptr<SceneDocument> document = m_document ? std::move(m_document) : ReadDocument(path);
+	m_document.reset();
+	for(const SceneDocument::Message& message : document->messages){
+		DebugLogService* log = m_SceneContext.manager->debug;
+		if(message.level == SceneDocument::Level::Error) log->LOG_ERROR(message.text.c_str());
+		else if(message.level == SceneDocument::Level::Warning) log->LOG_WARNING(message.text.c_str());
+		else log->LOG_INFO(message.text.c_str());
 	}
-
-	YAML::Node root = YAML::Load(fin);
-	if(!root["Entities"] || !root["Entities"].IsSequence()){
-		m_SceneContext.manager->debug->LOG_ERROR("YAML: 'Entities' node missing or invalid");
-		return;
-	}
-	// ISSUE-053: GUID 参照を「今その資産があるパス」へ戻してから Component に渡す。旧形式 (パス) はそのまま。
-	{
-		const assets::ReferenceStats references = assets::ResolveSceneDocument(root);
-		if(references.moved > 0){
-			m_SceneContext.manager->debug->LOG_INFO(("移動・リネームされた資産を GUID で解決: " + std::to_string(references.moved) + " 件").c_str());
-		}
-		for(const std::string& guid : references.unresolvedGuids){
-			m_SceneContext.manager->debug->LOG_WARNING(("GUID が見つからない資産参照 (保存時のパスで代用): " + guid).c_str());
-		}
-	}
-
-	// ISSUE-056: Prefab インスタンス (Source + Override) を全 Component を持つ Entity 列へ展開する。
-	// ディスクの Prefab が変わっていてもよいよう、読込のたびに Prefab のキャッシュを捨てる。
-	{
-		PrefabSystem::InvalidateCache();
-		const prefab::DocumentLoader loader = PrefabSystem::Loader(&m_SceneContext);
-		const prefab::FlattenStats prefabs = prefab::FlattenSceneDocument(root, loader);
-		if(prefabs.instances > 0 || prefabs.unresolved > 0){
-			m_SceneContext.manager->debug->LOG_INFO(("Prefab インスタンスを展開: " + std::to_string(prefabs.instances) +
-				" 件 (" + std::to_string(prefabs.entities) + " Entity)").c_str());
-		}
-		for(const std::string& warning : prefabs.warnings){
-			m_SceneContext.manager->debug->LOG_WARNING(("Prefab: " + warning).c_str());
-		}
-		// ISSUE-056 以前の Scene: インスタンスの子をソースと対応付ける (内容は変えない)。
-		const size_t relinked = prefab::RelinkLegacyInstances(root, loader);
-		if(relinked > 0){
-			m_SceneContext.manager->debug->LOG_INFO(("旧形式の Prefab インスタンスを再リンク: " + std::to_string(relinked) + " Entity").c_str());
-		}
-	}
+	if(!document->valid) return;
+	m_resources = std::move(document->resources);
+	const YAML::Node& root = document->root;
 
 	// Initialize前に先読みできない再読込経路でも、Entity生成前に設定を反映する。
 	SceneStorageYaml::DecodeFromRoot(root, m_SceneContext.storageConfig);
 	ApplyStorageConfig();
 
-	ScenePath = path;
+	ScenePath = project::PathToUtf8(file);
 	m_SceneContext.manager->debug->LOG_DEBUG(("Sceneをファイルから読み込みます:FilePath[" + ScenePath + "]").c_str());
 
-	std::filesystem::path fpath(ScenePath);
-	SceneName = fpath.stem().string();
+	SceneName = project::PathToUtf8(file.stem());
 
 	const YAML::Node entities = root["Entities"];
 
@@ -698,6 +686,7 @@ void Scene::LoadSceneFromYAML(std::string path) {
 	// Pass 2: 作成済みEntityへComponentを復元する。
 	// 全Entityが存在するため、ロード順に依存しない。
 	// ------------------------------------------------------------
+	bool damaged = false;
 	for(const auto& [entityNode, runtimeEntity] : pendingEntities){
 		if(!entityNode["Components"] || !entityNode["Components"].IsSequence()){
 			continue;
@@ -710,9 +699,18 @@ void Scene::LoadSceneFromYAML(std::string path) {
 			}
 
 			const std::string compType = compNode["Component"].as<std::string>();
-			m_componentRegistry->CreateFromYAML(compType, runtimeEntity, compNode);
+			try {
+				m_componentRegistry->CreateFromYAML(compType, runtimeEntity, compNode);
+			}
+			catch(const YAML::Exception& exception){
+				damaged = true;
+				m_SceneContext.manager->debug->LOG_ERROR(("YAML: Entity " + entityNode["Entity"].as<std::string>() + " の " + compType +
+					" を読み込めません: " + exception.what()).c_str());
+			}
 		}
 	}
+	// 読めなかった値を既定値で上書き保存しないように、元のファイルとの対応を外す。
+	if(damaged) ScenePath.clear();
 
 	const auto remapReference = [&](Entity serializedReference,
 								  Entity ownerEntity,
@@ -781,22 +779,22 @@ void Scene::RebuildTransformChildren() {
 
 std::string Scene::LoadSceneFileDialog() {
 	if(!project::IsInteractiveLaunch()) return {}; // 非対話起動ではモーダルダイアログを出さない
-	char filename[MAX_PATH] = "";
+	WCHAR filename[MAX_PATH] = L"";
 
-	OPENFILENAMEA ofn = {}; // ANSI版（UNICODEなら OPENFILENAMEW）
+	OPENFILENAMEW ofn = {};
 	ofn.lStructSize = sizeof(ofn);
 	ofn.hwndOwner = nullptr; // 親ウィンドウハンドル（必要なら自分のウィンドウ）
-	ofn.lpstrFilter = "Scene Files (*.scene)\0*.scene\0YAML Files (*.yaml)\0*.yaml\0All Files (*.*)\0*.*\0";
+	ofn.lpstrFilter = L"Scene Files (*.scene)\0*.scene\0YAML Files (*.yaml)\0*.yaml\0All Files (*.*)\0*.*\0";
 	ofn.lpstrFile = filename;
 	ofn.nMaxFile = MAX_PATH;
 	ofn.Flags = OFN_FILEMUSTEXIST | OFN_PATHMUSTEXIST;
 	ofn.Flags |= OFN_NOCHANGEDIR;
-	ofn.lpstrInitialDir = "Asset\\Scene";
-	ofn.lpstrDefExt = "yaml";
+	ofn.lpstrInitialDir = L"Asset\\Scene";
+	ofn.lpstrDefExt = L"yaml";
 
 
-	if (GetOpenFileNameA(&ofn)) {
-		return std::string(filename);
+	if (GetOpenFileNameW(&ofn)) {
+		return project::PathToUtf8(filename);
 	}
 
 	return std::string("");

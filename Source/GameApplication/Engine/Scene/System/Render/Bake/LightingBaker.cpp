@@ -25,6 +25,7 @@
 #include "DebugTools/debugSystem.h"
 #include "Graphics/graphicsContext.h"
 #include "Project/ProjectPaths.h"
+#include "Project/ProjectAssetPaths.h"
 #include "Scene/scene.h"
 #include "Scene/sceneManager.h"
 #include "Scene/Component/CameraComponent.h"
@@ -68,8 +69,7 @@ std::string SanitizeFileName(std::string name){
 }
 
 std::string SceneFolderName(const std::string& sceneKey){
-	std::filesystem::path path(sceneKey);
-	return SanitizeFileName(path.stem().string());
+	return SanitizeFileName(project::PathToUtf8(project::PathFromEngineString(sceneKey).stem()));
 }
 
 std::string EntityLabel(SceneContext& scene, Entity entity){

@@ -166,6 +166,15 @@ std::string JoinLines(const std::vector<std::string>& lines) {
 	return result;
 }
 
+// StartScene (空なら Asset/Scene/Main.scene) のファイルがあるか。
+bool HasStartScene(const std::filesystem::path& directory) {
+	std::string startScene = "Asset/Scene/Main.scene";
+	if(auto manifest = project::LoadManifest(project::ManifestPathFor(directory)); manifest && !manifest->startScene.empty()){
+		startScene = manifest->startScene;
+	}
+	std::error_code ec;
+	return std::filesystem::is_regular_file(directory / PathFromUtf8(startScene), ec);
+}
 } // namespace
 
 // ---------------------------------------------------------------- catalog
@@ -178,24 +187,14 @@ std::vector<ProjectTemplate> LoadTemplates(const std::filesystem::path& engineRo
 
 	for(const auto& entry : std::filesystem::directory_iterator(templatesDirectory, ec)){
 		if(!entry.is_directory(ec)) continue;
+		if(!HasStartScene(entry.path())) continue;
 		ProjectTemplate projectTemplate;
 		projectTemplate.directory = entry.path();
 		projectTemplate.name = PathToUtf8(entry.path().filename());
 		projectTemplate.displayName = projectTemplate.name;
 		projectTemplate.readme = ReadTextFile(entry.path() / L"README.md");
 		projectTemplate.description = FirstParagraph(projectTemplate.readme);
-
-		std::vector<std::filesystem::path> generators;
-		for(const auto& file : std::filesystem::directory_iterator(entry.path(), ec)){
-			if(!file.is_regular_file(ec)) continue;
-			const std::string fileName = PathToUtf8(file.path().filename());
-			if(fileName.rfind("generate_", 0) == 0 && file.path().extension() == L".py") generators.push_back(file.path());
-		}
-		if(generators.size() == 1) projectTemplate.generator = generators.front();
-		else if(generators.size() > 1) projectTemplate.generatorWarning = "More than one generate_*.py; none will run automatically";
-
-		// Template.yaml 未整備の雛形は、生成スクリプト付きを Sample、それ以外を Starter とみなす。
-		projectTemplate.category = projectTemplate.generator.empty() ? "Starter" : "Sample";
+		projectTemplate.category = "Starter";
 
 		const std::filesystem::path yamlPath = entry.path() / L"Template.yaml";
 		if(std::filesystem::is_regular_file(yamlPath, ec)) ApplyTemplateYaml(projectTemplate, yamlPath);
@@ -240,74 +239,6 @@ bool TemplateMatches(const ProjectTemplate& projectTemplate, const std::string& 
 	return false;
 }
 
-// ---------------------------------------------------------------- generator
-
-GeneratorResult RunTemplateGenerator(const ProjectTemplate& projectTemplate, const std::filesystem::path& projectRoot,
-	const std::atomic<bool>* cancel, std::uint32_t timeoutMs) {
-	GeneratorResult result;
-	if(projectTemplate.generator.empty()) return result;
-	result.ran = true;
-
-	// コピー先にある同名スクリプトを実行する (雛形フォルダは書き換えない)。
-	std::error_code ec;
-	std::filesystem::path script = projectRoot / projectTemplate.generator.filename();
-	if(!std::filesystem::is_regular_file(script, ec)) script = projectTemplate.generator;
-
-	std::string startScene = "Asset/Scene/Main.scene";
-	if(auto manifest = project::LoadManifest(project::ManifestPathFor(projectRoot)); manifest && !manifest->startScene.empty()){
-		startScene = manifest->startScene;
-	}
-	result.scene = (projectRoot / PathFromUtf8(startScene)).lexically_normal();
-	std::filesystem::create_directories(result.scene.parent_path(), ec);
-
-	std::filesystem::path python = FindOnPath(L"python.exe");
-	std::vector<std::wstring> arguments;
-	if(python.empty()){
-		python = FindOnPath(L"py.exe");
-		if(!python.empty()) arguments.push_back(L"-3");
-	}
-	if(python.empty()){
-		result.message = "Python was not found on PATH (python.exe / py.exe). Run " + PathToUtf8(script.filename()) +
-			" --out <scene> by hand.";
-		return result;
-	}
-	arguments.push_back(L"-I");
-	arguments.push_back(script.wstring());
-	arguments.push_back(L"--out");
-	arguments.push_back(result.scene.wstring());
-
-	const std::filesystem::path logFile = projectRoot / L"Logs" / L"generate.log";
-	std::filesystem::create_directories(logFile.parent_path(), ec);
-
-	ProcessOptions options;
-	options.executable = python;
-	options.arguments = std::move(arguments);
-	options.workingDirectory = projectRoot;
-	options.hidden = true;
-	options.outputFile = logFile;
-
-	const auto start = std::chrono::steady_clock::now();
-	const ProcessResult process = RunAndWait(options, timeoutMs, cancel);
-	result.seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
-	result.exitCode = process.exitCode;
-	result.outputTail = JoinLines(TailLines(ReadTextFile(logFile), 6));
-
-	if(!process.started){
-		result.message = process.error;
-	} else if(process.cancelled){
-		result.message = "Scene generation was cancelled";
-	} else if(process.timedOut){
-		result.message = "Scene generation timed out after " + std::to_string(timeoutMs / 1000) + " s";
-	} else if(process.exitCode != 0){
-		result.message = PathToUtf8(script.filename()) + " failed (exit " + std::to_string(process.exitCode) + ")";
-	} else if(!std::filesystem::is_regular_file(result.scene, ec)){
-		result.message = PathToUtf8(script.filename()) + " exited 0 but did not write " + startScene;
-	} else {
-		result.ok = true;
-		result.message = "Generated " + startScene;
-	}
-	return result;
-}
 
 // ---------------------------------------------------------------- regression
 

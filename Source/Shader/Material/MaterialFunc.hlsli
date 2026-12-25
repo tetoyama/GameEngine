@@ -31,6 +31,25 @@
 #include "../Material/ProbeLighting.hlsli"
 #endif
 
+// Scene Look: リニア HDR、空からの環境光 (b7 / t25-t27)。
+#ifndef SCENE_LOOK_HLSLI
+#include "../Material/SceneLook.hlsli"
+#endif
+
+// true の間、ライトの加算を物理ベース (リニア、クランプなし) で行う。PBR 材質だけが立てる。
+// Toon 系は従来の明るさを段階化のしきい値に使うため false のまま。
+static bool gPhysicalLighting = false;
+
+// 0 以上なら 2 色のトゥーン (MToonShader) として加算する。gToonShade は影の色の明るさ、gToonSoftness は境目のぼかし。
+static float gToonShade = -1.0f;
+static float gToonSoftness = 0.1f;
+
+// 光へ向いた度合い (-1〜1) と影から、明るい側の割合を決める。
+float ToonBand(float signedNdotL, float shadow)
+{
+    return saturate((signedNdotL + gToonSoftness) / (2.0f * gToonSoftness)) * shadow;
+}
+
 // ===== Clustered local lights (b4 / t20-t22) =====
 // ClusterMode == CLUSTER_MODE_OFF (also when nothing is bound: the CB reads 0)
 // keeps the legacy CbPerFrame-only loop.
@@ -186,14 +205,16 @@ float ShadowFactorCascadesPrevious(
     int radius = max(pcf.KernelRadius, 0);
     float finalShadow = 1.0;
 
-    [unroll]
+    // 展開しない: continue / break を含むループを展開すると、fxc が経路ごとに後続を複製し、
+    // Shader が 2 MB になって 720p でも 20 ms 前後かかっていた。
+    [loop]
     for (int c = 0; c < DIRECTIONAL_CSM_CASCADE_COUNT; c++)
     {
         if (c >= cascadeCount)
             break;
 
         int safeIdx = min(firstLightIdx + c, LIGHT_MAX_COUNT - 1);
-        LIGHT cLight = Lights[safeIdx];
+        LIGHT cLight = Lights[LightSlot(safeIdx)];
 
         float4 csp = mul(float4(worldPos, 1.0), cLight.LightView);
         csp = mul(csp, cLight.LightProjection);
@@ -243,12 +264,16 @@ float ShadowFactorCascadesPrevious(
             float texelBiasScale = LightingDebugCsmTexelBiasScale > 0.0
                 ? LightingDebugCsmTexelBiasScale
                 : 1.0;
-            bias = max(
-                bias,
-                ResolveCascadeTexelProportionalBias(
-                    texelWorldSize,
-                    receiverNdotL,
-                    ndcPerWorldZ) * texelBiasScale);
+            const float texelBias = ResolveCascadeTexelProportionalBias(
+                texelWorldSize,
+                receiverNdotL,
+                ndcPerWorldZ) * texelBiasScale;
+            // Param.w は奥行きの割合なので、広い範囲を写す Cascade ほど実寸のずれが大きくなり (100 m で 0.4 m)、
+            // 足元や細い手足の影が消えていた。画素の大きさから決まる必要量の 2.5 倍 + 1 cm までに抑える。
+            // Param.w を標準の 0.002 より大きくした時は、その分だけ許す。
+            const float mostBias = (texelBias * 2.5 + 0.01 * ndcPerWorldZ) *
+                max(cLight.Param.w * debugBiasScale / 0.002, 1.0);
+            bias = max(min(bias, mostBias), texelBias);
         }
 
         float depth = saturate(cdepth - bias);
@@ -275,6 +300,13 @@ float ShadowFactorCascadesPrevious(
             sampleMin,
             sampleMax);
 
+        // 影を付ける範囲の端では、線で切れないように薄くしていく。
+        if (c == cascadeCount - 1)
+        {
+            const float edge = max(max(abs(ndc.x), abs(ndc.y)), abs(ndc.z * 2.0 - 1.0));
+            shadow = lerp(shadow, 1.0, saturate((edge - 0.88) / 0.12));
+        }
+
         if (shadow >= 1.0 && c < cascadeCount - 1)
             continue;
 
@@ -293,13 +325,13 @@ float ShadowFactorCascadesPrevious(
             float3 occluderPos =
                 worldPos - cLight.Direction.xyz * deltaZ_view;
 
-            LIGHT prevLight = Lights[safeIdx - 1];
+            LIGHT prevLight = Lights[LightSlot(safeIdx - 1)];
             float4 prevSp = mul(
                 float4(occluderPos, 1.0),
                 prevLight.LightView);
             prevSp = mul(prevSp, prevLight.LightProjection);
 
-            LIGHT firstLight = Lights[min(firstLightIdx, LIGHT_MAX_COUNT - 1)];
+            LIGHT firstLight = Lights[LightSlot(min(firstLightIdx, LIGHT_MAX_COUNT - 1))];
             float4 firstSp = mul(
                 float4(occluderPos, 1.0),
                 firstLight.LightView);
@@ -414,6 +446,24 @@ void AccumulatePunctualLight(
     float shadow)
 {
     float NdotV = saturate(dot(N, V));
+    if (gPhysicalLighting)
+    {
+        // ライト色は「真正面から当たった白い拡散面の明るさ」。鏡面項は同じ単位にするため π を掛ける。
+        const float a = max(roughness * roughness, 0.0025);
+        const float3 halfVector = normalize(V + L);
+        const float nh = saturate(dot(N, halfVector));
+        const float d = nh * nh * (a * a - 1.0) + 1.0;
+        const float distribution = a * a / (PI * d * d);
+        const float nv = max(NdotV, 1.0e-3);
+        const float visibility = 0.5 / max(
+            NdotL * sqrt(nv * nv * (1.0 - a * a) + a * a) +
+            nv * sqrt(NdotL * NdotL * (1.0 - a * a) + a * a), 1.0e-4);
+        const float3 fresnel = FresnelSchlick(saturate(dot(V, halfVector)), F0);
+        const float3 radiance = lightColor * attenuation * NdotL * shadow;
+        result.diffuse += radiance;
+        result.specular += min(distribution * visibility * PI * fresnel, 64.0) * radiance;
+        return;
+    }
     float toonShadow = lerp(0.1, 1.0, shadow);
 
     float3 diffuse =
@@ -519,6 +569,8 @@ void AccumulateClusteredLight(
 
     float3 L = toL / max(dist, 0.001);
     float attenuation = saturate(1.0 - dist / max(light.Range, 0.001));
+    if (gPhysicalLighting)
+        attenuation *= attenuation;
 
     if (light.LightType == LIGHT_TYPE_SPOT)
     {
@@ -528,7 +580,16 @@ void AccumulateClusteredLight(
             max(light.SpotCosInner - light.SpotCosOuter, 0.001));
     }
 
-    float NdotL = saturate(dot(N, L));
+    const float signedNdotL = dot(N, L);
+    if (gToonShade >= 0.0f)
+    {
+        // 小さな灯りは、背中側へ回り込ませない。
+        result.diffuse += light.Color * attenuation *
+            (lerp(gToonShade, 1.0f, ToonBand(signedNdotL, 1.0f)) * (min(signedNdotL, 0.0f) + 1.0f));
+        return;
+    }
+
+    float NdotL = saturate(signedNdotL);
     if (NdotL <= 0 || attenuation <= 0.0f)
         return;
 
@@ -560,7 +621,7 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
     while (entryIndex < activeEntryCount)
     {
         int currentEntryIndex = entryIndex;
-        LIGHT light = Lights[currentEntryIndex];
+        LIGHT light = Lights[LightSlot(currentEntryIndex)];
         int entrySpan = ResolvePackedLightEntrySpan(
             light,
             currentEntryIndex,
@@ -590,6 +651,8 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
         if (light.LightType == LIGHT_TYPE_DIRECTIONAL ||
             light.LightType == LIGHT_TYPE_DIRECTIONAL_CSM)
         {
+            if ((input.materialFlags & MATERIAL_FLAG_NO_SUNLIGHT) != 0u)
+                continue;
             L = normalize(-light.Direction.xyz);
         }
         else
@@ -599,6 +662,8 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
 
             L = toL / max(dist, 0.001);
             attenuation = saturate(1.0 - dist / max(light.Param.x, 0.001));
+            if (gPhysicalLighting)
+                attenuation *= attenuation;
 
             if (light.LightType == LIGHT_TYPE_SPOT)
             {
@@ -612,14 +677,17 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
             }
         }
 
-        float NdotL = saturate(dot(N, L));
+        const float signedNdotL = dot(N, L);
+        const bool toon = gToonShade >= 0.0f;
+        const float litBand = toon ? ToonBand(signedNdotL, 1.0f) : 1.0f;
+        float NdotL = toon ? max(saturate(signedNdotL), 0.35f) : saturate(signedNdotL);
 
         if (NdotL <= 0 || attenuation <= 0.0f)
             continue;
 
         float shadow = 1.0;
 
-        if (ShouldEvaluateShadow(light))
+        if (litBand > 0.0f && ShouldEvaluateShadow(light))
         {
             if (light.LightType == LIGHT_TYPE_DIRECTIONAL_CSM && light.Dummy == 1)
             {
@@ -652,6 +720,14 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
             }
         }
 
+        if (toon)
+        {
+            const bool sun = light.LightType == LIGHT_TYPE_DIRECTIONAL || light.LightType == LIGHT_TYPE_DIRECTIONAL_CSM;
+            result.diffuse += light.Diffuse.rgb * attenuation *
+                (lerp(gToonShade, 1.0f, litBand * shadow) * (sun ? 1.0f : min(signedNdotL, 0.0f) + 1.0f));
+            continue;
+        }
+
         AccumulatePunctualLight(
             result, N, V, F0, roughness, L, NdotL,
             light.Diffuse.rgb, attenuation, shadow);
@@ -682,6 +758,14 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
     }
 
     // ISSUE-064: Light Probe の範囲内では Ambient を Bake した間接光 (L2 SH) に置き換える。
+    if (gPhysicalLighting &&
+        SceneLookHas(SCENE_LOOK_FLAG_ENVIRONMENT) &&
+        (LightingDebugFlags & LIGHTING_DEBUG_FLAG_DISABLE_ENVIRONMENT) == 0u)
+    {
+        // 空があれば、ライトの単色 Ambient の代わりに空の色と向きを持つ拡散光を使う。
+        result.ambient = SampleSkyIrradiance(EnvSampler, N) * SceneLookAmbient;
+    }
+
     ApplyLightProbes(result.ambient, input.worldPos, N);
 
     // Step19A6切り分け用: 実際にSamplingへ採用されたCascadeを色分け表示する。

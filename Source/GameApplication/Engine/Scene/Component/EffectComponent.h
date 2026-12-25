@@ -56,6 +56,7 @@ public:
 	float CurrentPlayTime = 0.0f; // 現在の再生経過時間（秒）
 
 	Effekseer::Handle m_Handle = -1; // Effekseer 再生ハンドル（-1 = 未再生）
+	Effekseer::Handle m_WorldHandle = -1; // m_Handle と同じなら、位置を発生元だけに反映している（EffectSystem が使う）
 
 	// --------------------
 	// Serialize（シリアライズ）

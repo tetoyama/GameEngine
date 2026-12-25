@@ -676,8 +676,12 @@ protected:
 		for(const char* action : actions) m_tracked.push_back(Tracked{ action });
 	}
 
-	// Call from OnUpdate.
-	void SampleActions() {
+	// Call from OnUpdate. While the pause menu holds the time (dt = 0) the keys belong to the menu.
+	void SampleActions(float dt) {
+		if(dt <= 0.0f) {
+			for(Tracked& tracked : m_tracked) { tracked.pressed = tracked.held = false; tracked.value = {}; }
+			return;
+		}
 		const input::InputActionSystem* actions = Actions();
 		for(Tracked& tracked : m_tracked) {
 			if(!actions) { tracked.held = false; tracked.value = {}; continue; }
@@ -723,6 +727,12 @@ protected:
 	void DriveVector(std::string_view action, float x, float y) {
 		if(input::InputActionSystem* actions = Actions()) actions->Drive(action, input::Value2{ x, y }, false);
 		Resample(action);
+	}
+
+	// Help text: "{Map/Action}" becomes the key or button assigned now (Controls screen).
+	std::string Prompt(std::string_view text) const {
+		const input::InputActionSystem* actions = Actions();
+		return actions ? actions->FillPrompts(text) : std::string(text);
 	}
 
 	SceneContext* Scene() const { return m_ref.GetScene(); }

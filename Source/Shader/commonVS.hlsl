@@ -1,4 +1,5 @@
 #include "common.hlsl"
+#include "MaterialGraph/MaterialGraph.hlsli"
 
 void main(in VS_IN In, out PS_IN Out)
 {
@@ -36,4 +37,9 @@ void main(in VS_IN In, out PS_IN Out)
 
 	//ワールド変換した頂点座標を出力
     Out.WorldPosition = mul(In.Position, World);
+
+#ifdef MATERIAL_GRAPH_VERTEX
+    ApplyMaterialVertex(Out.TexCoord, Out.Diffuse, Out.WorldPosition.xyz, Out.Normal.xyz, Out.Tangent.xyz, Out.Bitangent.xyz);
+    Out.Position = mul(mul(Out.WorldPosition, View), Projection);
+#endif
 }

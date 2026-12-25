@@ -71,6 +71,7 @@ LoadPixelShaderFromFile(const std::string& path, GraphicsContext* context){
 
 		if(FAILED(hr))
 			return nullptr;
+		shader->m_Interface = ReflectPixelShader(psBlob->GetBufferPointer(), psBlob->GetBufferSize());
 
 		return shader;
 	}
@@ -96,6 +97,7 @@ LoadPixelShaderFromFile(const std::string& path, GraphicsContext* context){
 
 		if(FAILED(hr))
 			return nullptr;
+		shader->m_Interface = ReflectPixelShader(buffer.data(), buffer.size());
 
 		return shader;
 	}

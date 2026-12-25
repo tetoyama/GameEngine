@@ -40,6 +40,9 @@ public:
 		return m_width;
 	}
 	void SetBorderlessFullscreen(bool enable);
+	// クライアント領域の大きさと全画面 (ボーダーレス) を切り替える。全画面中の大きさは、窓に戻したときに使う。
+	void SetDisplayMode(int width, int height, bool fullscreen);
+	bool IsMinimized() const { return m_HWND && IsIconic(m_HWND); }
 
 	void Close(){
 		PostMessage(m_HWND, WM_CLOSE, 0, 0);
@@ -63,6 +66,8 @@ private:
 
 	WINDOWPLACEMENT m_wpPrev = {};
 	bool m_fullscreen = false;
+	int m_windowedWidth = 1280;
+	int m_windowedHeight = 720;
 	int m_width = 0;
 	int m_height = 0;
 };

@@ -93,7 +93,7 @@ inline void FillBaseVertex(
 	vertex.Normal = DirectX::XMFLOAT3(0.0f, 1.0f, 0.0f);
 	vertex.Tangent = DirectX::XMFLOAT3(0.0f, 0.0f, 0.0f);
 	vertex.TexCoord = DirectX::XMFLOAT2(u, v);
-	vertex.Diffuse = DirectX::XMFLOAT4(0.3f, 0.6f, 1.0f, 1.0f);
+	vertex.Diffuse = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
 }
 
 inline bool BuildTopology(

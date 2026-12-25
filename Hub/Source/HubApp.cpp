@@ -38,8 +38,8 @@ HubApp::~HubApp() {
 		quickCheck_.phase->compare_exchange_strong(expected, static_cast<int>(QuickCheckPhase::Cancelled));
 	}
 	if(quickCheck_.pending.valid()) quickCheck_.pending.wait();
+	engineBuild_.Cancel();
 	// 生成スクリプト / 回帰スクリプトは中断してプロセスを終了させる。
-	if(createJob_.cancel) createJob_.cancel->store(true);
 	if(regressionJob_.cancel) regressionJob_.cancel->store(true);
 	if(createJob_.pending.valid()) createJob_.pending.wait();
 	if(regressionJob_.pending.valid()) regressionJob_.pending.wait();
@@ -84,6 +84,17 @@ void HubApp::RefreshProjectRows() {
 		row.summary = LoadProjectSummary(project.root);
 		rows_.push_back(std::move(row));
 	}
+}
+
+void HubApp::DiscoverProjects() {
+	const double now = ImGui::GetTime();
+	if(now < nextDiscovery_ || createJob_.pending.valid()) return;
+	nextDiscovery_ = now + 2.0;
+	const int added = settings_.DiscoverProjects();
+	if(added <= 0) return;
+	Save();
+	RefreshProjectRows();
+	SetStatus("Found " + std::to_string(added) + " new project(s) in " + PathToUtf8(settings_.lastProjectLocation));
 }
 
 HubApp::ProjectRow* HubApp::FindRow(const std::filesystem::path& root) {
@@ -254,6 +265,8 @@ void HubApp::Draw() {
 	PollQuickCheck();
 	PollCreateProject();
 	PollRegression();
+	PollEngineBuild();
+	DiscoverProjects();
 
 	const ImGuiViewport* viewport = ImGui::GetMainViewport();
 	ImGui::SetNextWindowPos(viewport->WorkPos);
@@ -324,7 +337,7 @@ void HubApp::DrawSidebar(float width) {
 	navItem("  Engines", Screen::Engines);
 
 	// 下部: 既定Engine
-	const float bottom = ImGui::GetWindowHeight() - ImGui::GetTextLineHeightWithSpacing() * 3.5f;
+	const float bottom = ImGui::GetWindowHeight() - ImGui::GetTextLineHeightWithSpacing() * (engineBuild_.Running() ? 4.5f : 3.5f);
 	if(ImGui::GetCursorPosY() < bottom) ImGui::SetCursorPosY(bottom);
 	ImGui::Separator();
 	DimText("Default engine");
@@ -333,6 +346,7 @@ void HubApp::DrawSidebar(float width) {
 	} else {
 		ImGui::TextColored(kTextWarn, "(none)");
 	}
+	if(engineBuild_.Running()) ImGui::TextColored(kAccent, "Building %s… %d s", engineBuild_.Configuration().c_str(), static_cast<int>(engineBuild_.Seconds()));
 
 	ImGui::EndChild();
 	ImGui::PopStyleVar();
@@ -907,8 +921,10 @@ void HubApp::DrawEnginesScreen() {
 	}
 	ImGui::Dummy(ImVec2(0, 6));
 
+	DrawBuildPanel();
+
 	if(settings_.engines.empty()){
-		DimText("No engines registered. Add a GameEngine.exe build to create and open projects.");
+		DimText("No engines registered. Build one above, or add an existing GameEngine.exe.");
 		return;
 	}
 

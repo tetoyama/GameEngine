@@ -6,6 +6,7 @@
 #pragma once
 #include "ResourceLoader.h"
 
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <d3d11.h>
@@ -13,78 +14,56 @@
 
 #include "Resources/Data/textureData.h"
 #include "Graphics/graphicsContext.h"
-#include "Backends/DirectX11/DirectXTex.h"
-#include "Backends/checkFileExtention.h"
+#include "Resources/Loader/textureImage.h"
 #include "Assets/AssetDatabase.h"
 
 inline std::shared_ptr<TextureData> LoadTextureFromFile(const std::string& filePath, GraphicsContext* context) {
 	std::shared_ptr<TextureData> tex = std::make_shared<TextureData>();
 	tex->FilePath = filePath;
 
-	bool isTgaFile = HasExtension(filePath, "tga");
-	bool isDdsFile = HasExtension(filePath, "dds");
-
 	// UTF-8 / ANSI → UTF-16 変換
-	const std::wstring w_FilePath = project::PathFromEngineString(filePath).wstring();
+	const std::filesystem::path path = project::PathFromEngineString(filePath);
 
-	DirectX::TexMetadata metadata;
-	DirectX::ScratchImage image;
-
-	HRESULT hr = S_OK;
-	if (isTgaFile) {
-		hr = DirectX::LoadFromTGAFile(w_FilePath.c_str(), &metadata, image);
-	} else if (isDdsFile) {
-		hr = DirectX::LoadFromDDSFile(w_FilePath.c_str(), DirectX::DDS_FLAGS_NONE, &metadata, image);
-	} else {
-		hr = DirectX::LoadFromWICFile(w_FilePath.c_str(), DirectX::WIC_FLAGS_NONE, &metadata, image);
-	}
-
-	if (FAILED(hr)) {
+	textureimage::Image image;
+	if (!textureimage::Load(path, image)) {
 		OutputDebugStringA(("Failed to load texture: " + filePath + "\n").c_str());
 		return nullptr;
 	}
 
-	// ISSUE-053: .meta の Import 設定。既定 (sRGB=false, GenerateMips=false) は従来と同じ経路。
+	// ISSUE-053: .meta の Import 設定。
 	assets::TextureImportSettings import;
 	if (const assets::AssetDatabase* database = assets::ActiveAssetDatabase()) {
 		if (auto record = database->FindByPath(filePath)) import = assets::TextureImportSettings::From(record->meta.settings);
 	}
-	if (import.generateMips && metadata.mipLevels <= 1 && metadata.dimension == DirectX::TEX_DIMENSION_TEXTURE2D &&
-		!DirectX::IsCompressed(metadata.format)) {
-		DirectX::ScratchImage mipChain;
-		if (SUCCEEDED(DirectX::GenerateMipMaps(image.GetImages(), image.GetImageCount(), metadata, DirectX::TEX_FILTER_DEFAULT, 0, mipChain))) {
-			image = std::move(mipChain);
-			metadata = image.GetMetadata();
-		}
-	}
+	if (import.generateMips) textureimage::GenerateMips(image);
+	tex->linear = image.linear || import.sRGB;
 
-	if (import.sRGB) {
-		hr = DirectX::CreateShaderResourceViewEx(
-			context->GetDevice(),
-			image.GetImages(),
-			image.GetImageCount(),
-			metadata,
-			D3D11_USAGE_DEFAULT, D3D11_BIND_SHADER_RESOURCE, 0, 0,
-			DirectX::CREATETEX_FORCE_SRGB,
-			tex->pTexture.GetAddressOf()
-		);
-	} else {
-		hr = DirectX::CreateShaderResourceView(
-			context->GetDevice(),
-			image.GetImages(),
-			image.GetImageCount(),
-			metadata,
-			tex->pTexture.GetAddressOf()
-		);
-	}
-
+	const HRESULT hr = textureimage::CreateView(context->GetDevice(), image, tex->pTexture.GetAddressOf(), import.sRGB);
 	if (FAILED(hr) || !tex->pTexture) {
 		OutputDebugStringA(("Failed to create SRV for texture: " + filePath + "\n").c_str());
 		return nullptr;
 	}
 
-	tex->Width = static_cast<int>(metadata.width);
-	tex->Height = static_cast<int>(metadata.height);
+	// 付属マップ (名前の規約は textureData.h)。
+	auto loadCompanion = [&](const wchar_t* suffix, Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>& view) {
+		for (const wchar_t* extension : { L".png", L".jpg", L".tga", L".dds" }) {
+			std::filesystem::path companion = path;
+			companion.replace_filename(path.stem().wstring() + suffix + extension);
+			std::error_code ec;
+			if (!std::filesystem::is_regular_file(companion, ec)) continue;
+			textureimage::Image map;
+			if (!textureimage::Load(companion, map)) return;
+			if (import.generateMips) textureimage::GenerateMips(map);
+			textureimage::CreateView(context->GetDevice(), map, view.GetAddressOf());
+			return;
+		}
+	};
+	loadCompanion(L"_normal", tex->pNormal);
+	loadCompanion(L"_orm", tex->pSurface);
+	loadCompanion(L"_emissive", tex->pEmissive);
+
+	tex->Width = static_cast<int>(image.metadata.width);
+	tex->Height = static_cast<int>(image.metadata.height);
 
 	return tex;
 }

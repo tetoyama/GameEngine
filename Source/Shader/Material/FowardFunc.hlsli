@@ -17,6 +17,12 @@
 #include "ShadowDepthBias.hlsli"
 #endif
 
+#ifndef SURFACE_MAPS_HLSLI
+#include "../Material/SurfaceMaps.hlsli"
+#endif
+
+#include "../MaterialGraph/MaterialGraph.hlsli"
+
 // ================= Texture =================
 Texture2D BaseColorTex : register(t0);
 SamplerState LinearSampler : register(s0);
@@ -36,7 +42,7 @@ MaterialInput GetMaterialInput(PS_IN In)
     input.worldPos = In.WorldPosition.xyz;
     input.viewDir = normalize(CameraPosition.xyz - input.worldPos);
 
-    input.baseColor = Material.BaseColor;
+    input.baseColor = Material.BaseColor * In.Diffuse;   // 頂点カラー (持たないモデルは白)
     if ((Material.MaterialFlags & MATERIAL_FLAG_USE_DIFFUSE_TEXTURE) != 0)
     {
         input.baseColor *= BaseColorTex.Sample(LinearSampler, In.TexCoord);
@@ -45,8 +51,17 @@ MaterialInput GetMaterialInput(PS_IN In)
     input.normal = normalize(In.Normal.xyz);
     input.Metallic = Material.Metallic;
     input.Roughness = Material.Roughness;
-    input.AO = Material.AO;
+    input.AO = Material.AO > 0.0f ? Material.AO : 1.0f;
+    input.ScreenAO = 1.0f;
     input.Emissive = float4(Material.EmissiveColor, Material.EmissiveIntensity);
+    ApplySurfaceMaps(
+        LinearSampler, In.TexCoord, In.WorldPosition.xyz, Material.MaterialFlags,
+        input.baseColor.rgb, input.normal, input.Metallic, input.Roughness, input.AO, input.Emissive.rgb);
+#ifdef MATERIAL_GRAPH
+    ApplyMaterialGraph(
+        LinearSampler, In.TexCoord, In.WorldPosition.xyz, normalize(In.Normal.xyz), In.Diffuse,
+        input.baseColor, input.normal, input.Metallic, input.Roughness, input.AO, input.Emissive.rgb, input.Emissive.a);
+#endif
 
     input.materialID = ShaderID;
     input.objectID = ObjectID;
@@ -67,7 +82,7 @@ int ResolveShadowAtlasTileForEntry(int lightEntryIndex)
     [loop]
     for (int entryIndex = 0; entryIndex < endEntry; ++entryIndex)
     {
-        LIGHT entry = Lights[entryIndex];
+        LIGHT entry = Lights[LightSlot(entryIndex)];
         if (entry.Enable != 0 && entry.CastShadow != 0)
         {
             ++tileIndex;
@@ -228,7 +243,7 @@ float ShadowFactorPoint(
     if (firstLightIdx >= LIGHT_MAX_COUNT || faceCount <= 0)
         return 1.0;
 
-    LIGHT firstFaceLight = Lights[firstLightIdx];
+    LIGHT firstFaceLight = Lights[LightSlot(firstLightIdx)];
     float3 direction = worldPos - firstFaceLight.Position.xyz;
     int selectedFace = SelectPointShadowFace(direction);
 
@@ -239,7 +254,7 @@ float ShadowFactorPoint(
     if (faceLightIdx >= LIGHT_MAX_COUNT)
         return 1.0;
 
-    LIGHT faceLight = Lights[faceLightIdx];
+    LIGHT faceLight = Lights[LightSlot(faceLightIdx)];
     if (!faceLight.Enable || !faceLight.CastShadow ||
         faceLight.LightType != LIGHT_TYPE_POINT || faceLight.Dummy > -1)
         return 1.0;
@@ -286,7 +301,7 @@ float ShadowFactorCascades(
     for (int c = 0; c < cascadeCount; c++)
     {
         int safeIdx = min(firstLightIdx + c, LIGHT_MAX_COUNT - 1);
-        LIGHT cLight = Lights[safeIdx];
+        LIGHT cLight = Lights[LightSlot(safeIdx)];
 
         float4 csp = mul(float4(worldPos, 1.0), cLight.LightView);
         csp = mul(csp, cLight.LightProjection);
@@ -338,11 +353,11 @@ float ShadowFactorCascades(
             float deltaZ_view = deltaZ_ndc / max(abs(zScale), 0.000001f);
             float3 occluderPos = worldPos - cLight.Direction.xyz * deltaZ_view;
 
-            LIGHT prevLight = Lights[safeIdx - 1];
+            LIGHT prevLight = Lights[LightSlot(safeIdx - 1)];
             float4 prevSp = mul(float4(occluderPos, 1.0), prevLight.LightView);
             prevSp = mul(prevSp, prevLight.LightProjection);
 
-            LIGHT firstLight = Lights[min(firstLightIdx, LIGHT_MAX_COUNT - 1)];
+            LIGHT firstLight = Lights[LightSlot(min(firstLightIdx, LIGHT_MAX_COUNT - 1))];
             float4 firstSp = mul(float4(occluderPos, 1.0), firstLight.LightView);
             firstSp = mul(firstSp, firstLight.LightProjection);
 

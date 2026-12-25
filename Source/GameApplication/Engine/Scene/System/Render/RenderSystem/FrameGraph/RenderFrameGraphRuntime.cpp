@@ -2,6 +2,7 @@
 // RenderFrameGraphRuntime.cpp
 // =======================================================================
 #include "RenderFrameGraphRuntime.h"
+#include "../RenderQuality.h"
 
 #include <algorithm>
 #include <array>
@@ -99,6 +100,11 @@ void RenderFrameGraphRuntime::Initialize(RenderSystem* renderSystem, SceneManage
 				m_playerViewHeight = height;
 				++index;
 			}
+		}
+		else if(argument == "--graphics-quality" && hasValue){
+			const char* const names[] = { "low", "medium", "high", "ultra" };
+			const std::string& value = arguments[++index];
+			for(int level = 0; level < 4; ++level) if(value == names[level]) render::QualityState::Instance().launchOverride = level;
 		}
 		else if(argument == "--render-graph-report" && hasValue) m_reportPath = arguments[++index];
 		else if(argument == "--render-graph-capture" && hasValue) m_captureDirectory = arguments[++index];

@@ -327,7 +327,7 @@ Entities:
           UseNormalTexture: true
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset/Model\ball.fbx}
+        FilePath: Asset/Model/Basic/ball.obj
         isBlender: false
         AnimationTime: 4092.50854
   - Entity: 6

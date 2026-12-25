@@ -119,6 +119,8 @@ bool PhysicSystem::CreateCharacter(SceneContext* context, Entity entity, Charact
 	desc.climbingMode = physx::PxCapsuleClimbingMode::eCONSTRAINED;
 	desc.material = material;
 	desc.reportCallback = m_characterHitReport.get();
+	static PhysicsCharacterBehavior behavior;   // 状態を持たない。Controller より長く生きればよい
+	desc.behaviorCallback = &behavior;
 	if(!desc.isValid()){
 		material->release();
 		if(m_context && m_context->debug){
@@ -272,6 +274,20 @@ uint8_t PhysicSystem::MoveCharacter(CharacterControllerComponent& character, con
 		character.lastSyncedPosition = transform->position;
 	}
 	return result;
+}
+
+bool PhysicSystem::ResizeCharacter(CharacterControllerComponent& character, float height){
+	if(!character.pxController || !g_pScene) return false;
+	CharacterControllerSettings wanted = character.builtSettings;
+	wanted.height = (std::max)(height, wanted.radius * 2.0f);
+	wanted.center.y += (wanted.height - character.builtSettings.height) * 0.5f;
+	g_pScene->lockWrite();
+	character.pxController->resize(CharacterCapsuleCylinderHeight(wanted));   // keeps the bottom where it is
+	character.pxController->setPosition(ToExtended(character.lastSyncedPosition + wanted.center));
+	g_pScene->unlockWrite();
+	character.settings.height = character.builtSettings.height = wanted.height;
+	character.settings.center = character.builtSettings.center = wanted.center;
+	return true;
 }
 
 void PhysicSystem::TeleportCharacter(CharacterControllerComponent& character, const Vector3& position){

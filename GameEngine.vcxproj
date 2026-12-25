@@ -23,6 +23,8 @@
     <Keyword>Win32Proj</Keyword>
     <ProjectGuid>{4f91e03f-271a-4f73-b07a-2b214d8f4f72}</ProjectGuid>
     <RootNamespace>GameEngine</RootNamespace>
+    <!-- 32bit のリンカでは Release の最適化でメモリが足りなくなる -->
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
     <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
   </PropertyGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
@@ -126,6 +128,8 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
+      <DelayLoadDLLs>llama.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <AdditionalLibraryDirectories>$(ProjectDir)\Source\GameApplication\Backends\PhysX\lib;$(ProjectDir)\Source\GameApplication\Backends\LLVM\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
@@ -157,6 +161,8 @@
     </ClCompile>
     <Link>
       <SubSystem>Windows</SubSystem>
+      <DelayLoadDLLs>llama.dll;%(DelayLoadDLLs)</DelayLoadDLLs>
+      <AdditionalDependencies>delayimp.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <EnableCOMDATFolding>true</EnableCOMDATFolding>
       <OptimizeReferences>true</OptimizeReferences>
       <GenerateDebugInformation>true</GenerateDebugInformation>
@@ -2061,6 +2067,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\ComponentCommand.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\TransformChangeCommand.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\PrefabCommand.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\SceneRecovery.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\editorService.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\InterFace\IAnalyzer.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\InterFace\IEditorUI.h" />
@@ -2079,6 +2086,37 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\environmentMapComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\LODGroupComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\LightProbeComponents.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\sequenceComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\footIKComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\poseAdjustComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\PoseAdjust.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\PoseTransforms.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\tilemapComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsScriptAPI.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\spriteAnimatorComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\Operations\TilemapComponentInspector.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Tilemap\TilemapMath.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Tilemap\TilemapSystem.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceSystem.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceMath.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKMath.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKSystem.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\decalComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\textureSurface.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\grassComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelNoise.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelForm.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelEdit.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelSave.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelTerrain.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelRules.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelWorld.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelMesh.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelStreamer.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Voxel\voxelSystem.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelScriptAPI.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\Voxel\VoxelRenderer.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\voxelWorldComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodSelection.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodRuntime.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Bake\SphericalHarmonics.h" />
@@ -2103,6 +2141,32 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\PhysXDebug\PhysXDebugPass.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\PostEffect\PostEffectPass.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\TemporalAA\TemporalAAFeature.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\SceneLook\SceneLookRuntime.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\MaterialGraph\MaterialNodeTypes.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\MaterialGraph\MaterialGraph.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\MaterialGraph\MaterialGraphYaml.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\MaterialGraph\MaterialGraphSource.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\ShaderText\ShaderSource.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\GeneratedShaderLibrary.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\materialGraphSettings.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\MaterialGraph\MaterialGraphRuntime.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\MaterialGraphPanel.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphShaderLibrary.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphExport.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphRenderer.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\PostGraph\PostGraphShaderSource.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\PostGraph\PostGraphCompiler.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\PostGraph\PostNodeTypes.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\Operations\CameraPostEffectNodes.h" />
+    <ClInclude Include="Source\Shader\postGraphDefine.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\cameraLook.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Resources\Loader\textureImage.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\SurfaceMapBinding.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Navigation\NavGrid.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Navigation\NavigationScriptAPI.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Navigation\NavigationService.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Script\SceneScriptAPI.h" />
+    <ClInclude Include="Source\Shader\sceneLookDefine.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\TemporalAA\TemporalJitter.h" />
     <ClInclude Include="Source\Shader\TemporalAA\TemporalCommon.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\Forward\ForwardPass.h" />
@@ -2125,6 +2189,21 @@
     <ClInclude Include="Source\GameApplication\Engine\Assets\AssetDatabaseService.h" />
     <ClInclude Include="Source\GameApplication\Engine\Assets\AssetHotReloadService.h" />
     <ClInclude Include="Source\GameApplication\Engine\Assets\FileWatchDebounce.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Build\BackgroundJob.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Export\GameExporter.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Export\ExportReferences.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\GameExportPanel.h" />
+    <ClInclude Include="Source\GameApplication\Engine\GameRuntime\Achievements.h" />
+    <ClInclude Include="Source\GameApplication\Engine\GameRuntime\CrashReporter.h" />
+    <ClInclude Include="Source\GameApplication\Engine\GameRuntime\GameRuntimeService.h" />
+    <ClInclude Include="Source\GameApplication\Engine\GameRuntime\GameScriptAPI.h" />
+    <ClInclude Include="Source\GameApplication\Engine\GameRuntime\Localization.h" />
+    <ClInclude Include="Source\GameApplication\Engine\GameRuntime\SaveStore.h" />
+    <ClInclude Include="Source\GameApplication\Engine\GameRuntime\SteamClient.h" />
+    <ClInclude Include="Source\GameApplication\Engine\GameRuntime\UserSettings.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Build\ScriptBuildRules.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Build\ScriptHotReloadService.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Build\ScriptLocation.h" />
     <ClInclude Include="Source\GameApplication\Engine\Assets\FileWatchService.h" />
     <ClInclude Include="Source\GameApplication\Engine\Assets\HotReloadRules.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\Abstraction\PlatformInterfaces.h" />
@@ -2158,6 +2237,7 @@
     <ClInclude Include="Source\GameApplication\Service\Graphics\D2DRenderer.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\renderEffectSystem.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\graphicsContext.h" />
+    <ClInclude Include="Source\GameApplication\Service\Graphics\ShaderCompileBatch.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\mainRenderer.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\subRenderer.h" />
     <ClInclude Include="Source\GameApplication\Service\LlamaService\agentConfig.h" />
@@ -2181,6 +2261,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\UI\UISystem.h" />
     <ClInclude Include="Source\GameApplication\Service\Audio\AudioMath.h" />
     <ClInclude Include="Source\GameApplication\Service\Audio\AudioMixerGraph.h" />
+    <ClInclude Include="Source\GameApplication\Service\Audio\AudioLimiter.h" />
     <ClInclude Include="Source\GameApplication\Service\Audio\AudioStream.h" />
     <ClInclude Include="Source\GameApplication\Service\Audio\AudioMixerYaml.h" />
     <ClInclude Include="Source\GameApplication\Service\Audio\AudioStreamVoice.h" />
@@ -2214,6 +2295,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Resources\Loader\resourceLoader.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\resourceService.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Loader\shaderLoader.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Resources\Data\pixelShaderInterface.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Loader\textureLoader.h" />
     <ClInclude Include="Source\GameApplication\Service\Runtime\jobSystem.h" />
     <ClInclude Include="Source\GameApplication\Service\Runtime\TimeService\timeService.h" />
@@ -2244,6 +2326,8 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\Registry\systemRegistry.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\scene.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\sceneManager.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\SceneBackgroundLoad.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\SceneDocument.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Prefab\PrefabDocument.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\PrefabInspectorPanel.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Prefab\PrefabSystem.h" />
@@ -2304,6 +2388,7 @@
     <ClInclude Include="Source\GameApplication\Service\Graphics\RHI\RHITransientResourceAllocator.h" />
     <ClInclude Include="Source\GameApplication\Service\Graphics\RHI\D3D11\D3D11FrameGraphResources.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\ShadowMap\ShadowMapPass.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderQuality.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\renderPhase.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\renderSystem.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderTarget\renderTarget.h" />
@@ -2860,6 +2945,7 @@
     <ClCompile Include="Source\GameApplication\Engine\Editor\Selection\MultiEdit.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\InspectorMulti.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\SceneViewTools.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\SceneRecovery.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\editorService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\assetsBrowser.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\BRAIN\BRAIN.cpp" />
@@ -2886,6 +2972,54 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\OverlayUI\OverlayUIPass.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\PostEffect\PostEffectPass.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\TemporalAA\TemporalAAFeature.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\SceneLook\SceneLookRuntime.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\GeneratedShaderLibrary.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\MaterialGraph\MaterialGraphRuntime.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\MaterialGraphPanel.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphShaderLibrary.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphExport.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\PostGraph\PostGraphRenderer.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Resources\Loader\pixelShaderReflection.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\SceneLook\SceneLookFeature.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\Component\sequenceComponent.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceSystem.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKSystem.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\PoseAdjust.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Tilemap\TilemapSystem.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsScriptAPI.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\SequenceInspector.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Decal\DecalFeature.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Grass\GrassFeature.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Voxel\VoxelStreamer.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
+      <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
+      <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>
+      <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Voxel\voxelSystem.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
+      <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
+      <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>
+      <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelScriptAPI.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
+      <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
+      <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>
+      <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Voxel\VoxelRenderer.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
+      <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
+      <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>
+      <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Voxel\VoxelFeature.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
+      <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
+      <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>
+      <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\PhysXDebug\PhysXDebugPass.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\renderSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Script\scriptSystem.cpp" />
@@ -2905,6 +3039,15 @@
     <ClCompile Include="Source\GameApplication\Engine\Assets\AssetDatabaseService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Assets\AssetHotReloadService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Assets\FileWatchService.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Build\BackgroundJob.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Export\GameExporter.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\GameExportPanel.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Navigation\NavigationService.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Script\SceneScriptAPI.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\GameRuntime\CrashReporter.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\GameRuntime\GameRuntimeService.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\GameRuntime\SteamClient.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Build\ScriptHotReloadService.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Platform\Abstraction\StdFileSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Platform\Windows\Win32Platform.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Module\ModuleRegistry.cpp" />
@@ -2923,6 +3066,7 @@
     <ClCompile Include="Source\GameApplication\Service\Graphics\D2DRenderer.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Graphics\renderEffectSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Graphics\graphicsContext.cpp" />
+    <ClCompile Include="Source\GameApplication\Service\Graphics\ShaderCompileBatch.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Graphics\mainRenderer.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Audio\audioContext.cpp" />
     <ClCompile Include="Source\GameApplication\Service\LlamaService\LLAMAAgent.cpp" />
@@ -2953,6 +3097,8 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\Registry\componentRegistry.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\scene.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\sceneManager.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\SceneBackgroundLoad.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\SceneDocument.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\Prefab\PrefabDocument.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\PrefabInspectorPanel.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\Prefab\PrefabSystem.cpp" />
@@ -3119,6 +3265,34 @@
     </None>
     <None Include="Source\GameApplication\Backends\DirectX11\DirectXTex.inl" />
     <None Include="Source\GameApplication\Backends\yaml-cpp\contrib\yaml-cpp.natvis.md" />
+    <None Include="Source\Shader\PostGraph\Nodes\Blend.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Color.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\ColorAdjust.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\ColorFilter.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Depth.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\DepthOfField.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Dither.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Exposure.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\FilmGrain.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Fog.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\GBuffer.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Gradient.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\GradientMap.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Image.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Invert.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\LiftGammaGain.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Lut.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Noise.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Outline.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Posterize.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Scanlines.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Threshold.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\ToneMap.hlsli" />
+    <None Include="Source\Shader\PostGraph\Nodes\Vignette.hlsli" />
+    <None Include="Source\Shader\PostGraph\PostCommon.hlsli" />
+    <None Include="Source\Shader\PostGraph\PostMath.hlsli" />
+    <None Include="Source\Shader\PostGraph\PostNode.hlsli" />
+    <None Include="Source\Shader\PostGraph\PostStack.hlsli" />
     <None Include="Source\Shader\Material\DeferredFunc.hlsli" />
     <None Include="Source\Shader\Material\FowardFunc.hlsli" />
     <None Include="Source\Shader\Material\MaterialDefine.hlsli" />
@@ -3127,6 +3301,7 @@
     <None Include="Source\Shader\Material\ProbeLighting.hlsli" />
     <None Include="Source\Shader\Material\PBRShader.hlsli" />
     <None Include="Source\Shader\Material\PBRToonShader.hlsli" />
+    <None Include="Source\Shader\Material\MToonShader.hlsli" />
     <None Include="Source\Shader\Material\RimToonShader.hlsli" />
     <None Include="Source\Shader\Material\ToonShader.hlsli" />
     <None Include="Source\Shader\Material\UnlitShader.hlsli" />
@@ -3360,6 +3535,10 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
+    <FxCompile Include="Source\Shader\PostEffect\HeightFog.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
     <FxCompile Include="Source\Shader\PostEffect\SSR.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
@@ -3376,6 +3555,126 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\AmbientOcclusionPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\FogLightPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\AmbientOcclusionBlurPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\AntiAliasPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\BloomDownPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\BloomUpPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\EnvironmentPrefilterPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\EnvironmentSourcePS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Decal\DecalPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelCardVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelFarVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelWaterVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelFarWaterVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelScreenVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelLeafPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelCardPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelFarPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelWaterPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelUnderwaterPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelShadowPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelFarTreePS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Voxel\VoxelFarTreeVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Grass\GrassPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Decal\DecalVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Grass\GrassVS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Vertex</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Vertex</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\SceneLook\SkyFogPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\PostGraph\PostStackPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\PostGraph\PostFilterPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
     </FxCompile>
     <FxCompile Include="Source\Shader\unlitUVTexturePS.hlsl">

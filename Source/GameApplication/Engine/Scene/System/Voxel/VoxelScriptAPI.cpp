@@ -1,0 +1,191 @@
+#include "VoxelScriptAPI.h"
+
+#include <cmath>
+
+#include "DebugTools/debugSystem.h"
+#include "Scene/Registry/systemRegistry.h"
+#include "Scene/sceneManager.h"
+#include "Voxel/VoxelSave.h"
+#include "Voxel/VoxelStart.h"
+#include "voxelSystem.h"
+
+namespace {
+
+VoxelWorldInstance* World(SceneContext* scene){
+	VoxelSystem* system = scene && scene->manager && scene->manager->systemRegistry ? scene->manager->systemRegistry->GetSystem<VoxelSystem>() : nullptr;
+	return system ? system->Find(scene) : nullptr;
+}
+
+struct Place { int x, y, z; };
+Place CellOf(const VoxelWorldInstance& world, const Vector3& p){
+	return {static_cast<int>(std::floor(p.x)) - world.originX, static_cast<int>(std::floor(p.y)) - world.originY, static_cast<int>(std::floor(p.z)) - world.originZ};
+}
+
+uint8_t GetBlock(SceneContext* scene, const Vector3* position, uint32_t* id){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !position || !id) return 0;
+	const Place cell = CellOf(*world, *position);
+	const auto block = world->streamer->GetBlock(cell.x, cell.y, cell.z);
+	if(!block) return 0;
+	*id = *block;
+	return 1;
+}
+
+uint8_t SetBlock(SceneContext* scene, const Vector3* position, uint32_t id){
+	VoxelWorldInstance* world = World(scene);
+	if(!world || !position || id > 254) return 0;
+	const Place cell = CellOf(*world, *position);
+	return world->streamer->SetBlock(cell.x, cell.y, cell.z, static_cast<voxel::BlockId>(id)) ? 1 : 0;
+}
+
+Vector3 Centre(const std::array<int, 3>& cell){ return Vector3(static_cast<float>(cell[0]) + 0.5f, static_cast<float>(cell[1]) + 0.5f, static_cast<float>(cell[2]) + 0.5f); }
+
+// 桁落ちしないように、Scene の座標のまま調べて、マスを読む時だけ世界の座標にする。
+auto Reader(const VoxelWorldInstance& world){
+	return [&world](int x, int y, int z){ return world.streamer->GetCell(x - world.originX, y - world.originY, z - world.originZ); };
+}
+
+uint8_t Raycast(SceneContext* scene, const Vector3* origin, const Vector3* direction, float maxDistance, ScriptVoxelHit* out){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !origin || !direction || !out) return 0;
+	const float length = std::sqrt(direction->x * direction->x + direction->y * direction->y + direction->z * direction->z);
+	if(length < 1.0e-6f) return 0;
+	const auto hit = voxel::CastRay(world->streamer->GetWorld().GetRules(), {origin->x, origin->y, origin->z}, {direction->x / length, direction->y / length, direction->z / length},
+		(std::min)(maxDistance, 1000.0f), Reader(*world));
+	if(!hit) return 0;
+	*out = {Vector3(hit->point[0], hit->point[1], hit->point[2]), Vector3(static_cast<float>(hit->normal[0]), static_cast<float>(hit->normal[1]), static_cast<float>(hit->normal[2])),
+		Centre(hit->cell), Centre(hit->before), hit->distance, hit->block.block, 1};
+	return 1;
+}
+
+uint8_t GetCell(SceneContext* scene, const Vector3* position, ScriptVoxelCell* out){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !position || !out) return 0;
+	const Place at = CellOf(*world, *position);
+	const auto cell = world->streamer->GetCell(at.x, at.y, at.z);
+	if(!cell) return 0;
+	*out = {Vector3(std::floor(position->x) + 0.5f, std::floor(position->y) + 0.5f, std::floor(position->z) + 0.5f), cell->block, voxel::FormOf(cell->state), world->streamer->GetWorld().GetRules().LiquidIn(*cell)};
+	return 1;
+}
+
+voxel::Cell Pack(const VoxelWorldInstance& world, const ScriptVoxelCell& cell){
+	return {static_cast<voxel::BlockId>(cell.id), voxel::WithLiquid(static_cast<voxel::State>(cell.form), world.streamer->GetWorld().GetRules().LiquidIndex(static_cast<voxel::BlockId>(cell.liquid)))};
+}
+
+uint8_t SetCell(SceneContext* scene, const ScriptVoxelCell* cell){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !cell || cell->id > 253 || cell->form >= voxel::kForms || cell->liquid > 253) return 0;
+	const Place at = CellOf(*world, cell->position);
+	return world->streamer->SetCell(at.x, at.y, at.z, Pack(*world, *cell)) ? 1 : 0;
+}
+
+uint8_t Aim(SceneContext* scene, const ScriptVoxelHit* hit, const Vector3* look, uint32_t id, uint32_t build, ScriptVoxelCell* out){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !hit || !hit->hit || !look || !out || id > 253 || build > 2) return 0;
+	const auto cell = [](const Vector3& p){ return std::array<int, 3>{static_cast<int>(std::floor(p.x)), static_cast<int>(std::floor(p.y)), static_cast<int>(std::floor(p.z))}; };
+	const auto read = Reader(*world);
+	voxel::RayHit ray;
+	ray.cell = cell(hit->block);
+	ray.before = cell(hit->before);
+	ray.normal = {static_cast<int>(hit->normal.x), static_cast<int>(hit->normal.y), static_cast<int>(hit->normal.z)};
+	ray.point = {hit->point.x, hit->point.y, hit->point.z};
+	ray.block = read(ray.cell[0], ray.cell[1], ray.cell[2]).value_or(voxel::Cell{});
+	const voxel::Rules& rules = world->streamer->GetWorld().GetRules();
+	const auto placing = voxel::Aim(rules, ray, static_cast<voxel::BlockId>(id), static_cast<voxel::Build>(build), look->x, look->z, read);
+	if(!placing) return 0;
+	*out = {Centre(placing->cell), placing->block.block, voxel::FormOf(placing->block.state), rules.LiquidIn(placing->block)};
+	return 1;
+}
+
+uint8_t Break(SceneContext* scene, const Vector3* position){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !position) return 0;
+	const Place at = CellOf(*world, *position);
+	return world->streamer->Break(at.x, at.y, at.z) ? 1 : 0;
+}
+
+uint32_t Liquid(SceneContext* scene, const Vector3* position){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !position) return 0;
+	const Place at = CellOf(*world, *position);
+	return world->streamer->LiquidAt({at.x, at.y, at.z}, position->x - std::floor(position->x), position->y - std::floor(position->y), position->z - std::floor(position->z));
+}
+
+// 返り値は要る大きさ。buffer が足りなければ何も書かない。
+size_t Save(SceneContext* scene, char* buffer, size_t capacity){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world) return 0;
+	const std::string data = voxel::EncodeChanges(world->streamer->GetWorld().GetRules(), world->streamer->GetWorld().AllChanges());
+	if(buffer && capacity >= data.size()) std::copy(data.begin(), data.end(), buffer);
+	return data.size();
+}
+
+uint8_t Load(SceneContext* scene, const char* data, size_t size){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !data) return 0;
+	voxel::SavedChanges saved = voxel::DecodeChanges(world->streamer->GetWorld().GetRules(), {data, size});
+	DebugLogService* debug = scene->manager->debug;
+	if(debug && !saved.error.empty()) debug->LOG_ERROR("[Voxel] saved changes: " + saved.error);
+	if(debug) for(const std::string& name : saved.missing) debug->LOG_WARNING("[Voxel] saved changes: no block named '" + name + "'");
+	if(!saved.error.empty()) return 0;
+	world->streamer->SetChanges(std::move(saved.changes));
+	return 1;
+}
+
+uint8_t Surface(SceneContext* scene, float x, float z, float* height){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !height) return 0;
+	*height = world->streamer->SurfaceHeight(static_cast<int>(std::floor(x)) - world->originX, static_cast<int>(std::floor(z)) - world->originZ) + static_cast<float>(world->originY);
+	return 1;
+}
+
+uint32_t Find(SceneContext* scene, const char* name){
+	const VoxelWorldInstance* world = World(scene);
+	return world && name ? world->streamer->GetWorld().GetRules().Find(name) : 0;
+}
+
+const char* Name(SceneContext* scene, uint32_t id){
+	const VoxelWorldInstance* world = World(scene);
+	return world && id < 255 ? world->streamer->GetWorld().GetRules().Of(static_cast<voxel::BlockId>(id)).name.c_str() : "";
+}
+
+const char* Biome(SceneContext* scene, float x, float z){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world) return "";
+	const int bx = static_cast<int>(std::floor(x)) - world->originX, bz = static_cast<int>(std::floor(z)) - world->originZ;
+	const voxel::World& land = world->streamer->GetWorld();
+	const int biome = land.ColumnsAt(voxel::FloorDiv(bx, voxel::kChunk), voxel::FloorDiv(bz, voxel::kChunk))->BiomeAt(voxel::FloorMod(bx, voxel::kChunk), voxel::FloorMod(bz, voxel::kChunk));
+	return land.GetRules().biomes[static_cast<std::size_t>(biome)].name.c_str();
+}
+
+uint8_t Open(SceneContext* scene, int32_t seed, const Vector3* origin){
+	VoxelSystem* system = scene && scene->manager && scene->manager->systemRegistry ? scene->manager->systemRegistry->GetSystem<VoxelSystem>() : nullptr;
+	return system && origin && system->Open(scene, seed, *origin) ? 1 : 0;
+}
+
+uint8_t Current(SceneContext* scene, uint64_t* seed, Vector3* origin){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !seed || !origin) return 0;
+	*seed = world->streamer->GetWorld().GetRules().terrain.seed;
+	*origin = Vector3(static_cast<float>(world->originX), static_cast<float>(world->originY), static_cast<float>(world->originZ));
+	return 1;
+}
+
+uint8_t FindStart(SceneContext* scene, float x, float z, Vector3* place){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !place) return 0;
+	const voxel::StartPlace found = voxel::FindStart(world->streamer->GetWorld(), static_cast<int>(std::floor(x)) - world->originX, static_cast<int>(std::floor(z)) - world->originZ);
+	*place = Vector3(static_cast<float>(found.x + world->originX) + 0.5f, found.y + static_cast<float>(world->originY), static_cast<float>(found.z + world->originZ) + 0.5f);
+	return found.land ? 1 : 0;
+}
+
+int32_t SeedOf(const char* text, size_t size){ return text ? voxel::SeedOf({text, size}) : 1; }
+
+} // namespace
+
+const ScriptVoxelAPI* ScriptVoxelAPI::Table(){
+	static const ScriptVoxelAPI table{sizeof(ScriptVoxelAPI), &GetBlock, &SetBlock, &Raycast, &Surface, &Find, &Name, &Biome,
+		&GetCell, &SetCell, &Aim, &Break, &Liquid, &Save, &Load,
+		&Open, &Current, &FindStart, &SeedOf};
+	return &table;
+}

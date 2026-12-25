@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
@@ -17,7 +18,11 @@
 #include "Backends/myVector3.h"
 #include "Resources/Data/vertexShaderData.h"
 #include "Resources/Data/pixelShaderData.h"
+#include "Scene/Component/cameraLook.h"
+#include "Scene/PostGraph/PostNodeTypes.h"
 #include "sceneManager.h"
+
+struct TextureData;
 
 // Inspector Preview互換用の一時・非所有Handle。
 // Native D3D型も参照Countも持たず、PostEffectPassが有効期間を管理する。
@@ -56,8 +61,17 @@ struct CameraPostEffect {
 	float resolutionScale = 1.0f;
 	int mipLevels = 1;
 
+	// 内蔵ノードの種類と調整値。Shader (既定) は ps / vs / Param を使う。
+	PostNodeKind kind = PostNodeKind::Shader;
+	PostNodeValues values{};
+	std::shared_ptr<TextureData> image;
+	std::string imagePath;
+	std::vector<int> moreOutputPins;                          // 2 つ目以降の出力 (GBuffer)
+	std::map<std::string, std::vector<float>> variables;      // Shader の変数 (b10) のうち、初期値から変えた物
+
 	// Serialization対象外。PostEffectPassが毎回更新・無効化する。
 	CameraPostEffectPreviewHandle srv;
+	bool inUse = true;               // 画面に影響するか (描画側が書く)
 };
 
 struct CameraPostEffectLink {
@@ -86,6 +100,14 @@ public:
 	bool postEffectGraphDirty = true;
 	float postEffectEditorZoom = 1.0f;
 	float lastAppliedPostEffectEditorZoom = -1.0f;
+	bool postEffectNodesInUse = false;          // 描画側が書く: 下の 2 つが有効
+	int postEffectPassCount = 0;                // 直前の描画で実行した回数
+	int postEffectPreviewRequest = 0;           // Inspector が開いている間だけ Preview を描く (残り Frame 数)
+	enum class PostShaderState { Ready, Compiling, Failed, Separate };
+	PostShaderState postEffectShaderState = PostShaderState::Ready;   // 描画側が書く: グラフから作った Shader の様子
+	bool postEffectSeparate = false;            // 確認用: まとめずに 1 ノードずつ描く (保存しない)
+	bool postEffectSourceRequest = false;       // 作った Shader の中身を postEffectSource に書いてもらう
+	std::string postEffectSource;
 	std::vector<int> cachedSortedPostEffectIndices;
 	std::vector<std::vector<int>> cachedResolvedPostEffectInputs;
 
@@ -94,11 +116,20 @@ public:
 	float NearClip = 0.01f;
 	float FarClip = 1024.0f;
 	float FOV = 1.0f;
+	bool Orthographic = false;          // 平行投影 (2D や見下ろし)。遠くても大きさが変わらない
+	float OrthographicSize = 5.0f;      // 平行投影で、画面の中央から上端までの高さ (m)
 	DirectX::XMMATRIX viewMatrix{};
+	CameraLook look;
 
 	YAML::Node encode();
 	bool decode(SceneContext* context, const YAML::Node& node);
 	void inspector(SceneContext* context);
+
+	DirectX::XMMATRIX ProjectionMatrix(float aspect) const {
+		return Orthographic
+			? DirectX::XMMatrixOrthographicLH(OrthographicSize * 2.0f * aspect, OrthographicSize * 2.0f, NearClip, FarClip)
+			: DirectX::XMMatrixPerspectiveFovLH(FOV, aspect, NearClip, FarClip);
+	}
 
 	void InvalidatePostEffectGraphCache();
 	void RebuildPostEffectGraphCache();
@@ -107,5 +138,6 @@ public:
 };
 
 #include "Operations/CameraPostEffectGraph.h"
+#include "Operations/CameraPostEffectNodes.h"
 #include "Operations/CameraComponentSerialization.h"
 #include "Operations/CameraComponentInspector.h"

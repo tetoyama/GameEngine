@@ -51,6 +51,7 @@ struct EffekseerViewDraw {
 	EffekseerFloat3 cameraPosition;
 	uint32_t width = 0;
 	uint32_t height = 0;
+	bool linearColor = false;     // 描画先がリニア HDR。Effect の色 (表示色で作られている) を変換して描く
 	// RHI Renderer
 	RHI::TextureViewHandle depthView;        // Soft particle（Scene Depthのコピー）
 	RHI::TextureViewHandle backgroundView;   // Distortion（描画前のScene Colorのコピー）

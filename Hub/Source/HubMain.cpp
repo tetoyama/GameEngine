@@ -7,6 +7,10 @@
 //   GameEngineHub.exe                         通常起動 (UI)
 //   GameEngineHub.exe --modules <projectRoot> そのProjectのModules画面で起動
 //   GameEngineHub.exe --new-project [template] New Project ダイアログで起動
+//   GameEngineHub.exe --engines               Engines 画面で起動
+//   GameEngineHub.exe --build <Debug|Release> Engines 画面でエンジンのビルドを始める
+//   GameEngineHub.exe --create <template> <名前> UI を出さずに、保存先フォルダへ Project を作る
+//   GameEngineHub.exe --capture <bmp> [秒]    窓を出さずに描き、画面を保存して終わる
 //   GameEngineHub.exe --self-test <dir> ...   UI無しの動作確認 (HubSelfTest.cpp)
 //
 // =======================================================================
@@ -15,6 +19,9 @@
 #include "HubSelfTest.h"
 #include "HubSettings.h"
 #include "HubText.h"
+#include "ModuleCatalog.h"
+#include "ProjectOps.h"
+#include "TemplateCatalog.h"
 
 #include "imgui.h"
 #include "imgui_impl_dx11.h"
@@ -25,6 +32,8 @@
 #include <shellapi.h>
 #include <Windows.h>
 
+#include <filesystem>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -87,6 +96,56 @@ void CleanupDeviceD3D() {
 	if(g_swapChain){ g_swapChain->Release(); g_swapChain = nullptr; }
 	if(g_context){ g_context->Release(); g_context = nullptr; }
 	if(g_device){ g_device->Release(); g_device = nullptr; }
+}
+
+// 今の Back Buffer (RGBA8) を 32bit BMP で保存する。
+bool SaveBackBuffer(const std::filesystem::path& file) {
+	ID3D11Texture2D* source = nullptr;
+	if(FAILED(g_swapChain->GetBuffer(0, IID_PPV_ARGS(&source)))) return false;
+	D3D11_TEXTURE2D_DESC desc{};
+	source->GetDesc(&desc);
+	desc.Usage = D3D11_USAGE_STAGING;
+	desc.BindFlags = 0;
+	desc.MiscFlags = 0;
+	desc.CPUAccessFlags = D3D11_CPU_ACCESS_READ;
+	ID3D11Texture2D* staging = nullptr;
+	bool ok = SUCCEEDED(g_device->CreateTexture2D(&desc, nullptr, &staging));
+	D3D11_MAPPED_SUBRESOURCE mapped{};
+	if(ok){
+		g_context->CopyResource(staging, source);
+		ok = SUCCEEDED(g_context->Map(staging, 0, D3D11_MAP_READ, 0, &mapped));
+	}
+	if(ok){
+		BITMAPFILEHEADER header{};
+		BITMAPINFOHEADER info{};
+		info.biSize = sizeof(info);
+		info.biWidth = static_cast<LONG>(desc.Width);
+		info.biHeight = -static_cast<LONG>(desc.Height); // 上から下へ
+		info.biPlanes = 1;
+		info.biBitCount = 32;
+		header.bfType = 0x4D42;
+		header.bfOffBits = sizeof(header) + sizeof(info);
+		header.bfSize = header.bfOffBits + desc.Width * desc.Height * 4;
+		std::ofstream stream(file, std::ios::binary | std::ios::trunc);
+		stream.write(reinterpret_cast<const char*>(&header), sizeof(header));
+		stream.write(reinterpret_cast<const char*>(&info), sizeof(info));
+		std::vector<char> row(desc.Width * 4);
+		for(UINT y = 0; y < desc.Height; ++y){
+			const char* pixels = static_cast<const char*>(mapped.pData) + static_cast<size_t>(y) * mapped.RowPitch;
+			for(UINT x = 0; x < desc.Width; ++x){
+				row[x * 4 + 0] = pixels[x * 4 + 2];
+				row[x * 4 + 1] = pixels[x * 4 + 1];
+				row[x * 4 + 2] = pixels[x * 4 + 0];
+				row[x * 4 + 3] = static_cast<char>(255);
+			}
+			stream.write(row.data(), static_cast<std::streamsize>(row.size()));
+		}
+		g_context->Unmap(staging, 0);
+		ok = static_cast<bool>(stream);
+	}
+	if(staging) staging->Release();
+	source->Release();
+	return ok;
 }
 
 LRESULT WINAPI WndProc(HWND hwnd, UINT msg, WPARAM wParam, LPARAM lParam) {
@@ -203,12 +262,45 @@ std::vector<std::wstring> CommandLineArguments() {
 	return result;
 }
 
+// 一覧へは、開いている Hub が自分で足す (HubSettings::DiscoverProjects)。だから Hub.yaml は書き換えない。
+int CreateFromCommandLine(const std::string& templateName, const std::string& name) {
+	const auto say = [](const std::string& line, int code){
+		if(AttachConsole(ATTACH_PARENT_PROCESS) || GetStdHandle(STD_OUTPUT_HANDLE)){
+			DWORD written = 0;
+			WriteFile(GetStdHandle(STD_OUTPUT_HANDLE), (line + "\n").c_str(), static_cast<DWORD>(line.size() + 1), &written, nullptr);
+		}
+		return code;
+	};
+	hub::HubSettings settings;
+	std::string error;
+	if(!hub::LoadSettings(hub::SettingsFilePath(), settings, &error)) return say(error, 1);
+	const hub::EngineInstall* engine = settings.DefaultEngine();
+	if(!engine) return say("No engine registered", 1);
+	hub::CreateProjectRequest request;
+	request.name = name;
+	request.location = settings.lastProjectLocation;
+	for(const auto& candidate : hub::LoadTemplates(hub::EffectiveEngineRoot(*engine))) if(candidate.name == templateName) request.templateDirectory = candidate.directory;
+	if(!request.templateDirectory) return say("No such template: " + templateName, 1);
+	hub::CatalogCache catalogs(hub::SettingsDirectory() / L"Catalogs");
+	const hub::CatalogEntry& entry = catalogs.RequestBlocking(*engine);
+	if(entry.state == hub::CatalogState::Ready){
+		request.catalog = &entry.catalog;
+		request.engineVersion = entry.catalog.engineVersion;
+	}
+	const hub::CreateProjectResult created = hub::CreateProject(request);
+	return created.ok ? say("Created " + hub::PathToUtf8(created.root), 0) : say(created.error, 1);
+}
+
 } // namespace
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 	const std::vector<std::wstring> arguments = CommandLineArguments();
 	if(!arguments.empty() && arguments.front() == L"--self-test"){
 		return hub::RunSelfTest(arguments);
+	}
+	if(arguments.size() == 3 && arguments.front() == L"--create"){
+		CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+		return CreateFromCommandLine(hub::PathToUtf8(arguments[1]), hub::PathToUtf8(arguments[2]));
 	}
 
 	CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
@@ -234,6 +326,16 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 		MessageBoxW(hwnd, L"Direct3D 11 device creation failed.", L"GameEngine Hub", MB_ICONERROR);
 		UnregisterClassW(windowClass.lpszClassName, instance);
 		return 1;
+	}
+
+	// `--capture <file.bmp> [seconds]`: 窓を出さずに描き、画面を保存して終わる (動作確認用)。
+	std::filesystem::path capturePath;
+	double captureSeconds = 1.0;
+	for(size_t i = 0; i + 1 < arguments.size(); ++i){
+		if(arguments[i] != L"--capture") continue;
+		capturePath = std::filesystem::absolute(arguments[i + 1]);
+		if(i + 2 < arguments.size() && _wtof(arguments[i + 2].c_str()) > 0.0) captureSeconds = _wtof(arguments[i + 2].c_str());
+		showCommand = SW_HIDE;
 	}
 
 	ShowWindow(hwnd, showCommand == SW_SHOWDEFAULT ? SW_SHOWNORMAL : showCommand);
@@ -266,8 +368,14 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 		app->OpenNewProject(hasName ? hub::Narrow(arguments[i + 1]) : std::string{});
 	}
 
+	for(size_t i = 0; i < arguments.size(); ++i){
+		if(arguments[i] == L"--engines") app->OpenEngines();
+		if(arguments[i] == L"--build" && i + 1 < arguments.size()) app->BuildEngine(hub::Narrow(arguments[i + 1]));
+	}
+
 	const float clear[4] = { 0.105f, 0.11f, 0.125f, 1.0f };
 	bool done = false;
+	int exitCode = 0;
 	while(!done){
 		MSG msg;
 		while(PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)){
@@ -277,7 +385,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 		}
 		if(done) break;
 
-		if(g_occluded && g_swapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED){
+		if(g_occluded && capturePath.empty() && g_swapChain->Present(0, DXGI_PRESENT_TEST) == DXGI_STATUS_OCCLUDED){
 			Sleep(10);
 			continue;
 		}
@@ -300,6 +408,10 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 		g_context->ClearRenderTargetView(g_renderTarget, clear);
 		ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
 
+		if(!capturePath.empty() && ImGui::GetTime() >= captureSeconds){
+			exitCode = SaveBackBuffer(capturePath) ? 0 : 1;
+			break;
+		}
 		const HRESULT hr = g_swapChain->Present(1, 0);
 		g_occluded = hr == DXGI_STATUS_OCCLUDED;
 	}
@@ -313,5 +425,5 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int showCommand) {
 	DestroyWindow(hwnd);
 	UnregisterClassW(windowClass.lpszClassName, instance);
 	CoUninitialize();
-	return 0;
+	return exitCode;
 }

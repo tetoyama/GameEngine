@@ -5,6 +5,7 @@
 #include "Component/textureComponent.h"
 #include "Component/transformComponent.h"
 #include "DebugTools/debugSystem.h"
+#include "GameRuntime/GameRuntimeService.h"
 #include "Registry/componentRegistry.h"
 #include "Resources/Data/textureData.h"
 #include "Service/Graphics/graphicsContext.h"
@@ -153,6 +154,9 @@ void RuntimeTextSystem::RegisterTasks(SystemScheduleBuilder& builder){
 }
 
 void RuntimeTextSystem::ProcessDirtyText(){
+	const uint64_t textRevision = game::TextRevision();
+	const bool languageChanged = textRevision != m_textRevision;
+	m_textRevision = textRevision;
 	if(!m_context || !m_context->sceneManager || !m_wicFactory) return;
 
 	const auto now = std::chrono::steady_clock::now();
@@ -203,6 +207,7 @@ void RuntimeTextSystem::ProcessDirtyText(){
 			auto* name = sceneContext->component->GetComponent<NameComponent>(entity);
 			if(!text || !texture) continue;
 
+			if(languageChanged && text->Text.starts_with("@")) text->MarkDirty();
 			if(text->NeedsRasterization()){
 				std::shared_ptr<TextureData> generated;
 				std::string error;
@@ -532,7 +537,7 @@ bool RuntimeTextSystem::Rasterize(
 	renderTarget->SetTextAntialiasMode(D2D1_TEXT_ANTIALIAS_MODE_GRAYSCALE);
 	renderTarget->BeginDraw();
 	renderTarget->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
-	const std::wstring text = Utf8ToWide(component.Text);
+	const std::wstring text = Utf8ToWide(game::ResolveText(component.Text));
 	if(!text.empty()){
 		auto drawAt = [&](float offsetX, float offsetY, ID2D1Brush* targetBrush){
 			renderTarget->DrawText(

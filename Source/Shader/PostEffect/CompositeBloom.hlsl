@@ -1,4 +1,5 @@
 #include "../common.hlsl"
+#include "../sceneLookDefine.h"
 
 Texture2D g_OriginalTexture : register(t0);
 Texture2D g_BloomTexture : register(t1);
@@ -28,6 +29,14 @@ float4 main(PS_IN In) : SV_Target
 
     float4 original = g_OriginalTexture.Sample(g_SamplerState, In.TexCoord);
     float4 bloom    = g_BloomTexture.Sample(g_SamplerState, In.TexCoord);
+
+    if ((SceneLookFlags & SCENE_LOOK_FLAG_DISPLAY_INPUT) != 0u)
+    {
+        // 入力はトーンマップ済み (Scene Look)。二重に掛けず、白飛びしない Screen 合成で足す。
+        float3 base = saturate(original.rgb * Exposure);
+        float3 glow = saturate(bloom.rgb * BloomIntensity);
+        return float4(1.0f - (1.0f - base) * (1.0f - glow), original.a);
+    }
 
     // HDR 合成: シーンカラー + ブルーム
     float3 hdr = (original.rgb + bloom.rgb * BloomIntensity) * Exposure;

@@ -29,6 +29,7 @@ class LLAMAService;
 struct SceneContext;
 class SceneManager;
 class Scene;
+class SceneBackgroundLoad;
 
 struct SceneManagerContext {
 	SceneManager* sceneManager = nullptr;
@@ -48,6 +49,8 @@ struct SceneManagerContext {
 	EditorService*   editor    = nullptr;
 	LLAMAService*    llama     = nullptr;
 	HWND             hwnd      = nullptr;
+	// この Frame の実際の長さ (秒)。時間を止めていても進む。メニューなどに使う。
+	float            unscaledDeltaTime = 0.0f;
 };
 
 enum SceneManagerState
@@ -67,7 +70,8 @@ public:
 	SceneManager& operator=(const SceneManager&) = delete;
 
 	void Initialize(SceneManagerContext sceneContext);
-	void Update(float deltaTime);
+	// deltaTime はゲームの時間 (時間の速さを掛けた後)、unscaledDeltaTime は実際の時間。
+	void Update(float deltaTime, float unscaledDeltaTime);
 	void FixedUpdate(float fixedDeltaTime);
 	void Draw();
 	void Shutdown() override;
@@ -95,6 +99,13 @@ public:
 	void AddScene(std::shared_ptr<Scene> scene);
 	void LoadScene(std::shared_ptr<Scene> scene);
 	void DeferredLoadScene(std::shared_ptr<Scene> scene);
+
+	// 次の Scene を裏で読み、読み終わった Frame の終わりに切り替える。それまで今の Scene は動き続ける。
+	// 一時停止中は切り替えを待つ。読めなければ今の Scene のまま。別の Scene の読み込みや再生の停止で取り消す。
+	void LoadSceneInBackground(const std::string& path);
+	void CancelBackgroundSceneLoad();
+	// 0..1。裏で読んでいる Scene が無ければ -1。
+	float BackgroundSceneLoadProgress() const;
 
 	// ECS schedule中はScene::InitializeによるStorage登録を行えない。
 	// AdditiveなファイルSceneはここへ予約し、Engineの次フレーム境界で処理する。
@@ -127,11 +138,12 @@ public:
 	// Active Scene の登録名を from から to へ変える (名前を付けて保存したとき Scene::SceneName と揃える、ISSUE-099)。
 	// from が無い / to が既にある場合は false。
 	bool RenameActiveScene(const std::string& from, const std::string& to);
+	void SyncSceneNames();   // 登録名を SceneName に合わせる
 
 	// DeferredLoadScene / QueueAdditiveSceneLoadFromFilePath で予約され、まだ処理されていない読み込みがあるか。
 	// 起動計測 (ISSUE-095) の "interactive" 判定に使う。
 	bool HasPendingSceneLoads() const noexcept {
-		return m_NeedSceneChange || !m_pendingAdditiveScenePaths.empty();
+		return m_NeedSceneChange || m_backgroundLoad || !m_pendingAdditiveScenePaths.empty();
 	}
 
 	const std::unordered_map<std::string, std::shared_ptr<Scene>>& GetActiveScenes() const{
@@ -161,6 +173,7 @@ public:
 	std::vector<SceneContext*> GetAllSceneContexts();
 
 private:
+	void PollBackgroundSceneLoad();
 	void ProcessPrefabStageRequests();
 	void OpenPrefabStageNow(const std::string& prefabPath);
 	void ClosePrefabStageNow(bool save);
@@ -178,6 +191,8 @@ private:
 
 	bool m_NeedSceneChange = false;
 	std::shared_ptr<Scene> m_NextScene;
+	std::unique_ptr<SceneBackgroundLoad> m_backgroundLoad;
+	std::vector<std::unique_ptr<SceneBackgroundLoad>> m_cancelledLoads;   // 取り消した後、動いている分が終わるのを待つ物
 	std::vector<std::string> m_pendingAdditiveScenePaths;
 
 	// ISSUE-056: Prefab 編集モード

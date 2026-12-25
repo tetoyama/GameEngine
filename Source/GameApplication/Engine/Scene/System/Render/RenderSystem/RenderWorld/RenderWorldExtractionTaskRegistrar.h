@@ -35,6 +35,7 @@ inline SystemAccess BuildAccess(){
 		.ReadComponent<BillBoardRendererComponent>()
 		.ReadComponent<ParticleComponent>()
 		.ReadComponent<TerrainComponent>()
+		.ReadComponent<TilemapComponent>()
 		.ReadComponent<WaveComponent>()
 		.ReadComponent<EffectComponent>()
 		.ReadComponent<EnvironmentMapComponent>()

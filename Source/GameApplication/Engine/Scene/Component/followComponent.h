@@ -17,6 +17,8 @@ struct FollowComponent {
 	Entity targetEntity{};
 	std::string boneName;
 	Vector3 positionOffset = Vector3(0.0f, 0.0f, 0.0f);
+	Vector3 rotationOffset = Vector3(0.0f, 0.0f, 0.0f);   // 度。followRotation の時、相手の向きに足す (武器の握りの向きなど)
+	bool localOffset = false;                             // positionOffset を相手 (骨) の向きで測る。false なら World の向き
 	bool followPosition = true;
 	bool followRotation = false;
 

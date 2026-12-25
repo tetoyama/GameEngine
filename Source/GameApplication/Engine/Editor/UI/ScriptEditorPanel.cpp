@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Backends/ImGui/imgui.h"
+#include "Build/ScriptHotReloadService.h"
 #include "Editor/editorService.h"
 #include "Scene/scene.h"
 #include "Scene/sceneManager.h"
@@ -147,9 +148,20 @@ void ScriptEditorPanel::DrawMenu(EditorService* editor){
 	}
 
 	ImGui::Separator();
-	if(ImGui::MenuItem("Reload Script DLL")){
-		system->ReloadScriptDLL(ScriptSystem::DefaultScriptDllPath().c_str());
+	// ISSUE-068: ソースを保存したら裏でビルドして読み直す。
+	ScriptHotReloadService* hotReload = ScriptHotReloadService::Active();
+	const ScriptHotReloadService::Status status = hotReload ? hotReload->GetStatus() : ScriptHotReloadService::Status{};
+	if(status.available){
+		if(ImGui::MenuItem("Auto Build", nullptr, status.enabled)) hotReload->SetEnabled(!status.enabled);
+		if(ImGui::IsItemHovered()) ImGui::SetTooltip("Script のソースを保存したら裏でビルドし、停止中に読み直す");
+		if(ImGui::MenuItem("Build Now", nullptr, false, !status.building)) hotReload->BuildNow();
 	}
+	if(ImGui::MenuItem("Reload Script DLL", nullptr, false, !status.building)){
+		if(hotReload) hotReload->ReloadNow();
+		else system->ReloadScriptDLL(ScriptSystem::DefaultScriptDllPath().c_str());
+	}
+	if(status.building) ImGui::TextDisabled("Building Script.dll...");
+	else if(!status.message.empty()) ImGui::TextDisabled("%s", status.message.c_str());
 	ImGui::EndMenu();
 }
 

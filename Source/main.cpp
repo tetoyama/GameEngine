@@ -43,6 +43,7 @@ static void SuppressSystemDialogsIfNonInteractive() {
     if(project::IsInteractiveLaunch()) return;
     SetErrorMode(SEM_FAILCRITICALERRORS | SEM_NOGPFAULTERRORBOX | SEM_NOOPENFILEERRORBOX);
     _set_abort_behavior(0, _WRITE_ABORT_MSG | _CALL_REPORTFAULT);
+    _set_error_mode(_OUT_TO_STDERR); // assert() は _CrtSetReportMode を見ない
     for(int type : { _CRT_ERROR, _CRT_ASSERT }){ // _CRT_WARN (leak dump) stays debugger-only
         _CrtSetReportMode(type, _CRTDBG_MODE_FILE | _CRTDBG_MODE_DEBUG);
         _CrtSetReportFile(type, _CRTDBG_FILE_STDERR);

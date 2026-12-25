@@ -46,6 +46,7 @@ private:
 	std::vector<VisibleLogRow> visibleRows;
 	std::array<int, 6> levelCounts{};
 	uint64_t cachedRevision = UINT64_MAX;
+	uint64_t cachedGeneration = 0;
 	std::string cachedSearch;
 	uint32_t cachedFilterMask = 0;
 	bool cachedCollapseDuplicates = true;
@@ -59,7 +60,7 @@ private:
 	ImVec4 GetColorForLevel(LogLevel level) const;
 	uint32_t BuildFilterMask() const;
 	void RefreshCache(bool force = false);
-	void RebuildVisibleRows();
+	void AddVisibleRows(size_t firstEntry);   // 0 = from scratch
 	void ClearLocalCache();
 	std::string FormatTimestamp(
 		const std::chrono::system_clock::time_point& timestamp

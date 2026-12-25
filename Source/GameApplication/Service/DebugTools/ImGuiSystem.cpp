@@ -77,6 +77,7 @@ bool ImGuiService::Initialize(IWindow* window, GraphicsContext* graphics, ImGuiS
 
 
 	io.IniFilename = "Asset\\imgui.ini"; // デフォルトでimgui.iniに保存されます
+	if(project::LaunchOptions().gameMode) io.IniFilename = nullptr;
 	if(!project::IsInteractiveLaunch()){
 		// 自動検証 (--hidden / --background) では追跡ファイル Asset/imgui.ini を読みも書きもしない。
 		// 前回の実行が保存したタブ選択などで次の検証の View サイズが変わり、結果が揺れるため。
@@ -192,6 +193,13 @@ void ImGuiService::Begin(){
 
 	ImGui_ImplDX11_NewFrame();
 	ImGui_ImplWin32_NewFrame();
+	if(!m_requestedLayout.empty()){
+		const std::u8string utf8 = m_requestedLayout.u8string();
+		m_requestedLayout.clear();
+		ImGui::ClearIniSettings();
+		ImGui::LoadIniSettingsFromDisk(reinterpret_cast<const char*>(utf8.c_str()));
+		ImGui::MarkIniSettingsDirty();
+	}
 	ImGui::NewFrame();
 	if(m_hooks.beginFrame){
 		m_hooks.beginFrame();

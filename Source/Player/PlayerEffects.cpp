@@ -310,8 +310,8 @@ void PlayerEffects::Update(float deltaSeconds){
 		const SceneEffect& desc = instance.desc;
 		const EffekseerFloat3 center{desc.position.x, desc.position.y, desc.position.z};
 		const float radius = desc.cullRadius > 0.0f ? desc.cullRadius * desc.maxScale : 0.0f;
-		// Base Matrixは更新の前に置く（同じFrameの更新で反映される）。
-		if(instance.playing && manager->Exists(instance.handle)) manager->SetBaseMatrix(instance.handle, BaseMatrix(desc.world));
+		// 位置は更新の前に置く（同じFrameの更新で反映される）。発生元だけを動かし、出た粒はその場に残す。
+		if(instance.playing && manager->Exists(instance.handle)) manager->SetMatrix(instance.handle, BaseMatrix(desc.world));
 		const bool visible = !desc.pauseWhenOffscreen || impl.system.IsVisible(center, radius);
 		impl.Tick(instance, deltaSeconds, visible);
 		if(instance.playing && manager->Exists(instance.handle)){

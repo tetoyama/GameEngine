@@ -219,7 +219,7 @@ public:
 		SceneContext* ctx = m_ref.GetScene();
 		m_time += dt;
 		m_messageAge += dt;
-		if(m_ops.empty()) HandleKeys();
+		if(m_ops.empty() && dt > 0.0f) HandleKeys();   // not while the pause menu holds the time
 		SyncGarageConstruct();
 
 		for(auto& construct : m_world.constructs){
@@ -257,7 +257,9 @@ public:
 			state.blueprintName = m_editor.GetBlueprint().name;
 			state.message = m_message;
 			state.messageAge = m_messageAge;
-			hud.DrawBuild(state, autopilot);
+			hud.DrawBuild(state, autopilot, Prompt("{ArenaBuild/CursorForward} {ArenaBuild/CursorLeft} {ArenaBuild/CursorBack} {ArenaBuild/CursorRight} {ArenaBuild/CursorUp} {ArenaBuild/CursorDown} move  "
+				"{ArenaBuild/RotateLeft} {ArenaBuild/RotateRight} rotate  {ArenaBuild/SelectPart1}-{ArenaBuild/SelectPart7} part  {ArenaBuild/Place} place  {ArenaBuild/Remove} remove  "
+				"{ArenaBuild/Symmetry} mirror  {ArenaBuild/Modifier}+{ArenaBuild/Undo} undo  {ArenaBuild/Modifier}+{ArenaBuild/Redo} redo  {ArenaBuild/Save} save  {ArenaBuild/Load} load  {Arena/ToggleMode} drive"));
 			return;
 		}
 		R::DriveHudState state;
@@ -289,7 +291,8 @@ public:
 				m_dummyDesign.parts.size());
 			state.dummyStatus = text;
 		}
-		hud.DrawDrive(state, m_combat, ViewProjection(), autopilot);
+		hud.DrawDrive(state, m_combat, ViewProjection(), autopilot, Prompt("{ArenaDrive/Throttle} drive  {ArenaDrive/Steer} steer  {ArenaDrive/Boost} thrust  "
+			"{ArenaDrive/Fire} fire  {ArenaDrive/Brake} brake  {Arena/CinematicCamera} camera  {Arena/ToggleMode} garage"));
 	}
 
 	void OnStop() override {
@@ -527,6 +530,12 @@ private:
 	// Maps (DemoInputActions.h / Asset/Input/AssemblyArena.inputactions): Arena is always on;
 	// ArenaBuild and ArenaDrive follow the mode, so the same keys (W, Space) mean "move the
 	// cursor / place" in the garage and "throttle / fire" on a test drive.
+
+	// Help text: "{Map/Action}" becomes the key or button assigned now (Controls screen).
+	std::string Prompt(std::string_view text) const {
+		const input::InputActionSystem* actions = Actions();
+		return actions ? actions->FillPrompts(text) : std::string(text);
+	}
 
 	void ApplyModeMaps() {
 		if(input::InputActionSystem* actions = Actions()){

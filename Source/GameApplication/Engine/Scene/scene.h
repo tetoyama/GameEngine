@@ -8,8 +8,10 @@
 #include <vector>
 #include <cstdint>
 #include <d3d11.h>
+#include <filesystem>
 #include <string>
 #include "Backends/myVector2.h"
+#include "Backends/yaml-cpp/yaml.h"
 #include "Entity/Entity.h"
 #include "System/Script/ScriptModuleAPI.h"
 #include "Config/SceneStorageConfig.h"
@@ -24,6 +26,7 @@ class ComponentRegistry;
 class SystemRegistry;
 class PrefabSystem;
 class EntityCommandBuffer;
+struct SceneDocument;
 
 struct SceneContext;
 using SceneContextResolver = SceneContext* (*)(void* owner, uint32_t contextID);
@@ -81,8 +84,11 @@ public:
 	void BuildDefaultScene();
 	void ResetAll();
 	bool LoadFromYAMLFile();
-	void Save();
+	bool Save();   // 書けなければ false。元のファイルは壊さない
+	YAML::Node Encode(size_t* prefabEntities = nullptr);   // 保存する中身
 	void TempSave();
+	// 隣に書き終えてから置き換える。途中で落ちても、前の中身が残る。
+	static bool WriteFileSafely(const std::filesystem::path& file, const YAML::Node& root);
 
 	SceneContext* GetSceneContext(){return &m_SceneContext;}
 	SceneStorageConfig& GetStorageConfig() noexcept {
@@ -93,8 +99,11 @@ public:
 	}
 
 	void LoadSceneFromYAML(std::string path);
+	// 先に読んでおいた ScenePath の中身。Initialize 前に渡すと、ファイルを読み直さない。
+	void SetDocument(std::shared_ptr<SceneDocument> document){ m_document = std::move(document); }
 	RenderLayer GetRenderLayerFromEntity(Entity entity);
 
+	// どちらも UTF-8。ファイルを開くときは project::PathFromEngineString() で std::filesystem::path にする。
 	std::string SceneName = "Untitled";
 	std::string ScenePath = "";
 	bool isDestroy = false;
@@ -137,6 +146,7 @@ private:
 	void RebuildTransformChildren();
 	void ApplyStorageConfig();
 	void BuildPrefabStage();
+	std::shared_ptr<SceneDocument> ReadDocument(const std::string& path);
 
 	SceneManagerContext* m_SceneManagerContext = nullptr;
 	SceneContext m_SceneContext{};
@@ -144,6 +154,9 @@ private:
 	std::unique_ptr<EntityRegistry> m_entityRegistry;
 	std::unique_ptr<ComponentRegistry> m_componentRegistry;
 	std::unique_ptr<PrefabSystem> m_prefabSystem;
+
+	std::shared_ptr<SceneDocument> m_document;          // 読んだだけで、まだ Entity にしていない物
+	std::vector<std::shared_ptr<void>> m_resources;     // 裏で先に読んだ資産
 
 	// Memberは宣言の逆順で破棄されるため、最後に置いて最初に実行する。
 	LifecycleGuard m_lifecycleGuard{this};

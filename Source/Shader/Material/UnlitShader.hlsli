@@ -5,6 +5,6 @@
 float4 ShadeMaterial_Unlit(MaterialInput input)
 {
     // Emissive contribution (HDR: not clamped, drives bloom)
-    float3 emissive = input.Emissive.rgb * input.Emissive.a;
-    return float4(input.baseColor.rgb + emissive, input.baseColor.a);
+    float3 emissive = SceneLookFromDisplay(input.Emissive.rgb) * input.Emissive.a;
+    return float4(SceneLookFromDisplay(input.baseColor.rgb) + emissive, input.baseColor.a);
 }

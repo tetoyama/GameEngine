@@ -6,19 +6,29 @@ DeferredDebug:
   shaderModel: ps_5_0
   deps:
     - path: Source/Shader/commonDefine.h
-      stamp: -4562825509088541169
+      stamp: -8483432017938157374
     - path: Source/Shader/common.hlsl
-      stamp: -1989932233519488072
+      stamp: 2770600302774415969
     - path: Source/Shader/clusteredLightingDefine.h
       stamp: 742680985466793739
+    - path: Source/Shader/probeLightingDefine.h
+      stamp: 522443628041071501
+    - path: Source/Shader/Material/ProbeLighting.hlsli
+      stamp: 5349972638627599229
+    - path: Source/Shader/sceneLookDefine.h
+      stamp: -2837438945481943157
+    - path: Source/Shader/Material/SceneLook.hlsli
+      stamp: -1443343241818922791
+    - path: Source/Shader/Material/SurfaceMaps.hlsli
+      stamp: -6859194909470832586
     - path: Source/Shader/Material/MaterialDefine.hlsli
-      stamp: -2228860143949189082
+      stamp: -7343645626612784503
     - path: Source/Shader/Material/MaterialFunc.hlsli
-      stamp: 2962606042021914082
+      stamp: 7512333299407643243
     - path: Source/Shader/Material/DeferredFunc.hlsli
-      stamp: 2474849993179961050
+      stamp: -7994347391455133380
     - path: __materialCount__
-      stamp: 5
+      stamp: 6
 ForwardDebug:
   hlsl: Source/Shader/AutoGen/ForwardRenderingPS_Debug.hlsl
   cso: Source/Shader/AutoGen/ForwardRenderingPS_Debug.cso
@@ -27,17 +37,27 @@ ForwardDebug:
   shaderModel: ps_5_0
   deps:
     - path: Source/Shader/commonDefine.h
-      stamp: -4562825509088541169
+      stamp: -8483432017938157374
     - path: Source/Shader/common.hlsl
-      stamp: -1989932233519488072
+      stamp: 2770600302774415969
     - path: Source/Shader/clusteredLightingDefine.h
       stamp: 742680985466793739
+    - path: Source/Shader/probeLightingDefine.h
+      stamp: 522443628041071501
+    - path: Source/Shader/Material/ProbeLighting.hlsli
+      stamp: 5349972638627599229
+    - path: Source/Shader/sceneLookDefine.h
+      stamp: -2837438945481943157
+    - path: Source/Shader/Material/SceneLook.hlsli
+      stamp: -1443343241818922791
+    - path: Source/Shader/Material/SurfaceMaps.hlsli
+      stamp: -6859194909470832586
     - path: Source/Shader/Material/MaterialDefine.hlsli
-      stamp: -2228860143949189082
+      stamp: -7343645626612784503
     - path: Source/Shader/Material/MaterialFunc.hlsli
-      stamp: 2962606042021914082
+      stamp: 7512333299407643243
     - path: Source/Shader/Material/FowardFunc.hlsli
-      stamp: -7114234726268139298
+      stamp: -731672147289044131
 Version: 2
 Deferred:
   - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_0.hlsl
@@ -47,19 +67,29 @@ Deferred:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -4562825509088541169
+        stamp: -8483432017938157374
       - path: Source/Shader/common.hlsl
-        stamp: -1989932233519488072
+        stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
         stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -2228860143949189082
+        stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 2962606042021914082
+        stamp: 7512333299407643243
       - path: Source/Shader/Material/DeferredFunc.hlsli
-        stamp: 2474849993179961050
+        stamp: -7994347391455133380
       - path: Source/Shader/Material/UnlitShader.hlsli
-        stamp: -8797721757162702276
+        stamp: -2533823805298522288
   - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_1.hlsl
     cso: Source/Shader/AutoGen/DeferredRenderingPS_1.cso
     entryPoint: ShadeMaterial_PBR
@@ -67,19 +97,29 @@ Deferred:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -4562825509088541169
+        stamp: -8483432017938157374
       - path: Source/Shader/common.hlsl
-        stamp: -1989932233519488072
+        stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
         stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -2228860143949189082
+        stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 2962606042021914082
+        stamp: 7512333299407643243
       - path: Source/Shader/Material/DeferredFunc.hlsli
-        stamp: 2474849993179961050
+        stamp: -7994347391455133380
       - path: Source/Shader/Material/PBRShader.hlsli
-        stamp: -4328696596379765
+        stamp: -7773870967875936187
   - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_2.hlsl
     cso: Source/Shader/AutoGen/DeferredRenderingPS_2.cso
     entryPoint: ShadeMaterial_PBRToon
@@ -87,19 +127,29 @@ Deferred:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -4562825509088541169
+        stamp: -8483432017938157374
       - path: Source/Shader/common.hlsl
-        stamp: -1989932233519488072
+        stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
         stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -2228860143949189082
+        stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 2962606042021914082
+        stamp: 7512333299407643243
       - path: Source/Shader/Material/DeferredFunc.hlsli
-        stamp: 2474849993179961050
+        stamp: -7994347391455133380
       - path: Source/Shader/Material/PBRToonShader.hlsli
-        stamp: 105447824817677685
+        stamp: 5061188567495496079
   - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_3.hlsl
     cso: Source/Shader/AutoGen/DeferredRenderingPS_3.cso
     entryPoint: ShadeMaterial_Toon
@@ -107,19 +157,29 @@ Deferred:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -4562825509088541169
+        stamp: -8483432017938157374
       - path: Source/Shader/common.hlsl
-        stamp: -1989932233519488072
+        stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
         stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -2228860143949189082
+        stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 2962606042021914082
+        stamp: 7512333299407643243
       - path: Source/Shader/Material/DeferredFunc.hlsli
-        stamp: 2474849993179961050
+        stamp: -7994347391455133380
       - path: Source/Shader/Material/ToonShader.hlsli
-        stamp: 6972442580361741170
+        stamp: -1691995751496427946
   - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_4.hlsl
     cso: Source/Shader/AutoGen/DeferredRenderingPS_4.cso
     entryPoint: ShadeMaterial_RimToon
@@ -127,19 +187,59 @@ Deferred:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -4562825509088541169
+        stamp: -8483432017938157374
       - path: Source/Shader/common.hlsl
-        stamp: -1989932233519488072
+        stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
         stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -2228860143949189082
+        stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 2962606042021914082
+        stamp: 7512333299407643243
       - path: Source/Shader/Material/DeferredFunc.hlsli
-        stamp: 2474849993179961050
+        stamp: -7994347391455133380
       - path: Source/Shader/Material/RimToonShader.hlsli
-        stamp: -4381991340381828691
+        stamp: 3862750004529935929
+  - hlsl: Source/Shader/AutoGen/DeferredRenderingPS_5.hlsl
+    cso: Source/Shader/AutoGen/DeferredRenderingPS_5.cso
+    entryPoint: ShadeMaterial_MToon
+    material: MToonShader.hlsli
+    shaderModel: ps_5_0
+    deps:
+      - path: Source/Shader/commonDefine.h
+        stamp: -8483432017938157374
+      - path: Source/Shader/common.hlsl
+        stamp: 2770600302774415969
+      - path: Source/Shader/clusteredLightingDefine.h
+        stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
+      - path: Source/Shader/Material/MaterialDefine.hlsli
+        stamp: -7343645626612784503
+      - path: Source/Shader/Material/MaterialFunc.hlsli
+        stamp: 7512333299407643243
+      - path: Source/Shader/Material/DeferredFunc.hlsli
+        stamp: -7994347391455133380
+      - path: Source/Shader/Material/MToonShader.hlsli
+        stamp: -4949124817519776046
 Forward:
   - hlsl: Source/Shader/AutoGen/ForwardRenderingPS_0.hlsl
     cso: Source/Shader/AutoGen/ForwardRenderingPS_0.cso
@@ -148,19 +248,29 @@ Forward:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -4562825509088541169
+        stamp: -8483432017938157374
       - path: Source/Shader/common.hlsl
-        stamp: -1989932233519488072
+        stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
         stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -2228860143949189082
+        stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 2962606042021914082
+        stamp: 7512333299407643243
       - path: Source/Shader/Material/FowardFunc.hlsli
-        stamp: -7114234726268139298
+        stamp: -731672147289044131
       - path: Source/Shader/Material/UnlitShader.hlsli
-        stamp: -8797721757162702276
+        stamp: -2533823805298522288
   - hlsl: Source/Shader/AutoGen/ForwardRenderingPS_1.hlsl
     cso: Source/Shader/AutoGen/ForwardRenderingPS_1.cso
     entryPoint: ShadeMaterial_PBR
@@ -168,19 +278,29 @@ Forward:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -4562825509088541169
+        stamp: -8483432017938157374
       - path: Source/Shader/common.hlsl
-        stamp: -1989932233519488072
+        stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
         stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -2228860143949189082
+        stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 2962606042021914082
+        stamp: 7512333299407643243
       - path: Source/Shader/Material/FowardFunc.hlsli
-        stamp: -7114234726268139298
+        stamp: -731672147289044131
       - path: Source/Shader/Material/PBRShader.hlsli
-        stamp: -4328696596379765
+        stamp: -7773870967875936187
   - hlsl: Source/Shader/AutoGen/ForwardRenderingPS_2.hlsl
     cso: Source/Shader/AutoGen/ForwardRenderingPS_2.cso
     entryPoint: ShadeMaterial_PBRToon
@@ -188,19 +308,29 @@ Forward:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -4562825509088541169
+        stamp: -8483432017938157374
       - path: Source/Shader/common.hlsl
-        stamp: -1989932233519488072
+        stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
         stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -2228860143949189082
+        stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 2962606042021914082
+        stamp: 7512333299407643243
       - path: Source/Shader/Material/FowardFunc.hlsli
-        stamp: -7114234726268139298
+        stamp: -731672147289044131
       - path: Source/Shader/Material/PBRToonShader.hlsli
-        stamp: 105447824817677685
+        stamp: 5061188567495496079
   - hlsl: Source/Shader/AutoGen/ForwardRenderingPS_3.hlsl
     cso: Source/Shader/AutoGen/ForwardRenderingPS_3.cso
     entryPoint: ShadeMaterial_Toon
@@ -208,19 +338,29 @@ Forward:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -4562825509088541169
+        stamp: -8483432017938157374
       - path: Source/Shader/common.hlsl
-        stamp: -1989932233519488072
+        stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
         stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -2228860143949189082
+        stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 2962606042021914082
+        stamp: 7512333299407643243
       - path: Source/Shader/Material/FowardFunc.hlsli
-        stamp: -7114234726268139298
+        stamp: -731672147289044131
       - path: Source/Shader/Material/ToonShader.hlsli
-        stamp: 6972442580361741170
+        stamp: -1691995751496427946
   - hlsl: Source/Shader/AutoGen/ForwardRenderingPS_4.hlsl
     cso: Source/Shader/AutoGen/ForwardRenderingPS_4.cso
     entryPoint: ShadeMaterial_RimToon
@@ -228,16 +368,56 @@ Forward:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -4562825509088541169
+        stamp: -8483432017938157374
       - path: Source/Shader/common.hlsl
-        stamp: -1989932233519488072
+        stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
         stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
       - path: Source/Shader/Material/MaterialDefine.hlsli
-        stamp: -2228860143949189082
+        stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 2962606042021914082
+        stamp: 7512333299407643243
       - path: Source/Shader/Material/FowardFunc.hlsli
-        stamp: -7114234726268139298
+        stamp: -731672147289044131
       - path: Source/Shader/Material/RimToonShader.hlsli
-        stamp: -4381991340381828691
+        stamp: 3862750004529935929
+  - hlsl: Source/Shader/AutoGen/ForwardRenderingPS_5.hlsl
+    cso: Source/Shader/AutoGen/ForwardRenderingPS_5.cso
+    entryPoint: ShadeMaterial_MToon
+    material: MToonShader.hlsli
+    shaderModel: ps_5_0
+    deps:
+      - path: Source/Shader/commonDefine.h
+        stamp: -8483432017938157374
+      - path: Source/Shader/common.hlsl
+        stamp: 2770600302774415969
+      - path: Source/Shader/clusteredLightingDefine.h
+        stamp: 742680985466793739
+      - path: Source/Shader/probeLightingDefine.h
+        stamp: 522443628041071501
+      - path: Source/Shader/Material/ProbeLighting.hlsli
+        stamp: 5349972638627599229
+      - path: Source/Shader/sceneLookDefine.h
+        stamp: -2837438945481943157
+      - path: Source/Shader/Material/SceneLook.hlsli
+        stamp: -1443343241818922791
+      - path: Source/Shader/Material/SurfaceMaps.hlsli
+        stamp: -6859194909470832586
+      - path: Source/Shader/Material/MaterialDefine.hlsli
+        stamp: -7343645626612784503
+      - path: Source/Shader/Material/MaterialFunc.hlsli
+        stamp: 7512333299407643243
+      - path: Source/Shader/Material/FowardFunc.hlsli
+        stamp: -731672147289044131
+      - path: Source/Shader/Material/MToonShader.hlsli
+        stamp: -4949124817519776046

@@ -23,19 +23,20 @@
 //           Position: [0, 0]           # Editor の Node 位置
 //           Speed: 1
 //           SpeedParameter: ""         # Float Parameter を速度に掛ける
+//           TimeParameter: ""          # Float Parameter を再生位置 (0〜1) にする (省略 = 時間で進む)
 //           Loop: true
 //           Motion:
 //             Type: BlendTree1D        # Clip / BlendTree1D / BlendTree2DFreeformDirectional
 //             ParameterX: Speed
 //             ParameterY: ""
 //             Children:
-//               - {Clip: Asset/Model/Akai_Idle.fbx, Threshold: 0}
-//               - {Clip: Asset/Model/Akai_Run.fbx, Threshold: 1, Speed: 1}
+//               - {Clip: Asset/Model/Characters/Motion/Idle.glb, Threshold: 0}
+//               - {Clip: Asset/Model/Characters/Motion/Run.glb, Threshold: 1, Speed: 1}
 //               # 2D: {Clip: ..., Position: [0, 1]}
 //           Events:
 //             - {Name: Footstep, Time: 0.25, Float: 0, Int: 0, String: ""}
 //         - Name: Jump
-//           Clip: Asset/Model/Jumping Up.fbx   # Motion: {Type: Clip, Clip: ...} の省略形
+//           Clip: Asset/Model/Characters/Motion/JumpUp.glb   # Motion: {Type: Clip, Clip: ...} の省略形
 //           Loop: false
 //       Transitions:
 //         - From: Locomotion           # AnyState (または省略) で Any State から

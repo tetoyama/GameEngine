@@ -5,7 +5,7 @@
 // 制作操作の JSON-RPC メソッド (ISSUE-099) のうち、ファイルとプロセスを扱うもの。
 //
 //   assetdb (assets.search / import / create / move / rename) : AssetDatabase (ISSUE-053) の操作。GUID は保たれる
-//   script  (script.list / create / build / reload)            : Script.dll の Script の作成・ビルド・再読み込み
+//   script  (script.list / create / build / reload / autoBuild.*) : Script.dll の Script の作成・ビルド・再読み込み
 //   build   (project.export / job.status)                       : Portable Player 用の書き出し (GameEngineAssetPacker)
 //
 // ファイルを作る / 動かす操作も 1 回の editor.undo で戻せる (作ったファイルを消す / 元の場所へ戻す)。
@@ -16,10 +16,7 @@
 
 #include "Automation/AutomationAuthoring.h"
 
-#include <array>
-#include <atomic>
 #include <chrono>
-#include <deque>
 #include <fstream>
 #include <mutex>
 #include <regex>
@@ -27,39 +24,17 @@
 #include <thread>
 
 #include "Assets/AssetDatabase.h"
+#include "Build/BackgroundJob.h"
+#include "Export/GameExporter.h"
+#include "Build/ScriptHotReloadService.h"
+#include "Build/ScriptLocation.h"
 #include "Scene/Component/materialComponent.h"
 
 namespace automation {
 namespace {
 
 using namespace authoring;
-
-std::wstring Widen(const std::string& utf8){
-	if(utf8.empty()) return {};
-	const int length = MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
-	std::wstring text(static_cast<size_t>(length), L'\0');
-	MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), text.data(), length);
-	return text;
-}
-
-std::string Narrow(const std::wstring& text){
-	if(text.empty()) return {};
-	const int length = WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), nullptr, 0, nullptr, nullptr);
-	std::string utf8(static_cast<size_t>(length), '\0');
-	WideCharToMultiByte(CP_UTF8, 0, text.data(), static_cast<int>(text.size()), utf8.data(), length, nullptr, nullptr);
-	return utf8;
-}
-
-// 外部ツールの出力: UTF-8 として正しければそのまま、そうでなければコンソールのコードページとみなす。
-std::string ToolOutputToUtf8(const std::string& bytes){
-	if(bytes.empty()) return bytes;
-	if(MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, bytes.data(), static_cast<int>(bytes.size()), nullptr, 0) > 0) return bytes;
-	const UINT codePage = GetOEMCP();
-	const int length = MultiByteToWideChar(codePage, 0, bytes.data(), static_cast<int>(bytes.size()), nullptr, 0);
-	std::wstring wide(static_cast<size_t>(length), L'\0');
-	MultiByteToWideChar(codePage, 0, bytes.data(), static_cast<int>(bytes.size()), wide.data(), length);
-	return Narrow(wide);
-}
+using namespace jobs;
 
 std::string ReadTextFile(const std::filesystem::path& file){
 	std::ifstream in(file, std::ios::binary);
@@ -81,122 +56,6 @@ std::wstring Lower(std::wstring text){
 	for(auto& c : text) c = static_cast<wchar_t>(towlower(c));
 	return text;
 }
-
-// ---------------------------------------------------------------------
-// 裏で動かす外部プロセス (job)
-// ---------------------------------------------------------------------
-
-struct Job {
-	std::uint64_t id = 0;
-	std::string kind;          // script-build / export
-	std::chrono::steady_clock::time_point started = std::chrono::steady_clock::now();
-
-	mutable std::mutex mutex;
-	std::string state = "running"; // running / succeeded / failed
-	int exitCode = -1;
-	double seconds = 0.0;
-	std::string error;
-	std::deque<std::string> lines;
-	std::vector<std::string> artifacts;
-	std::string partial;
-
-	void AppendLine(std::string line){
-		std::lock_guard lock(mutex);
-		while(!line.empty() && (line.back() == '\r' || line.back() == '\n')) line.pop_back();
-		lines.push_back(std::move(line));
-		while(lines.size() > 2000) lines.pop_front();
-	}
-	void Finish(bool ok, int code, std::string message){
-		std::lock_guard lock(mutex);
-		state = ok ? "succeeded" : "failed";
-		exitCode = code;
-		error = std::move(message);
-		seconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count();
-	}
-	bool Running() const {
-		std::lock_guard lock(mutex);
-		return state == "running";
-	}
-};
-
-std::mutex g_jobsMutex;
-std::vector<std::shared_ptr<Job>> g_jobs;
-std::uint64_t g_nextJob = 1;
-
-std::shared_ptr<Job> NewJob(const std::string& kind){
-	auto job = std::make_shared<Job>();
-	job->kind = kind;
-	std::lock_guard lock(g_jobsMutex);
-	job->id = g_nextJob++;
-	g_jobs.push_back(job);
-	while(g_jobs.size() > 32 && !g_jobs.front()->Running()) g_jobs.erase(g_jobs.begin());
-	return job;
-}
-
-std::shared_ptr<Job> RunningJob(const std::string& kind){
-	std::lock_guard lock(g_jobsMutex);
-	for(const auto& job : g_jobs) if(job->kind == kind && job->Running()) return job;
-	return nullptr;
-}
-
-std::shared_ptr<Job> FindJob(std::uint64_t id){
-	std::lock_guard lock(g_jobsMutex);
-	for(const auto& job : g_jobs) if(job->id == id) return job;
-	return nullptr;
-}
-
-// commandLine を窓なし・低優先度で実行し、標準出力 / エラーを 1 行ずつ onLine へ渡す。終了コード (起動失敗は -1)。
-int RunProcess(const std::wstring& commandLine, const std::filesystem::path& workingDirectory,
-	const std::function<void(const std::string&)>& onLine, std::string* error){
-	SECURITY_ATTRIBUTES security{ sizeof(SECURITY_ATTRIBUTES), nullptr, TRUE };
-	HANDLE readPipe = nullptr, writePipe = nullptr;
-	if(!CreatePipe(&readPipe, &writePipe, &security, 0)){
-		*error = "CreatePipe failed";
-		return -1;
-	}
-	SetHandleInformation(readPipe, HANDLE_FLAG_INHERIT, 0);
-	HANDLE nullInput = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &security, OPEN_EXISTING, 0, nullptr);
-
-	STARTUPINFOW startup{};
-	startup.cb = sizeof(startup);
-	startup.dwFlags = STARTF_USESTDHANDLES;
-	startup.hStdInput = nullInput;
-	startup.hStdOutput = writePipe;
-	startup.hStdError = writePipe;
-	PROCESS_INFORMATION process{};
-	std::wstring mutableCommand = commandLine;
-	const std::wstring directory = workingDirectory.wstring();
-	const BOOL created = CreateProcessW(nullptr, mutableCommand.data(), nullptr, nullptr, TRUE,
-		CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS, nullptr, directory.empty() ? nullptr : directory.c_str(), &startup, &process);
-	CloseHandle(writePipe);
-	if(nullInput != INVALID_HANDLE_VALUE) CloseHandle(nullInput);
-	if(!created){
-		CloseHandle(readPipe);
-		*error = "cannot start: " + Narrow(commandLine) + " (Win32 error " + std::to_string(GetLastError()) + ")";
-		return -1;
-	}
-	std::string pending;
-	std::array<char, 4096> buffer{};
-	DWORD read = 0;
-	while(ReadFile(readPipe, buffer.data(), static_cast<DWORD>(buffer.size()), &read, nullptr) && read > 0){
-		pending.append(buffer.data(), read);
-		size_t newline;
-		while((newline = pending.find('\n')) != std::string::npos){
-			onLine(ToolOutputToUtf8(pending.substr(0, newline)));
-			pending.erase(0, newline + 1);
-		}
-	}
-	if(!pending.empty()) onLine(ToolOutputToUtf8(pending));
-	CloseHandle(readPipe);
-	WaitForSingleObject(process.hProcess, INFINITE);
-	DWORD exitCode = 0;
-	GetExitCodeProcess(process.hProcess, &exitCode);
-	CloseHandle(process.hThread);
-	CloseHandle(process.hProcess);
-	return static_cast<int>(exitCode);
-}
-
-std::wstring Quote(const std::filesystem::path& path){ return L"\"" + path.wstring() + L"\""; }
 
 // ---------------------------------------------------------------------
 // assets.*
@@ -501,19 +360,20 @@ const MethodGroupRegistration kAssetDbGroup({ "assetdb", 80, kAssetDbMethods, &D
 std::filesystem::path ScriptProjectDirectory(){ return project::EngineRoot() / "Script"; }
 
 const MethodSpec kScriptMethods[] = {
-	{ "script.list", "Scripts registered in the loaded Script.dll and the script sources in the engine's Script project.",
+	{ "script.list", "Scripts registered in the loaded Script.dll and the script sources (the engine's Script project, and the open project's Script folder).",
 	  nullptr,
 	  R"json({"type": "object", "properties": {
 		"dll": {"type": "string", "description": "Script.dll that script.reload loads"},
 		"loaded": {"type": "boolean"},
 		"scripts": {"type": "array", "items": {"type": "string"}, "description": "Script names in the loaded DLL (script.attach accepts these)"},
-		"sources": {"type": "array", "items": {"type": "string"}, "description": "Headers in Script/Script (built by script.build)"},
+		"sources": {"type": "array", "items": {"type": "string"}, "description": "Headers built by script.build"},
 		"building": {"type": ["integer", "null"], "description": "Job id of a running script.build"}
 	  }, "required": ["dll", "loaded", "scripts", "sources", "building"]})json",
 	  R"json([{"code": -32000, "when": "SceneManager is unavailable"}])json" },
 	{ "script.create",
-	  "Create a script class from the template (Script/Script/<name>.h / .cpp with reflected fields, OnStart and OnUpdate) and "
-	  "add it to Script.vcxproj, as one undoable command (undo removes the files and the project entries). "
+	  "Create a script class from the template (<name>.h / .cpp with reflected fields, OnStart and OnUpdate), as one undoable command. "
+	  "With a project open the files go to its Script folder and are built into a Script.dll of that project only; otherwise they go to "
+	  "the engine's Script/Script and Script.vcxproj. "
 	  "Build it with script.build and load it with script.reload before script.attach.",
 	  R"json({"properties": {
 		"name": {"type": "string", "minLength": 1, "description": "C++ class / script name, e.g. CoinSpinner"},
@@ -528,13 +388,13 @@ const MethodSpec kScriptMethods[] = {
 		"name": {"type": "string"},
 		"header": {"type": "string"},
 		"source": {"type": "string"},
-		"project": {"type": "string", "description": "Script.vcxproj that now lists the files"},
+		"project": {"type": "string", "description": "Script.vcxproj that builds the files"},
 		"undo": {"type": "string"}
 	  }, "required": ["name", "header", "source", "project", "undo"]})json",
 	  R"json([{"code": -32602, "when": "the name or a field name is not a C++ identifier, or a default does not match its type"},
 		{"code": -32000, "when": "the editor is unavailable, the script already exists, or Script.vcxproj cannot be updated"}])json" },
 	{ "script.build",
-	  "Build Script.vcxproj (Debug x64) with MSBuild in the background; poll job.status. When it succeeds, call script.reload. "
+	  "Build Script.dll (x64, same configuration as the engine; with the open project's Script folder if it has one) with MSBuild in the background; poll job.status. When it succeeds, call script.reload. "
 	  "Needs Visual Studio 2022 with the C++ workload (found through vswhere).",
 	  nullptr,
 	  R"json({"type": "object", "properties": {
@@ -550,7 +410,38 @@ const MethodSpec kScriptMethods[] = {
 		"scripts": {"type": "array", "items": {"type": "string"}}
 	  }, "required": ["reloaded", "scripts"]})json",
 	  R"json([{"code": -32000, "when": "the script system is unavailable, a script build is running, or loading the DLL failed (see log.tail)"}])json" },
+	{ "script.autoBuild.status",
+	  "Script auto build: saving a source in the engine's or the project's Script folder builds Script.dll and reloads it (after play mode stops).",
+	  nullptr,
+	  R"json({"$ref": "#/$defs/scriptAutoBuild"})json",
+	  R"json([{"code": -32000, "when": "script auto build is not available (editor builds only)"}])json" },
+	{ "script.autoBuild.set",
+	  "Turn script auto build on or off. Source changes made while it is off are built when it is turned on again. "
+	  "Hidden / background launches start with it off unless --script-auto-build on. While it is on, script.build and "
+	  "script.reload are not needed after script.create or an edit. Returns the status.",
+	  R"json({"properties": {"enabled": {"type": "boolean"}}, "required": ["enabled"]})json",
+	  R"json({"$ref": "#/$defs/scriptAutoBuild"})json",
+	  R"json([{"code": -32000, "when": "script auto build is not available (editor builds with Script/Script.vcxproj only)"}])json" },
 };
+
+constexpr const char* kScriptDefs = R"json({
+	"scriptAutoBuild": {
+		"type": "object",
+		"properties": {
+			"available": {"type": "boolean", "description": "The engine root has Script/Script.vcxproj"},
+			"enabled": {"type": "boolean"},
+			"building": {"type": "boolean", "description": "Any script build is running (auto, menu or script.build)"},
+			"sourcesDirty": {"type": "boolean", "description": "Changed sources wait for a build"},
+			"reloadPending": {"type": "boolean", "description": "A new Script.dll waits to be loaded (for example until play mode stops)"},
+			"lastJob": {"type": "integer", "description": "Last build started by auto build or the menu; pass to job.status (0 = none)"},
+			"builds": {"type": "integer", "description": "Successful builds"},
+			"failures": {"type": "integer", "description": "Failed builds and reloads"},
+			"reloads": {"type": "integer", "description": "Successful reloads"},
+			"message": {"type": "string", "description": "Latest result"}
+		},
+		"required": ["available", "enabled", "building", "sourcesDirty", "reloadPending", "lastJob", "builds", "failures", "reloads", "message"]
+	}
+})json";
 
 bool IsIdentifier(const std::string& text){
 	static const std::regex pattern("^[A-Za-z_][A-Za-z0-9_]*$");
@@ -657,7 +548,12 @@ MethodResult DispatchScript(SceneManager* scenes, const std::string& method, con
 		for(const auto& entry : std::filesystem::directory_iterator(ScriptProjectDirectory() / "Script", ec)){
 			if(entry.is_regular_file(ec) && Lower(entry.path().extension().wstring()) == L".h") sources.push_back(PathToUtf8(entry.path().stem()));
 		}
-		const std::shared_ptr<Job> building = RunningJob("script-build");
+		if(const std::filesystem::path folder = scriptbuild::ProjectScriptRoot(); !folder.empty()){
+			for(const auto& entry : std::filesystem::recursive_directory_iterator(folder, ec)){
+				if(entry.is_regular_file(ec) && Lower(entry.path().extension().wstring()) == L".h") sources.push_back(PathToUtf8(entry.path().stem()));
+			}
+		}
+		const std::shared_ptr<Job> building = RunningJob(kScriptBuildKind);
 		return MethodResult::Ok(Json{
 			{ "dll", ScriptSystem::DefaultScriptDllPath() },
 			{ "loaded", loaded },
@@ -667,9 +563,24 @@ MethodResult DispatchScript(SceneManager* scenes, const std::string& method, con
 		});
 	}
 
+	if(method == "script.autoBuild.status" || method == "script.autoBuild.set"){
+		ScriptHotReloadService* service = ScriptHotReloadService::Active();
+		if(!service) return MethodResult::AppError("script auto build is not available (editor build only)");
+		if(method == "script.autoBuild.set"){
+			if(!service->GetStatus().available) return MethodResult::AppError("script auto build is not available: Script/Script.vcxproj not found under the engine root");
+			service->SetEnabled(params["enabled"].get<bool>());
+		}
+		const ScriptHotReloadService::Status status = service->GetStatus();
+		return MethodResult::Ok(Json{
+			{ "available", status.available }, { "enabled", status.enabled }, { "building", status.building },
+			{ "sourcesDirty", status.sourcesDirty }, { "reloadPending", status.reloadPending }, { "lastJob", status.lastJob },
+			{ "builds", status.builds }, { "failures", status.failures }, { "reloads", status.reloads }, { "message", status.message },
+		});
+	}
+
 	if(method == "script.reload"){
 		if(!scriptSystem) return MethodResult::AppError("the script system is unavailable");
-		if(RunningJob("script-build")) return MethodResult::AppError("a script build is running; wait for job.status");
+		if(RunningJob(kScriptBuildKind)) return MethodResult::AppError("a script build is running; wait for job.status");
 		const bool reloaded = scriptSystem->ReloadScriptDLL(ScriptSystem::DefaultScriptDllPath().c_str());
 		if(!reloaded) return MethodResult::AppError("reloading Script.dll failed (see log.tail): " + ScriptSystem::DefaultScriptDllPath());
 		bool loaded = false;
@@ -677,37 +588,10 @@ MethodResult DispatchScript(SceneManager* scenes, const std::string& method, con
 	}
 
 	if(method == "script.build"){
+		std::string error;
+		const std::shared_ptr<Job> job = StartScriptBuild(&error);
+		if(!job) return MethodResult::AppError(error);
 		const std::filesystem::path projectFile = ScriptProjectDirectory() / "Script.vcxproj";
-		std::error_code ec;
-		if(!std::filesystem::is_regular_file(projectFile, ec)) return MethodResult::AppError("not available: Script/Script.vcxproj not found under the engine root");
-		wchar_t programFiles[MAX_PATH]{};
-		if(!GetEnvironmentVariableW(L"ProgramFiles(x86)", programFiles, MAX_PATH)) wcscpy_s(programFiles, L"C:\\Program Files (x86)");
-		const std::filesystem::path vswhere = std::filesystem::path(programFiles) / L"Microsoft Visual Studio" / L"Installer" / L"vswhere.exe";
-		if(!std::filesystem::is_regular_file(vswhere, ec)) return MethodResult::AppError("not available: vswhere.exe not found (install Visual Studio 2022 with the C++ workload)");
-		if(std::shared_ptr<Job> running = RunningJob("script-build")){
-			return MethodResult::AppError("a script build is already running (job " + std::to_string(running->id) + ")");
-		}
-		std::shared_ptr<Job> job = NewJob("script-build");
-		const std::filesystem::path engineRoot = project::EngineRoot();
-		job->artifacts.push_back(ScriptSystem::DefaultScriptDllPath());
-		std::thread([job, vswhere, projectFile, engineRoot](){
-			std::string error;
-			std::string msbuild;
-			const int found = RunProcess(Quote(vswhere) + L" -latest -prerelease -products * -requires Microsoft.Component.MSBuild "
-				L"-find MSBuild\\**\\Bin\\MSBuild.exe", engineRoot,
-				[&msbuild](const std::string& line){ if(msbuild.empty() && line.find("MSBuild.exe") != std::string::npos) msbuild = line; }, &error);
-			while(!msbuild.empty() && (msbuild.back() == '\r' || msbuild.back() == ' ')) msbuild.pop_back();
-			if(found != 0 || msbuild.empty()){
-				job->Finish(false, found, "MSBuild not found through vswhere " + error);
-				return;
-			}
-			job->AppendLine("[script.build] " + msbuild);
-			// SolutionDir は Script.dll の出力先 ($(SolutionDir)Script\)。末尾の \ を 2 つにして引用符を閉じる。
-			const std::wstring command = L"\"" + Widen(msbuild) + L"\" " + Quote(projectFile) +
-				L" /p:Configuration=Debug /p:Platform=x64 \"/p:SolutionDir=" + engineRoot.wstring() + L"\\\\\" /m:1 /nologo /v:minimal";
-			const int exitCode = RunProcess(command, engineRoot, [&job](const std::string& line){ job->AppendLine(line); }, &error);
-			job->Finish(exitCode == 0, exitCode, exitCode == 0 ? std::string{} : (error.empty() ? "MSBuild failed (exit " + std::to_string(exitCode) + ")" : error));
-		}).detach();
 		return MethodResult::Ok(Json{ { "job", job->id }, { "project", PathToUtf8(projectFile) } });
 	}
 
@@ -722,9 +606,12 @@ MethodResult DispatchScript(SceneManager* scenes, const std::string& method, con
 			if(!line) return MethodResult::InvalidParams(error);
 			fieldLines += *line;
 		}
+		// Project を開いていれば Project の Script フォルダへ。ビルドはフォルダの中を全部見るので、vcxproj は変えない。
+		const bool inProject = !scriptbuild::ProjectScriptFolder().empty();
 		const std::filesystem::path directory = ScriptProjectDirectory();
-		const std::filesystem::path header = directory / "Script" / Utf8ToPath(name + ".h");
-		const std::filesystem::path source = directory / "Script" / Utf8ToPath(name + ".cpp");
+		const std::filesystem::path folder = inProject ? scriptbuild::ProjectScriptFolder() : directory / "Script";
+		const std::filesystem::path header = folder / Utf8ToPath(name + ".h");
+		const std::filesystem::path source = folder / Utf8ToPath(name + ".cpp");
 		const std::filesystem::path projectFile = directory / "Script.vcxproj";
 		const std::filesystem::path filtersFile = directory / "Script.vcxproj.filters";
 		std::error_code ec;
@@ -736,9 +623,9 @@ MethodResult DispatchScript(SceneManager* scenes, const std::string& method, con
 
 		const std::string projectBefore = ReadTextFile(projectFile);
 		const std::string filtersBefore = std::filesystem::is_regular_file(filtersFile, ec) ? ReadTextFile(filtersFile) : std::string{};
-		const std::optional<std::string> projectAfter = InsertProjectItems(projectBefore, name, false);
+		const std::optional<std::string> projectAfter = inProject ? projectBefore : InsertProjectItems(projectBefore, name, false);
 		if(!projectAfter) return MethodResult::AppError("cannot add the files to Script.vcxproj (already listed, or no ClInclude / ClCompile item group)");
-		const std::optional<std::string> filtersAfter = filtersBefore.empty() ? std::optional<std::string>{} : InsertProjectItems(filtersBefore, name, true);
+		const std::optional<std::string> filtersAfter = inProject || filtersBefore.empty() ? std::optional<std::string>{} : InsertProjectItems(filtersBefore, name, true);
 
 		std::string onUpdate = params.value("onUpdate", std::string{});
 		std::string onUpdateBody;
@@ -799,9 +686,12 @@ MethodResult DispatchScript(SceneManager* scenes, const std::string& method, con
 			"}\r\n";
 
 		auto apply = [=]() -> bool {
+			std::error_code folderError;
+			std::filesystem::create_directories(folder, folderError);
 			if(!WriteTextFile(header, headerText) || !WriteTextFile(source, sourceText)) return false;
-			if(!WriteTextFile(projectFile, *projectAfter)) return false;
+			if(!inProject && !WriteTextFile(projectFile, *projectAfter)) return false;
 			if(filtersAfter) WriteTextFile(filtersFile, *filtersAfter);
+			if(ScriptHotReloadService* service = ScriptHotReloadService::Active()) service->OnSourcesChanged();
 			return true;
 		};
 		auto revert = [=](){
@@ -813,12 +703,13 @@ MethodResult DispatchScript(SceneManager* scenes, const std::string& method, con
 				const std::string current = ReadTextFile(file);
 				WriteTextFile(file, current == after ? before : RemoveProjectItems(current, name));
 			};
-			restore(projectFile, projectBefore, *projectAfter);
+			if(!inProject) restore(projectFile, projectBefore, *projectAfter);
 			if(filtersAfter) restore(filtersFile, filtersBefore, *filtersAfter);
+			if(ScriptHotReloadService* service = ScriptHotReloadService::Active()) service->OnSourcesChanged();
 		};
 		if(!apply()){
 			revert();
-			return MethodResult::AppError("cannot write the script files under " + PathToUtf8(directory));
+			return MethodResult::AppError("cannot write the script files under " + PathToUtf8(folder));
 		}
 		editor->commandManager.Push(std::make_unique<FunctionCommand>("Script を作成: " + name, apply, revert));
 		return MethodResult::Ok(Json{
@@ -838,7 +729,7 @@ std::optional<MethodResult> DispatchScriptGroup(const AutomationContext& context
 	return DispatchScript(context.scenes, method, params);
 }
 
-const MethodGroupRegistration kScriptGroup({ "script", 82, kScriptMethods, &DispatchScriptGroup });
+const MethodGroupRegistration kScriptGroup({ "script", 82, kScriptMethods, &DispatchScriptGroup, kScriptDefs });
 
 // ---------------------------------------------------------------------
 // project.export / job.status
@@ -864,7 +755,23 @@ const MethodSpec kBuildMethods[] = {
 		"pack": {"type": "string", "description": "The .gepak that will be written"}
 	  }, "required": ["job", "packer", "player", "pack"]})json",
 	  R"json([{"code": -32000, "when": "not available: GameEngineAssetPacker.exe was not found (build the Portable Player first), or an export is running"}])json" },
-	{ "job.status", "State and output of a background job (script.build, project.export).",
+	{ "game.export",
+	  "Export the project as a standalone Windows game folder in the background: <Game>.exe (this engine without the editor), DLLs, "
+	  "scripts, the project and the engine assets it references. Builds the Release engine and scripts first (minutes the first time), "
+	  "then starts the exported game hidden to check it. Save scenes first (scene.save). Poll job.status; artifacts holds the exe. "
+	  "Version, company, Steam App ID, icon and extra assets come from Game: in Project.geproject.",
+	  R"json({"properties": {
+		"output": {"type": "string", "minLength": 1, "description": "Output folder (absolute, or relative to the project root; default Build/Windows). An earlier export there is replaced; any other non-empty folder is refused"},
+		"configuration": {"type": "string", "enum": ["Release", "Debug"], "description": "Default Release. Debug uses the existing Debug build and is only for testing"},
+		"build": {"type": "boolean", "description": "Build Release first (default true)"},
+		"check": {"type": "boolean", "description": "Start the exported game hidden for a few seconds (default true)"}
+	  }})json",
+	  R"json({"type": "object", "properties": {
+		"job": {"type": "integer"},
+		"output": {"type": "string"}
+	  }, "required": ["job", "output"]})json",
+	  R"json([{"code": -32000, "when": "no project is open, or an export or script build is running"}])json" },
+	{ "job.status", "State and output of a background job (script.build, project.export, game.export).",
 	  R"json({"properties": {
 		"job": {"type": "integer", "minimum": 1},
 		"tail": {"type": "integer", "minimum": 0, "description": "Output lines to return (default 40)"}
@@ -931,6 +838,22 @@ MethodResult DispatchBuild(SceneManager*, const std::string& method, const Json&
 			{ "job", job->id }, { "kind", job->kind }, { "state", job->state }, { "exitCode", job->exitCode },
 			{ "seconds", seconds }, { "error", job->error }, { "output", output }, { "artifacts", job->artifacts },
 		});
+	}
+
+	if(method == "game.export"){
+		gameexport::Options options;
+		options.output = gameexport::DefaultOutput();
+		if(params.contains("output")){
+			const std::filesystem::path given = Utf8ToPath(params["output"].get<std::string>());
+			options.output = (given.is_absolute() ? given : project::ProjectRoot() / given).lexically_normal();
+		}
+		options.configuration = params.value("configuration", options.configuration);
+		options.build = params.value("build", true);
+		options.check = params.value("check", true);
+		std::string error;
+		const std::shared_ptr<Job> job = gameexport::StartGameExport(options, &error);
+		if(!job) return MethodResult::AppError(error);
+		return MethodResult::Ok(Json{ { "job", job->id }, { "output", PathToUtf8(options.output) } });
 	}
 
 	if(method == "project.export"){

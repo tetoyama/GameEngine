@@ -8,6 +8,7 @@
 // =======================================================================
 #pragma once
 
+#include "EngineBuild.h"
 #include "HubPlatform.h"
 #include "HubSettings.h"
 #include "HubTextures.h"
@@ -44,6 +45,10 @@ public:
 	void OpenModulesFor(const std::filesystem::path& projectRoot);
 	// `--new-project [template]`: New Project ダイアログを開き、指定テンプレートを選択する。
 	void OpenNewProject(const std::string& templateName);
+	// `--engines`: Engines 画面で起動する。
+	void OpenEngines() { screen_ = Screen::Engines; }
+	// `--build <Debug|Release>`: Engines 画面でビルドを始める。
+	void BuildEngine(const std::string& configuration);
 	// フォント読み込み用。既定Engine の Engine Root を返す (無ければ空)。
 	std::filesystem::path PreferredEngineRoot() const;
 
@@ -59,6 +64,8 @@ private:
 	void Save();
 	void SetStatus(std::string message, bool error = false);
 	void RefreshProjectRows();
+	void DiscoverProjects();        // 保存先フォルダに増えた Project を一覧へ (2 秒ごと)
+	double nextDiscovery_ = 0.0;
 	ProjectRow* FindRow(const std::filesystem::path& root);
 	const EngineInstall* ActiveEngine() const;
 	void AutoDetectEngines();
@@ -71,6 +78,9 @@ private:
 	void PollQuickCheck();
 	void DrawLaunchOptions();
 	void AddEngineFromFile();
+	void DetectSourceRoot();
+	void StartEngineBuild(bool rebuild);
+	void PollEngineBuild();
 	void SelectProjectForModules(const std::filesystem::path& root);
 	void ApplyModuleToggle(const std::string& id, bool enable);
 	bool SaveModulesManifest(const std::string& summary);
@@ -80,6 +90,7 @@ private:
 	void DrawProjectsScreen();
 	void DrawModulesScreen();
 	void DrawEnginesScreen();
+	void DrawBuildPanel();
 	void DrawNewProjectDialog();
 	void BeginNewProject();
 	void ReloadTemplates(bool force);
@@ -141,18 +152,10 @@ private:
 	bool selectCategoryTab_ = false;        // 次フレームでタブを activeCategory_ に合わせる
 	TextureCache textures_;
 
-	// New Project の作成 (コピー + 生成スクリプト) はワーカースレッドで行う。
-	struct CreateOutcome {
-		CreateProjectResult project;
-		GeneratorResult generator;
-	};
+	// New Project の作成 (コピー) はワーカースレッドで行う。
 	struct CreateJob {
 		std::string projectName;
-		std::string generatorName;
-		std::shared_ptr<std::atomic<int>> step;     // 0 = copy, 1 = generate
-		std::shared_ptr<std::atomic<bool>> cancel;
-		std::future<CreateOutcome> pending;
-		double startedAt = 0.0;
+		std::future<CreateProjectResult> pending;
 	};
 	CreateJob createJob_;
 
@@ -165,6 +168,9 @@ private:
 		double startedAt = 0.0;
 	};
 	RegressionJob regressionJob_;
+
+	// Engines 画面の "Build from source" (HubBuildPanel.cpp)
+	EngineBuild engineBuild_;
 
 	// Modules
 	std::filesystem::path modulesProject_;

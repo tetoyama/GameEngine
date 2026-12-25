@@ -7,6 +7,7 @@
 #include "Scene/Component/CharacterControllerComponent.h"
 #include "Scene/Component/CustomScriptComponent.h"
 #include "Scene/Component/transformComponent.h"
+#include "Scene/Component/modelRendererComponent.h"
 #include "Scene/Registry/componentRegistry.h"
 #include "Scene/Registry/entityRegistry.h"
 
@@ -84,6 +85,7 @@ inline void PhysicSystem::RegisterTasks(SystemScheduleBuilder& builder){
 	SystemAccess uploadAccess;
 	uploadAccess
 		.ReadComponent<TransformComponent>()
+		.ReadComponent<ModelRendererComponent>()
 		.WriteComponent<ColliderComponent>()
 		.WriteComponent<PhysicsJointComponent>()
 		.WriteComponent<CharacterControllerComponent>()
@@ -213,6 +215,13 @@ inline void PhysicSystem::PhysicsBegin(float fixedDeltaTime){
 	// PxScene::simulate is a write call. Keep it under the scene write lock
 	// so checked builds with eREQUIRE_RW_LOCK validate the same contract.
 	g_pScene->lockWrite();
+	const int lineSteps = m_debugLineSteps.load(std::memory_order_relaxed);
+	if(lineSteps > 0) m_debugLineSteps.store(lineSteps - 1, std::memory_order_relaxed);
+	if(m_debugLines != (lineSteps > 0)){
+		m_debugLines = lineSteps > 0;
+		for(const auto parameter : {physx::PxVisualizationParameter::eSCALE, physx::PxVisualizationParameter::eCOLLISION_SHAPES, physx::PxVisualizationParameter::eACTOR_AXES})
+			g_pScene->setVisualizationParameter(parameter, m_debugLines ? 1.0f : 0.0f);
+	}
 	const bool submitted = g_pScene->simulate(fixedDeltaTime);
 	g_pScene->unlockWrite();
 
@@ -368,7 +377,6 @@ inline void PhysicSystem::PublishStagedContactEvents(){
 
 	++m_simulationStep;
 	m_lastStepContactBegin = m_contactEvents.size();
-	m_contactEvents.reserve(m_contactEvents.size() + staged.size());
 	for(PhysicsContactEvent& event : staged){
 		event.step = m_simulationStep;
 		m_contactEvents.push_back(event);
@@ -432,37 +440,23 @@ inline void PhysicSystem::DispatchScriptCollisionEvents(
 ){
 	if(events.empty()) return;
 
-	// Resolve scripts once per (scene, entity) for this step. The lookup runs
-	// on the main thread inside a LegacyExclusive task, never in PhysX callbacks.
-	struct ScriptKey {
-		SceneContext* context;
-		uint64_t entity;
-		bool operator==(const ScriptKey&) const = default;
-	};
-	struct ScriptKeyHash {
-		size_t operator()(const ScriptKey& key) const noexcept {
-			return std::hash<uint64_t>{}(key.entity) ^
-				(std::hash<const void*>{}(key.context) << 1);
-		}
-	};
-	std::unordered_map<ScriptKey, std::vector<CustomScriptComponent*>, ScriptKeyHash> cache;
+	// Collect the scripts once per scene for this step: the scan walks every component,
+	// so it must not run per contact. This is the main thread inside a LegacyExclusive
+	// task, never a PhysX callback.
+	using Scripts = std::vector<CustomScriptComponent*>;
+	std::unordered_map<SceneContext*, std::unordered_map<uint64_t, Scripts>> scenes;
 
-	auto scriptsOf = [&](const EntityRef& ref) -> const std::vector<CustomScriptComponent*>* {
+	auto scriptsOf = [&](const EntityRef& ref) -> const Scripts* {
 		SceneContext* context = ref.GetScene();
 		if(!context || !context->component || !ref.IsValid()) return nullptr;
-		const Entity entity = ref.GetEntityID();
-		const ScriptKey key{ context, entity.GetPackedValue() };
-		auto found = cache.find(key);
-		if(found != cache.end()) return &found->second;
-
-		std::vector<CustomScriptComponent*> scripts;
-		for(auto& [owner, script] :
-			context->component->GetAllBaseComponents<CustomScriptComponent>()){
-			if(owner == entity && script && script->IsInitialized()){
-				scripts.push_back(script);
+		const auto [scene, added] = scenes.try_emplace(context);
+		if(added){
+			for(auto& [owner, script] : context->component->GetAllBaseComponents<CustomScriptComponent>()){
+				if(script && script->IsInitialized()) scene->second[owner.GetPackedValue()].push_back(script);
 			}
 		}
-		return &cache.emplace(key, std::move(scripts)).first->second;
+		const auto found = scene->second.find(ref.GetEntityID().GetPackedValue());
+		return found != scene->second.end() ? &found->second : nullptr;
 	};
 
 	auto deliver = [](CustomScriptComponent* script, ScriptCollisionEventType type, const HitInfo& hit){

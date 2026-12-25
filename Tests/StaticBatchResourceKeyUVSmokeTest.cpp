@@ -65,5 +65,32 @@ int main(){
 		StaticBatchResourceKey::MakeUVStateKey(base) !=
 		StaticBatchResourceKey::MakeUVStateKey(repeated)
 	);
+
+	// マップと重ね貼りは、値が違えば別の Group になる。
+	TextureSurface surface;
+	assert(!surface.Any() && surface.Key() == 0);
+	surface.emissive = std::make_shared<TextureData>();
+	const std::uint64_t glowing = surface.Key();
+	assert(glowing != 0);
+	surface.layers.emplace_back();
+	const std::uint64_t layered = surface.Key();
+	assert(layered != glowing);
+	surface.layers[0].mask = SURFACE_LAYER_MASK_UP_FACING;
+	assert(surface.Key() != layered);
+
+	// 既定のままなら何も書かない。
+	YAML::Node empty;
+	TextureSurface().Encode(empty);
+	assert(empty.size() == 0);
+	surface.normalStrength = 0.5f;
+	surface.layers[0].blend = SURFACE_LAYER_BLEND_OVERLAY;
+	surface.layers[0].tiling[1] = 3.0f;
+	YAML::Node saved;
+	surface.Encode(saved);
+	assert(saved["NormalStrength"].as<float>() == 0.5f);
+	assert(saved["Layers"][0]["Blend"].as<std::string>() == "Overlay" && saved["Layers"][0]["Mask"].as<std::string>() == "UpFacing");
+	assert(saved["Layers"][0]["Tiling"][1].as<float>() == 3.0f && !saved["Layers"][0]["FilePath"]);
+
+
 	return 0;
 }

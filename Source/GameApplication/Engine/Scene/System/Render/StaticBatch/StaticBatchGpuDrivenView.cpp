@@ -4,6 +4,7 @@
 //
 // =======================================================================
 #include "StaticBatchGpuDrivenView.h"
+#include "System/Render/RenderSystem/SurfaceMapBinding.h"
 
 #include <algorithm>
 #include <array>
@@ -23,6 +24,7 @@
 #include "System/Render/Culling/RenderPacketViewCulling.h"
 #include "System/Render/RenderSystem/renderSystem.h"
 #include "System/Render/RenderSystem/RenderPass/RenderPassContext.h"
+#include "System/Render/MaterialGraph/MaterialGraphRuntime.h"
 #include "System/Render/RenderSystem/RenderPass/GBuffer/GBufferPass.h"
 #include "System/Render/StaticBatch/StaticBatchModelMaterialResolver.h"
 #include "System/Render/StaticBatch/StaticBatchPacketReplacementSet.h"
@@ -214,6 +216,8 @@ void StaticBatchGpuDrivenView::DrawRegion(
 	const bool pipelineBound = commandList->SetPipelineState(
 		uploadSystem->GetPipelineResources().PipelineState()
 	);
+	Microsoft::WRL::ComPtr<ID3D11PixelShader> standardShader;
+	bool graphShader = false;
 	for(const DrawEntry& entry : m_frame.draws){
 		if(!pipelineBound) break;
 		if(!commandList->SetVertexBuffer(
@@ -233,7 +237,17 @@ void StaticBatchGpuDrivenView::DrawRegion(
 		);
 		ID3D11ShaderResourceView* diffuseTexture = entry.material.diffuseTexture;
 		deviceContext->PSSetShaderResources(TextureSlot_Albedo, 1, &diffuseTexture);
+		entry.material.surface.Apply(*graphics);
+		if(entry.material.graph){
+			if(!standardShader) deviceContext->PSGetShader(standardShader.GetAddressOf(), nullptr, nullptr);
+			graphShader = MaterialGraphRuntime::Instance().Bind(*graphics, *entry.material.graph, materialgraphbase::StaticBatch);
+		}
+		if(!graphShader && standardShader && !entry.material.graph) deviceContext->PSSetShader(standardShader.Get(), nullptr, 0);
 		gpu.DrawGroupIndirect(deviceContext, entry.groupIndex, region);
+		if(graphShader){
+			deviceContext->PSSetShader(standardShader.Get(), nullptr, 0);
+			graphShader = false;
+		}
 	}
 	gpu.UnbindInstanceStream(deviceContext);
 	commandList->End();

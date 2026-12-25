@@ -145,6 +145,8 @@ struct ScriptEditorGUIAPI;
 struct SceneContext;
 
 // Script の Custom Inspector を描く。描いたら 1 (Engine は既定の Inspector を描かない)、無ければ 0。
+// この Frame の UI イベントを SubscribeUI の購読へ配る。購読の表は DLL の中にあるので、DLL の関数で配る。
+using ScriptDispatchUIEventsFunction = void(*)(IScriptComponent*);
 using ScriptDrawInspectorFunction = uint8_t(*)(IScriptComponent*, const ScriptEditorGUIAPI*);
 
 enum class ScriptEditorItemKind : uint8_t {
@@ -184,6 +186,8 @@ struct ScriptModuleAPI {
 	ScriptEditorItemCountFunction editorItemCount = nullptr;
 	ScriptGetEditorItemFunction getEditorItem = nullptr;
 	ScriptInvokeEditorItemFunction invokeEditorItem = nullptr;
+	// 任意 (旧 DLL では nullptr = SubscribeUI が届かない)
+	ScriptDispatchUIEventsFunction dispatchUIEvents = nullptr;
 
 	bool HasExtendedParameters() const {
 		return getParameterEx && getArrayElement && setParameterValue && resizeArrayParameter;

@@ -72,9 +72,9 @@ public:
 	}
 
 	void OnUpdate(float dt) override {
-		SampleActions();
+		SampleActions(dt);
 		if(!m_bound) return;
-		LatchUiEvents();
+		if(dt > 0.0f) LatchUiEvents();
 		m_visualTime += dt;
 		UpdateLights();
 		UpdateVisuals(dt);
@@ -268,16 +268,16 @@ private:
 
 		m_beepLow = DemoSynth::Beep(523.25f, 0.22f, 0.5f);
 		m_beepHigh = DemoSynth::Beep(1046.5f, 0.5f, 0.55f);
-		m_collectSound = m_audio.Load("Asset/Game/Platformer/Sound/Coin.wav");
+		m_collectSound = m_audio.Load("Asset/Audio/Synth/Coin.wav");
 		m_comboSound = DemoSynth::Chime({1046.5f, 1318.5f, 1567.98f}, 0.04f, 0.28f);
 		m_dashSound = DemoSynth::Whoosh(0.3f, 0.5f);
-		m_hitSound = m_audio.Load("Asset/Game/Platformer/Sound/Impact.wav");
-		m_bumpSound = m_audio.Load("Asset/Audio/Landing.wav");
-		m_finishSound = m_audio.Load("Asset/Game/Platformer/Sound/Clear.wav");
+		m_hitSound = m_audio.Load("Asset/Audio/Synth/Impact.wav");
+		m_bumpSound = m_audio.Load("Asset/Audio/Synth/Landing.wav");
+		m_finishSound = m_audio.Load("Asset/Audio/Synth/Clear.wav");
 		m_overSound = DemoSynth::Crash(0.7f);
 		if(AudioComponent* music = m_music.TryGet()) {
 			if(!music->m_AudioData && !music->FilePath.empty()) music->m_AudioData = m_audio.Load(music->FilePath.c_str());
-			DemoAudio::StartLoop(context, m_music, music->m_AudioData, 0.25f);
+			DemoAudio::StartLoop(context, m_music, music->m_AudioData, 0.5f);
 		}
 		if(EffectComponent* trail = m_trailEffect.TryGet()) trail->Play(context);
 
@@ -748,12 +748,12 @@ private:
 			const float x = hud.CardX(w), y = hud.CardY(h);
 			hud.TextCenter("PRISM RUN", 640.0f, y + 26.0f, 64.0f, accent);
 			hud.TextCenter(Format("collect prisms for %.0f seconds", roundSeconds), 640.0f, y + 104.0f, 18.0f, dim);
-			const char* lines[] = {"WASD / arrows   roll", "Space   dash (passes through hazards)",
+			const char* lines[] = {"{PrismRun/Move}   roll", "{PrismRun/Dash}   dash (passes through hazards)",
 				"chain pickups within 2.5 s for a multiplier", "lasers and spikes cost a shield"};
 			float ly = y + 140.0f;
-			for(const char* line : lines) { hud.Text(line, x + 70.0f, ly, 18.0f); ly += 26.0f; }
+			for(const char* line : lines) { hud.Text(Prompt(line), x + 70.0f, ly, 18.0f); ly += 26.0f; }
 			const float blink = 0.55f + 0.45f * std::sin(m_visualTime * 4.0f);
-			hud.TextCenter("press Enter", 640.0f, y + h - 40.0f, 20.0f, Rgba(1, 1, 1, blink));
+			hud.TextCenter(Prompt("press {PrismRun/Start}"), 640.0f, y + h - 40.0f, 20.0f, Rgba(1, 1, 1, blink));
 			return;
 		}
 
@@ -818,7 +818,7 @@ private:
 				hud.TextRight(row.second, x + w - 60.0f, ry - 4.0f, 24.0f);
 				ry += 36.0f;
 			}
-			if(m_session.phaseTime > 1.0f) hud.TextCenter("R / Enter  -  play again", 640.0f, y + h - 34.0f, 17.0f, Rgba(1, 1, 1, 0.8f));
+			if(m_session.phaseTime > 1.0f) hud.TextCenter(Prompt("{PrismRun/Retry}  -  play again"), 640.0f, y + h - 34.0f, 17.0f, Rgba(1, 1, 1, 0.8f));
 		}
 	}
 

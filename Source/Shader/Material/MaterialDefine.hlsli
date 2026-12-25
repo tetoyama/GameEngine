@@ -13,7 +13,8 @@ struct MaterialInput
 
     float Metallic;
     float Roughness;
-    float AO;
+    float AO;         // 材質の AO (0 は未設定 = 1 として扱う)
+    float ScreenAO;   // 画面空間 AO (Forward は 1)
     float4 Emissive;
 
     int materialID;

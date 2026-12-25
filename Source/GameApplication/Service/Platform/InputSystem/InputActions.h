@@ -51,6 +51,8 @@ struct DeviceSnapshot {
 	std::array<bool, kMouseButtonCount> mouseButtons{};
 	float mouseX = 0.0f;
 	float mouseY = 0.0f;
+	float mouseDeltaX = 0.0f;   // この Frame にマウスを動かした量 (カーソルを固定していても届く。右が +)
+	float mouseDeltaY = 0.0f;   // Stick と同じく上が +
 	float scrollDelta = 0.0f;   // この Frame のホイール量 (ノッチ単位、+ = 奥)
 	std::array<platform::GamepadState, kMaxGamepads> gamepads{};
 
@@ -69,6 +71,8 @@ enum class ControlKind : uint8_t {
 	AnyKey,         // a, b = platform::Key のどちらか (shift / ctrl / alt)
 	MouseButton,    // a = platform::MouseButton
 	MouseScroll,    // y = ホイール量。a = 0: 軸, 1: 上だけ, 2: 下だけ
+	MouseDelta,     // この Frame の移動量。b = 0: Vector2, 1: x, 2: y
+	MousePosition,  // ゲーム画面の左上からの位置 (px、下が +)。b = 0: Vector2, 1: x, 2: y
 	GamepadButton,  // a = platform::GamepadButton
 	GamepadStick,   // a = 0 left / 1 right。b = 0: Vector2, 1: x, 2: y, 3: up, 4: down, 5: left, 6: right
 	GamepadTrigger, // a = 0 left / 1 right
@@ -95,6 +99,8 @@ bool IsValidControlPath(std::string_view path);
 std::string CanonicalControlPath(std::string_view path);
 // 表示名 ("W", "Left Stick", "Space")。
 std::string ControlDisplayName(std::string_view path);
+// 遊ぶ人に見せる短い名前 ("W", "Space", "Left Click", "A", "LT")。パッドは Xbox の刻印。
+std::string ControlPromptName(std::string_view path);
 // 値を読む。ボタンは 0 / 1、Stick は -1..1。スカラーは x に入る。
 Value2 ReadControl(const DeviceSnapshot& snapshot, const Control& control);
 // Inspector の候補一覧用。
@@ -251,6 +257,27 @@ public:
 	// Override が変わるたびに増える (保存のトリガー用)。
 	uint64_t OverrideRevision() const { return m_overrideRevision; }
 
+	// ---- 遊ぶ人が割り当てを変える画面 (ゲーム内の設定)
+	// 1 行 = 1 つの操作。キーボード / マウスとパッドの割り当てを一緒に持ち、押された方を変える。
+	struct PlayerControl {
+		std::string map, action;
+		int part = kPathPart;          // Composite なら Up / Down など
+		std::string partName;
+		std::string keyboard, gamepad; // 今の Path。無ければ空
+	};
+	// 変えられる操作の一覧 (UI の Map と、Escape 固定の操作は除く)。Asset に書いた順。
+	std::vector<PlayerControl> PlayerControls() const;
+	// 次に押された物を、同じ種類のデバイスの割り当てに入れる。同じ Map で既に使われていれば、その操作と入れ替える。
+	// 終わって、押した物を離すまでは、どの Action も反応しない。Escape と、割り当て先の無いデバイスは取り消し。
+	bool StartPlayerRebind(std::string_view map, std::string_view action, int part);
+	void CancelPlayerRebind();
+	bool IsPlayerRebinding() const { return m_playerRebind.active || m_mute; }
+	// 最後に使ったのがパッドか (操作の説明をどちらで出すか)。
+	bool UsingGamepad() const { return m_usingGamepad; }
+	// 文の中の {Map/Action} や {Map/Action/Up} を、今の割り当ての短い名前に置き換える ("{Play/Jump} to jump" → "Space to jump")。
+	// 最後に使ったのがパッドならパッドの名前。Composite の Action 全体は、キーを並べる ("W S A D")。知らない物はそのまま残す。
+	std::string FillPrompts(std::string_view text) const;
+
 private:
 	struct ResolvedBinding {
 		InputBinding source;
@@ -290,6 +317,10 @@ private:
 	ActionRuntime* Find(std::string_view name);
 	const ActionRuntime* Find(std::string_view name) const;
 	void ProcessRebind();
+	void ProcessPlayerRebind();
+	int FindPlayerBinding(const InputAction& action, int part, bool gamepad) const;
+	std::vector<std::string> EffectivePaths(const InputActionMap& map, const InputAction& action, int binding, int part) const;
+	void AssignPlayerBinding(const BindingOverride& target);
 	static bool Actuated(const InputAction& action, float magnitude);
 
 	std::vector<InputActionMap> m_maps;
@@ -303,6 +334,10 @@ private:
 	DeviceSnapshot m_previousSnapshot;
 	uint64_t m_frame = 0;
 	RebindRequest m_rebind;
+	RebindRequest m_playerRebind;
+	bool m_mute = false;            // 割り当てに使った物を離すまで
+	Control m_muteUntil;
+	bool m_usingGamepad = false;
 	std::optional<BindingOverride> m_completedRebind;
 };
 

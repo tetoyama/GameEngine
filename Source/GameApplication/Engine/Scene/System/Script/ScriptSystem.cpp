@@ -7,7 +7,9 @@
 #include "Scene/Component/scriptComponent.h"
 #include "Component/componentList.h"
 #include "Scene/Reference/EntityRef.h"
+#include "Build/ScriptLocation.h"
 #include "Project/ProjectAssetPaths.h"
+#include "Project/ProjectPaths.h"
 
 #include <algorithm>
 #include <exception>
@@ -27,6 +29,25 @@ namespace {
 	void LogScriptSystemError(const std::string& message){
 		OutputDebugStringA(("ScriptSystem: " + message + "\n").c_str());
 	}
+// Script.dll は Engine と CRT / STL の型を共有する。Debug と Release が混ざると、読み込めても使った途端に落ちる。
+bool UsesDebugRuntime(HMODULE module){
+	const auto* base = reinterpret_cast<const unsigned char*>(module);
+	const auto* dos = reinterpret_cast<const IMAGE_DOS_HEADER*>(base);
+	const auto* nt = reinterpret_cast<const IMAGE_NT_HEADERS*>(base + dos->e_lfanew);
+	const IMAGE_DATA_DIRECTORY& imports = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+	if(imports.VirtualAddress == 0) return false;
+	for(auto* entry = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(base + imports.VirtualAddress); entry->Name != 0; ++entry){
+		const char* name = reinterpret_cast<const char*>(base + entry->Name);
+		if(_stricmp(name, "ucrtbased.dll") == 0 || _stricmp(name, "vcruntime140d.dll") == 0 || _stricmp(name, "msvcp140d.dll") == 0) return true;
+	}
+	return false;
+}
+#ifdef _DEBUG
+constexpr bool kDebugEngine = true;
+#else
+constexpr bool kDebugEngine = false;
+#endif
+
 }
 
 void ScriptSystem::RegisterTasks(SystemScheduleBuilder& builder){
@@ -100,7 +121,8 @@ void ScriptSystem::Stop(){
 }
 
 void ScriptSystem::Update(float deltaTime){
-	ForEachScript(SystemTaskDomain::Frame, [deltaTime](IScriptComponent* script){
+	ForEachScript(SystemTaskDomain::Frame, [this, deltaTime](IScriptComponent* script){
+		if(m_moduleAPI.dispatchUIEvents) m_moduleAPI.dispatchUIEvents(script);
 		script->Update(deltaTime);
 	});
 }
@@ -128,8 +150,12 @@ void ScriptSystem::Draw(){
 }
 
 bool ScriptSystem::ReloadScriptDLL(const char* originalPath){
+	const auto fail = [this](const std::string& message){
+		LogScriptSystemError(message);
+		if(m_context && m_context->debug) m_context->debug->LOG_ERROR("ScriptSystem: " + message);
+	};
 	if(!originalPath || originalPath[0] == '\0'){
-		LogScriptSystemError("DLL path is empty.");
+		fail("DLL path is empty.");
 		return false;
 	}
 
@@ -137,7 +163,12 @@ bool ScriptSystem::ReloadScriptDLL(const char* originalPath){
 	const std::filesystem::path sourcePath =
 		std::filesystem::absolute(project::PathFromEngineString(originalPath), error);
 	if(error || !std::filesystem::exists(sourcePath)){
-		LogScriptSystemError("Script DLL does not exist: " + std::string(originalPath));
+		fail("Script DLL does not exist: " + std::string(originalPath));
+		return false;
+	}
+	if(!scriptbuild::BuiltForEngine(sourcePath)){
+		fail("Script.dll was built for another build of the engine: " + std::string(originalPath) +
+			". Scripts do not run until it is built again (Scripts menu, script.build, or Tools/Build-ProjectScripts.ps1).");
 		return false;
 	}
 
@@ -145,17 +176,13 @@ bool ScriptSystem::ReloadScriptDLL(const char* originalPath){
 	const std::filesystem::path reloadDirectory =
 		sourcePath.parent_path() / ".hotreload";
 	std::filesystem::create_directories(reloadDirectory, error);
-	if(error){
-		LogScriptSystemError("Failed to create hot reload directory.");
-		return false;
-	}
 
 	const std::wstring copiedFileName =
 		sourcePath.stem().wstring() +
 		L"_" + std::to_wstring(GetCurrentProcessId()) +
 		L"_" + std::to_wstring(++m_reloadGeneration) +
 		sourcePath.extension().wstring();
-	const std::filesystem::path copiedPath = reloadDirectory / copiedFileName;
+	std::filesystem::path copiedPath = reloadDirectory / copiedFileName;
 
 	std::filesystem::copy_file(
 		sourcePath,
@@ -163,15 +190,27 @@ bool ScriptSystem::ReloadScriptDLL(const char* originalPath){
 		std::filesystem::copy_options::overwrite_existing,
 		error
 	);
-	if(error){
-		LogScriptSystemError("Failed to copy Script DLL for hot reload.");
+	// 書き込めない場所 (Program Files などに入れたゲーム) では、元の DLL をそのまま読む。
+	const bool copied = !error;
+	if(!copied && !project::LaunchOptions().gameMode){
+		fail("Failed to copy Script DLL for hot reload: " + error.message());
 		return false;
 	}
+	if(!copied) copiedPath = sourcePath;
+	const auto discard = [&]{ if(copied) std::filesystem::remove(copiedPath, error); };
 
 	HMODULE newModule = LoadLibraryW(copiedPath.c_str());
 	if(!newModule){
-		std::filesystem::remove(copiedPath, error);
-		LogScriptSystemError("LoadLibrary failed for copied Script DLL.");
+		discard();
+		fail("LoadLibrary failed for copied Script DLL.");
+		return false;
+	}
+	if(UsesDebugRuntime(newModule) != kDebugEngine){
+		FreeLibrary(newModule);
+		discard();
+		const std::string message = std::string("Script.dll was built for ") + (kDebugEngine ? "Release" : "Debug") + ", but this engine is " +
+			(kDebugEngine ? "Debug" : "Release") + ". Scripts do not run until Script.vcxproj is built for " + (kDebugEngine ? "Debug." : "Release.");
+		fail(message);
 		return false;
 	}
 
@@ -232,6 +271,9 @@ bool ScriptSystem::ReloadScriptDLL(const char* originalPath){
 	newModuleAPI.getEditorItem = reinterpret_cast<ScriptGetEditorItemFunction>(
 		GetProcAddress(newModule, "GetScriptEditorItem")
 	);
+	newModuleAPI.dispatchUIEvents = reinterpret_cast<ScriptDispatchUIEventsFunction>(
+		GetProcAddress(newModule, "DispatchScriptUIEvents")
+	);
 	newModuleAPI.invokeEditorItem = reinterpret_cast<ScriptInvokeEditorItemFunction>(
 		GetProcAddress(newModule, "InvokeScriptEditorItem")
 	);
@@ -243,8 +285,8 @@ bool ScriptSystem::ReloadScriptDLL(const char* originalPath){
 	// 新DLLを完全に検証するまで旧DLLと旧Scriptには触れない。
 	if(!newCreateFunction || !newModuleAPI.IsValid()){
 		FreeLibrary(newModule);
-		std::filesystem::remove(copiedPath, error);
-		LogScriptSystemError("Required Script DLL exports are missing.");
+		discard();
+		fail("Required Script DLL exports are missing.");
 		return false;
 	}
 
@@ -270,7 +312,7 @@ bool ScriptSystem::ReloadScriptDLL(const char* originalPath){
 				YAML::Emitter emitter;
 				emitter << component->encode();
 				if(!emitter.good()){
-					LogScriptSystemError("Failed to serialize ScriptComponent before reload.");
+					fail("Failed to serialize ScriptComponent before reload.");
 					continue;
 				}
 
@@ -290,7 +332,7 @@ bool ScriptSystem::ReloadScriptDLL(const char* originalPath){
 	m_scriptModule = newModule;
 	m_createScriptFunc = newCreateFunction;
 	m_moduleAPI = newModuleAPI;
-	m_loadedModulePath = copiedPath.wstring();
+	m_loadedModulePath = copied ? copiedPath.wstring() : std::wstring{};   // 片付ける複製。元の DLL は消さない
 
 	if(newImGuiContextFunction){
 		m_setImGuiContextFunc = [newImGuiContextFunction](void* context){
@@ -329,11 +371,11 @@ bool ScriptSystem::ReloadScriptDLL(const char* originalPath){
 				? YAML::Node{}
 				: YAML::Load(record.serializedState);
 			if(!component->decode(record.context, state)){
-				LogScriptSystemError("Failed to restore ScriptComponent after reload.");
+				fail("Failed to restore ScriptComponent after reload.");
 				continue;
 			}
 		} catch(const std::exception& exception){
-			LogScriptSystemError(
+			fail(
 				"Failed to parse ScriptComponent state after reload: " +
 				std::string(exception.what())
 			);
@@ -362,9 +404,10 @@ void ScriptSystem::Initialize(){
 	ReloadScriptDLL(DefaultScriptDllPath().c_str());
 }
 
-// Script DLLはEngineと一緒にビルドされるためEngine Rootに置かれる。
+
+// 置き場所の決まりは Build/ScriptLocation.h。
 std::string ScriptSystem::DefaultScriptDllPath(){
-	return project::EngineAssetPath("Script/Script.dll");
+	return project::PathToUtf8(scriptbuild::ModulePath());
 }
 
 void ScriptSystem::Finalize(){

@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #include "RenderableWave.h"
+#include "../../SurfaceMapBinding.h"
 
 #include <d3d11.h>
 #include "../../RenderPass/RenderPassContext.h"
@@ -55,6 +56,7 @@ void RenderableWave::Execute(const RenderPassContext& ctx, const RenderPacket& p
 			);
 			material.MaterialFlags |= MATERIAL_FLAG_USE_DIFFUSE_TEXTURE;
 		}
+		surfacemap::Resolve(*texture, material).Apply(*graphicsContext);
 	}
 
 	const DirectX::XMMATRIX world =

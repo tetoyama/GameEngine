@@ -8,7 +8,6 @@
 #include <windows.h>
 #include <shellapi.h>
 #include <d3dcompiler.h>
-#include <wrl/client.h>
 
 #include <algorithm>
 #include <fstream>
@@ -97,25 +96,39 @@ std::string FormatMs(double ms){
 }
 
 // Shader の include を辿った集合 (自分自身を含む)。
-void CollectIncludeClosure(const fs::path& file, const fs::path& shaderRoot, std::set<std::wstring>& visited,
-	std::vector<fs::path>& files){
-	const std::wstring key = KeyOf(file);
-	if(!visited.insert(key).second) return;
-	files.push_back(file);
-	const std::string text = ReadText(file);
-	for(const std::string& include : assets::hotreload::ParseShaderIncludes(text)){
-		const fs::path relative = project::PathFromEngineString(include);
-		fs::path candidate = file.parent_path() / relative;
-		std::error_code error;
-		if(!fs::exists(candidate, error)) candidate = shaderRoot / relative;
-		if(fs::exists(candidate, error)) CollectIncludeClosure(candidate.lexically_normal(), shaderRoot, visited, files);
+// key は KeyOf の結果。includes は 1 回の走査の中で使い回し、同じ Header を Shader の数だけ読み直さない。
+struct ShaderInclude { std::wstring key; fs::path path; };
+using ShaderIncludeCache = std::unordered_map<std::wstring, std::vector<ShaderInclude>>;
+
+void CollectIncludeClosure(const ShaderInclude& file, const fs::path& shaderRoot, ShaderIncludeCache& cache, std::set<std::wstring>& visited){
+	if(!visited.insert(file.key).second) return;
+	auto found = cache.find(file.key);
+	if(found == cache.end()){
+		std::vector<ShaderInclude> includes;
+		for(const std::string& include : assets::hotreload::ParseShaderIncludes(ReadText(file.path))){
+			const fs::path relative = project::PathFromEngineString(include);
+			fs::path candidate = file.path.parent_path() / relative;
+			std::error_code error;
+			if(!fs::exists(candidate, error)) candidate = shaderRoot / relative;
+			if(!fs::exists(candidate, error)) continue;
+			candidate = candidate.lexically_normal();
+			includes.push_back(ShaderInclude{ KeyOf(candidate), candidate });
+		}
+		found = cache.emplace(file.key, std::move(includes)).first;
 	}
+	// 再帰の中で cache が伸びても、unordered_map の要素への参照は有効なまま。
+	for(const ShaderInclude& include : found->second) CollectIncludeClosure(include, shaderRoot, cache, visited);
 }
 
 } // namespace
 
 AssetHotReloadService* AssetHotReloadService::Active(){
 	return g_active;
+}
+
+bool AssetHotReloadService::EnabledAtLaunch(){
+	// 非対話起動 (検証) は既定で無効: 描画回帰の結果を変えない。
+	return HotReloadLaunchOverride().value_or(project::IsInteractiveLaunch());
 }
 
 AssetHotReloadService::AssetHotReloadService(){
@@ -137,6 +150,9 @@ void AssetHotReloadService::Shutdown(){
 	m_initialized = false;
 	m_pending.clear();
 	m_retries.clear();
+	m_changedShaderSources.clear();
+	if(m_compiledBuild.Active()) m_compiledBuild.TakeResults();
+	m_compiledTargets.clear();
 	if(g_active == this) g_active = nullptr;
 }
 
@@ -150,10 +166,7 @@ void AssetHotReloadService::Initialize(const Dependencies& dependencies){
 	const fs::path engineRoot = project::EngineRoot().empty() ? fs::current_path() : project::EngineRoot();
 	m_shaderRoot = engineRoot / "Source" / "Shader";
 
-	// 非対話起動 (検証) は既定で無効: 描画回帰の結果を変えない。
-	bool enabled = project::IsInteractiveLaunch();
-	if(const std::optional<bool> launch = HotReloadLaunchOverride()) enabled = *launch;
-	SetEnabled(enabled);
+	SetEnabled(EnabledAtLaunch());
 }
 
 void AssetHotReloadService::EnsureWatching(){
@@ -231,6 +244,8 @@ void AssetHotReloadService::OnBatch(const FileChangeBatch& batch){
 }
 
 void AssetHotReloadService::Update(){
+	if(!m_initialized) return;
+	PollShaderBuilds(); // 監視が無効でも、起動時や Recompile ボタンで始めたものを差し替える
 	if(!m_enabled || m_retries.empty()) return;
 	const auto now = std::chrono::steady_clock::now();
 	std::vector<Change> due;
@@ -509,109 +524,158 @@ void AssetHotReloadService::Process(const std::vector<Change>& changes, bool res
 		}
 	}
 
-	// 3. Shader ソース
+	// 3. Shader ソース: 裏でコンパイルし、終わったら PollShaderBuilds が差し替える。
 	if(!shaderSources.empty()){
-		RenderSystem* render = FindRenderSystem();
-		if(render){
-			const auto start = std::chrono::steady_clock::now();
-			const RenderSystem::ShaderRecompileReport report = render->ReCompilePixelShaders();
-			render->LogShaderRecompileReport(report, "hot reload");
-			for(const std::string& error : report.errors){
-				Record record;
-				record.kind = "material-shader";
-				record.path = error.substr(0, error.find(':'));
-				record.ok = false;
-				record.message = "compile failed, keeping the previous shader";
-				AddRecord(std::move(record), false); // Console へは LogShaderRecompileReport が全文を出す
-			}
-			if(report.compiled > 0){
-				Record record;
-				record.kind = "material-shader";
-				record.path = project::PathToUtf8(shaderSources.front().filename());
-				record.message = std::to_string(report.compiled) + " material shader(s) recompiled";
-				record.milliseconds = MillisecondsSince(start);
-				AddRecord(std::move(record));
-				renderStateChanged = true;
-			}
+		if(RenderSystem* render = FindRenderSystem()){
+			const RenderSystem::ShaderRecompileReport report =
+				render->ReCompilePixelShaders(RenderSystem::ShaderRecompileMode::Background);
+			if(report.started > 0) m_materialBuildStart = std::chrono::steady_clock::now();
+			renderStateChanged = ReportMaterialShaders(*render, report) || renderStateChanged;
 		}
-
-		// FxCompile で作った Shader (Asset/Shader/<名前>.cso) のうち、変わったファイルを include で辿るもの。
-		std::map<std::wstring, fs::path> sourcesByStem;
-		std::error_code error;
-		for(fs::recursive_directory_iterator it(m_shaderRoot, fs::directory_options::skip_permission_denied, error), end;
-			!error && it != end; it.increment(error)){
-			if(!it->is_regular_file(error)) continue;
-			const fs::path& file = it->path();
-			if(assets::hotreload::LowerExtension(file) != L".hlsl" || assets::hotreload::IsGeneratedShaderPath(file, m_shaderRoot)) continue;
-			sourcesByStem.emplace(PathKey(file.stem()), file);
-		}
-		std::set<std::wstring> changedKeys;
-		for(const fs::path& source : shaderSources) changedKeys.insert(KeyOf(source));
-
-		auto recompile = [&](auto* loader, char stage){
-			if(!loader) return;
-			for(const auto& entry : loader->Entries()){
-				if(!entry.resource) continue;
-				const fs::path cso = project::PathFromEngineString(entry.path);
-				if(assets::hotreload::LowerExtension(cso) != L".cso") continue;
-				auto source = sourcesByStem.find(PathKey(cso.stem()));
-				if(source == sourcesByStem.end()) continue;
-				std::set<std::wstring> visited;
-				std::vector<fs::path> closure;
-				CollectIncludeClosure(source->second, m_shaderRoot, visited, closure);
-				if(std::none_of(visited.begin(), visited.end(), [&](const std::wstring& key){ return changedKeys.contains(key); })) continue;
-
-				const auto start = std::chrono::steady_clock::now();
-				const std::string logical = "Source/Shader/" + project::PathToUtf8(source->second.lexically_relative(m_shaderRoot).generic_wstring());
-				UINT flags = 0;
-#if defined(_DEBUG)
-				flags |= D3DCOMPILE_DEBUG;
-#endif
-				Microsoft::WRL::ComPtr<ID3DBlob> code;
-				Microsoft::WRL::ComPtr<ID3DBlob> errors;
-				const HRESULT hr = D3DCompileFromFile(source->second.c_str(), nullptr, D3D_COMPILE_STANDARD_FILE_INCLUDE, "main",
-					stage == 'p' ? "ps_5_0" : "vs_5_0", flags, 0, code.GetAddressOf(), errors.GetAddressOf());
-				Record record;
-				record.kind = "shader";
-				record.path = logical;
-				if(FAILED(hr) || !code){
-					const std::string errorText = errors ? std::string(static_cast<const char*>(errors->GetBufferPointer()), errors->GetBufferSize()) : "D3DCompile failed";
-					record.ok = false;
-					record.message = "compile failed, keeping the previous shader:\n" + errorText;
-					AddRecord(std::move(record));
-					continue;
-				}
-				bool created = false;
-				ID3D11Device* device = m_deps.graphics ? m_deps.graphics->GetDevice() : nullptr;
-				if constexpr(std::is_same_v<std::remove_pointer_t<decltype(loader)>, ResourceLoader<PixelShaderData>>){
-					PixelShaderData fresh;
-					created = device && SUCCEEDED(device->CreatePixelShader(code->GetBufferPointer(), code->GetBufferSize(), nullptr,
-						fresh.m_PixelShader.GetAddressOf()));
-					if(created) entry.resource->HotReloadSwap(fresh);
-				} else{
-					VertexShaderData fresh;
-					created = m_deps.graphics && m_deps.graphics->CreateVertexShaderFromBytecode(code->GetBufferPointer(), code->GetBufferSize(),
-						fresh.m_VertexShader.GetAddressOf(), fresh.m_VertexLayout.GetAddressOf());
-					if(created) entry.resource->HotReloadSwap(fresh);
-				}
-				record.ok = created;
-				record.message = created ? "recompiled " + project::PathToUtf8(cso.filename()) + " (runtime only; rebuild to update the .cso)"
-					: "shader object creation failed, keeping the previous shader";
-				record.milliseconds = MillisecondsSince(start);
-				AddRecord(std::move(record));
-				renderStateChanged = renderStateChanged || created;
-			}
-		};
-		if(m_deps.resources){
-			recompile(m_deps.resources->GetLoader<PixelShaderData>(), 'p');
-			recompile(m_deps.resources->GetLoader<VertexShaderData>(), 'v');
-		}
+		m_changedShaderSources.insert(m_changedShaderSources.end(), shaderSources.begin(), shaderSources.end());
+		PostGraphRenderer::Instance().SourceChanged();
+		MaterialGraphRuntime::Instance().SourceChanged();
+		StartCompiledShaderBuild();
 	}
 
 	// 4. 描画 Packet / GPU Runtime を次の Frame で作り直す (052 の差分抽出は前 Frame の Packet を使い回すため)。
 	if(renderStateChanged){
 		if(RenderSystem* render = FindRenderSystem()) render->InvalidateRenderStateForAssetReload();
 	}
+}
+
+bool AssetHotReloadService::ReportMaterialShaders(RenderSystem& render, const RenderSystem::ShaderRecompileReport& report){
+	render.LogShaderRecompileReport(report, "hot reload");
+	for(const std::string& error : report.errors){
+		Record record;
+		record.kind = "material-shader";
+		record.path = error.substr(0, error.find(':'));
+		record.ok = false;
+		record.message = "compile failed, keeping the previous shader";
+		AddRecord(std::move(record), false); // Console へは LogShaderRecompileReport が全文を出す
+	}
+	if(report.compiled == 0) return false;
+	Record record;
+	record.kind = "material-shader";
+	record.path = "Source/Shader/AutoGen";
+	record.message = std::to_string(report.compiled) + " material shader(s) recompiled";
+	record.milliseconds = MillisecondsSince(m_materialBuildStart);
+	AddRecord(std::move(record));
+	return true;
+}
+
+// FxCompile で作った Shader (Asset/Shader/<名前>.cso) のうち、変わったファイルを include で辿るものを裏でコンパイルする。
+// 実行中なら m_changedShaderSources に溜めたままにして、終わってから始める。
+void AssetHotReloadService::StartCompiledShaderBuild(){
+	if(m_changedShaderSources.empty() || m_compiledBuild.Active() || !m_deps.resources) return;
+	std::set<std::wstring> changedKeys;
+	for(const fs::path& source : m_changedShaderSources) changedKeys.insert(KeyOf(source));
+	m_changedShaderSources.clear();
+
+	std::map<std::wstring, fs::path> sourcesByStem;
+	std::error_code error;
+	for(fs::recursive_directory_iterator it(m_shaderRoot, fs::directory_options::skip_permission_denied, error), end;
+		!error && it != end; it.increment(error)){
+		if(!it->is_regular_file(error)) continue;
+		const fs::path& file = it->path();
+		if(assets::hotreload::LowerExtension(file) != L".hlsl" || assets::hotreload::IsGeneratedShaderPath(file, m_shaderRoot)) continue;
+		sourcesByStem.emplace(PathKey(file.stem()), file);
+	}
+
+	ShaderIncludeCache includeCache;
+	std::vector<graphics::ShaderCompileRequest> requests;
+	m_compiledTargets.clear();
+	auto collect = [&](auto* loader, const char* target){
+		if(!loader) return;
+		for(const auto& entry : loader->Entries()){
+			if(!entry.resource) continue;
+			const fs::path cso = project::PathFromEngineString(entry.path);
+			if(assets::hotreload::LowerExtension(cso) != L".cso") continue;
+			auto source = sourcesByStem.find(PathKey(cso.stem()));
+			if(source == sourcesByStem.end()) continue;
+			std::set<std::wstring> visited;
+			CollectIncludeClosure(ShaderInclude{ KeyOf(source->second), source->second }, m_shaderRoot, includeCache, visited);
+			if(std::none_of(visited.begin(), visited.end(), [&](const std::wstring& key){ return changedKeys.contains(key); })) continue;
+
+			CompiledShaderTarget item;
+			item.source = "Source/Shader/" + project::PathToUtf8(source->second.lexically_relative(m_shaderRoot).generic_wstring());
+			item.cso = project::PathToUtf8(cso.filename());
+			if constexpr(std::is_same_v<std::remove_pointer_t<decltype(loader)>, ResourceLoader<PixelShaderData>>) item.pixel = entry.resource;
+			else item.vertex = entry.resource;
+			m_compiledTargets.push_back(std::move(item));
+
+			graphics::ShaderCompileRequest request;
+			request.key = entry.key;
+			request.source = source->second;
+			request.target = target;
+#if defined(_DEBUG)
+			request.flags |= D3DCOMPILE_DEBUG;
+#endif
+			requests.push_back(std::move(request));
+		}
+	};
+	collect(m_deps.resources->GetLoader<PixelShaderData>(), "ps_5_0");
+	collect(m_deps.resources->GetLoader<VertexShaderData>(), "vs_5_0");
+	if(requests.empty()) return;
+	if(m_deps.debug) m_deps.debug->Info("Hot reload: compiling " + std::to_string(requests.size()) + " shader(s) in the background", kLogSource);
+	m_compiledBuild.Start(std::move(requests), true);
+}
+
+bool AssetHotReloadService::FinishCompiledShaderBuild(){
+	bool changed = false;
+	const std::vector<graphics::ShaderCompileResult> results = m_compiledBuild.TakeResults();
+	const std::vector<CompiledShaderTarget> targets = std::move(m_compiledTargets);
+	m_compiledTargets.clear();
+	ID3D11Device* device = m_deps.graphics ? m_deps.graphics->GetDevice() : nullptr;
+	for(size_t i = 0; i < results.size() && i < targets.size(); ++i){
+		const graphics::ShaderCompileResult& result = results[i];
+		const CompiledShaderTarget& target = targets[i];
+		Record record;
+		record.kind = "shader";
+		record.path = target.source;
+		record.milliseconds = result.milliseconds;
+		if(!result.ok){
+			record.ok = false;
+			record.message = "compile failed, keeping the previous shader:\n" + result.error;
+			AddRecord(std::move(record));
+			continue;
+		}
+		bool created = false;
+		if(target.pixel){
+			PixelShaderData fresh;
+			created = device && SUCCEEDED(device->CreatePixelShader(result.bytecode.data(), result.bytecode.size(), nullptr,
+				fresh.m_PixelShader.GetAddressOf()));
+			if(created){
+				fresh.m_Interface = ReflectPixelShader(result.bytecode.data(), result.bytecode.size());
+				target.pixel->HotReloadSwap(fresh);
+			}
+		} else if(target.vertex){
+			VertexShaderData fresh;
+			created = m_deps.graphics && m_deps.graphics->CreateVertexShaderFromBytecode(result.bytecode.data(), result.bytecode.size(),
+				fresh.m_VertexShader.GetAddressOf(), fresh.m_VertexLayout.GetAddressOf());
+			if(created) target.vertex->HotReloadSwap(fresh);
+		}
+		record.ok = created;
+		record.message = created ? "recompiled " + target.cso + " (runtime only; rebuild to update the .cso)"
+			: "shader object creation failed, keeping the previous shader";
+		AddRecord(std::move(record));
+		changed = changed || created;
+	}
+	return changed;
+}
+
+void AssetHotReloadService::PollShaderBuilds(){
+	bool changed = false;
+	RenderSystem* render = FindRenderSystem();
+	if(render){
+		RenderSystem::ShaderRecompileReport report;
+		if(render->PollBackgroundShaders(report)) changed = ReportMaterialShaders(*render, report);
+	}
+	if(m_compiledBuild.Done()){
+		changed = FinishCompiledShaderBuild() || changed;
+		StartCompiledShaderBuild(); // コンパイル中に変わった分
+	}
+	if(changed && render) render->InvalidateRenderStateForAssetReload();
 }
 
 AssetHotReloadService::Status AssetHotReloadService::GetStatus() const {

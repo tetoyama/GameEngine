@@ -252,6 +252,11 @@ uint8_t DrawScriptInspector(
 }
 
 extern "C" __declspec(dllexport)
+void DispatchScriptUIEvents(IScriptComponent* script){
+	if(script) script->DispatchUIEvents();
+}
+
+extern "C" __declspec(dllexport)
 size_t GetScriptEditorItemCount(){
 	return ScriptEditorRegistry::Instance().Items().size();
 }

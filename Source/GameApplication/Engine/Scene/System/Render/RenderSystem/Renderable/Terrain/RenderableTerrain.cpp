@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #include "RenderableTerrain.h"
+#include "../../SurfaceMapBinding.h"
 
 #include <d3d11.h>
 #include <algorithm>
@@ -13,6 +14,7 @@
 #include "Scene/scene.h"
 #include "Scene/sceneManager.h"
 #include "Scene/Component/terrainComponent.h"
+#include "Scene/Component/tilemapComponent.h"
 #include "Scene/Component/meshRendererComponent.h"
 #include "Scene/Component/transformComponent.h"
 #include "Scene/Component/textureComponent.h"
@@ -24,9 +26,9 @@ void RenderableTerrain::Execute(const RenderPassContext& ctx, const RenderPacket
 
 	TerrainComponent* terrain = packet.bindings.terrain;
 	TransformComponent* transform = packet.bindings.transform;
-	if(!terrain || !terrain->meshRenderer || !transform) return;
-
-	auto* meshRenderer = terrain->meshRenderer;
+	const TilemapComponent* tilemap = packet.bindings.tilemap;
+	auto* meshRenderer = terrain ? terrain->meshRenderer : tilemap ? tilemap->meshRenderer.get() : nullptr;
+	if(!meshRenderer || !transform) return;
 	ID3D11Buffer* vertexBuffer = meshRenderer->mesh.m_VertexBuffer.Get();
 	ID3D11Buffer* indexBuffer = meshRenderer->mesh.m_IndexBuffer.Get();
 	if(!vertexBuffer || !indexBuffer || meshRenderer->mesh.indexCount <= 0){
@@ -44,6 +46,7 @@ void RenderableTerrain::Execute(const RenderPassContext& ctx, const RenderPacket
 		material = source->Material;
 	}
 
+	const GraphicsContext::PixelSamplerScope sampler(*graphicsContext, packet.bindings.texture && packet.bindings.texture->PointFilter);
 	UVMatrixBuffer uv{};
 	uv.UVStart = float2(0.0f, 0.0f);
 	uv.UVEnd = float2(1.0f, 1.0f);
@@ -56,7 +59,8 @@ void RenderableTerrain::Execute(const RenderPassContext& ctx, const RenderPacket
 				texture->m_TextureData->pTexture.GetAddressOf()
 			);
 		}
-		uv = texture->ResolveUVMatrixBuffer();
+		surfacemap::Resolve(*texture, material).Apply(*graphicsContext);
+		if(terrain) uv = texture->ResolveUVMatrixBuffer();   // タイルの切り出しは頂点に入っている
 	}
 
 	const DirectX::XMMATRIX world =

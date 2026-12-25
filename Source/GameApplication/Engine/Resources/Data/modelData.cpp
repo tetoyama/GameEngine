@@ -12,6 +12,7 @@
 #include "Graphics/graphicsContext.h"
 #include "Project/ProjectAssetPaths.h"
 #include "modelImportCache.h"
+#include "Scene/System/Render/Animation/AnimationPoseEvaluator.h"
 
 aiQuaternion InterpolateRotation(
 	float time,
@@ -109,6 +110,7 @@ void ModelData::Release(){
 		}
 	}
 	m_Animation.clear();
+	m_poseCache = {};
 
 	// ----------------------------
 	// deform data
@@ -227,6 +229,26 @@ bool ModelData::HasImportedAnimationSource(const std::string& filePath) const {
 	return false;
 }
 
+// glTF の Clip は、動かさない成分にも「そのファイルの骨の初期位置」の Key が 1 個入って読み込まれる。
+// そのまま使うと、体格の違うモデルの骨の長さが Clip の人形の長さで上書きされる。回転だけの Channel からは外す。
+static void DropRestPositionKeys(const aiScene* scene, const std::string& path){
+	const size_t dot = path.rfind('.');
+	std::string extension = dot == std::string::npos ? std::string() : path.substr(dot);
+	for(char& c : extension) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+	if(extension != ".glb" && extension != ".gltf") return;
+	for(unsigned int a = 0; a < scene->mNumAnimations; ++a){
+		const aiAnimation* animation = scene->mAnimations[a];
+		for(unsigned int c = 0; animation && c < animation->mNumChannels; ++c){
+			aiNodeAnim* channel = animation->mChannels[c];
+			if(!channel || channel->mNumPositionKeys != 1) continue;
+			const aiNode* node = AnimationPoseEvaluator::FindNodeByName(scene->mRootNode, channel->mNodeName.C_Str());
+			if(!node) continue;
+			const aiMatrix4x4& rest = node->mTransformation;
+			if((channel->mPositionKeys[0].mValue - aiVector3D(rest.a4, rest.b4, rest.c4)).Length() < 1.0e-4f) channel->mNumPositionKeys = 0;   // 配列は Assimp が片付ける
+		}
+	}
+}
+
 void ModelData::LoadAnimation(const char* FileName, const char* Name){
 	if(!FileName || !Name || FileName[0] == '\0' || Name[0] == '\0'){
 		return;
@@ -257,6 +279,7 @@ void ModelData::LoadAnimation(const char* FileName, const char* Name){
 		return;
 	}
 
+	DropRestPositionKeys(primaryScene, FileName);
 	AnimationData primaryAnimation;
 	primaryAnimation.FilePath = FileName;
 	primaryAnimation.Scene = primaryScene;
@@ -286,6 +309,7 @@ void ModelData::LoadAnimation(const char* FileName, const char* Name){
 			continue;
 		}
 
+		DropRestPositionKeys(additionalScene, FileName);
 		AnimationData additionalAnimation;
 		additionalAnimation.FilePath = FileName;
 		additionalAnimation.Scene = additionalScene;
@@ -440,7 +464,7 @@ void ModelData::CPU_Skinning(
 			outVertex[j].TexCoord = {0.0f, 0.0f};
 		}
 
-		outVertex[j].Diffuse = {1,1,1,1};
+		outVertex[j].Diffuse = MeshVertexColor(*mesh, j);
 	}
 }
 
@@ -475,7 +499,7 @@ void ModelData::CreateSkinningBuffers(GraphicsContext* ctx){
 				input[v].BoneWeight[i] = dv.BoneWeight[i];
 			}
 
-			input[v].Diffuse = DirectX::XMFLOAT4(1, 1, 1, 1);
+			input[v].Diffuse = MeshVertexColor(*mesh, v);
 		}
 
 		D3D11_BUFFER_DESC inBD{};

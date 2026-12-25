@@ -69,7 +69,7 @@ Maps:
         Type: Button
         Bindings:
           - Path: <Keyboard>/enter
-          - Path: <Gamepad>/start
+          - Path: <Gamepad>/buttonSouth
       - Name: Retry
         Type: Button
         Bindings:
@@ -112,13 +112,13 @@ Maps:
         Bindings:
           - Path: <Keyboard>/space
           - Path: <Keyboard>/enter
-          - Path: <Gamepad>/start
+          - Path: <Gamepad>/buttonSouth
       - Name: Retry
         Type: Button
         Bindings:
           - Path: <Keyboard>/r
           - Path: <Keyboard>/enter
-          - Path: <Gamepad>/start
+          - Path: <Gamepad>/buttonSouth
       - Name: Respawn
         Type: Button
         Bindings:
@@ -152,13 +152,13 @@ Maps:
         Bindings:
           - Path: <Keyboard>/space
           - Path: <Keyboard>/enter
-          - Path: <Gamepad>/start
+          - Path: <Gamepad>/buttonSouth
       - Name: Retry
         Type: Button
         Bindings:
           - Path: <Keyboard>/r
           - Path: <Keyboard>/enter
-          - Path: <Gamepad>/start
+          - Path: <Gamepad>/buttonSouth
 )";
 
 inline constexpr const char* kToppleYard = R"(FormatVersion: 1
@@ -187,13 +187,13 @@ Maps:
         Bindings:
           - Path: <Keyboard>/space
           - Path: <Keyboard>/enter
-          - Path: <Gamepad>/start
+          - Path: <Gamepad>/buttonSouth
       - Name: Retry
         Type: Button
         Bindings:
           - Path: <Keyboard>/r
           - Path: <Keyboard>/enter
-          - Path: <Gamepad>/start
+          - Path: <Gamepad>/buttonSouth
 )";
 
 // Assembly Arena switches maps with the mode: ArenaBuild in the garage, ArenaDrive on a test drive.

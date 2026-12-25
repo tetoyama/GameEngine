@@ -24,7 +24,8 @@ AssetDatabaseService::AssetDatabaseService(DebugLogService* log) : m_log(log){
 	// 起動計測では "assetDatabase.refresh" の区間 (背景スレッド) になる。
 	const double startMs = diagnostics::startup::NowMs();
 	const auto start = std::chrono::steady_clock::now();
-	m_database.RefreshInBackground(true, [this, startMs, start](const assets::AssetRefreshReport& report){
+	// 書き出したゲームはインストール先に書き込まない (`.meta` が無くても GUID は論理パスから決まる)。
+	m_database.RefreshInBackground(!project::LaunchOptions().gameMode, [this, startMs, start](const assets::AssetRefreshReport& report){
 		diagnostics::startup::Record("assetDatabase.refresh", startMs, diagnostics::startup::NowMs());
 		OnRefreshed(report, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count());
 	});

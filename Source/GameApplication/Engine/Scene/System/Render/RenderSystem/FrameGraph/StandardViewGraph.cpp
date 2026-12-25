@@ -2,6 +2,7 @@
 // StandardViewGraph.cpp
 // =======================================================================
 #include "StandardViewGraph.h"
+#include "../RenderQuality.h"
 
 #include <algorithm>
 
@@ -17,6 +18,9 @@
 #include "System/Render/RenderSystem/RenderPass/PostEffect/PostEffectPass.h"
 #include "System/Render/RenderSystem/RenderPass/OverlayUI/OverlayUIPass.h"
 #include "System/Render/RenderSystem/RenderTarget/renderTarget.h"
+
+#include "System/Render/Features/SceneLook/SceneLookRuntime.h"
+#include "System/Render/PostGraph/PostGraphRenderer.h"
 
 #include "RenderFeature.h"
 #include "RenderFrameGraphRuntime.h"
@@ -110,8 +114,9 @@ void BuildStandardViewGraph(
 		view.Set(FrameResource::SceneColorDepth, graph.Import("SceneColorDepth", depthViews));
 	}
 	const FrameResourceHandle builtinSceneColor = view.Get(FrameResource::SceneColor);
+	const uint32_t shadowSize = static_cast<uint32_t>(render::CurrentQuality().shadowAtlasSize);
 	view.Set(FrameResource::ShadowAtlas, graph.CreateTexture("ShadowAtlas",
-		RHI::FrameResourceDesc::Depth(SHADOWMAP_SIZE, SHADOWMAP_SIZE, RHI::Format::D32_Float)));
+		RHI::FrameResourceDesc::Depth(shadowSize, shadowSize, RHI::Format::D32_Float)));
 	view.Set(FrameResource::PostOutput, graph.Import("PostOutput", {}));
 	// Velocity（RG16F）。GBuffer PassがSV_Target6として0クリアしてBindする。
 	// 書くのはVelocity対応Shader（TAA Feature）のみ。未書込Pixelは0 = Camera MotionはDepthから再構成する。
@@ -215,50 +220,42 @@ void BuildStandardViewGraph(
 	}
 	RunStage(RenderStage::AfterForward, graph, view, runtime);
 
-	// ---------------- Camera PostEffect Chain ----------------
-	{
+	// ---------------- Camera PostEffect Graph ----------------
+	const bool linearColor = SceneLookRuntime::Instance().Active();
+	if(PostGraphRenderer::Instance().Active()){
+		const FrameResourceHandle finished = PostGraphRenderer::Instance().AddPasses(graph, view, linearColor, timing.postEffect);
+		const FrameResourceHandle postOutput = view.Get(FrameResource::PostOutput);
+		graph.AddPass("PostEffect",
+			[&](RenderFramePassBuilder& builder){
+				builder.ReadTexture(finished);
+				builder.WriteRenderTarget(postOutput);
+			},
+			[postEffect, finished, postOutput, linearColor](RenderFramePassContext& pass){
+				if(linearColor){
+					// この後に重ねる UI は表示色で描く。
+					CbSceneLook after{};
+					after.SceneLookFlags = SCENE_LOOK_FLAG_DISPLAY_INPUT;
+					SceneLookRuntime::Instance().Upload(pass.Context(), after);
+				}
+				pass.Graphics()->SetBlendMode(BlendMode::Alpha);
+				pass.Graphics()->SetDepthMode(DepthMode::Write);
+				pass.Graphics()->ResetViewport();
+				postEffect->SetResult(pass.SRV(finished), pass.RTV(finished));
+				pass.UpdateImportedViews(postOutput, pass.Views(finished));
+			});
+	}
+	else{
+		// Shader を読めなかった時だけ: 何も掛けずに見せる。
 		const FrameResourceHandle sceneColor = view.Get(FrameResource::SceneColor);
 		const FrameResourceHandle postOutput = view.Get(FrameResource::PostOutput);
-		StandardViewState* sharedState = &state;
 		graph.AddPass("PostEffect",
 			[&](RenderFramePassBuilder& builder){
 				builder.ReadTexture(sceneColor);
-				for(FrameResource resource : kGBufferResources) builder.ReadTexture(view.Get(resource));
-				builder.ReadTexture(view.Get(FrameResource::SceneDepth));
 				builder.WriteRenderTarget(postOutput);
-				builder.SetTimingGroup(timing.postEffect);
 			},
-			[postEffect, lighting, gBuffer, context, sceneColor, builtinSceneColor, postOutput, sharedState](RenderFramePassContext& pass){
-				ID3D11RenderTargetView** initialRtv = nullptr;
-				ID3D11ShaderResourceView* initialSrv = nullptr;
-				if(sceneColor == builtinSceneColor && lighting->pRenderTarget){
-					initialSrv = lighting->pRenderTarget->srv.Get();
-					initialRtv = lighting->pRenderTarget->rtv.GetAddressOf();
-				}
-				else{
-					initialSrv = pass.SRV(sceneColor);
-					sharedState->postInitialRtv = pass.RTV(sceneColor);
-					initialRtv = &sharedState->postInitialRtv;
-				}
-				postEffect->SetInputs(initialSrv, initialRtv, gBuffer);
-				postEffect->Execute(*context);
-
-				RHI::D3D11FrameViews output;
-				output.srv = postEffect->resultSrv;
-				output.rtv = postEffect->resultRtv ? *postEffect->resultRtv : nullptr;
-				if(output.srv){
-					Microsoft::WRL::ComPtr<ID3D11Resource> resource;
-					output.srv->GetResource(resource.GetAddressOf());
-					output.resource = resource.Get();   // 所有はPostEffect Runtime / Lighting RT
-					Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
-					if(resource && SUCCEEDED(resource.As(&texture))){
-						D3D11_TEXTURE2D_DESC desc{};
-						texture->GetDesc(&desc);
-						output.width = desc.Width;
-						output.height = desc.Height;
-					}
-				}
-				pass.UpdateImportedViews(postOutput, output);
+			[postEffect, sceneColor, postOutput](RenderFramePassContext& pass){
+				postEffect->SetResult(pass.SRV(sceneColor), pass.RTV(sceneColor));
+				pass.UpdateImportedViews(postOutput, pass.Views(sceneColor));
 			});
 	}
 	RunStage(RenderStage::AfterPostProcess, graph, view, runtime);

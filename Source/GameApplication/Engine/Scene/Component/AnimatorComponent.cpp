@@ -255,18 +255,18 @@ void AnimatorComponent::ResetRendererOutput(){
 
 bool AnimatorComponent::LoadAsset(animator::ControllerAsset& out){
 	if(controller.empty()){
-		if(!m_assetFailed) Log("[animator] " + EntityLabel() + " has no controller");
+		if(!m_assetFailed) LogProblem(EntityLabel() + " has no controller");
 		return false;
 	}
 	m_resolvedPath = project::ResolveAssetPathWithFallback(controller);
 	std::string error;
 	const std::filesystem::path assetPath(std::u8string(reinterpret_cast<const char8_t*>(m_resolvedPath.data()), m_resolvedPath.size()));
 	if(!animator::LoadAnimatorFile(assetPath, out, &error)){
-		if(!m_assetFailed) Log("[animator] " + EntityLabel() + " failed to load controller: " + error);
+		if(!m_assetFailed) LogProblem(EntityLabel() + " failed to load controller: " + error);
 		return false;
 	}
 	const std::string problems = animator::ValidateAnimator(out);
-	if(!problems.empty()) Log("[animator] " + EntityLabel() + " controller warnings: " + problems);
+	if(!problems.empty()) LogProblem(EntityLabel() + " controller warnings: " + problems);
 	return true;
 }
 
@@ -301,7 +301,7 @@ bool AnimatorComponent::TryInitialize(){
 				? static_cast<float>(entry.animation->mTicksPerSecond) : 60.0f;
 			entry.durationSeconds = static_cast<float>(entry.animation->mDuration) / entry.ticksPerSecond;
 		} else {
-			Log("[animator] " + EntityLabel() + " clip not found: " + clip);
+			LogProblem(EntityLabel() + " clip not found: " + clip);
 		}
 		m_clips.emplace(clip, std::move(entry));
 	}
@@ -316,7 +316,7 @@ bool AnimatorComponent::TryInitialize(){
 		}
 		return info;
 	}, &error)){
-		Log("[animator] " + EntityLabel() + " controller error: " + error);
+		LogProblem(EntityLabel() + " controller error: " + error);
 		m_assetFailed = true;
 		return false;
 	}
@@ -350,7 +350,7 @@ bool AnimatorComponent::TryInitialize(){
 		}
 		m_rootMotionNodeAlternate = m_rootMotionNode == bone ? helper : bone;
 		if(m_rootMotionBone < 0){
-			Log("[animator] " + EntityLabel() + " root motion bone not found: " + bone);
+			LogProblem(EntityLabel() + " root motion bone not found: " + bone);
 		} else {
 			const aiMatrix4x4 chain = AnimationPoseEvaluator::BindParentChain(data, static_cast<size_t>(m_rootMotionBone));
 			const aiMatrix3x3 linear(chain);
@@ -569,6 +569,12 @@ void AnimatorComponent::Log(const std::string& message) const {
 	SceneContext* context = m_ref.GetScene();
 	if(!context || !context->manager || !context->manager->debug) return;
 	context->manager->debug->LOG_INFO(message);
+}
+
+void AnimatorComponent::LogProblem(const std::string& message) const {
+	SceneContext* context = m_ref.GetScene();
+	if(!context || !context->manager || !context->manager->debug) return;
+	context->manager->debug->LOG_WARNING("[animator] " + message);
 }
 
 std::string AnimatorComponent::EntityLabel() const {

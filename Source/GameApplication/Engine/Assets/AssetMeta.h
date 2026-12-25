@@ -85,10 +85,9 @@ private:
 	std::vector<std::pair<std::string, std::string>> m_values;
 };
 
-// 既定値は ISSUE-053 以前のローダーの挙動と同じ (既存の見た目を変えない)。
 struct TextureImportSettings {
-	bool sRGB = false;             // true: SRV を *_SRGB で作る (ガンマ → リニア変換をサンプラに任せる)
-	bool generateMips = false;     // true: 読み込み時にミップマップを生成する
+	bool sRGB = false;             // true: SRV を *_SRGB で作る。通常は false のまま (色の変換は Shader が行う)
+	bool generateMips = true;      // 読み込み時にミップマップを生成する (縮小表示のちらつきを防ぐ)
 	std::string compression = "None"; // None | BC1 | BC3 | BC7 (現状 None 以外は予約。ローダーは None として扱う)
 	static TextureImportSettings From(const ImportSettings& settings);
 	void WriteTo(ImportSettings& settings) const;

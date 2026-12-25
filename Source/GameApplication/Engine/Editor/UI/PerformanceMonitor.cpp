@@ -4,6 +4,7 @@
 //
 // =======================================================================
 #include "PerformanceMonitor.h"
+#include "Engine/Editor/UI/ModernImGui/ModernImGui.h"
 
 #include <Psapi.h>
 #include <algorithm>
@@ -344,7 +345,7 @@ void PerformanceMonitor::Draw(const EditorDrawContext ctx){
 	ImGuiWindowClass windowClass;
 	windowClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoWindowMenuButton;
 	ImGui::SetNextWindowClass(&windowClass);
-	if(!ImGui::Begin("Performance Monitor", showPerformanceMonitor)){
+	if(!ImGui::Begin("Performance Monitor", showPerformanceMonitor, MImGui::StartupWindowFlags())){
 		ImGui::End();
 		return;
 	}

@@ -172,8 +172,17 @@ inline ModelMaterialLegacyD3D11Binding Resolve(
 			MATERIAL_FLAG_USE_DIFFUSE_TEXTURE;
 	}
 	if(result.normal.texture){
+		// Bump は高さの画像。法線として読むと面が傾くため、Shader で高さの差から法線を作る。
 		result.material.MaterialFlags |=
-			MATERIAL_FLAG_USE_NORMAL_TEXTURE;
+			result.normal.binding->semantic == MaterialTextureSemantic::Bump
+				? MATERIAL_FLAG_USE_BUMP_TEXTURE
+				: MATERIAL_FLAG_USE_NORMAL_TEXTURE;
+	}
+	if(result.ambientOcclusion.texture){
+		result.material.MaterialFlags |= MATERIAL_FLAG_USE_AO_TEXTURE;
+	}
+	if(result.emissive.texture){
+		result.material.MaterialFlags |= MATERIAL_FLAG_USE_EMISSIVE_TEXTURE;
 	}
 	if(result.roughness.texture){
 		result.material.MaterialFlags |=

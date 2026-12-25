@@ -21,6 +21,7 @@
 #include <Scene/Reference/EntityRef.h>
 #include <System/Script/ScriptExecution.h>
 #include <System/Script/ScriptModuleAPI.h>
+#include <System/Script/SceneScriptAPI.h>
 
 #include "ScriptReflection.h"
 #include "ScriptReflectionYaml.h"
@@ -406,7 +407,6 @@ public:
 
 	void Update(float dt) {
 		if(!isInitialized) return;
-		DispatchUIEvents();
 		OnUpdate(dt);
 	}
 
@@ -540,6 +540,44 @@ protected:
 		return context ? FindScriptModuleTable<Table>(context->scriptModules) : nullptr;
 	}
 
+	// 名前で Entity を探す。無ければ 0 (GetComponent に渡すと nullptr になる)。毎 Frame ではなく OnStart で。
+	Entity FindEntity(const char* name) const {
+		Entity entity{};
+		const ScriptSceneAPI* api = GetModuleTable<ScriptSceneAPI>();
+		if(api) api->findEntity(ref.GetScene(), name, &entity);
+		return entity;
+	}
+
+	// Component への一時ポインタ。Entity や Component の追加・削除で無効になるので、使う度に取り直す。
+	template<typename T>
+	T* GetComponent(Entity entity) const {
+		const ScriptSceneAPI* api = GetModuleTable<ScriptSceneAPI>();
+		return api ? static_cast<T*>(api->getComponent(ref.GetScene(), entity, &typeid(T))) : nullptr;
+	}
+
+	template<typename T>
+	T* GetComponent() const { return GetComponent<T>(ref.GetEntityID()); }
+
+	// 今の Scene を閉じて別の Scene へ移る ("Asset/Scene/Stage2.scene")。切り替えはこの Frame の終わりで、
+	// 新しい Scene の Script は OnStart から始まる。この Script は破棄されるので、引き継ぐ値はセーブか static に置く。
+	bool LoadScene(const char* path) const {
+		const ScriptSceneAPI* api = GetModuleTable<ScriptSceneAPI>();
+		return api && api->loadScene(ref.GetScene(), path) != 0;
+	}
+
+	// LoadScene と同じ切り替えを、次の Scene を裏で読み終えてから行う。それまでこの Scene は動き続けるので、
+	// ロード画面を出し、BackgroundLoadProgress() で進み具合を見せられる。読めなければ切り替えず、進み具合が -1 に戻る。
+	bool LoadSceneInBackground(const char* path) const {
+		const ScriptSceneAPI* api = GetModuleTable<ScriptSceneAPI>();
+		return api && api->loadSceneInBackground(ref.GetScene(), path) != 0;
+	}
+
+	// 0..1。裏で読んでいる Scene が無ければ -1。
+	float BackgroundLoadProgress() const {
+		const ScriptSceneAPI* api = GetModuleTable<ScriptSceneAPI>();
+		return api ? api->backgroundLoadProgress(ref.GetScene()) : -1.0f;
+	}
+
 private:
 	struct UISubscription {
 		std::string widget;
@@ -558,7 +596,11 @@ private:
 		return table;
 	}
 
+public:
+	// Script.dll の export DispatchScriptUIEvents だけが呼ぶ。この関数は inline なので、Engine から直接呼ぶと
+	// Engine 側の空の購読表を見てしまう。
 	void DispatchUIEvents() {
+		if(!isInitialized) return;
 		auto& table = UISubscriptionTable();
 		auto found = table.find(this);
 		if(found == table.end() || found->second.subscriptions.empty()) return;

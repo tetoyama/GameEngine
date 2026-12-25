@@ -5,14 +5,17 @@
 // =======================================================================
 #include <memory>
 #include <algorithm>
+#include <chrono>
 #include <exception>
 #include <filesystem>
+#include <fstream>
 
 #include "buildSetting.h"
 #include "gameApplication.h"
 
 #include "sceneManager.h"
 #include "scene.h"
+#include "SceneBackgroundLoad.h"
 
 #include "DebugTools/debugSystem.h"
 #include "Resources/resourceService.h"
@@ -23,6 +26,9 @@
 
 #include "System/Transform/transformSystem.h"
 #include "System/Transform/followSystem.h"
+#include "System/Animation/SequenceSystem.h"
+#include "System/Animation/FootIKSystem.h"
+#include "System/Render/Tilemap/TilemapSystem.h"
 
 #include "System/Render/RenderSystem/renderSystem.h"
 #include "System/Render/StaticBatch/StaticBatchUploadSystem.h"
@@ -39,10 +45,12 @@
 #include "System/Audio/audioSystem.h"
 
 #include "System/Physic/physicSystem.h"
+#include "System/Voxel/voxelSystem.h"
 #include "System/Script/ScriptSystem.h"
 
 #include "Editor/editorService.h"
 #include "Project/ProjectPaths.h"
+#include "Project/ProjectAssetPaths.h"
 #include "Diagnostics/StartupTimeline.h"
 #include <Editor/UI/Inspector.h>
 #include <Editor/UI/Hierarchy.h>
@@ -84,6 +92,9 @@ void SceneManager::Initialize(SceneManagerContext sceneContext){
 
 	m_systemRegistry->RegisterSystem(std::make_unique<TransformSystem>(&m_SceneContext));
 	m_systemRegistry->RegisterSystem(std::make_unique<FollowSystem>(&m_SceneContext));
+	m_systemRegistry->RegisterSystem(std::make_unique<SequenceSystem>(&m_SceneContext));
+	m_systemRegistry->RegisterSystem(std::make_unique<FootIKSystem>(&m_SceneContext));
+	m_systemRegistry->RegisterSystem(std::make_unique<TilemapSystem>(&m_SceneContext));
 	m_systemRegistry->RegisterSystem(std::make_unique<CameraSystem>(&m_SceneContext));
 	m_systemRegistry->RegisterSystem(std::make_unique<CullingSystem>(&m_SceneContext));
 	m_systemRegistry->RegisterSystem(std::make_unique<RenderSystem>(&m_SceneContext));
@@ -92,6 +103,7 @@ void SceneManager::Initialize(SceneManagerContext sceneContext){
 	m_systemRegistry->RegisterSystem(std::make_unique<ParticleSystem>(&m_SceneContext));
 	m_systemRegistry->RegisterSystem(std::make_unique<EffectSystem>(&m_SceneContext));
 	m_systemRegistry->RegisterSystem(std::make_unique<TerrainSystem>(&m_SceneContext));
+	m_systemRegistry->RegisterSystem(std::make_unique<VoxelSystem>(&m_SceneContext));   // 当たり判定の形を持つので、PhysicSystem より先に終える
 	m_systemRegistry->RegisterSystem(std::make_unique<PhysicSystem>(&m_SceneContext));
 	m_systemRegistry->RegisterSystem(std::make_unique<CustomScriptSystem>(&m_SceneContext));
 	m_systemRegistry->RegisterSystem(std::make_unique<UISystem>(&m_SceneContext));
@@ -112,7 +124,8 @@ void SceneManager::Initialize(SceneManagerContext sceneContext){
 	}
 }
 
-void SceneManager::Update(float deltaTime){
+void SceneManager::Update(float deltaTime, float unscaledDeltaTime){
+	m_SceneContext.unscaledDeltaTime = unscaledDeltaTime;
 
 	// ISSUE-056: Prefab 編集モード中は Play しない (編集中の Prefab と退避中の Scene を守る)。
 	if(m_prefabStage && OldState == SceneManagerState::Stopped &&
@@ -142,6 +155,7 @@ void SceneManager::Update(float deltaTime){
 
 			m_systemRegistry->StopAll();
 
+			CancelBackgroundSceneLoad();
 			TempLoad(); // 一時保存の読み込み
 			// プレイ中に積まれたコマンドは TempLoad 後に無効なため全クリア
 			if (m_SceneContext.editor) {
@@ -158,6 +172,7 @@ void SceneManager::Update(float deltaTime){
 					// 起動計測 (ISSUE-096): `--play` の最初の Frame の内訳。interactive 以降は記録されない。
 					diagnostics::startup::Scope scope("play.tempSave");
 					TempSave(); // 一時保存
+					if(m_SceneContext.editor) m_SceneContext.editor->recovery.CopyPlayStart(TempSaveDirectory());
 				}
 				// プレイ開始前のエディタ操作コマンドをクリア（プレイ中は Undo/Redo 無効）
 				if (m_SceneContext.editor) {
@@ -188,6 +203,7 @@ void SceneManager::Update(float deltaTime){
 			if (OldState == SceneManagerState::Stopped) {
 				TempSave(); // 一時保存
 				if (m_SceneContext.editor) {
+					m_SceneContext.editor->recovery.CopyPlayStart(TempSaveDirectory());
 					m_SceneContext.editor->commandManager.Clear();
 				}
 				if(m_SceneContext.debug){
@@ -225,7 +241,7 @@ void SceneManager::Update(float deltaTime){
 		}
 		m_systemRegistry->UpdateAll(deltaTime);
 	}
-	m_systemRegistry->EditorUpdateAll(deltaTime);
+	m_systemRegistry->EditorUpdateAll(unscaledDeltaTime);
 
 	for (auto it = m_activeScenes.begin(); it != m_activeScenes.end(); ) {
 		if (it->second->isDestroy) {
@@ -250,15 +266,33 @@ void SceneManager::Update(float deltaTime){
 		}
 	}
 
+	PollBackgroundSceneLoad();
+
 	if(m_NeedSceneChange){
 		if(m_SceneContext.debug && m_NextScene){
 			m_SceneContext.debug->LOG_INFO(("遅延シーン切り替えを適用します: " + m_NextScene->SceneName).c_str());
 		}
 
-		LoadScene(m_NextScene);
-
+		// 先に取り出す: 新しい Scene の Start() が、さらに次の Scene を予約してもよい。
 		m_NeedSceneChange = false;
+		const std::shared_ptr<Scene> next = std::move(m_NextScene);
 		m_NextScene = nullptr;
+
+		// 再生中の切り替えは、再生の停止と開始と同じ手順を通す。通さないと、古い Scene の Stop と
+		// 新しい Scene の Start (Script / 物理 / 音 / パーティクル) が呼ばれない。
+		const bool running = next && OldState != SceneManagerState::Stopped;
+		const auto began = std::chrono::steady_clock::now();
+		if(running) m_systemRegistry->StopAll();
+		const auto stopped = std::chrono::steady_clock::now();
+		LoadScene(next);
+		const auto loaded = std::chrono::steady_clock::now();
+		if(running) m_systemRegistry->StartAll();
+		if(next && m_SceneContext.debug){
+			const auto ms = [](auto from, auto to){ return std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(to - from).count()); };
+			const auto ended = std::chrono::steady_clock::now();
+			m_SceneContext.debug->LOG_INFO(("Scene change: " + next->SceneName + " " + ms(began, ended) + " ms (stop " + ms(began, stopped) +
+				", load " + ms(stopped, loaded) + ", start " + ms(loaded, ended) + ")").c_str());
+		}
 	}
 }
 
@@ -279,8 +313,16 @@ void SceneManager::Draw(){
 }
 
 void SceneManager::Shutdown(){
+	// 裏の読み込みは資産の Cache を使うので、最初に終わらせる。
+	m_backgroundLoad.reset();
+	m_cancelledLoads.clear();
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_INFO("SceneManager を終了します");
+	}
+	// ゲームモード: ウィンドウを閉じたときも Script の Stop() を呼ぶ (オートセーブなど)。
+	if(project::LaunchOptions().gameMode && m_systemRegistry && OldState != SceneManagerState::Stopped){
+		m_systemRegistry->StopAll();
+		OldState = State = SceneManagerState::Stopped;
 	}
 
 	// Prefab 編集モード中に退避している Scene も終了する。
@@ -393,6 +435,7 @@ void SceneManager::LoadScene(std::shared_ptr<Scene> scene){
 		}
 		return;
 	}
+	CancelBackgroundSceneLoad();
 
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_INFO("Sceneを読み込みます...");
@@ -401,6 +444,8 @@ void SceneManager::LoadScene(std::shared_ptr<Scene> scene){
 	// シーン全置換前に CommandManager をクリアする（ダングリングポインタ防止）
 	if (m_SceneContext.editor) {
 		m_SceneContext.editor->commandManager.Clear();
+		// 編集中に別の Scene を開いたら、前の編集は手放した物。再生中の切り替えは、停止で元の編集へ戻る。
+		if(State == SceneManagerState::Stopped && OldState == SceneManagerState::Stopped) m_SceneContext.editor->commandManager.MarkSaved();
 	}
 	// Prefab 編集モード中なら (保存せず) 閉じ、退避していた Scene も含めて置き換える。
 	if(m_prefabStage){
@@ -424,6 +469,7 @@ void SceneManager::LoadScene(std::shared_ptr<Scene> scene){
 }
 
 void SceneManager::DeferredLoadScene(std::shared_ptr<Scene> scene){
+	CancelBackgroundSceneLoad();
 	m_NextScene.reset();
 	m_NeedSceneChange = true;
 	m_NextScene = scene;
@@ -432,16 +478,67 @@ void SceneManager::DeferredLoadScene(std::shared_ptr<Scene> scene){
 	}
 }
 
+void SceneManager::LoadSceneInBackground(const std::string& path){
+	if(m_backgroundLoad && m_backgroundLoad->Path() == path) return;
+	CancelBackgroundSceneLoad();
+	if(m_SceneContext.debug) m_SceneContext.debug->LOG_INFO(("Scene を裏で読み込みます: " + path).c_str());
+	m_backgroundLoad = std::make_unique<SceneBackgroundLoad>(path, m_SceneContext.resource);
+}
+
+void SceneManager::CancelBackgroundSceneLoad(){
+	if(!m_backgroundLoad) return;
+	m_backgroundLoad->Cancel();
+	m_cancelledLoads.push_back(std::move(m_backgroundLoad));
+}
+
+float SceneManager::BackgroundSceneLoadProgress() const {
+	return m_backgroundLoad ? m_backgroundLoad->Progress() : -1.0f;
+}
+
+void SceneManager::PollBackgroundSceneLoad(){
+	std::erase_if(m_cancelledLoads, [](const auto& load){ return load->Done(); });
+	if(!m_backgroundLoad || !m_backgroundLoad->Done() || State == SceneManagerState::Paused) return;
+	const std::unique_ptr<SceneBackgroundLoad> load = std::move(m_backgroundLoad);
+	std::shared_ptr<SceneDocument> document = load->Take();
+	if(!document->valid){
+		if(m_SceneContext.debug){
+			for(const SceneDocument::Message& message : document->messages) m_SceneContext.debug->LOG_ERROR(message.text.c_str());
+		}
+		return;
+	}
+	auto next = std::make_shared<Scene>();
+	next->ScenePath = document->path;
+	next->SceneName = project::PathToUtf8(project::PathFromEngineString(document->path).stem());
+	next->SetDocument(std::move(document));
+	DeferredLoadScene(std::move(next));
+}
+
 void SceneManager::SaveScenes(){
+	if(State != SceneManagerState::Stopped){
+		// 試遊で動いた後の状態を Scene ファイルへ書かない。
+		if(m_SceneContext.debug) m_SceneContext.debug->LOG_WARNING("再生中は保存しません。停止してから保存してください。");
+		return;
+	}
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_INFO("アクティブシーンの保存を開始します");
 	}
+	bool saved = true;
 	for (auto& [name, scene] : m_activeScenes) {
-		scene->Save();
+		if(!scene->Save()) saved = false;
 	}
+	SyncSceneNames();
+	if(!saved) return; // 理由は Scene::Save が Log に出している
+	if(m_SceneContext.editor) m_SceneContext.editor->commandManager.MarkSaved();
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_INFO("アクティブシーンの保存が完了しました");
 	}
+}
+
+// Scene::Save は SceneName をファイル名にする。登録名が古いままだと、再生を止めた時に一時保存のファイルが見つからない。
+void SceneManager::SyncSceneNames(){
+	std::vector<std::pair<std::string, std::string>> renames;
+	for(const auto& [name, scene] : m_activeScenes) if(scene && scene->SceneName != name) renames.emplace_back(name, scene->SceneName);
+	for(const auto& [from, to] : renames) RenameActiveScene(from, to);
 }
 
 bool SceneManager::RenameActiveScene(const std::string& from, const std::string& to){
@@ -452,6 +549,15 @@ bool SceneManager::RenameActiveScene(const std::string& from, const std::string&
 	m_activeScenes.erase(existing);
 	m_activeScenes[to] = std::move(scene);
 	return true;
+}
+
+namespace {
+// YAML::LoadFile は char* のパスを ANSI として開くので、日本語を含む UTF-8 のパスは開けない。
+YAML::Node LoadYamlFile(const std::filesystem::path& file){
+	std::ifstream stream(file);
+	if(!stream) throw YAML::BadFile(project::PathToUtf8(file));
+	return YAML::Load(stream);
+}
 }
 
 std::shared_ptr<Scene>  SceneManager::OpenFromYAMLFile(){
@@ -517,11 +623,14 @@ std::filesystem::path SceneManager::TempSaveDirectory() {
 }
 
 void SceneManager::TempSave() {
+	// ゲームモードは再生を止めて編集へ戻ることがないので、書き込めないかもしれないインストール先へ一時保存しない。
+	if(project::LaunchOptions().gameMode) return;
+	SyncSceneNames();
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_TRACE("シーンの一時保存を開始します");
 		if(!project::IsInteractiveLaunch()){
 			m_SceneContext.debug->LOG_INFO(("非対話起動のため一時保存先を Asset/Temp ではなく " +
-				TempSaveDirectory().string() + " にします").c_str());
+				project::PathToUtf8(TempSaveDirectory()) + " にします").c_str());
 		}
 	}
 	// 新規ProjectにはAsset/Tempが無い場合があるため作成しておく。
@@ -554,6 +663,7 @@ void SceneManager::TempSave() {
 }
 
 void SceneManager::TempLoad() {
+	if(project::LaunchOptions().gameMode) return;
 	if(m_SceneContext.debug){
 		m_SceneContext.debug->LOG_TRACE("シーンの一時復元を開始します");
 	}
@@ -565,11 +675,10 @@ void SceneManager::TempLoad() {
 	};
 
 	// Manifestの読み込みに失敗しても、現在のSceneを破棄しない。
-	const std::string manifestPath =
-		(TempSaveDirectory() / "TempSave.yaml").string();
+	const std::filesystem::path manifestPath = TempSaveDirectory() / "TempSave.yaml";
 	YAML::Node data;
 	try {
-		data = YAML::LoadFile(manifestPath);
+		data = LoadYamlFile(manifestPath);
 	}catch(const YAML::Exception& exception){
 		logRestoreError(
 			"TempSave manifestの読み込みに失敗しました: " +
@@ -633,9 +742,10 @@ void SceneManager::TempLoad() {
 				return;
 			}
 
-			const std::string tempScenePath =
-				(TempSaveDirectory() / ("Temp_" + name + ".yaml")).string();
-			if(!std::filesystem::exists(tempScenePath)){
+			const std::filesystem::path tempSceneFile =
+				TempSaveDirectory() / project::PathFromEngineString("Temp_" + name + ".yaml");
+			const std::string tempScenePath = project::PathToUtf8(tempSceneFile);
+			if(!std::filesystem::exists(tempSceneFile)){
 				logRestoreError(
 					"一時Sceneファイルが存在しません: " + tempScenePath
 				);
@@ -644,7 +754,7 @@ void SceneManager::TempLoad() {
 
 			// Initialize後に空Sceneへ差し替わることを防ぐため、Root構造を
 			// 先に検証する。Component decode自体の例外はInitializeから捕捉する。
-			YAML::Node tempSceneRoot = YAML::LoadFile(tempScenePath);
+			YAML::Node tempSceneRoot = LoadYamlFile(tempSceneFile);
 			YAML::Node entities = tempSceneRoot["Entities"];
 			if(!entities || !entities.IsSequence()){
 				logRestoreError(
@@ -760,7 +870,7 @@ void SceneManager::OpenPrefabStageNow(const std::string& prefabPath){
 		m_SceneContext.editor->commandManager.Clear();
 	}
 	auto stage = std::make_shared<Scene>();
-	stage->SceneName = "Prefab: " + std::filesystem::path(prefabPath).stem().string();
+	stage->SceneName = "Prefab: " + project::PathToUtf8(project::PathFromEngineString(prefabPath).stem());
 	stage->prefabStagePath = prefabPath;
 
 	// 開いている Scene は終了せずに退避する (描画・更新の対象から外れるだけ)。

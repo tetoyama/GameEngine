@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #include "RenderableModel.h"
+#include "../../SurfaceMapBinding.h"
 
 #include <d3d11.h>
 #include "../../RenderPass/RenderPassContext.h"
@@ -196,6 +197,11 @@ void RenderableModel::Execute(
 				resolvedBinding.emissive.texture
 			);
 		}
+	}
+
+	// 色以外のマップと重ね貼りは、モデル付属の画像の上からも足せる。
+	if(textureComponent && ctx.passPhase != RenderPhase::PHASE_SHADOW){
+		surfacemap::Resolve(*textureComponent, material).Apply(*graphicsContext);
 	}
 
 	//----------------------------------------------------------------------

@@ -17,7 +17,7 @@ RenderPassContext::RenderPassContext(const RenderPhase& renderPass, bool* render
 	if (data.cameraComponent && data.transformComponent) {
 		DirectX::XMVECTOR camPos = data.transformComponent->position.ToXMVECTOR();
 		DirectX::XMStoreFloat4(&CameraPosition, camPos);
-		projectionMatrix = DirectX::XMMatrixPerspectiveFovLH(data.cameraComponent->FOV, screenSize.x / screenSize.y, data.cameraComponent->NearClip, data.cameraComponent->FarClip);
+		projectionMatrix = data.cameraComponent->ProjectionMatrix(screenSize.x / screenSize.y);
 		viewMatrix = data.cameraComponent->viewMatrix;
 	}
 }

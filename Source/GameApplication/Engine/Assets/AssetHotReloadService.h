@@ -26,7 +26,8 @@
 //     4. 何か差し替えたら RenderSystem に描画 Packet / GPU Runtime を作り直させる
 //   読み直しに失敗した資産 (保存の途中でまだ読めない等) は 300 ms 後に 3 回までやり直す。
 //
-//   すべて Main Thread のフレーム先頭 (Update の前、前フレームの描画の後) で行うので、描画と競合しない。
+//   Shader のコンパイルだけは Worker Thread で行い (ShaderCompileBatch)、終わるまで前の Shader で描画を続ける。
+//   それ以外と差し替えはすべて Main Thread のフレーム先頭 (Update の前、前フレームの描画の後) で行うので、描画と競合しない。
 //
 //   有効/無効: 対話起動の Editor は既定で有効。非対話起動 (--hidden 等の検証) は既定で無効
 //   (描画回帰の結果を変えないため)。`--hot-reload on|off` で上書き。Asset Browser のチェックで切り替え。
@@ -39,11 +40,14 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <vector>
 
 #include "Service/IService.h"
 #include "Assets/FileWatchDebounce.h"
+#include "Graphics/ShaderCompileBatch.h"
+#include "System/Render/RenderSystem/renderSystem.h"
 
 class DebugLogService;
 class ResourceService;
@@ -51,7 +55,8 @@ class SceneManager;
 class AssetDatabaseService;
 class FileWatchService;
 class GraphicsContext;
-class RenderSystem;
+struct PixelShaderData;
+struct VertexShaderData;
 
 class AssetHotReloadService final : public IService {
 public:
@@ -105,6 +110,8 @@ public:
 
 	// 登録中なら返す (Asset Browser の切り替え、automation)。
 	static AssetHotReloadService* Active();
+	// 起動時に有効になるか (対話起動、または --hot-reload on)。
+	static bool EnabledAtLaunch();
 
 private:
 	struct Change {
@@ -119,6 +126,12 @@ private:
 	void EnsureWatching();
 	void OnBatch(const assets::filewatch::FileChangeBatch& batch);
 	void Process(const std::vector<Change>& changes, bool rescan);
+
+	// Shader の裏コンパイル (Update が毎フレーム終わったか調べる)
+	void PollShaderBuilds();
+	bool ReportMaterialShaders(RenderSystem& render, const RenderSystem::ShaderRecompileReport& report);
+	void StartCompiledShaderBuild();
+	bool FinishCompiledShaderBuild();
 	RenderSystem* FindRenderSystem() const;
 	// log = false: Console へは別の経路で出したもの (Shader のコンパイルエラー全文など)。
 	void AddRecord(Record record, bool log = true);
@@ -136,6 +149,17 @@ private:
 	std::vector<Change> m_pending;            // 無効の間の変更
 	bool m_pendingRescan = false;
 	std::vector<Change> m_retries;            // 失敗したのでやり直すもの
+
+	struct CompiledShaderTarget {
+		std::string source;   // 表示用の論理パス
+		std::string cso;
+		std::shared_ptr<PixelShaderData> pixel;   // どちらか一方
+		std::shared_ptr<VertexShaderData> vertex;
+	};
+	graphics::ShaderCompileBatch m_compiledBuild;
+	std::vector<CompiledShaderTarget> m_compiledTargets;           // m_compiledBuild の要求と同じ順
+	std::vector<std::filesystem::path> m_changedShaderSources;     // まだ始めていない変更
+	std::chrono::steady_clock::time_point m_materialBuildStart = std::chrono::steady_clock::now();
 
 	std::deque<Record> m_records;             // 直近 kRecordCapacity 件
 	std::uint64_t m_nextSeq = 1;

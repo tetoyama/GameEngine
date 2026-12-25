@@ -98,7 +98,7 @@ void Inspector::Draw(const EditorDrawContext ctx){
 
 	if(!showInspector || !*showInspector) return;
 
-	ImGui::Begin("Inspector", showInspector);
+	ImGui::Begin("Inspector", showInspector, MImGui::StartupWindowFlags());
 
 	if(selectedEntity && context){
 		InputActionsInspector::ClearInspectedAsset();

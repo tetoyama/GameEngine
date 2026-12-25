@@ -97,11 +97,21 @@ inline UVMatrixBuffer ResolveUVState(
 	if(!texture){
 		return ResolveUVState(1.0f, 1.0f, 0);
 	}
-	return ResolveUVState(
+	UVMatrixBuffer uv = ResolveUVState(
 		texture->UV_Slice_X,
 		texture->UV_Slice_Y,
 		texture->AnimationNum
 	);
+	if(texture->FlipX){
+		const float start = uv.UVStart.x;
+		uv.UVStart.x = uv.UVEnd.x;
+		uv.UVEnd.x = start;
+	}
+	uv.UVStart.x += texture->UV_Offset[0];
+	uv.UVEnd.x += texture->UV_Offset[0];
+	uv.UVStart.y += texture->UV_Offset[1];
+	uv.UVEnd.y += texture->UV_Offset[1];
+	return uv;
 }
 
 inline std::uint64_t MakeUVStateKey(const UVMatrixBuffer& uv) noexcept {
@@ -269,7 +279,7 @@ inline void CombineDescriptorTextureSet(
 	}
 }
 
-inline std::uint64_t MakeTextureSetKey(const RenderPacket& packet) noexcept {
+inline std::uint64_t MakeBaseTextureSetKey(const RenderPacket& packet) noexcept {
 	if(packet.bindings.texture &&
 		packet.bindings.texture->m_TextureData){
 		const std::shared_ptr<TextureData>& texture =
@@ -340,6 +350,17 @@ inline std::uint64_t MakeTextureSetKey(const RenderPacket& packet) noexcept {
 				: 0ull
 		);
 	}
+	return key == 0 ? 1 : key;
+}
+
+// 色の画像に、Entity が持つマップと重ね貼りを加えたKey。
+inline std::uint64_t MakeTextureSetKey(const RenderPacket& packet) noexcept {
+	std::uint64_t key = MakeBaseTextureSetKey(packet);
+	if(key == 0) return key;
+	const std::uint64_t surface = packet.bindings.texture ? packet.bindings.texture->surface.Key() : 0;
+	const std::uint64_t graph = packet.bindings.material ? packet.bindings.material->graph.Key() : 0;
+	if(surface != 0) Combine(key, surface);
+	if(graph != 0) Combine(key, graph);
 	return key == 0 ? 1 : key;
 }
 

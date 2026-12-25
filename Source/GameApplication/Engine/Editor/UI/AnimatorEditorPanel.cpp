@@ -109,7 +109,7 @@ ControllerAsset MakeDefaultAsset(){
 	Layer layer;
 	State idle;
 	idle.name = "Idle";
-	idle.motion.clip = "Asset/Model/Akai_Idle.fbx";
+	idle.motion.clip = "Asset/Model/Characters/Motion/Idle.glb";
 	layer.states.push_back(idle);
 	layer.defaultState = "Idle";
 	asset.layers.push_back(layer);
@@ -382,6 +382,8 @@ void DrawStateInspector(Layer& layer, animator::State& selected, bool& dirty){
 	ImGui::Separator();
 	if(ImGui::DragFloat("Speed", &selected.speed, 0.01f, 0.0f, 10.0f)) dirty = true;
 	if(InputString("Speed Parameter", selected.speedParameter)) dirty = true;
+	if(InputString("Time Parameter", selected.timeParameter)) dirty = true;
+	if(ImGui::IsItemHovered()) ImGui::SetTooltip("Float parameter used as the playback position (0-1) instead of time");
 	if(ImGui::Checkbox("Loop", &selected.loop)) dirty = true;
 	ImGui::Separator();
 	ImGui::Text("Events (normalized time)");
@@ -684,6 +686,9 @@ void AnimatorEditorPanel::Open(const std::string& path, SceneContext* context, E
 	state.liveEntity = entity;
 	if(!path.empty() || !state.loaded) LoadFrom(path);
 }
+
+void AnimatorEditorPanel::Close(){ Editor().open = false; }
+bool AnimatorEditorPanel::IsOpen(){ return Editor().open; }
 
 bool AnimatorEditorPanel::IsAnimatorFile(const std::filesystem::path& path){
 	std::string extension = path.extension().string();

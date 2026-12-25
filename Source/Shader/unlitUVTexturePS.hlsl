@@ -1,5 +1,6 @@
 
 #include "common.hlsl"
+#include "Material/SceneLook.hlsli"
 
 Texture2D g_Texture : register(t0);
 SamplerState g_SamplerState : register(s0);
@@ -16,5 +17,7 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
     {
         discard;
     }
+    // 3D の Scene に描くときだけリニアへ戻す (UI の描画では Flag が立たない)。
+    outDiffuse.rgb = SceneLookFromDisplay(outDiffuse.rgb);
     
 }

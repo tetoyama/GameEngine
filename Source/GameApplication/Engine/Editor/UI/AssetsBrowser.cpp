@@ -4,6 +4,7 @@
 //
 // =======================================================================
 #include "AssetsBrowser.h"
+#include "Backends/checkFileExtention.h"
 #include "buildSetting.h"
 #include "Project/ProjectAssetPaths.h"
 #include <filesystem>
@@ -25,6 +26,7 @@
 #include "Hierarchy.h"
 #include "InputActionsInspector.h"
 #include "AnimatorEditorPanel.h"
+#include "MaterialGraphPanel.h"
 #include "DebugTools/DebugSystem.h"
 
 #include "Resources/resourceService.h"
@@ -109,7 +111,7 @@ void AssetsBrowser::Draw(const EditorDrawContext ctx){
 	windowClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoWindowMenuButton;
 	ImGui::SetNextWindowClass(&windowClass);
 
-	if(!ImGui::Begin("Assets Browser", showAssetsBrowser, 0)){
+	if(!ImGui::Begin("Assets Browser", showAssetsBrowser, MImGui::StartupWindowFlags())){
 		ImGui::End();
 		return;
 	}
@@ -369,6 +371,10 @@ void AssetsBrowser::DrawDirectoryTree(const std::filesystem::path& directory, st
 				std::filesystem::create_directory(newFolder);
 				InvalidateFileSystemCache();
 			}
+			if(ImGui::MenuItem("材質グラフを作成")){
+				MaterialGraphPanel::Open(MaterialGraphPanel::CreateFileIn(path));
+				InvalidateFileSystemCache();
+			}
 			if(ImGui::MenuItem("名前を変更")){
 				RequestRename(path);
 			}
@@ -470,6 +476,8 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 					// ISSUE-060: .animator は Node Editor で開く。
 					const std::u8string path = entry.path.u8string();
 					AnimatorEditorPanel::Open(std::string(path.begin(), path.end()));
+				} else if(MaterialGraphPanel::IsGraphFile(entry.path)){
+					MaterialGraphPanel::Open(ToUtf8(entry.path));
 				}
 			}
 			// ISSUE-056: .prefab をダブルクリックすると Prefab 編集モードで開く。

@@ -28,6 +28,8 @@ public:
 
 	// Panel を開き、path (空なら現在の Asset のまま) を読み込む。context / entity は Live 表示の候補。
 	static void Open(const std::string& path, SceneContext* context = nullptr, Entity entity = {});
+	static void Close();
+	static bool IsOpen();
 	static bool IsAnimatorFile(const std::filesystem::path& path);
 
 private:

@@ -1,5 +1,7 @@
 #include "common.hlsl"
 #include "commonDefine.h"
+#include "Material/SurfaceMaps.hlsli"
+#include "MaterialGraph/MaterialGraph.hlsli"
 
 struct GBUFFER_OUT
 {
@@ -13,7 +15,6 @@ struct GBUFFER_OUT
 };
 
 Texture2D DiffuseTexture : register(t0);
-Texture2D NormalMap : register(t1);
 SamplerState LinearSampler : register(s0);
 
 // ISSUE-064: LOD Cross-fade。4x4 Bayer の Dither 値 n で、上位 Level は n < q、
@@ -51,7 +52,7 @@ GBUFFER_OUT main(PS_IN In)
     // -----------------------------
     // Albedo
     // -----------------------------
-    float4 baseColor = Material.BaseColor;
+    float4 baseColor = Material.BaseColor * float4(In.Diffuse.rgb, 1.0f);   // 頂点カラー (持たないモデルは白)。不透明なので A は使わない
 
     // Diffuse Texture を使うか
     if ((Material.MaterialFlags & MATERIAL_FLAG_USE_DIFFUSE_TEXTURE) != 0)
@@ -64,17 +65,28 @@ GBUFFER_OUT main(PS_IN In)
         discard;
     }
 
-    Out.OutAlbedo = baseColor;
-
     // -----------------------------
     // Normal (World Space)
     // -----------------------------
     float3 N = normalize(In.Normal.xyz);
-    // Normal Texture を使うか (TODO: 法線マッピング未実装 — タンジェント空間変換が必要)
-    // if ((Material.MaterialFlags & MATERIAL_FLAG_USE_NORMAL_TEXTURE) != 0)
-    // {
-    //     N = normalize(N + NormalMap.Sample(LinearSampler, In.TexCoord).xyz * 2 - 1);
-    // }
+    float metallic = Material.Metallic;
+    float roughness = Material.Roughness;
+    float ao = Material.AO;
+    float3 emissive = Material.EmissiveColor;
+    ApplySurfaceMaps(
+        LinearSampler, In.TexCoord, In.WorldPosition.xyz, Material.MaterialFlags,
+        baseColor.rgb, N, metallic, roughness, ao, emissive);
+    float emissiveIntensity = Material.EmissiveIntensity;
+#ifdef MATERIAL_GRAPH
+    ApplyMaterialGraph(
+        LinearSampler, In.TexCoord, In.WorldPosition.xyz, normalize(In.Normal.xyz), In.Diffuse,
+        baseColor, N, metallic, roughness, ao, emissive, emissiveIntensity);
+    if (baseColor.a < ALPHA_CLIP_THRESHOLD)
+    {
+        discard;
+    }
+#endif
+    Out.OutAlbedo = baseColor;
     // World Normal [-1,1] → [0,1] encode
     Out.OutNormal = float4(N * 0.5f + 0.5f, 1.0f);
 
@@ -88,9 +100,9 @@ GBUFFER_OUT main(PS_IN In)
     // Material Parameters
     // -----------------------------
     Out.OutMaterial = float4(
-        Material.Metallic,
-        Material.Roughness,
-        Material.AO,
+        metallic,
+        roughness,
+        ao,
         0
     );
 
@@ -100,8 +112,8 @@ GBUFFER_OUT main(PS_IN In)
     // Emissive は HDR で保持する
     // Material.EmissiveColor は RGB、Material.EmissiveIntensity はスカラー
     Out.OutEmissive = float4(
-        Material.EmissiveColor,
-        Material.EmissiveIntensity
+        emissive,
+        emissiveIntensity
     );
 
     // -----------------------------

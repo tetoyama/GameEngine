@@ -33,6 +33,8 @@ public:
 
 	// ResourceService (無ければファイル) から GUID 解決済みの Prefab 文書を読む Loader。
 	static prefab::DocumentLoader Loader(SceneContext* context);
+	// 自分だけの Cache を持つ Loader。YAML::Node は Thread をまたいで共有できないので、裏で読む時はこちらを使う。
+	static prefab::DocumentLoader PrivateLoader();
 	// 入れ子 / Variant を展開したソース (キャッシュ付き。Prefab を書き込むと全部捨てる)。
 	static std::shared_ptr<const prefab::Expanded> GetExpanded(SceneContext* context, const std::string& path, std::string* error = nullptr);
 	static void InvalidateCache();

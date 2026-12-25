@@ -4,84 +4,76 @@
 // 
 // =======================================================================
 #include "InputSystem.h"
+#include "buildSetting.h"      // _EDITOR
 #include <windowsx.h>
 #include <cassert>
 #include <winerror.h>
 #include <memory>
+#include <optional>
 #include <algorithm>
 #include <cmath>
 #include <Xinput.h>
 #include <cstdlib>
 
 #include "Platform/InputSystem/InputActionsYaml.h"
+#include "Project/ProjectPaths.h"
 #include "Platform/Windows/Win32KeyMap.h"
 
-#ifdef _EDITOR
-#include "Backends/ImGui/imgui_internal.h"
-#endif
 
 #pragma comment(lib, "xinput.lib")
 
-namespace {
-
-bool TryMapMouseToPlayerView(
-	int rawX,
-	int rawY,
-	int& mappedX,
-	int& mappedY
-){
-#ifdef _EDITOR
-	if(!ImGui::GetCurrentContext()) return false;
-
-	// RenderSystem::PlayerView() submits the player texture as the final item in
-	// the "Play View" window. The previous frame's window layout therefore keeps
-	// the exact image size in PrevLineSize and its top edge in CursorPosPrevLine.
-	// Scene Update happens before the current ImGui frame is built, so using this
-	// retained layout is intentional and stable while docking/resizing.
-	ImGuiWindow* playWindow = ImGui::FindWindowByName("Play View");
-	if(!playWindow || (!playWindow->Active && !playWindow->WasActive) ||
-		playWindow->Collapsed){
-		return false;
-	}
-
-	const float imageWidth = playWindow->DC.PrevLineSize.x;
-	const float imageHeight = playWindow->DC.PrevLineSize.y;
-	if(imageWidth <= 1.0f || imageHeight <= 1.0f) return false;
-
-	const ImVec2 imageMin{
-		playWindow->DC.CursorPosPrevLine.x - imageWidth,
-		playWindow->DC.CursorPosPrevLine.y
-	};
-	const ImGuiViewport* mainViewport = ImGui::GetMainViewport();
-	const ImVec2 viewportOrigin = mainViewport
-		? mainViewport->Pos
-		: ImVec2(0.0f, 0.0f);
-
-	// InputService stores main-window client coordinates. ImGui window/item
-	// coordinates are relative to the main viewport when docking is used, and
-	// absolute when multi-viewports are enabled. Removing the main viewport
-	// origin normalizes both cases to the same client-space convention.
-	const float playerOriginX = imageMin.x - viewportOrigin.x;
-	const float playerOriginY = imageMin.y - viewportOrigin.y;
-	mappedX = static_cast<int>(std::lround(static_cast<float>(rawX) - playerOriginX));
-	mappedY = static_cast<int>(std::lround(static_cast<float>(rawY) - playerOriginY));
-	return true;
-#else
-	(void)rawX;
-	(void)rawY;
-	(void)mappedX;
-	(void)mappedY;
-	return false;
-#endif
-}
-
-} // namespace
 
 InputService::InputService(){
 	for(auto& g : m_gamepads) g = GamepadState{};
 }
 
 InputService::~InputService(){}
+
+void InputService::ShowPlayerView(const RECT& rect, HWND host, bool covered){
+	m_view = rect;
+	m_viewHost = host ? host : m_window;
+	m_viewCovered = covered;
+	m_viewUpdate = m_updates;
+}
+
+std::optional<RECT> InputService::PlayerView() const{
+#ifdef _EDITOR
+	// ゲームモードはウィンドウ全体が Player View。
+	if(!project::LaunchOptions().gameMode){
+		if(m_viewUpdate == 0 || m_updates - m_viewUpdate > 1 || m_view.right - m_view.left <= 1 || m_view.bottom - m_view.top <= 1) return std::nullopt;
+		return m_view;
+	}
+#endif
+	RECT rect{};
+	if(!GetClientRect(m_window, &rect)) return std::nullopt;
+	return rect;
+}
+
+bool InputService::IsOverPlayerView(const WindowInputState& state) const{
+#ifdef _EDITOR
+	if(!project::LaunchOptions().gameMode){
+		const std::optional<RECT> view = PlayerView();
+		return view && !m_viewCovered && PtInRect(&*view, POINT{state.mouseState.x, state.mouseState.y});
+	}
+#endif
+	return true;
+}
+
+// Main Window の外へ出した Play View には、Main Window のマウスの message が届かない。
+void InputService::ReadFloatingView(){
+	const auto it = m_windowStates.find(m_window);
+	if(it == m_windowStates.end() || !PlayerView() || m_viewHost == m_window || !m_viewHost || GetForegroundWindow() != m_viewHost) return;
+	POINT cursor{};
+	if(GetCursorPos(&cursor) && ScreenToClient(m_window, &cursor)) OnMouseMove(it->second, cursor.x, cursor.y);
+	static constexpr int kButtons[MouseButtonCount] = {VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2};
+	for(int button = 0; button < MouseButtonCount; ++button){
+		const bool down = (GetAsyncKeyState(kButtons[button]) & 0x8000) != 0;
+		if(down == m_floatingDown[button]) continue;
+		m_floatingDown[button] = down;
+		if(down) OnMouseButtonDown(it->second, button);
+		else OnMouseButtonUp(it->second, button);
+	}
+}
 
 void InputService::RegisterWindow(HWND hwnd){
 	m_windowStates[hwnd] = WindowInputState{};
@@ -99,6 +91,9 @@ void InputService::Initialize(HWND window){
 	m_inFocus = true;
 	// 単一ウィンドウ用の初期化。マルチウィンドウでは RegisterWindow を使う。
 	m_windowStates[window] = WindowInputState{};
+	// カーソルが画面の端にあっても、加速の掛からない移動量が届くようにする。
+	RAWINPUTDEVICE mouse{0x01, 0x02, 0, window};
+	RegisterRawInputDevices(&mouse, 1, sizeof(mouse));
 }
 
 void InputService::MessageUpdateInput(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam){
@@ -114,6 +109,12 @@ void InputService::MessageUpdateInput(HWND hWnd, UINT message, WPARAM wParam, LP
 			// ウィンドウサイズ・位置の更新
 			break;
 		case WM_ACTIVATEAPP:
+			// Alt+Tab で離れると KEYUP が届かず、キーが押されたままになる。
+			if(wParam == FALSE){
+				ReleaseAllInputs(state);
+				StopRumble();
+				FreeCursor();
+			}
 			break;
 		case WM_KEYDOWN:
 		case WM_SYSKEYDOWN:
@@ -123,12 +124,13 @@ void InputService::MessageUpdateInput(HWND hWnd, UINT message, WPARAM wParam, LP
 		case WM_SYSKEYUP:
 			break;
 		case WM_INPUT:
-			// RawInputによる相対マウス処理（省略可）
+			OnRawInput(reinterpret_cast<HRAWINPUT>(lParam));
 			break;
 		case WM_MOUSEMOVE:
 			OnMouseMove(state, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
 			break;
 		case WM_LBUTTONDOWN:
+			OnMouseMove(state, GET_X_LPARAM(lParam), GET_Y_LPARAM(lParam));
 			OnMouseButtonDown(state, 0);
 			break;
 		case WM_LBUTTONUP:
@@ -161,6 +163,9 @@ void InputService::MessageUpdateInput(HWND hWnd, UINT message, WPARAM wParam, LP
 			break;
 	}
 
+	// 下はキーの message だけ (WM_MOUSEMOVE などの wParam は VK と重なる)。
+	if(message != WM_KEYDOWN && message != WM_SYSKEYDOWN && message != WM_KEYUP && message != WM_SYSKEYUP) return;
+
 	// キーコード変換
 	int vk = (int)wParam;
 	switch(vk){
@@ -187,6 +192,8 @@ void InputService::MessageUpdateInput(HWND hWnd, UINT message, WPARAM wParam, LP
 }
 
 void InputService::Update(){
+	++m_updates;
+	ReadFloatingView();
 	for(auto& winPair : m_windowStates){
 		WindowInputState& state = winPair.second;
 
@@ -220,6 +227,7 @@ void InputService::Update(){
 		}
 	}
 	UpdateGamepads();
+	ApplyCursorLock();
 
 	// Input Action はデバイスの状態が確定した後で評価する (Script の Update より前)。
 	m_actions.Update(CaptureDevices());
@@ -236,25 +244,28 @@ input::DeviceSnapshot InputService::CaptureDevices(){
 	// Win32 Message のキー状態に加え、Main Window (か Editor の子ウィンドウ) が前面のときは
 	// GetAsyncKeyState も見る。Editor の Play View がフォーカスを持つ間も操作できるようにするためで、
 	// デモゲームが従来 IsKeyHeld で個別に行っていたフォールバックと同じ。
-	HWND foreground = GetForegroundWindow();
-	const bool focused = m_window && foreground && (foreground == m_window || IsChild(m_window, foreground));
+	const bool focused = IsFocused();
 	for(size_t i = 1; i < input::kKeyCount; ++i){
 		const int vk = platform::ToVirtualKey(static_cast<platform::Key>(i));
 		if(vk == 0) continue;
 		bool down = false;
 		if(state){
 			const auto key = state->keyStates.find(vk);
-			down = key != state->keyStates.end() && key->second.isDown;
+			// 1 Frame の間に押して離したキーも、この Frame は押されたことにする (コマ落ち中の素早い一押しを落とさない)。
+			down = key != state->keyStates.end() && (key->second.isDown || key->second.pressed);
 		}
 		if(!down && focused) down = (GetAsyncKeyState(vk) & 0x8000) != 0;
 		snapshot.keys[i] = down;
 	}
 	if(state){
 		for(size_t i = 0; i < input::kMouseButtonCount && i < static_cast<size_t>(MouseButtonCount); ++i){
-			snapshot.mouseButtons[i] = state->mouseState.buttonDown[i];
+			snapshot.mouseButtons[i] = state->mouseState.buttonDown[i] || state->mouseState.buttonPressed[i];
 		}
 		snapshot.mouseX = static_cast<float>(GetMouseX(m_window));
 		snapshot.mouseY = static_cast<float>(GetMouseY(m_window));
+		snapshot.mouseDeltaX = static_cast<float>(m_deltaX);
+		snapshot.mouseDeltaY = static_cast<float>(-m_deltaY);
+		m_deltaX = m_deltaY = 0;
 		const int wheel = state->mouseState.wheel;
 		snapshot.scrollDelta = static_cast<float>(wheel - m_lastWheel) / static_cast<float>(WHEEL_DELTA);
 		m_lastWheel = wheel;
@@ -354,31 +365,15 @@ bool InputService::IsMouse(HWND hwnd, int button) const{
 int InputService::GetMouseX(HWND hwnd) const{
 	auto it = m_windowStates.find(hwnd);
 	if(it == m_windowStates.end()) return 0;
-	int mappedX = 0;
-	int mappedY = 0;
-	if(TryMapMouseToPlayerView(
-		it->second.mouseState.x,
-		it->second.mouseState.y,
-		mappedX,
-		mappedY)){
-		return mappedX;
-	}
-	return it->second.mouseState.x;
+	const std::optional<RECT> view = PlayerView();
+	return view ? it->second.mouseState.x - view->left : kNowhere;
 }
 
 int InputService::GetMouseY(HWND hwnd) const{
 	auto it = m_windowStates.find(hwnd);
 	if(it == m_windowStates.end()) return 0;
-	int mappedX = 0;
-	int mappedY = 0;
-	if(TryMapMouseToPlayerView(
-		it->second.mouseState.x,
-		it->second.mouseState.y,
-		mappedX,
-		mappedY)){
-		return mappedY;
-	}
-	return it->second.mouseState.y;
+	const std::optional<RECT> view = PlayerView();
+	return view ? it->second.mouseState.y - view->top : kNowhere;
 }
 
 int InputService::GetMouseWheel(HWND hwnd) const{
@@ -410,6 +405,8 @@ void InputService::OnMouseMove(WindowInputState& state, int x, int y){
 
 void InputService::OnMouseButtonDown(WindowInputState& state, int button){
 	if(button < 0 || button >= MouseButtonCount) return;
+	if(!IsOverPlayerView(state)) return;               // Editor のほかの Panel を押しただけ
+	if(button == 0) m_lockSuspended = false;
 	if(!state.mouseState.buttonDown[button]){
 		state.mouseState.pendingPressed[button] = true;
 	}
@@ -430,6 +427,12 @@ void InputService::OnMouseWheel(WindowInputState& state, int delta){
 
 void InputService::UpdateGamepads(){
 	for(int i = 0; i < GamepadCount; ++i){
+		// 接続されていない番号の XInputGetState は遅い (数 ms かかることがある) ので、約 1 秒おきに調べる。
+		if(!m_gamepads[i].connected && m_gamepadRetry[i] > 0){
+			--m_gamepadRetry[i];
+			continue;
+		}
+		m_gamepadRetry[i] = 60 + i * 5;
 		XINPUT_STATE state;
 		DWORD result = XInputGetState(i, &state);
 		m_gamepads[i].connected = (result == ERROR_SUCCESS);
@@ -438,7 +441,88 @@ void InputService::UpdateGamepads(){
 		} else{
 			ZeroMemory(&m_gamepads[i].pad, sizeof(XINPUT_GAMEPAD));
 		}
+		if(m_rumble[i].active && std::chrono::steady_clock::now() >= m_rumble[i].until) SetRumble(i, 0.0f, 0.0f, 0.0f);
 	}
+}
+
+void InputService::SetRumble(int id, float low, float high, float seconds){
+	if(id < 0 || id >= GamepadCount || !m_gamepads[id].connected) return;
+	auto motor = [](float value){ return static_cast<WORD>((std::isfinite(value) ? (std::clamp)(value, 0.0f, 1.0f) : 0.0f) * 65535.0f); };
+	const float duration = std::isfinite(seconds) ? (std::clamp)(seconds, 0.0f, 10.0f) : 0.0f;
+	XINPUT_VIBRATION vibration{};
+	if(duration > 0.0f){
+		vibration.wLeftMotorSpeed = motor(low);
+		vibration.wRightMotorSpeed = motor(high);
+	}
+	m_rumble[id].active = vibration.wLeftMotorSpeed != 0 || vibration.wRightMotorSpeed != 0;
+	m_rumble[id].until = std::chrono::steady_clock::now() + std::chrono::milliseconds(static_cast<int>(duration * 1000.0f));
+	XInputSetState(static_cast<DWORD>(id), &vibration);
+}
+
+void InputService::StopRumble(){
+	for(int i = 0; i < GamepadCount; ++i) if(m_rumble[i].active) SetRumble(i, 0.0f, 0.0f, 0.0f);
+}
+
+void InputService::ReleaseAllInputs(WindowInputState& state){
+	for(auto& [key, keyState] : state.keyStates) if(keyState.isDown) OnKeyUp(state, key);
+	for(int button = 0; button < MouseButtonCount; ++button) if(state.mouseState.buttonDown[button]) OnMouseButtonUp(state, button);
+}
+
+bool InputService::IsFocused() const{
+	const HWND foreground = GetForegroundWindow();
+	return m_window && foreground && (foreground == m_window || IsChild(m_window, foreground) || (foreground == m_viewHost && PlayerView()));
+}
+
+void InputService::OnRawInput(HRAWINPUT handle){
+	RAWINPUT raw{};
+	UINT size = sizeof(raw);
+	if(GetRawInputData(handle, RID_INPUT, &raw, &size, sizeof(RAWINPUTHEADER)) == static_cast<UINT>(-1)) return;
+	// リモート操作やペンは絶対位置で届くので使わない。
+	if(raw.header.dwType != RIM_TYPEMOUSE || (raw.data.mouse.usFlags & MOUSE_MOVE_ABSOLUTE) != 0) return;
+	m_deltaX += raw.data.mouse.lLastX;
+	m_deltaY += raw.data.mouse.lLastY;
+}
+
+void InputService::SetCursorLocked(bool locked){
+	if(m_lockRequested == locked) return;
+	m_lockRequested = locked;
+	m_lockSuspended = false;
+	if(!locked) FreeCursor();
+}
+
+bool InputService::SuspendCursorLock(){
+	if(!m_lockApplied) return false;
+	m_lockSuspended = true;
+	FreeCursor();
+	return true;
+}
+
+void InputService::FreeCursor(){
+	if(!m_lockApplied) return;
+	m_lockApplied = false;
+	ClipCursor(nullptr);
+	SetCursorPos(m_lockReturn.x, m_lockReturn.y);
+	ShowCursor(TRUE);
+}
+
+void InputService::ApplyCursorLock(){
+	if(!m_lockRequested) return;
+	const std::optional<RECT> view = !m_lockSuspended && IsFocused() ? PlayerView() : std::nullopt;
+	if(!view){
+		FreeCursor();
+		return;
+	}
+	if(!m_lockApplied){
+		GetCursorPos(&m_lockReturn);
+		ShowCursor(FALSE);
+		m_lockApplied = true;
+		m_deltaX = m_deltaY = 0;       // 留める前の動きで視点を回さない
+	}
+	// ウィンドウの移動や大きさの変更に付いて行くよう、毎回かけ直す。
+	POINT center{(view->left + view->right) / 2, (view->top + view->bottom) / 2};
+	ClientToScreen(m_window, &center);
+	const RECT point{center.x, center.y, center.x + 1, center.y + 1};
+	ClipCursor(&point);
 }
 
 void InputService::ClipToWindow(HWND hwnd){

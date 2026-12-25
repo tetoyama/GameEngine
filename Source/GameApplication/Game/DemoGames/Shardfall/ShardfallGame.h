@@ -80,7 +80,7 @@ public:
 	}
 
 	void OnUpdate(float dt) override {
-		SampleActions();
+		SampleActions(dt);
 		if(!m_bound) return;
 		m_visualTime += dt;
 		UpdateBoardVisuals(dt);
@@ -247,11 +247,11 @@ private:
 		m_moveSound = DemoSynth::Beep(880.0f, 0.04f, 0.18f);
 		m_rotateSound = DemoSynth::Beep(1318.5f, 0.05f, 0.18f);
 		m_holdSound = DemoSynth::Chime({659.25f, 987.77f}, 0.05f, 0.25f);
-		m_lockSound = m_audio.Load("Asset/Audio/Landing.wav");
-		m_dropSound = m_audio.Load("Asset/Game/Platformer/Sound/Impact.wav");
-		m_crackSound = m_audio.Load("Asset/Audio/Bone.wav");
-		m_levelSound = m_audio.Load("Asset/Game/Platformer/Sound/Checkpoint.wav");
-		m_clearSound = m_audio.Load("Asset/Game/Platformer/Sound/Clear.wav");
+		m_lockSound = m_audio.Load("Asset/Audio/Synth/Landing.wav");
+		m_dropSound = m_audio.Load("Asset/Audio/Synth/Impact.wav");
+		m_crackSound = m_audio.Load("Asset/Audio/Synth/Break.wav");
+		m_levelSound = m_audio.Load("Asset/Audio/Synth/Checkpoint.wav");
+		m_clearSound = m_audio.Load("Asset/Audio/Synth/Clear.wav");
 		m_overSound = DemoSynth::Thud(70.0f, 0.8f);
 		m_lineChime[0] = DemoSynth::Chime({783.99f, 1046.5f}, 0.05f, 0.3f);
 		m_lineChime[1] = DemoSynth::Chime({783.99f, 987.77f, 1174.66f}, 0.05f, 0.3f);
@@ -259,7 +259,7 @@ private:
 		m_lineChime[3] = DemoSynth::Chime({523.25f, 783.99f, 1046.5f, 1318.5f, 1567.98f, 2093.0f}, 0.045f, 0.32f);
 		if(AudioComponent* music = m_music.TryGet()) {
 			if(!music->m_AudioData && !music->FilePath.empty()) music->m_AudioData = m_audio.Load(music->FilePath.c_str());
-			DemoAudio::StartLoop(context, m_music, music->m_AudioData, 0.2f);
+			DemoAudio::StartLoop(context, m_music, music->m_AudioData, 0.45f);
 		}
 
 		m_bound = true;
@@ -658,7 +658,7 @@ private:
 		}
 
 		if(!autopilot) {
-			hud.Text("<- -> move   Up/X rotate   Z ccw   Down soft   Space drop   C hold", 262.0f, 680.0f, 15.0f,
+			hud.Text(Prompt("{Shardfall/MoveLeft} / {Shardfall/MoveRight} move   {Shardfall/RotateCw} rotate   {Shardfall/RotateCcw} rotate back   {Shardfall/SoftDrop} soft   {Shardfall/HardDrop} drop   {Shardfall/Hold} hold"), 262.0f, 680.0f, 15.0f,
 				Rgba(0.7f, 0.76f, 0.9f, 0.75f));
 		} else {
 			hud.Text("AUTOPILOT", 262.0f, 680.0f, 15.0f, Rgba(0.45f, 0.85f, 1.0f, 0.8f));
@@ -693,15 +693,15 @@ private:
 		hud.TextCenter("SHARDFALL", 640.0f, y + 26.0f, 62.0f, accent);
 		hud.TextCenter("crystal falling-block puzzle", 640.0f, y + 100.0f, 18.0f, Rgba(0.7f, 0.78f, 0.95f));
 		const char* lines[] = {
-			"Left / Right   move  (hold to slide)",
-			"Up / X   rotate      Z   rotate back",
-			"Down   soft drop     Space   hard drop",
-			"C / Shift   hold",
+			"{Shardfall/MoveLeft} / {Shardfall/MoveRight}   move  (hold to slide)",
+			"{Shardfall/RotateCw}   rotate      {Shardfall/RotateCcw}   rotate back",
+			"{Shardfall/SoftDrop}   soft drop     {Shardfall/HardDrop}   hard drop",
+			"{Shardfall/Hold}   hold",
 		};
 		float ly = y + 140.0f;
-		for(const char* line : lines) { hud.Text(line, x + 80.0f, ly, 18.0f); ly += 28.0f; }
+		for(const char* line : lines) { hud.Text(Prompt(line), x + 80.0f, ly, 18.0f); ly += 28.0f; }
 		const float blink = 0.55f + 0.45f * std::sin(m_visualTime * 4.0f);
-		hud.TextCenter(goalLines > 0 ? Format("clear %d lines  -  press Enter", goalLines) : std::string("press Enter"),
+		hud.TextCenter((goalLines > 0 ? Format("clear %d lines  -  ", goalLines) : std::string()) + Prompt("press {Shardfall/Start}"),
 			640.0f, y + h - 46.0f, 20.0f, Rgba(1.0f, 1.0f, 1.0f, blink));
 	}
 
@@ -728,7 +728,7 @@ private:
 			hud.TextRight(row.second, x + w - 60.0f, ry - 4.0f, 24.0f);
 			ry += 34.0f;
 		}
-		if(m_session.PhaseTime() > 1.0f) hud.TextCenter("R / Enter  -  play again", 640.0f, y + h - 34.0f, 17.0f, Rgba(1, 1, 1, 0.8f));
+		if(m_session.PhaseTime() > 1.0f) hud.TextCenter(Prompt("{Shardfall/Retry}  -  play again"), 640.0f, y + h - 34.0f, 17.0f, Rgba(1, 1, 1, 0.8f));
 	}
 
 	// ---- state

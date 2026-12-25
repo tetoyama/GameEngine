@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Project 専用の Script.dll (Engine/Build/ScriptLocation.h)。
+  /p:ProjectScriptDir=<Project>\Script を渡すと、Engine の Script に Project のソースを足してビルドする。
+  手で作るなら Tools/Build-ProjectScripts.ps1。
+-->
+<Project xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Condition="'$(ProjectScriptDir)' != ''">
+    <ProjectScriptSource Include="$(ProjectScriptDir)\**\*.cpp" />
+    <!-- 同じ相対パスのファイルは Project のものを使う。 -->
+    <ClCompile Remove="@(ProjectScriptSource->'Script\%(RecursiveDir)%(Filename)%(Extension)')" />
+    <ClCompile Include="@(ProjectScriptSource)">
+      <ObjectFileName>$(IntDir)Project\%(RecursiveDir)</ObjectFileName>
+      <!-- Engine の部品は、同じ相対位置の Script/Script にあるつもりで include できる ("GameMenu.h"、サブフォルダなら "../GameMenu.h" も)。 -->
+      <AdditionalIncludeDirectories>$(ProjectScriptDir);$(MSBuildThisFileDirectory)Script\%(RecursiveDir);$(MSBuildThisFileDirectory)Script;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+    </ClCompile>
+  </ItemGroup>
+  <!-- 全部作り直す時 (初めて開いた時、Engine の更新後) に待たせないよう、8 つずつ同時にコンパイルする。 -->
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <ProcessorNumber>8</ProcessorNumber>
+    </ClCompile>
+  </ItemDefinitionGroup>
+  <!-- どの Engine 用に作ったか。Engine は読み込む前に自分の exe と比べる。 -->
+  <Target Name="StampProjectScripts" AfterTargets="Build" Condition="'$(ProjectScriptDir)' != ''">
+    <PropertyGroup>
+      <EngineExecutable>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..\GameEngine\x64\$(Configuration)\GameEngine.exe'))</EngineExecutable>
+      <EngineStamp Condition="Exists('$(EngineExecutable)')">$([System.IO.File]::GetLastWriteTime('$(EngineExecutable)').ToFileTimeUtc())</EngineStamp>
+    </PropertyGroup>
+    <WriteLinesToFile File="$(OutDir)Script.engine" Lines="$(EngineStamp)" Overwrite="true" />
+  </Target>
+</Project>

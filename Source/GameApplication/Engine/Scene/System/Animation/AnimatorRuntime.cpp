@@ -434,6 +434,7 @@ void Runtime::AdvanceLayer(int32_t layerIndex, float deltaSeconds){
 		const State& state = layer.states[entry.state];
 		const float duration = MotionDuration(state);
 		entry.previousNormalized = entry.normalized;
+		if(!state.timeParameter.empty()) continue;      // FollowTimeParameter が決める
 		entry.normalized += deltaSeconds * StateSpeed(state) / (duration > 0.0f ? duration : 1.0f);
 	}
 	if(runtime.transitioning){
@@ -448,6 +449,38 @@ void Runtime::AdvanceLayer(int32_t layerIndex, float deltaSeconds){
 			runtime.duration = 0.0f;
 			runtime.sourceState = -1;
 		}
+	}
+}
+
+void Runtime::FollowTimeParameter(int32_t layerIndex){
+	LayerRuntime& runtime = m_layers[layerIndex];
+	const Layer& layer = m_asset.layers[layerIndex];
+	const auto parameterOf = [&](const ActiveState& entry) -> const std::string* {
+		if(entry.state < 0 || entry.state >= static_cast<int32_t>(layer.states.size())) return nullptr;
+		const std::string& name = layer.states[entry.state].timeParameter;
+		return name.empty() ? nullptr : &name;
+	};
+	for(size_t index = 0; index < runtime.active.size(); ++index){
+		ActiveState& entry = runtime.active[index];
+		const std::string* name = parameterOf(entry);
+		if(!name) continue;
+		// 抜けていく State は、後から入った State が同じ Parameter を使うなら、最後の姿勢で止める。値はもう次の動きのもの。
+		bool taken = false;
+		for(size_t later = index + 1; later < runtime.active.size() && !taken; ++later){
+			const std::string* other = parameterOf(runtime.active[later]);
+			taken = other && *other == *name;
+		}
+		if(taken) continue;
+		const bool loop = layer.states[entry.state].loop;
+		const float at = GetFloat(*name);
+		if(entry.entered){ entry.normalized = entry.previousNormalized = loop ? Fraction(at) : at; continue; }
+		if(!loop){ entry.normalized = at; continue; }
+		// 1 周して 1 → 0 に戻った時も、近い方へ進んだことにする (足音などの Event のため)。
+		const float base = std::floor(entry.normalized);
+		float next = base + Fraction(at);
+		if(next < entry.normalized - 0.5f) next += 1.0f;
+		else if(next > entry.normalized + 0.5f && next >= 1.0f) next -= 1.0f;
+		entry.normalized = next;
 	}
 }
 
@@ -526,10 +559,12 @@ void Runtime::FireEvents(int32_t layerIndex){
 				int crossings = 0;
 				if(state.loop){
 					// prev < k + time <= now (入った直後は prev <= k + time) となる k >= 0 の数。
-					const float first = std::ceil(entry.previousNormalized - time);
-					const float last = std::floor(entry.normalized - time);
+					// 候補は広めに取り、同じ式 (k + time) だけで比べる。式が違うと、丸め誤差で前後どちらの Frame からも漏れる。
+					const float first = std::floor(entry.previousNormalized - time);
+					const float last = std::ceil(entry.normalized - time);
 					for(float k = (std::max)(0.0f, first); k <= last; k += 1.0f){
 						const float at = k + time;
+						if(at > entry.normalized) break;
 						if(at > entry.previousNormalized || (entry.entered && at >= entry.previousNormalized)) ++crossings;
 						if(crossings > 16) break;
 					}
@@ -603,7 +638,9 @@ void Runtime::Update(float deltaSeconds){
 	for(int32_t layer = 0; layer < LayerCount(); ++layer){
 		if(m_layers[layer].active.empty()) continue;
 		AdvanceLayer(layer, dt);
+		// 先に遷移を決める。この Frame の Parameter は遷移先のもので、抜けていく State に使うと姿勢が飛ぶ。
 		EvaluateTransitions(layer);
+		FollowTimeParameter(layer);
 		// Root Motion 用: このUpdateで入った State は差分 0 で出力したいので、BuildOutput を FireEvents の前に行う。
 		BuildOutput(layer);
 		FireEvents(layer);

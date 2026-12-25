@@ -223,6 +223,15 @@ public:
 		, m_onUndone(onUndone)
 	{}
 
+	// 貼り付け: 写しておいた内容 (先頭が根) から作る。keepOutside = 同じ Scene から写したもの。
+	EntityDuplicateCommand(SceneContext* ctx, std::vector<EntityCommandHelper::EntitySnapshot> source,
+		bool keepOutside, PostCallback onDuplicated)
+		: m_context(ctx)
+		, m_source(std::move(source))
+		, m_keepOutside(keepOutside)
+		, m_onDuplicated(onDuplicated)
+	{}
+
 	void Execute() override {
 		if (!m_context) return;
 
@@ -238,9 +247,14 @@ public:
 		}
 
 		// 初回: 複製
-		auto* t = m_context->component->GetComponent<TransformComponent>(m_src);
-		Entity newParent = t ? t->parent : Entity(0, 0);
-		m_duplicated = _DuplicateRecursive(m_src, newParent);
+		if(m_source.empty()) EntityCommandHelper::SnapshotRecursive(m_src, m_context, m_source);
+		if(m_source.empty()) return;
+		// 中の Entity を指す参照 (親子 / LOD / 追従) は、複製した側へ付け替わる。
+		const auto created = EntityCommandHelper::RestoreAll(m_source, m_context, true, m_keepOutside);
+		const auto root = created.find(m_source.front().entity.GetIndex());
+		if(root == created.end()) return;
+		m_duplicated = root->second;
+		m_source.clear();
 
 		// Undo/Redo 用スナップショット
 		m_snapshots.clear();
@@ -262,43 +276,11 @@ public:
 	std::string GetDescription() const override { return "エンティティを複製"; }
 
 private:
-	Entity _DuplicateRecursive(Entity src, Entity newParent) {
-		Entity newEntity = m_context->entity->Create();
-
-		const auto& idToName = m_context->component->GetComponentIDToNameMap();
-		auto comps = m_context->component->GetAllComponentsOfEntitySorted(src);
-		for(ComponentView component : m_context->component->GetAllComponentsOfEntitySorted(src)){
-			const std::string componentName = m_context->component->GetComponentName(component);
-			if(componentName.empty()) continue;
-			m_context->component->CreateFromYAML(
-				componentName,
-				newEntity,
-				m_context->component->EncodeComponent(component)
-			);
-		}
-
-		auto* newT = m_context->component->GetComponent<TransformComponent>(newEntity);
-		if (newT) {
-			newT->children.clear();
-			newT->parent = newParent;
-			if (newParent != 0) {
-				auto* parentT = m_context->component->GetComponent<TransformComponent>(newParent);
-				if (parentT) parentT->children.push_back(newEntity);
-			}
-		}
-
-		auto* srcT = m_context->component->GetComponent<TransformComponent>(src);
-		if (srcT) {
-			for (Entity srcChild : srcT->children)
-				_DuplicateRecursive(srcChild, newEntity);
-		}
-
-		return newEntity;
-	}
-
 	SceneContext*                                    m_context;
 	Entity                                           m_src;
 	Entity                                           m_duplicated;
+	std::vector<EntityCommandHelper::EntitySnapshot> m_source;
+	bool                                             m_keepOutside = true;
 	std::vector<EntityCommandHelper::EntitySnapshot> m_snapshots;
 	PostCallback                                     m_onDuplicated;
 	PostUndoCallback                                 m_onUndone;

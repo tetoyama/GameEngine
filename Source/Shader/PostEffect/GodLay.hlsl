@@ -144,7 +144,7 @@ void main(in PS_IN In, out float4 outDiffuse : SV_Target)
     [loop]
     for (int li = 0; li < ActiveLightCount; li++)
     {
-        LIGHT light = Lights[li];
+        LIGHT light = Lights[LightSlot(li)];
         if (!light.Enable) continue;
         if (light.LightType != LIGHT_TYPE_DIRECTIONAL && light.LightType != LIGHT_TYPE_DIRECTIONAL_CSM)
             continue;

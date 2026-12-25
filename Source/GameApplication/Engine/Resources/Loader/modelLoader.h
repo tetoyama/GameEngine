@@ -14,7 +14,7 @@
 #include "Resources/Data/modelImportCache.h"
 #include "Graphics/graphicsContext.h"
 
-#include "Backends/DirectX11/DirectXTex.h"
+#include "Resources/Loader/textureImage.h"
 #include "Backends/Assimp/material.h"
 #include "Backends/Assimp/scene.h"
 #include "Backends/Assimp/cimport.h"
@@ -26,6 +26,92 @@
 #pragma comment (lib, "assimp-vc143-mt.lib")
 
 #include <cassert>
+
+// 材質が参照する画像 (色 / 法線 / 高さ / 粗さ / 金属 / AO / 発光) を読む。
+// 埋め込み (.glb / FBX) と外部ファイルの両方。Key は材質の Texture 参照 (ModelMaterialLegacyD3D11Bridge が引く) と同じ文字列。
+inline void LoadModelTextures(ModelData& model, const std::string& modelPath, GraphicsContext* context){
+	const aiScene* scene = model.AiScene;
+	auto add = [&](const std::string& key, ID3D11ShaderResourceView* view){
+		if(!view || key.empty() || model.m_Texture.contains(key)) return;
+		view->AddRef();   // m_Texture が Key ごとに 1 参照を持つ
+		model.m_Texture[key] = view;
+		model.SetTexture = true;
+	};
+	auto upload = [&](textureimage::Image& image, Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>& view){
+		textureimage::GenerateMips(image);
+		return SUCCEEDED(textureimage::CreateView(context->GetDevice(), image, view.GetAddressOf())) && view;
+	};
+
+	for(unsigned int i = 0; i < scene->mNumTextures; ++i){
+		const aiTexture* source = scene->mTextures[i];
+		if(!source || !source->pcData) continue;
+		textureimage::Image image;
+		HRESULT hr = E_FAIL;
+		if(source->mHeight == 0){
+			hr = DirectX::LoadFromWICMemory(source->pcData, source->mWidth, DirectX::WIC_FLAGS_IGNORE_SRGB, &image.metadata, image.pixels);
+			if(FAILED(hr)) hr = DirectX::LoadFromTGAMemory(source->pcData, source->mWidth, &image.metadata, image.pixels);
+		}else{
+			// 圧縮されていない埋め込みは BGRA8 の画素列。
+			DirectX::Image raw{};
+			raw.width = source->mWidth;
+			raw.height = source->mHeight;
+			raw.format = DXGI_FORMAT_B8G8R8A8_UNORM;
+			raw.rowPitch = raw.width * 4;
+			raw.slicePitch = raw.rowPitch * raw.height;
+			raw.pixels = const_cast<uint8_t*>(reinterpret_cast<const uint8_t*>(source->pcData));
+			hr = image.pixels.InitializeFromImage(raw);
+			if(SUCCEEDED(hr)) image.metadata = image.pixels.GetMetadata();
+		}
+		Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
+		if(FAILED(hr) || !upload(image, view)){
+			OutputDebugStringA(("Failed to load embedded texture of: " + modelPath + "\n").c_str());
+			continue;
+		}
+		add("*" + std::to_string(i), view.Get());
+		add(source->mFilename.C_Str(), view.Get());
+	}
+
+	namespace fs = std::filesystem;
+	const fs::path directory = project::PathFromEngineString(modelPath).parent_path();
+	static constexpr aiTextureType kTypes[] = {
+		aiTextureType_BASE_COLOR, aiTextureType_DIFFUSE, aiTextureType_NORMAL_CAMERA, aiTextureType_NORMALS,
+		aiTextureType_HEIGHT, aiTextureType_DIFFUSE_ROUGHNESS, aiTextureType_METALNESS,
+		aiTextureType_AMBIENT_OCCLUSION, aiTextureType_LIGHTMAP, aiTextureType_EMISSION_COLOR, aiTextureType_EMISSIVE
+	};
+	for(unsigned int i = 0; i < scene->mNumMaterials; ++i){
+		for(const aiTextureType type : kTypes){
+			aiString reference;
+			if(scene->mMaterials[i]->GetTexture(type, 0, &reference) != AI_SUCCESS || reference.length == 0) continue;
+			const std::string key = reference.C_Str();
+			if(key[0] == '*' || model.m_Texture.contains(key)) continue;
+			const fs::path relative = project::PathFromEngineString(key);
+			const std::string fileName = key.substr(key.find_last_of("/\\") + 1);
+			if(model.m_Texture.contains(fileName)) continue;
+
+			// 書き出した人の環境の絶対パスが入っていることが多いので、モデルの隣も探す。
+			fs::path file;
+			for(const fs::path& candidate : { directory / relative, directory / relative.filename(), directory / "textures" / relative.filename() }){
+				std::error_code ec;
+				if(fs::is_regular_file(candidate, ec)){
+					file = candidate;
+					break;
+				}
+			}
+			if(file.empty()){
+				OutputDebugStringA(("Texture file not found: " + key + " (" + modelPath + ")\n").c_str());
+				continue;
+			}
+			textureimage::Image image;
+			Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> view;
+			if(!textureimage::Load(file, image) || !upload(image, view)){
+				OutputDebugStringA(("Failed to load texture: " + key + " (" + modelPath + ")\n").c_str());
+				continue;
+			}
+			add(key, view.Get());
+			add(fileName, view.Get());
+		}
+	}
+}
 
 inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, bool isBlender, GraphicsContext* context){
 
@@ -123,11 +209,7 @@ inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, boo
 				} else{
 					vertex[v].Tangent = DirectX::XMFLOAT3(0.0f, 1.0f, 0.0f);
 				}
-				if(mesh->HasVertexColors(v)){
-					vertex[v].Diffuse = DirectX::XMFLOAT4(mesh->mColors[v]->r, mesh->mColors[v]->g, mesh->mColors[v]->b, mesh->mColors[v]->a);
-				} else{
-					vertex[v].Diffuse = DirectX::XMFLOAT4(1.0f, 1.0f, 1.0f, 1.0f);
-				}
+				vertex[v].Diffuse = MeshVertexColor(*mesh, v);
 
 				if(mesh->HasTextureCoords(0)){
 					vertex[v].TexCoord = DirectX::XMFLOAT2(mesh->mTextureCoords[0][v].x, mesh->mTextureCoords[0][v].y);
@@ -174,11 +256,10 @@ inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, boo
 			for (unsigned int f = 0; f < mesh->mNumFaces; f++) {
 				const aiFace* face = &mesh->mFaces[f];
 
-				//assert(face->mNumIndices == 3);
-
-				index[f * 3 + 0] = face->mIndices[0];
-				index[f * 3 + 1] = face->mIndices[1];
-				index[f * 3 + 2] = face->mIndices[2];
+				// つぶれた三角形は Assimp が線や点に変える。範囲外を読まず、描かれない三角形にする。
+				for (unsigned int corner = 0; corner < 3; corner++) {
+					index[f * 3 + corner] = face->mNumIndices == 3 ? face->mIndices[corner] : 0u;
+				}
 			}
 
 			D3D11_BUFFER_DESC bd = {};
@@ -248,150 +329,9 @@ inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, boo
 	}
 
 
-	if(model->AiScene->mNumTextures > 0){
-		model->SetTexture = true;
-
-		//テクスチャ読み込み(組み込みされているテクスチャのみ)
-		for(unsigned int i = 0; i < model->AiScene->mNumTextures; i++){
-
-			aiTexture* aitexture = model->AiScene->mTextures[i];
-
-			ID3D11ShaderResourceView* texture;
-			DirectX::TexMetadata metadata{};
-			DirectX::ScratchImage image{};
-			if(aitexture->pcData == NULL){
-
-			} else{
-				LoadFromWICMemory(aitexture->pcData, aitexture->mWidth, DirectX::WIC_FLAGS::WIC_FLAGS_NONE, &metadata, image);
-			}
-			CreateShaderResourceView(context->GetDevice(), image.GetImages(), image.GetImageCount(), metadata, &texture);
-			assert(texture);
-
-			model->m_Texture[aitexture->mFilename.data] = texture;
-		}
-	} else{
-		namespace fs = std::filesystem;
-
-		for(unsigned int i = 0; i < model->AiScene->mNumMaterials; i++){
-			aiMaterial* material = model->AiScene->mMaterials[i];
-
-			if(material->GetTextureCount(aiTextureType_DIFFUSE) > 0){
-				aiString texPath;
-				if(material->GetTexture(aiTextureType_DIFFUSE, 0, &texPath) == AI_SUCCESS){
-					std::string textureFilePath = texPath.C_Str();
-
-					if(model->m_Texture.find(textureFilePath) == model->m_Texture.end()){
-						// modelPathのフォルダパスを取得
-						std::string directory;
-						size_t pos = path.find_last_of("/\\");
-						if(pos != std::string::npos){
-							directory = path.substr(0, pos + 1);
-						}
-
-						std::string fullTexPath = directory + textureFilePath;
-						std::u8string utf8Path = reinterpret_cast<const char8_t*>(fullTexPath.c_str());
-						std::filesystem::path texPath{utf8Path};
-						std::error_code ec;
-
-						if(fs::exists(texPath,ec)){
-							if(ec){
-								OutputDebugStringA(("fs::exists error: " + ec.message()).c_str());
-
-							} else{
-								ID3D11ShaderResourceView* texture = nullptr;
-
-								DirectX::TexMetadata metadata{};
-								DirectX::ScratchImage image{};
-
-								HRESULT hr = DirectX::LoadFromWICFile(
-									std::wstring(fullTexPath.begin(), fullTexPath.end()).c_str(),
-									DirectX::WIC_FLAGS_NONE,
-									&metadata,
-									image);
-
-								if(SUCCEEDED(hr)){
-									hr = DirectX::CreateShaderResourceView(
-										context->GetDevice(),
-										image.GetImages(),
-										image.GetImageCount(),
-										metadata,
-										&texture);
-
-									if(SUCCEEDED(hr)){
-										model->m_Texture[textureFilePath] = texture;
-										model->SetTexture = true;
-
-									} else{
-										OutputDebugStringA(("Failed to create shader resource view for texture: " + fullTexPath + "\n").c_str());
-									}
-								} else{
-									OutputDebugStringA(("Failed to load WIC texture file: " + fullTexPath + "\n").c_str());
-								}
-							}
-						} else{
-							OutputDebugStringA(("Texture file not found: " + fullTexPath + "\n").c_str());
-						}
-
-					}
-				}
-			}
-
-			// NormalMapテクスチャ
-			if(material->GetTextureCount(aiTextureType_NORMALS) > 0){
-				aiString normalTexPath;
-				if(material->GetTexture(aiTextureType_NORMALS, 0, &normalTexPath) == AI_SUCCESS){
-					std::string normalMapFile = fs::path(normalTexPath.C_Str()).filename().string();
-
-					if(model->m_Texture.find(normalMapFile) == model->m_Texture.end()){
-						// modelPathのフォルダパスを取得
-						std::string directory;
-						size_t pos = path.find_last_of("/\\");
-						if(pos != std::string::npos){
-							directory = path.substr(0, pos + 1);
-						}
-
-						std::string fullTexPath = directory + normalMapFile;
-
-						if(fs::exists(fullTexPath)){
-							ID3D11ShaderResourceView* texture = nullptr;
-
-							DirectX::TexMetadata metadata{};
-							DirectX::ScratchImage image{};
-
-							HRESULT hr = DirectX::LoadFromWICFile(
-								std::wstring(fullTexPath.begin(), fullTexPath.end()).c_str(),
-								DirectX::WIC_FLAGS_NONE,
-								&metadata,
-								image);
-
-							if(SUCCEEDED(hr)){
-								hr = DirectX::CreateShaderResourceView(
-									context->GetDevice(),
-									image.GetImages(),
-									image.GetImageCount(),
-									metadata,
-									&texture);
-
-								if(SUCCEEDED(hr)){
-									model->m_Texture[normalMapFile] = texture;
-									model->SetTexture = true;
-
-								} else{
-									OutputDebugStringA(("Failed to create shader resource view for texture: " + fullTexPath + "\n").c_str());
-								}
-							} else{
-								OutputDebugStringA(("Failed to load WIC texture file: " + fullTexPath + "\n").c_str());
-							}
-						} else{
-							OutputDebugStringA(("Texture file not found: " + fullTexPath + "\n").c_str());
-						}
-
-					}
-				}
-			}
-		}
-	}
-	if (hasBones && model->AiScene->HasAnimations()) {
+	LoadModelTextures(*model, path, context);
+	// 動きが別ファイルにある (Mixamo の "Without Skin" など) モデルも変形するので、骨があれば必ず用意する。
+	if (hasBones) {
 		for (unsigned int i = 0; i < model->AiScene->mNumAnimations; i++) {
 
 			aiAnimation* animation = model->AiScene->mAnimations[i];

@@ -12,6 +12,7 @@
 // =======================================================================
 #pragma once
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
@@ -39,6 +40,21 @@ struct ModuleReference {
 	bool ship = true;
 };
 
+// 書き出したゲームの情報 (manifest の `Game:`)。既定値の項目は書かない。
+struct GameInfo {
+	std::string version = "1.0.0";
+	// セーブデータの場所 %APPDATA%/<company か GameEngine>/<Project 名>。発売後に変えると前のセーブを読めなくなる。
+	std::string company;
+	// Steam の App ID。0 なら Steam からの起動を強制しない。
+	uint32_t steamAppId = 0;
+	// 実行ファイルのアイコン (.ico、Project Root からの相対パス)。
+	std::string icon;
+	// Scene などから参照されていないが同梱する Engine 資産 (スクリプトが文字列で読むもの)。
+	std::vector<std::string> includeAssets;
+
+	bool operator==(const GameInfo&) const = default;
+};
+
 struct ProjectManifest {
 	int formatVersion = kManifestFormatVersion;
 
@@ -53,6 +69,7 @@ struct ProjectManifest {
 	std::string assetDirectory = "Asset";
 
 	std::vector<ModuleReference> modules;
+	GameInfo game;
 
 	const ModuleReference* FindModule(const std::string& id) const;
 	ModuleReference* FindModule(const std::string& id);

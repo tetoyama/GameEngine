@@ -116,6 +116,18 @@ Maps:
 
 void TestControlPaths() {
 	Control control;
+	DeviceSnapshot moved;
+	moved.mouseDeltaX = 12.0f;
+	moved.mouseDeltaY = -5.0f;
+	CHECK(ParseControlPath("<Mouse>/delta", control) && control.IsVector() && !control.IsAnalog());
+	CHECK(Near(ReadControl(moved, control).x, 12.0f) && Near(ReadControl(moved, control).y, -5.0f));
+	CHECK(ParseControlPath("<mouse>/Delta/Y", control) && !control.IsVector() && Near(ReadControl(moved, control).x, -5.0f));
+	CHECK(CanonicalControlPath("<mouse>/DELTA/x") == "<Mouse>/delta/x");
+	moved.mouseX = 640.0f;
+	moved.mouseY = 360.0f;
+	CHECK(ParseControlPath("<Mouse>/position", control) && control.IsVector() && !control.IsAnalog() && control.Device() == DeviceKind::Mouse);
+	CHECK(Near(ReadControl(moved, control).x, 640.0f) && Near(ReadControl(moved, control).y, 360.0f));
+	CHECK(ParseControlPath("<mouse>/Position/Y", control) && !control.IsVector() && Near(ReadControl(moved, control).x, 360.0f));
 	CHECK(ParseControlPath("<Keyboard>/w", control) && control.kind == ControlKind::Key && control.a == static_cast<uint16_t>(Key::W));
 	CHECK(ParseControlPath("<keyboard>/LEFTARROW", control) && control.a == static_cast<uint16_t>(Key::Left));
 	CHECK(ParseControlPath("<Keyboard>/digit3", control) && control.a == static_cast<uint16_t>(Key::Num3));
@@ -391,6 +403,166 @@ void TestRebindSaveLoad() {
 	CHECK(ParseBindingOverridesYaml("", bad, &error) && bad.empty());
 	std::filesystem::remove_all(dir);
 	std::printf("rebind save/load ok\n");
+}
+
+// Rebinding from the in-game settings screen (PlayerControls / StartPlayerRebind).
+void TestPlayerRebind() {
+	InputActionSystem system;
+	system.AddAsset(Parse(R"(
+FormatVersion: 1
+Name: P
+Maps:
+  - Name: Play
+    Actions:
+      - Name: Move
+        Type: Vector2
+        Bindings:
+          - Composite: 2DVector
+            Up: [<Keyboard>/w, <Keyboard>/upArrow]
+            Down: <Keyboard>/s
+            Left: <Keyboard>/a
+            Right: <Keyboard>/d
+          - Path: <Gamepad>/leftStick
+      - Name: Look
+        Type: Vector2
+        Bindings: [{Path: <Mouse>/delta}]
+      - Name: Jump
+        Type: Button
+        Bindings: [{Path: <Keyboard>/space}, {Path: <Gamepad>/buttonSouth}]
+      - Name: Walk
+        Type: Button
+        Bindings: [{Path: <Keyboard>/shift}, {Path: <Gamepad>/leftTrigger}]
+      - Name: Menu
+        Type: Button
+        Bindings: [{Path: <Keyboard>/escape}]
+  - Name: UI
+    Actions:
+      - Name: Submit
+        Type: Button
+        Bindings: [{Path: <Keyboard>/enter}]
+)"));
+	const auto show = [&] {
+		std::string text;
+		for(const auto& c : system.PlayerControls()) text += c.action + c.partName + "=" + ControlPromptName(c.keyboard) + "|" + ControlPromptName(c.gamepad) + " ";
+		return text;
+	};
+	CHECK(show() == "MoveUp=W| MoveDown=S| MoveLeft=A| MoveRight=D| Jump=Space|A Walk=Shift|LT ");
+
+	const auto press = [&](Key key) { system.Update(Keys({})); system.Update(Keys({ key })); };
+	system.Update(Keys({}));
+	// Enter is taken as the new key and must not press the menu until it is released and pressed again.
+	CHECK(system.StartPlayerRebind("Play", "Jump", kPathPart));
+	press(Key::Enter);
+	CHECK(system.IsPlayerRebinding() && !system.WasPressed("UI/Submit") && !system.IsHeld("Play/Jump"));
+	system.Update(Keys({ Key::Enter }));
+	CHECK(system.IsPlayerRebinding() && !system.IsHeld("UI/Submit"));
+	system.Update(Keys({}));
+	CHECK(!system.IsPlayerRebinding());
+	press(Key::Enter);
+	CHECK(system.WasPressed("Play/Jump") && system.WasPressed("UI/Submit"));
+
+	// A key used by another action swaps; an alternative that remains is kept instead of the swap.
+	CHECK(system.StartPlayerRebind("Play", "Jump", kPathPart));
+	press(Key::S);
+	CHECK(show() == "MoveUp=W| MoveDown=Enter| MoveLeft=A| MoveRight=D| Jump=S|A Walk=Shift|LT ");
+	press(Key::Enter);
+	CHECK(Near(system.ReadVector2("Play/Move").y, -1.0f));
+	CHECK(system.StartPlayerRebind("Play", "Jump", kPathPart));
+	press(Key::W);
+	CHECK(show() == "MoveUp=Up Arrow| MoveDown=Enter| MoveLeft=A| MoveRight=D| Jump=W|A Walk=Shift|LT ");
+	// Left shift overlaps "shift".
+	CHECK(system.StartPlayerRebind("Play", "Jump", kPathPart));
+	press(Key::LeftShift);
+	CHECK(show() == "MoveUp=Up Arrow| MoveDown=Enter| MoveLeft=A| MoveRight=D| Jump=Left Shift|A Walk=W|LT ");
+
+	// A tap that starts and ends between two frames still presses the action once.
+	{
+		struct TapInput final : platform::IInput {
+			bool held = false, pressed = false;
+			bool IsKeyHeld(Key key) const override { return key == Key::J && held; }
+			bool WasKeyPressed(Key key) const override { return key == Key::J && pressed; }
+			bool WasKeyReleased(Key key) const override { return key == Key::J && pressed && !held; }
+			bool IsMouseHeld(platform::MouseButton) const override { return false; }
+			float MouseX() const override { return 0; }
+			float MouseY() const override { return 0; }
+			float MouseWheel() const override { return 0; }
+			platform::GamepadState Gamepad(int) const override { return {}; }
+		} tap;
+		InputActionSystem taps;
+		taps.AddAsset(Parse("FormatVersion: 1\nName: T\nMaps:\n  - Name: T\n    Actions:\n      - Name: Go\n        Type: Button\n        Bindings: [{Path: <Keyboard>/j}]\n"));
+		taps.Update(DeviceSnapshot::FromPlatform(tap));
+		taps.Update(DeviceSnapshot::FromPlatform(tap));
+		tap.pressed = true;
+		taps.Update(DeviceSnapshot::FromPlatform(tap));
+		CHECK(taps.WasPressed("T/Go"));
+		tap.pressed = false;
+		taps.Update(DeviceSnapshot::FromPlatform(tap));
+		CHECK(!taps.IsHeld("T/Go") && !taps.WasPressed("T/Go"));
+	}
+
+	// The help text follows the assignment and the device in use; unknown marks stay visible.
+	{
+		InputActionSystem prompts;
+		prompts.AddAsset(Parse(R"(FormatVersion: 1
+Name: P
+Maps:
+  - Name: P
+    Actions:
+      - Name: Move
+        Type: Vector2
+        Bindings:
+          - {Composite: 2DVector, Up: [<Keyboard>/w, <Keyboard>/upArrow], Down: <Keyboard>/s, Left: <Keyboard>/a, Right: <Keyboard>/d}
+          - {Path: <Gamepad>/leftStick}
+      - Name: Jump
+        Type: Button
+        Bindings: [{Path: <Keyboard>/space}, {Path: <Gamepad>/buttonSouth}]
+      - Name: Save
+        Type: Button
+        Bindings: [{Path: <Keyboard>/f5}]
+)"));
+		const std::string_view help = "{P/Move} go, {P/Move/Up} up, {P/Jump} jump, {P/Save} save {P/None} {x";
+		CHECK(prompts.FillPrompts(help) == "W S A D go, W up, Space jump, F5 save {P/None} {x");
+		CHECK(prompts.StartPlayerRebind("P", "Jump", kPathPart));
+		prompts.Update(Keys({}));
+		prompts.Update(Keys({}));
+		prompts.Update(Keys({ Key::J }));
+		prompts.Update(Keys({}));
+		CHECK(prompts.FillPrompts(help) == "W S A D go, W up, J jump, F5 save {P/None} {x");
+		DeviceSnapshot snapshot;
+		snapshot.gamepads[0].connected = true;
+		prompts.Update(snapshot);
+		snapshot.gamepads[0].buttons |= 1u << static_cast<uint32_t>(platform::GamepadButton::South);
+		prompts.Update(snapshot);
+		CHECK(prompts.UsingGamepad());
+		CHECK(prompts.FillPrompts(help) == "Left Stick go, W up, A jump, F5 save {P/None} {x");
+	}
+
+	// The gamepad goes to the gamepad binding; Move has none, so it cancels.
+	const auto pad = [&](platform::GamepadButton button) {
+		system.Update(Keys({}));
+		DeviceSnapshot snapshot;
+		snapshot.gamepads[0].connected = true;
+		system.Update(snapshot);
+		snapshot.gamepads[0].buttons |= 1u << static_cast<uint32_t>(button);
+		system.Update(snapshot);
+	};
+	CHECK(!system.UsingGamepad());
+	CHECK(system.StartPlayerRebind("Play", "Jump", kPathPart));
+	pad(platform::GamepadButton::West);
+	CHECK(system.UsingGamepad());
+	CHECK(system.StartPlayerRebind("Play", "Move", kPartUp));
+	pad(platform::GamepadButton::North);
+	CHECK(show() == "MoveUp=Up Arrow| MoveDown=Enter| MoveLeft=A| MoveRight=D| Jump=Left Shift|X Walk=W|LT ");
+	// Escape cancels and does not reach the menu.
+	CHECK(system.StartPlayerRebind("Play", "Jump", kPathPart));
+	press(Key::Escape);
+	CHECK(!system.IsHeld("Play/Menu"));
+	system.Update(Keys({}));
+	CHECK(!system.IsPlayerRebinding() && system.EffectivePath("Play", "Jump", 0, kPathPart) == "<Keyboard>/leftShift");
+	CHECK(!system.StartPlayerRebind("Play", "Look", kPathPart) && !system.StartPlayerRebind("Play", "None", kPathPart));
+	system.ClearBindingOverrides();
+	CHECK(show() == "MoveUp=W| MoveDown=S| MoveLeft=A| MoveRight=D| Jump=Space|A Walk=Shift|LT ");
+	std::printf("player rebind ok\n");
 }
 
 bool SameAsset(const InputActionAsset& a, const InputActionAsset& b) {

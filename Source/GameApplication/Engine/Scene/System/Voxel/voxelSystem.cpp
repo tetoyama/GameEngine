@@ -1,0 +1,273 @@
+#include "voxelSystem.h"
+
+#include <filesystem>
+#include <fstream>
+#include <set>
+#include <sstream>
+
+#include "Backends/PhysX/PxPhysicsAPI.h"
+#include "DebugTools/debugSystem.h"
+#include "Project/ProjectAssetPaths.h"
+#include "Project/ProjectPaths.h"
+#include "Scene/Component/CharacterControllerComponent.h"
+#include "Scene/Component/ColliderComponent.h"
+#include "Scene/Component/EntityStateComponents.h"
+#include "Scene/Component/transformComponent.h"
+#include "Scene/Component/voxelWorldComponent.h"
+#include "Scene/Registry/componentRegistry.h"
+#include "Scene/Registry/systemRegistry.h"
+#include "Scene/System/Physic/physicSystem.h"
+#include "Scene/scene.h"
+#include "Scene/sceneManager.h"
+#include "System/Render/Features/Voxel/VoxelRenderer.h"
+#include "System/Render/RenderSystem/RenderPass/RenderPassContext.h"
+#include "System/Render/RenderSystem/RenderQuality.h"
+
+VoxelSystem::VoxelSystem(SceneManagerContext* context) : m_context(context) {}
+VoxelSystem::~VoxelSystem() = default;
+
+void VoxelSystem::Finalize(){
+	for(auto& [key, world] : m_worlds) ReleaseBodies(*world);
+	m_visible.clear();
+	m_worlds.clear();
+}
+
+void VoxelSystem::Start(){
+	m_playing = true;
+	for(auto& [key, world] : m_worlds) world->lifted = false;
+}
+
+void VoxelSystem::Stop(){
+	m_playing = false;
+	for(auto& [key, world] : m_worlds){
+		ReleaseBodies(*world);
+		world->streamer->ClearChanges();
+	}
+}
+
+void VoxelSystem::RegisterTasks(SystemScheduleBuilder& builder){
+	SystemAccess access;
+	access
+		.ReadComponent<VoxelWorldComponent>()
+		.ReadComponent<ColliderComponent>()
+		.ReadComponent<CharacterControllerComponent>()
+		.WriteComponent<TransformComponent>()
+		.WriteResource<PhysicsSceneQueryResource>();
+	// Script (OnFixedUpdate) が動かすより先に、足元を用意する。
+	builder.AddTask("VoxelSystem.Collision", SystemTaskDomain::Fixed, SystemPhase::Earliest, 0, std::move(access), ThreadAffinity::MainThread,
+		[this](const SystemTaskContext&){ UpdateCollision(); });
+}
+
+PhysicSystem* VoxelSystem::Physics() const {
+	return m_context && m_context->systemRegistry ? m_context->systemRegistry->GetSystem<PhysicSystem>() : nullptr;
+}
+
+VoxelWorldInstance* VoxelSystem::Find(SceneContext* scene){
+	if(!scene || !scene->component) return nullptr;
+	for(const Entity entity : scene->component->FindEntitiesWithComponent<VoxelWorldComponent>()){
+		const VoxelWorldComponent* settings = scene->component->GetComponent<VoxelWorldComponent>(entity);
+		if(settings && settings->enabled && !scene->component->HasComponent<DisabledComponent>(entity)) return Resolve(scene, entity, *settings);
+	}
+	return nullptr;
+}
+
+bool VoxelSystem::Open(SceneContext* scene, int seed, const Vector3& origin){
+	VoxelWorldInstance* world = Find(scene);
+	if(!world) return false;
+	const Entity entity = world->entity;
+	VoxelWorldComponent* settings = scene->component->GetComponent<VoxelWorldComponent>(entity);
+	TransformComponent* transform = scene->component->GetComponent<TransformComponent>(entity);
+	if(!settings || !transform) return false;
+	if(settings->seed != seed){
+		// 前の世界は、すぐに手放す (大きいので、次のと並べて持たない)。
+		ReleaseBodies(*world);
+		std::erase_if(m_visible, [&](const Visible& item){ return item.world == world; });
+		std::erase_if(m_worlds, [&](const auto& item){ return item.second.get() == world; });
+		settings->seed = seed;
+	}
+	const auto snap = [](float value){ return std::round(value / voxel::kChunk) * voxel::kChunk; };
+	transform->position = Vector3(snap(origin.x), std::round(origin.y), snap(origin.z));
+	world = Resolve(scene, entity, *settings);
+	if(!world) return false;
+	world->streamer->ClearChanges();
+	world->lifted = true;
+	return true;
+}
+
+VoxelWorldInstance* VoxelSystem::Resolve(SceneContext* scene, Entity entity, const VoxelWorldComponent& settings){
+	std::unique_ptr<VoxelWorldInstance>& world = m_worlds[settings.worldPath + "|" + std::to_string(settings.seed)];
+	if(!world){
+		world = std::make_unique<VoxelWorldInstance>();
+		voxel::Rules rules = voxel::RulesLoader::Load(settings.worldPath, [](const std::string& path, std::string& text){
+			std::ifstream file(project::ResolveAssetFsPath(path), std::ios::binary);
+			if(!file) return false;
+			std::stringstream stream;
+			stream << file.rdbuf();
+			text = stream.str();
+			return true;
+		});
+		if(settings.seed) rules.terrain.seed = static_cast<std::uint64_t>(static_cast<std::uint32_t>(settings.seed));
+		const bool usable = rules.stone != voxel::kAir && !rules.biomes.empty();
+		if(m_context->debug) for(const std::string& error : rules.errors) m_context->debug->LOG_ERROR("[Voxel] " + error);
+		if(usable){
+			world->streamer = std::make_unique<voxel::Streamer>(std::move(rules));
+			world->renderer = std::make_unique<VoxelRenderer>(m_context, world->streamer->GetWorld().GetRules());
+			world->streamer->SetCook([this](const std::vector<float>& vertices, const std::vector<std::uint32_t>& indices) -> std::shared_ptr<void> {
+				PhysicSystem* physics = Physics();
+				physx::PxTriangleMesh* mesh = physics ? physics->CookStaticMesh(vertices, indices) : nullptr;
+				return mesh ? std::shared_ptr<void>(mesh, [](void* shape){ static_cast<physx::PxTriangleMesh*>(shape)->release(); }) : nullptr;
+			});
+		}
+	}
+	world->lastUsed = m_frame;
+	if(!world->streamer) return nullptr;
+	world->scene = scene;
+	world->entity = entity;
+	if(const TransformComponent* transform = scene->component->GetComponent<TransformComponent>(entity)){
+		const int x = static_cast<int>(std::lround(transform->position.x / voxel::kChunk)) * voxel::kChunk, y = static_cast<int>(std::lround(transform->position.y)),
+			z = static_cast<int>(std::lround(transform->position.z / voxel::kChunk)) * voxel::kChunk;
+		if(x != world->originX || y != world->originY || z != world->originZ){
+			ReleaseBodies(*world);
+			world->originX = x;
+			world->originY = y;
+			world->originZ = z;
+			world->renderer->OriginChanged();
+		}
+	}
+	return world.get();
+}
+
+std::vector<VoxelSystem::Visible> VoxelSystem::Prepare(const RenderPassContext& view, int viewId, std::uint64_t frame){
+	m_frame = (std::max)(m_frame, frame);
+	std::vector<Visible> visible;
+	if(!m_context || !m_context->sceneManager) return visible;
+	for(const auto& [name, scene] : m_context->sceneManager->GetActiveScenes()){
+		SceneContext* context = scene ? scene->GetSceneContext() : nullptr;
+		if(!context || !context->component) continue;
+		ComponentRegistry& components = *context->component;
+		for(const Entity entity : components.FindEntitiesWithComponent<VoxelWorldComponent>()){
+			const VoxelWorldComponent* settings = components.GetComponent<VoxelWorldComponent>(entity);
+			if(!settings || !settings->enabled || components.HasComponent<DisabledComponent>(entity) || components.HasComponent<HiddenComponent>(entity)) continue;
+			VoxelWorldInstance* world = Resolve(context, entity, *settings);
+			if(!world || !world->renderer->EnsureResources()) continue;
+			const float scale = render::CurrentQuality().ambientOcclusion ? 1.0f : 0.7f;    // 低い画質では近くだけ
+			voxel::StreamView stream;
+			stream.x = static_cast<double>(view.CameraPosition.x) - world->originX;
+			stream.y = static_cast<double>(view.CameraPosition.y) - world->originY;
+			stream.z = static_cast<double>(view.CameraPosition.z) - world->originZ;
+			stream.radius = std::clamp(static_cast<int>(std::ceil(settings->viewDistance * scale / voxel::kChunk)), 3, 40);
+			stream.farDistance = std::clamp(settings->farDistance, 0.0f, 20000.0f);
+			world->streamer->SetView(viewId, stream);
+			world->views[viewId] = frame;
+			for(auto it = world->views.begin(); it != world->views.end();){
+				if(it->second + 240 >= frame){ ++it; continue; }
+				world->streamer->RemoveView(it->first);
+				it = world->views.erase(it);
+			}
+			// 遠くへ飛んだ直後も、何も無い絵を見せない。画面の写しは全部を、遊ぶ時は近くができる位だけを待つ。
+			const bool capture = project::LaunchOptions().captureFrame > 0;
+			const bool wait = capture || !world->renderer->HasColumn(voxel::FloorDiv(static_cast<int>(std::floor(stream.x)), voxel::kChunk),
+				voxel::FloorDiv(static_cast<int>(std::floor(stream.z)), voxel::kChunk));
+			if(wait) world->streamer->Wait(false, capture ? 0.0 : 1.0);
+			world->renderer->Upload(*world->streamer, world->originX, world->originY, world->originZ, wait);
+			visible.push_back({world, settings, context->contextID});
+		}
+	}
+	for(auto it = m_worlds.begin(); it != m_worlds.end();){
+		if(it->second->lastUsed + 600 >= m_frame){ ++it; continue; }
+		ReleaseBodies(*it->second);
+		std::erase_if(m_visible, [&](const Visible& item){ return item.world == it->second.get(); });
+		it = m_worlds.erase(it);
+	}
+	m_visible = visible;
+	return visible;
+}
+
+void VoxelSystem::DrawShadow(const RenderPassContext& light, bool perspective, void* deviceContext){
+	for(const Visible& item : m_visible) item.world->renderer->DrawShadow(static_cast<ID3D11DeviceContext*>(deviceContext), light, *item.settings, perspective);
+}
+
+// 地面に埋まって始まったキャラクターを、地表へ上げる。
+void VoxelSystem::LiftCharacters(SceneContext* scene, VoxelWorldInstance& world) const {
+	ComponentRegistry& components = *scene->component;
+	const auto lift = [&](Entity entity, float half){
+		TransformComponent* transform = components.GetComponent<TransformComponent>(entity);
+		if(!transform) return;
+		const float ground = world.streamer->SurfaceHeight(static_cast<int>(std::floor(transform->position.x)) - world.originX,
+			static_cast<int>(std::floor(transform->position.z)) - world.originZ) + static_cast<float>(world.originY);
+		if(transform->position.y < ground + half) transform->position.y = ground + half + 0.05f;
+	};
+	for(const Entity entity : components.FindEntitiesWithComponent<CharacterControllerComponent>()){
+		const CharacterControllerComponent* character = components.GetComponent<CharacterControllerComponent>(entity);
+		if(character) lift(entity, character->settings.height * 0.5f - character->settings.center.y);
+	}
+	for(const Entity entity : components.FindEntitiesWithComponent<ColliderComponent>()){
+		const ColliderComponent* collider = components.GetComponent<ColliderComponent>(entity);
+		if(collider && collider->isDynamic && !collider->isKinematic) lift(entity, 1.0f);
+	}
+}
+
+void VoxelSystem::ReleaseBodies(VoxelWorldInstance& world){
+	PhysicSystem* physics = Physics();
+	for(auto& [key, body] : world.bodies) if(physics && body) physics->RemoveStaticMesh(body);
+	world.bodies.clear();
+	if(world.streamer) world.streamer->RequestBodies({});
+}
+
+void VoxelSystem::UpdateCollision(){
+	PhysicSystem* physics = Physics();
+	if(!m_playing || !physics || !physics->GetScene() || !m_context->sceneManager) return;
+	for(const auto& [name, scene] : m_context->sceneManager->GetActiveScenes()){
+		SceneContext* context = scene ? scene->GetSceneContext() : nullptr;
+		VoxelWorldInstance* world = Find(context);
+		if(!world) continue;
+		ComponentRegistry& components = *context->component;
+		const VoxelWorldComponent* settings = components.GetComponent<VoxelWorldComponent>(world->entity);
+		if(!settings || !settings->collision){ ReleaseBodies(*world); continue; }
+		if(!world->lifted){
+			LiftCharacters(context, *world);
+			world->lifted = true;
+		}
+		// 足元 (3 m) は待ってでもそろえ、その先 (20 m) は先回りして作っておく。
+		std::set<voxel::CubeKey> wanted, urgent;
+		const auto around = [&](const Vector3& position, float reach, std::set<voxel::CubeKey>& into){
+			const auto cell = [](float value, int origin){ return voxel::FloorDiv(static_cast<int>(std::floor(value)) - origin, voxel::kChunk); };
+			const float tall = (std::min)(reach, 12.0f);
+			for(int z = cell(position.z - reach, world->originZ); z <= cell(position.z + reach, world->originZ); ++z) for(int x = cell(position.x - reach, world->originX); x <= cell(position.x + reach, world->originX); ++x){
+				for(int y = cell(position.y - tall, world->originY); y <= cell(position.y + tall, world->originY); ++y) into.insert({x, y, z});
+			}
+		};
+		const auto mover = [&](Entity entity){
+			const TransformComponent* transform = components.GetComponent<TransformComponent>(entity);
+			if(!transform || components.HasComponent<DisabledComponent>(entity)) return;
+			around(transform->position, 20.0f, wanted);
+			around(transform->position, 3.0f, urgent);
+		};
+		for(const Entity entity : components.FindEntitiesWithComponent<CharacterControllerComponent>()) mover(entity);
+		for(const Entity entity : components.FindEntitiesWithComponent<ColliderComponent>()){
+			const ColliderComponent* collider = components.GetComponent<ColliderComponent>(entity);
+			if(collider && collider->isDynamic && !collider->isKinematic) mover(entity);
+		}
+		// 行き来で作り直さないように、少し離れるまでは残す。
+		for(const auto& [key, body] : world->bodies){
+			if(wanted.contains(key)) continue;
+			bool close = false;
+			for(int n = 0; n < 27 && !close; ++n) close = wanted.contains({key.x + n % 3 - 1, key.y + n / 3 % 3 - 1, key.z + n / 9 - 1});
+			if(close) wanted.insert(key);
+		}
+		world->streamer->RequestBodies(wanted);
+		if(std::any_of(urgent.begin(), urgent.end(), [&](const auto& key){ return !world->bodies.contains(key); })) world->streamer->Wait(true);
+		for(const voxel::BodyResult& result : world->streamer->TakeBodies()){
+			physx::PxRigidStatic*& body = world->bodies[result.key];
+			if(body) physics->RemoveStaticMesh(body);
+			body = nullptr;
+			if(result.shape) body = physics->AddStaticMesh(static_cast<physx::PxTriangleMesh*>(result.shape.get()), Vector3(static_cast<float>(result.key.x * voxel::kChunk + world->originX),
+				static_cast<float>(result.key.y * voxel::kChunk + world->originY), static_cast<float>(result.key.z * voxel::kChunk + world->originZ)), world->entity, context);
+		}
+		for(auto it = world->bodies.begin(); it != world->bodies.end();){
+			if(wanted.contains(it->first)){ ++it; continue; }
+			if(it->second) physics->RemoveStaticMesh(it->second);
+			it = world->bodies.erase(it);
+		}
+	}
+}

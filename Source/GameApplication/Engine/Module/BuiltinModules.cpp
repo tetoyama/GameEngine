@@ -13,7 +13,9 @@
 //   engine.core.graphics   GraphicsContext, RHI (+D3D11 backend), MainRenderer
 //   engine.core.resource   ResourceService, AssetDatabaseService (GUID / .meta)
 //   engine.core.scene      SceneManager
+//   engine.navigation      NavigationService (経路探索)
 //   engine.core.imgui      ImGuiService
+//   engine.game            GameRuntimeService (セーブ / 設定 / 多言語 / 実績)
 //   engine.editor          EditorService                 (_EDITOR)
 //   engine.llm.llama       LLAMAService
 //   engine.agentos         agentos::AgentOSService       (_EDITOR)
@@ -27,6 +29,12 @@
 #include "buildSetting.h"
 #include "Module/ModuleRegistry.h"
 #include "Module/ExternalModules.h"
+#include "Module/ScriptModuleTables.h"
+#include "GameRuntime/GameRuntimeService.h"
+#include "Navigation/NavigationService.h"
+#include "Scene/System/Script/SceneScriptAPI.h"
+#include "Scene/System/Physic/PhysicsScriptAPI.h"
+#include "Scene/System/Voxel/VoxelScriptAPI.h"
 
 #include <functional>
 
@@ -46,6 +54,7 @@
 #include "Assets/AssetDatabaseService.h"
 #include "Assets/FileWatchService.h"
 #include "Assets/AssetHotReloadService.h"
+#include "Build/ScriptHotReloadService.h"
 #include "Audio/audioContext.h"
 #include "Config/ConfigSystem.h"
 #include "Project/ProjectPaths.h"
@@ -123,7 +132,8 @@ void RegisterBuiltinModules(ModuleRegistry& registry){
 			auto* debugLog = context.Register<DebugLogService>(std::make_unique<DebugLogService>());
 			auto config = std::make_unique<ConfigService>();
 			// 非対話起動 (--hidden / --background) では設定ファイルを書き戻さない (読み込みはする)。
-			config->persistOnShutdown = project::IsInteractiveLaunch();
+			// ゲームモードの設定は UserData/Settings.yaml (GameRuntimeService) に書き、同梱の設定は変えない。
+			config->persistOnShutdown = project::IsInteractiveLaunch() && !project::LaunchOptions().gameMode;
 			return Registered(debugLog)
 				&& Registered(context.Register<ConfigService>(std::move(config)))
 				&& Registered(context.Register<WindowService>(std::make_unique<WindowService>(debugLog)))
@@ -173,15 +183,42 @@ void RegisterBuiltinModules(ModuleRegistry& registry){
 		},
 		{ "engine.audio.xaudio2" });
 
+	// Scene より先に登録して後に終了させる: 終了時の Script の Stop() がセーブできるように。
+	Add(registry,
+		Describe("engine.game", "Game Runtime", ModuleCategory::Core, true,
+			"Save data, player settings, localization, achievements (Steam), rumble and quit for shipped games. Script table engine.game.",
+			{ "engine.core.platform" }, { "savedata", "settings", "localization", "achievements" }),
+		[](EngineContext& context){
+			if(!Registered(context.Register<GameRuntimeService>(std::make_unique<GameRuntimeService>()))) return false;
+			return ScriptModuleTableRegistry::Instance().Register(ScriptGameAPI::kTableId, ScriptGameAPI::kTableVersion,
+				GameRuntimeService::ScriptTable(), "engine.game");
+		});
+
 	Add(registry,
 		Describe("engine.core.scene", "Scene", ModuleCategory::Core, true,
 			"Scene manager, ECS scenes and their systems.",
 			{ "engine.core.platform", "engine.core.graphics", "engine.core.resource" }, { "scene", "ecs" }),
 		[](EngineContext& context){
-			return Registered(context.Register<SceneManager>(std::make_unique<SceneManager>()));
+			if(!Registered(context.Register<SceneManager>(std::make_unique<SceneManager>()))) return false;
+			return ScriptModuleTableRegistry::Instance().Register(ScriptSceneAPI::kTableId, ScriptSceneAPI::kTableVersion,
+				ScriptSceneAPI::Table(), "engine.core.scene") &&
+				ScriptModuleTableRegistry::Instance().Register(ScriptPhysicsAPI::kTableId, ScriptPhysicsAPI::kTableVersion,
+					ScriptPhysicsAPI::Table(), "engine.core.scene") &&
+				ScriptModuleTableRegistry::Instance().Register(ScriptVoxelAPI::kTableId, ScriptVoxelAPI::kTableVersion,
+					ScriptVoxelAPI::Table(), "engine.core.scene");
 		},
 		// AudioComponent が XAudio2 の Source Voice を持つので、Scene は Audio より先に終了する。
-		{ "engine.audio.xaudio2" });
+		{ "engine.audio.xaudio2", "engine.game" });
+
+	Add(registry,
+		Describe("engine.navigation", "Navigation", ModuleCategory::Core, true,
+			"Grid path finding built from the static colliders of the running scene. Script table engine.navigation.",
+			{ "engine.core.scene" }, { "navigation" }),
+		[](EngineContext& context){
+			if(!Registered(context.Register<NavigationService>(std::make_unique<NavigationService>()))) return false;
+			return ScriptModuleTableRegistry::Instance().Register(ScriptNavigationAPI::kTableId, ScriptNavigationAPI::kTableVersion,
+				NavigationService::ScriptTable(), "engine.navigation");
+		});
 
 	Add(registry,
 		Describe("engine.core.imgui", "Dear ImGui", ModuleCategory::Core, true,
@@ -192,25 +229,32 @@ void RegisterBuiltinModules(ModuleRegistry& registry){
 		},
 		{ "engine.core.scene" });
 
+	const bool gameMode = project::LaunchOptions().gameMode;
+
 #ifdef _EDITOR
+	// ゲームモードでは Editor を登録しない (必須 Module なので、無効化ではなく宣言しない)。
+	if(!gameMode)
 	// Module Manager 自体が Editor 上にあるため、Editor ビルドでは無効化できない。
 	Add(registry,
 		Describe("engine.editor", "Editor", ModuleCategory::Editor, true,
-			"Editor UI: hierarchy, inspector, assets browser, module manager, and asset hot reload (file watching).",
+			"Editor UI: hierarchy, inspector, assets browser, module manager, and asset / script hot reload (file watching).",
 			{ "engine.core.imgui", "engine.core.scene", "engine.core.resource" }, { "editor", "hotreload" }),
 		[](EngineContext& context){
-			// ISSUE-054: FileWatchService は汎用 (ISSUE-068 の Script 自動ビルドも購読する)。
+			// ISSUE-054: FileWatchService は汎用 (ISSUE-068 の ScriptHotReloadService も購読する)。
 			// HotReload は Watch の後に登録し、先に終了させる (購読を外してから監視 Thread を止める)。
 			return Registered(context.Register<EditorService>(std::make_unique<EditorService>()))
 				&& Registered(context.Register<FileWatchService>(std::make_unique<FileWatchService>()))
-				&& Registered(context.Register<AssetHotReloadService>(std::make_unique<AssetHotReloadService>()));
+				&& Registered(context.Register<AssetHotReloadService>(std::make_unique<AssetHotReloadService>()))
+				&& Registered(context.Register<ScriptHotReloadService>(std::make_unique<ScriptHotReloadService>()));
 		});
 #endif
 
-	Add(registry,
-		Describe("engine.llm.llama", "LLM (llama.cpp)", ModuleCategory::Feature, false,
-			"Local LLM inference through llama.cpp (model loading, agents).",
-			{ "engine.core.platform", "engine.core.resource" }, { "llm" }),
+	ModuleDescriptor llama = Describe("engine.llm.llama", "LLM (llama.cpp)", ModuleCategory::Feature, false,
+		"Local LLM inference through llama.cpp (model loading, agents).",
+		{ "engine.core.platform", "engine.core.resource" }, { "llm" });
+	// 書き出したゲームでは、Project.geproject で明示的に有効にしたときだけ使う (DLL も同梱しない)。
+	llama.enabledByDefault = !gameMode;
+	Add(registry, std::move(llama),
 		[](EngineContext& context){
 			return Registered(context.Register<LLAMAService>(
 				std::make_unique<LLAMAService>(DebugLog(context))));
@@ -218,6 +262,7 @@ void RegisterBuiltinModules(ModuleRegistry& registry){
 		{ "engine.editor", "engine.core.imgui" });
 
 #ifdef _EDITOR
+	if(!gameMode)
 	// AgentOSServiceはLLAMAServiceより後に登録する (依存で保証)。
 	// EngineContext::Shutdown()は登録の逆順にShutdown()を呼ぶため、
 	// AgentOSServiceが保持するLLAMAAgent/CommandPipelineを

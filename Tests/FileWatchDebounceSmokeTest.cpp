@@ -7,6 +7,7 @@
 
 #include "Engine/Assets/FileWatchDebounce.h"
 #include "Engine/Assets/HotReloadRules.h"
+#include "Engine/Build/ScriptBuildRules.h"
 
 using namespace assets::filewatch;
 using assets::hotreload::Category;
@@ -180,10 +181,32 @@ static void TestRules(){
 		ShaderStageFromName(L"SkinningCS.hlsl") == 'c' && ShaderStageFromName(L"Blur.hlsl") == 0, "shader stage from name");
 }
 
+// ISSUE-068: ビルドの出力に反応すると、ビルド → 変更検知 → ビルドの繰り返しになる。
+static void TestScriptRules(){
+	using scriptbuild::Category;
+	const fs::path root = L"C:/Engine/Script";
+	auto is = [&root](const wchar_t* name, Category expected){ return scriptbuild::Classify(root / name, root) == expected; };
+	Check(is(L"Script/Enemy.cpp", Category::Source) && is(L"Script/Enemy.H", Category::Source) &&
+		is(L"ScriptRegistry.h", Category::Source) && is(L"Script.vcxproj", Category::Source), "script sources trigger a build");
+	Check(is(L"Script.dll", Category::Ignore) && is(L"Bin/Debug/Script.dll", Category::Ignore), "the built module is not a source");
+	Check(scriptbuild::SamePath(L"C:/Engine/Script/Bin/../Bin/Debug/Script.dll", L"c:\\engine\\script\\bin\\debug\\script.DLL") &&
+		!scriptbuild::SamePath(L"C:/A/Script.dll", L"C:/B/Script.dll"), "the module is recognised by its path");
+	Check(is(L"x64/Debug/Generated.cpp", Category::Ignore) && is(L".hotreload/Script_1_1.dll", Category::Ignore) &&
+		is(L"Script.pdb", Category::Ignore) && is(L"Script.lib", Category::Ignore) && is(L"Script", Category::Ignore) &&
+		is(L"Script/Enemy.cpp~", Category::Ignore), "build output, folders and temp files are ignored");
+	Check(scriptbuild::Classify(L"C:/Engine/Source/a.cpp", root) == Category::Ignore, "files outside Script are ignored");
+
+	Check(scriptbuild::IsErrorLine("C:\\a b\\Enemy.cpp(3,5): error C2065: 'x': undeclared identifier"), "compiler error line");
+	Check(scriptbuild::IsErrorLine("LINK : fatal error LNK1104: cannot open file 'Script.dll'"), "linker error line");
+	Check(!scriptbuild::IsErrorLine("Enemy.cpp(3,5): warning C4100: error is unused") &&
+		!scriptbuild::IsErrorLine("    0 error(s)") && !scriptbuild::IsErrorLine("error "), "other lines are not errors");
+}
+
 int main(){
 	TestCoalescing();
 	TestTiming();
 	TestRules();
+	TestScriptRules();
 	if(g_failures != 0){
 		std::printf("FileWatchDebounceSmokeTest: %d check(s) failed\n", g_failures);
 		return 1;

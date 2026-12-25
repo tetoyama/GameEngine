@@ -274,7 +274,7 @@ public:
 // Render bridge: part visuals from pooled cube / ball entities.
 // ======================================================================
 struct PieceSpec {
-	bool ball = false;          // ball.fbx (radius 0.2 at scale 1) instead of cube.obj
+	bool ball = false;          // ball.obj (radius 0.2 at scale 1) instead of cube.obj
 	Vector3 offset;             // part frame (+Z = the part's facing)
 	Vector3 size;               // metres (cube) / radii (ball)
 	bool accent = false;        // emissive accent piece

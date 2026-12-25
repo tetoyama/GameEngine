@@ -6,6 +6,7 @@
 #include "ViewWindow.h"
 #include "Project/ProjectAssetPaths.h"
 #include "Backends/ImGui/imgui.h"
+#include "Backends/ImGui/imgui_internal.h"
 #include "Backends/ImGui/ImGuizmo.h"
 #include "DebugTools/ImGuiSystem.h"
 #include <d3d11.h>
@@ -30,6 +31,7 @@
 #include "System/Render/RenderSystem/RenderPass/PhysXDebug/PhysXDebugPass.h"
 #include "Scene/Component/CullingComponent.h"
 #include "Scene/Component/LightProbeComponents.h"
+#include "Scene/Component/decalComponent.h"
 #include "Scene/Component/LODGroupComponent.h"
 #include "System/Render/Lod/LodRuntime.h"
 #include "Scene/Component/2DspriteRendererComponent.h"
@@ -53,6 +55,27 @@ void ViewWindow::Initialize(EditorService* editor) {
 	ImGui::SetWindowFocus("Editor View");
 }
 
+namespace {
+
+// Play View は 1 フレーム遅れて開くため、ImGui は新しく増えたタブとしてそちらを選ぶ。
+// 保存されたレイアウトで Editor View が前なら、起動直後の間だけ選び直す。
+void KeepSavedTabAtStartup(){
+	static bool wasSelected = false;
+	static bool known = false;
+	const ImGuiWindow* window = ImGui::GetCurrentWindow();
+	ImGuiDockNode* node = window->DockNode;
+	if(!node || ImGui::GetFrameCount() >= 10) return;
+	if(!known && node->SelectedTabId){
+		known = true;
+		wasSelected = node->SelectedTabId == window->TabId;
+	}
+	if(wasSelected && node->TabBar && node->TabBar->SelectedTabId != window->TabId){
+		ImGui::SetWindowFocus();
+	}
+}
+
+} // namespace
+
 void ViewWindow::Draw(const EditorDrawContext ctx) {
 
 	EditorView(ctx);
@@ -72,8 +95,9 @@ void ViewWindow::EditorView(const EditorDrawContext ctx){
 		return;
 	}
 
-	ImGuiWindowFlags toolbar_window_flags = 0;
+	ImGuiWindowFlags toolbar_window_flags = MImGui::StartupWindowFlags();
 	ImGui::Begin("Editor View", showEditor, toolbar_window_flags);
+	KeepSavedTabAtStartup();
 
 	const MImGui::Theme& modernTheme = MImGui::GetTheme();
 	ImGui::PushStyleColor(ImGuiCol_ChildBg, modernTheme.panel);
@@ -94,10 +118,10 @@ void ViewWindow::EditorView(const EditorDrawContext ctx){
 		char cameraLabel[64]{};
 		std::snprintf(cameraLabel, sizeof(cameraLabel), "Camera  %.2f", cameraMoveSpeed);
 		const float cameraLabelWidth = ImGui::CalcTextSize(cameraLabel).x;
+		ImGui::SameLine();   // 残りの幅を、ボタンの右端から測る
 		const float cameraTargetX =
 			ImGui::GetWindowContentRegionMax().x - cameraLabelWidth;
 		if(cameraTargetX > ImGui::GetCursorPosX() + 12.0f){
-			ImGui::SameLine();
 			ImGui::SetCursorPosX(cameraTargetX);
 			ImGui::AlignTextToFramePadding();
 			ImGui::TextDisabled("%s", cameraLabel);
@@ -197,11 +221,11 @@ void ViewWindow::EditorView(const EditorDrawContext ctx){
 			if(ImGui::IsKeyDown(ImGuiKey_Q) || ImGui::IsKeyDown(ImGuiKey_LeftShift)) velocity -= up;
 			if(ImGui::IsKeyDown(ImGuiKey_E) || ImGui::IsKeyDown(ImGuiKey_Space)) velocity += up;
 			if(velocity.length() > 0.0f){
-				m_EditorCameraPosition += velocity.normalize() * speed * (float)(ctx.UpdateTime + ctx.DrawTime);
+				m_EditorCameraPosition += velocity.normalize() * speed * (std::min)(io.DeltaTime, 0.1f);   // CPU の処理時間ではなく、実際に進んだ時間
 			}
 
 			if(m_MouseWheel != 0.0f){
-				cameraMoveSpeed += m_MouseWheel * 0.25f;
+				cameraMoveSpeed = (std::max)(0.25f, cameraMoveSpeed + m_MouseWheel * 0.25f);   // 0 以下だと動かない / 逆に動く
 			}
 		} else{
 			TransformComponent transform;
@@ -589,6 +613,25 @@ void ViewWindow::DrawSelectionOverlay(const ImVec2& imagePos, const ImVec2& imag
 			ImVec2 screen;
 			if(project(center, &screen)){
 				m_viewportDrawList->AddCircle(screen, 7.0f, IM_COL32(80, 230, 255, 255), 16, 2.0f);
+			}
+		}
+		if(const TransformComponent* transform = registry->GetComponent<TransformComponent>(entity); transform && registry->HasComponent<DecalComponent>(entity)){
+			// 投影する箱と、向き (局所の -Y) の矢印。
+			const XMMATRIX world = transform->CalculateWorldMatrix(transform, registry);
+			const auto corner = [&](float x, float y, float z, ImVec2* out){
+				XMFLOAT3 point;
+				XMStoreFloat3(&point, XMVector3TransformCoord(XMVectorSet(x, y, z, 1.0f), world));
+				return project(Vector3(point.x, point.y, point.z), out);
+			};
+			const ImU32 color = IM_COL32(255, 150, 220, 220);
+			ImVec2 a, b;
+			for(const auto& edge : boxEdges){
+				const auto at = [&](int index, ImVec2* out){ return corner((index & 1) - 0.5f, ((index >> 1) & 1) - 0.5f, ((index >> 2) & 1) - 0.5f, out); };
+				if(at(edge[0], &a) && at(edge[1], &b)) m_viewportDrawList->AddLine(a, b, color, 1.5f);
+			}
+			if(corner(0.0f, 0.5f, 0.0f, &a) && corner(0.0f, -0.5f, 0.0f, &b)){
+				m_viewportDrawList->AddLine(a, b, color, 2.0f);
+				m_viewportDrawList->AddCircleFilled(b, 4.0f, color);
 			}
 		}
 		if(const LODGroupComponent* lod = registry->GetComponent<LODGroupComponent>(entity)){

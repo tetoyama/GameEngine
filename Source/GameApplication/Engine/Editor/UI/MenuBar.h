@@ -26,6 +26,7 @@ enum class MenuEvent
 	File_Exit,
 	Edit_Undo,
 	Edit_Redo,
+	Window_ResetLayout,
 };
 
 class MenuBar : public IEditorUI {
@@ -66,6 +67,8 @@ private:
 
 	std::unordered_map<MenuEvent, Callback> m_eventCallbacks;
 
+	void HandleShortcuts();
+	SceneContext* PasteTarget() const;
 	void RenderFileMenu();
 	void RenderEditMenu();
 };

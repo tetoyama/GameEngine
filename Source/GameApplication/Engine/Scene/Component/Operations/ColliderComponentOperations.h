@@ -53,6 +53,7 @@ inline bool DecodeVector3(const YAML::Node& node, Vector3& value){
 inline YAML::Node Encode(const ColliderComponent& component){
 	YAML::Node node;
 	node["isDynamic"] = component.isDynamic;
+	node["isKinematic"] = component.isKinematic;
 	node["autoMass"] = component.autoMass;
 	node["Mass"] = component.Mass;
 
@@ -86,6 +87,9 @@ inline bool Decode(ColliderComponent& component, const YAML::Node& node){
 
 	if(node["isDynamic"]){
 		component.isDynamic = node["isDynamic"].as<bool>();
+	}
+	if(node["isKinematic"]){
+		component.isKinematic = node["isKinematic"].as<bool>();
 	}
 	if(node["autoMass"]){
 		component.autoMass = node["autoMass"].as<bool>();
@@ -256,6 +260,11 @@ inline void DrawGeneralSettings(ColliderComponent& component){
 	if(BeginPropertyTable("ColliderGeneralProperties")){
 		BeginPropertyRow("Dynamic");
 		changed |= UndoToggle("##Dynamic", &component.isDynamic, "Collider Dynamic");
+
+		if(component.isDynamic){
+			BeginPropertyRow("Kinematic");
+			changed |= UndoToggle("##Kinematic", &component.isKinematic, "Collider Kinematic");
+		}
 
 		BeginPropertyRow("Automatic Mass");
 		if(!component.isDynamic){
@@ -663,6 +672,7 @@ inline void DescribeComponentSchema(schema::Tag<ColliderComponent>, schema::Comp
 	desc.description = "PhysX rigid body (static or dynamic) with one or more collider shapes.";
 	desc.Add({
 		sc::Bool("isDynamic", "Dynamic rigid body (false = static)."),
+		sc::Bool("isKinematic", "With isDynamic: moved by its Transform (scripts, sequences) instead of forces; pushes and carries what touches it."),
 		sc::Bool("autoMass", "Compute the mass from the shapes' volume."),
 		sc::Float("Mass", "Mass when autoMass is false.").Min(0).Units("kg"),
 		sc::Array("colliders", sc::ItemObject({

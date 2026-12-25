@@ -29,12 +29,14 @@ struct CsmDirectionalLightSettings {
 	// UI改修や新規Scene生成でこの基準が変わらないよう、既定値を一箇所に固定する。
 	static constexpr int TestedDefaultCascadeCount = 3;
 	static constexpr float TestedDefaultShadowDistance = 0.0f;
+	// 距離を決めていない時に影を付ける範囲 (m)。FarClip いっぱいに割り当てると、手前の影まで粗くなる。
+	static constexpr float AutomaticShadowDistance = 160.0f;
 	static constexpr float TestedDefaultSplitLambda = 0.85f;
 	static constexpr float TestedDefaultXyMinScale = 0.50f;
 	static constexpr float TestedDefaultXyScaleExponent = 1.50f;
 
 	int cascadeCount = TestedDefaultCascadeCount;
-	// 0の場合はActive CameraのFarClipを使用する。
+	// 0の場合は AutomaticShadowDistance (カメラの FarClip がそれより近ければ FarClip)。
 	float shadowDistance = TestedDefaultShadowDistance;
 	CsmSplitMode splitMode = CsmSplitMode::Practical;
 	float splitLambda = TestedDefaultSplitLambda;
@@ -117,7 +119,7 @@ struct CsmDirectionalLightSettings {
 	float ResolveShadowFar(float csmNear, float cameraFar) const noexcept {
 		const float safeCameraFar = (std::max)(cameraFar, csmNear + 0.1f);
 		if(shadowDistance <= 0.0f){
-			return safeCameraFar;
+			return (std::min)(safeCameraFar, AutomaticShadowDistance);
 		}
 		return (std::clamp)(
 			shadowDistance,

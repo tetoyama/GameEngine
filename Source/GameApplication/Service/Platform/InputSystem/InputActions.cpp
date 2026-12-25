@@ -79,6 +79,8 @@ const ButtonName kGamepadButtons[] = {
 const char* kMouseButtonNames[] = { "leftButton", "rightButton", "middleButton" };
 const char* kStickSuffix[] = { "", "/x", "/y", "/up", "/down", "/left", "/right" };
 const char* kScrollNames[] = { "scroll", "scroll/up", "scroll/down" };
+const char* kDeltaNames[] = { "delta", "delta/x", "delta/y" };
+const char* kPositionNames[] = { "position", "position/x", "position/y" };
 
 const char* KeyToName(Key key){
 	for(const KeyName& entry : KeyNames()) if(entry.key == key) return entry.name;
@@ -103,6 +105,8 @@ std::string ControlName(const Control& control){
 		return {};
 	case ControlKind::MouseButton: return control.a < kMouseButtonCount ? kMouseButtonNames[control.a] : "";
 	case ControlKind::MouseScroll: return control.a < 3 ? kScrollNames[control.a] : "";
+	case ControlKind::MouseDelta: return control.b < 3 ? kDeltaNames[control.b] : "";
+	case ControlKind::MousePosition: return control.b < 3 ? kPositionNames[control.b] : "";
 	case ControlKind::GamepadButton:
 		for(const ButtonName& entry : kGamepadButtons) if(static_cast<uint16_t>(entry.button) == control.a) return entry.name;
 		return {};
@@ -156,7 +160,11 @@ void DeviceSnapshot::SetKey(platform::Key key, bool down){
 
 DeviceSnapshot DeviceSnapshot::FromPlatform(const platform::IInput& input){
 	DeviceSnapshot snapshot;
-	for(size_t i = 1; i < kKeyCount; ++i) snapshot.keys[i] = input.IsKeyHeld(static_cast<platform::Key>(i));
+	// 1 Frame の間に押して離したキーも、この Frame は押されたことにする。
+	for(size_t i = 1; i < kKeyCount; ++i){
+		const auto key = static_cast<platform::Key>(i);
+		snapshot.keys[i] = input.IsKeyHeld(key) || input.WasKeyPressed(key);
+	}
 	for(size_t i = 0; i < kMouseButtonCount; ++i) snapshot.mouseButtons[i] = input.IsMouseHeld(static_cast<platform::MouseButton>(i));
 	snapshot.mouseX = input.MouseX();
 	snapshot.mouseY = input.MouseY();
@@ -172,6 +180,8 @@ DeviceKind Control::Device() const {
 	case ControlKind::Key:
 	case ControlKind::AnyKey: return DeviceKind::Keyboard;
 	case ControlKind::MouseButton:
+	case ControlKind::MouseDelta:
+	case ControlKind::MousePosition:
 	case ControlKind::MouseScroll: return DeviceKind::Mouse;
 	case ControlKind::GamepadButton:
 	case ControlKind::GamepadStick:
@@ -186,7 +196,7 @@ bool Control::IsAnalog() const {
 }
 
 bool Control::IsVector() const {
-	return (kind == ControlKind::GamepadStick && b == 0) || kind == ControlKind::GamepadDpad;
+	return ((kind == ControlKind::GamepadStick || kind == ControlKind::MouseDelta || kind == ControlKind::MousePosition) && b == 0) || kind == ControlKind::GamepadDpad;
 }
 
 bool ParseControlPath(std::string_view path, Control& out){
@@ -233,6 +243,10 @@ bool ParseControlPath(std::string_view path, Control& out){
 		}
 		for(uint16_t i = 0; i < 3; ++i){
 			if(EqualsNoCase(kScrollNames[i], name)){ control.kind = ControlKind::MouseScroll; control.a = i; out = control; return true; }
+		}
+		for(uint16_t i = 0; i < 3; ++i){
+			if(EqualsNoCase(kDeltaNames[i], name)){ control.kind = ControlKind::MouseDelta; control.b = i; out = control; return true; }
+			if(EqualsNoCase(kPositionNames[i], name)){ control.kind = ControlKind::MousePosition; control.b = i; out = control; return true; }
 		}
 		if(EqualsNoCase(name, "scroll/y")){ control.kind = ControlKind::MouseScroll; control.a = 0; out = control; return true; }
 		return false;
@@ -307,6 +321,22 @@ std::string ControlDisplayName(std::string_view path){
 	return out;
 }
 
+std::string ControlPromptName(std::string_view path){
+	Control control;
+	if(!ParseControlPath(path, control)) return {};
+	const std::string name = ControlName(control);
+	static const std::pair<const char*, const char*> names[] = {
+		{ "buttonSouth", "A" }, { "buttonEast", "B" }, { "buttonWest", "X" }, { "buttonNorth", "Y" }, { "select", "View" }, { "start", "Menu" },
+		{ "leftShoulder", "LB" }, { "rightShoulder", "RB" }, { "leftTrigger", "LT" }, { "rightTrigger", "RT" },
+		{ "leftStickPress", "LS" }, { "rightStickPress", "RS" }, { "leftButton", "Left Click" }, { "rightButton", "Right Click" }, { "middleButton", "Middle Click" },
+	};
+	for(const auto& [from, to] : names) if(name == from) return to;
+	std::string shown = ControlDisplayName(path);
+	for(const std::string_view prefix : { "Pad ", "Mouse " }) if(shown.starts_with(prefix)) shown.erase(0, prefix.size());
+	if(!shown.empty()) shown[0] = static_cast<char>(std::toupper(static_cast<unsigned char>(shown[0])));
+	return shown;
+}
+
 Value2 ReadControl(const DeviceSnapshot& snapshot, const Control& control){
 	switch(control.kind){
 	case ControlKind::Key:
@@ -317,6 +347,14 @@ Value2 ReadControl(const DeviceSnapshot& snapshot, const Control& control){
 	}
 	case ControlKind::MouseButton:
 		return { control.a < kMouseButtonCount && snapshot.mouseButtons[control.a] ? 1.0f : 0.0f, 0.0f };
+	case ControlKind::MouseDelta:
+		if(control.b == 1) return { snapshot.mouseDeltaX, 0.0f };
+		if(control.b == 2) return { snapshot.mouseDeltaY, 0.0f };
+		return { snapshot.mouseDeltaX, snapshot.mouseDeltaY };
+	case ControlKind::MousePosition:
+		if(control.b == 1) return { snapshot.mouseX, 0.0f };
+		if(control.b == 2) return { snapshot.mouseY, 0.0f };
+		return { snapshot.mouseX, snapshot.mouseY };
 	case ControlKind::MouseScroll: {
 		const float d = snapshot.scrollDelta;
 		if(control.a == 1) return { d > 0.0f ? d : 0.0f, 0.0f };
@@ -364,6 +402,8 @@ const std::vector<std::string>& KnownControlPaths(){
 		for(const PairName& pair : kPairs) list.push_back(std::string("<Keyboard>/") + pair.name);
 		for(const char* name : kMouseButtonNames) list.push_back(std::string("<Mouse>/") + name);
 		for(const char* name : kScrollNames) list.push_back(std::string("<Mouse>/") + name);
+		for(const char* name : kDeltaNames) list.push_back(std::string("<Mouse>/") + name);
+		for(const char* name : kPositionNames) list.push_back(std::string("<Mouse>/") + name);
 		for(const ButtonName& entry : kGamepadButtons) list.push_back(std::string("<Gamepad>/") + entry.name);
 		list.push_back("<Gamepad>/dpad");
 		for(const char* stick : { "leftStick", "rightStick" }){
@@ -728,10 +768,21 @@ void InputActionSystem::Update(const DeviceSnapshot& snapshot){
 	m_previousSnapshot = m_snapshot;
 	m_snapshot = snapshot;
 	++m_frame;
+	if(DetectPressedControl(m_previousSnapshot, m_snapshot)){
+		bool pad = false;
+		for(size_t i = 0; i < m_snapshot.gamepads.size() && !pad; ++i){
+			DeviceSnapshot before, now;
+			before.gamepads[i] = m_previousSnapshot.gamepads[i];
+			now.gamepads[i] = m_snapshot.gamepads[i];
+			pad = DetectPressedControl(before, now).has_value();
+		}
+		m_usingGamepad = pad;
+	}
+	const bool muted = IsPlayerRebinding();
 	for(MapRuntime& map : m_runtime){
 		for(ActionRuntime& runtime : map.actions){
 			const InputAction& action = *runtime.definition;
-			if(!map.enabled){
+			if(!map.enabled || muted){
 				runtime.state = {};
 				runtime.deviceHeld = false;
 				runtime.primed = false;
@@ -762,6 +813,7 @@ void InputActionSystem::Update(const DeviceSnapshot& snapshot){
 		}
 	}
 	ProcessRebind();
+	ProcessPlayerRebind();
 }
 
 InputActionSystem::ActionRuntime* InputActionSystem::Find(std::string_view name){
@@ -971,6 +1023,192 @@ void InputActionSystem::ProcessRebind(){
 	result.path = *pressed;
 	m_rebind = {};
 	if(SetBindingOverride(result)) m_completedRebind = result;
+}
+
+
+// ---------------------------------------------------------------- 遊ぶ人が割り当てを変える画面
+
+int InputActionSystem::FindPlayerBinding(const InputAction& action, int part, bool gamepad) const {
+	for(size_t i = 0; i < action.bindings.size(); ++i){
+		// 種類は Asset に書いた Path で決める (割り当てを変えても同じ種類の中だけなので変わらない)。
+		const InputBinding& binding = action.bindings[i];
+		std::string_view path;
+		if(part == kPathPart){
+			if(binding.composite != CompositeType::None || action.type == ActionType::Vector2) continue;
+			path = binding.path;
+		} else {
+			if(part < 0 || part >= CompositePartCount(binding.composite) || binding.parts[static_cast<size_t>(part)].empty()) continue;
+			path = binding.parts[static_cast<size_t>(part)].front();
+		}
+		Control control;
+		if(!ParseControlPath(path, control) || control.IsVector()) continue;
+		if(control.kind == ControlKind::MouseDelta || control.kind == ControlKind::MousePosition || (control.kind == ControlKind::MouseScroll && control.a == 0)) continue;
+		if((control.Device() == DeviceKind::Gamepad) == gamepad) return static_cast<int>(i);
+	}
+	return -1;
+}
+
+std::vector<std::string> InputActionSystem::EffectivePaths(const InputActionMap& map, const InputAction& action, int binding, int part) const {
+	for(const BindingOverride& o : m_overrides){
+		if(o.map == map.name && o.action == action.name && o.binding == binding && o.part == part) return o.path.empty() ? std::vector<std::string>{} : std::vector<std::string>{ o.path };
+	}
+	const InputBinding& source = action.bindings[static_cast<size_t>(binding)];
+	std::vector<std::string> paths;
+	if(part == kPathPart) paths.push_back(source.path);
+	else paths = source.parts[static_cast<size_t>(part)];
+	for(std::string& path : paths) path = CanonicalControlPath(path);
+	return paths;
+}
+
+std::vector<InputActionSystem::PlayerControl> InputActionSystem::PlayerControls() const {
+	std::vector<PlayerControl> list;
+	for(const InputActionMap& map : m_maps){
+		if(map.name == "UI" || !IsMapEnabled(map.name)) continue;
+		for(const InputAction& action : map.actions){
+			const auto add = [&](int part, CompositeType composite){
+				const int keyboard = FindPlayerBinding(action, part, false), gamepad = FindPlayerBinding(action, part, true);
+				if(keyboard < 0 && gamepad < 0) return;
+				PlayerControl control{ map.name, action.name, part, part == kPathPart ? "" : CompositePartName(composite, part), {}, {} };
+				if(keyboard >= 0) if(const auto paths = EffectivePaths(map, action, keyboard, part); !paths.empty()) control.keyboard = paths.front();
+				if(gamepad >= 0) if(const auto paths = EffectivePaths(map, action, gamepad, part); !paths.empty()) control.gamepad = paths.front();
+				if(control.keyboard == "<Keyboard>/escape") return;
+				list.push_back(std::move(control));
+			};
+			CompositeType composite = CompositeType::None;
+			for(const InputBinding& binding : action.bindings) if(composite == CompositeType::None) composite = binding.composite;
+			if(composite == CompositeType::None) add(kPathPart, composite);
+			else for(int part = 0; part < CompositePartCount(composite); ++part) add(part, composite);
+		}
+	}
+	return list;
+}
+
+std::string InputActionSystem::FillPrompts(std::string_view text) const {
+	const auto prompt = [&](std::string_view id) -> std::string {
+		const size_t slash = id.find('/');
+		if(slash == std::string_view::npos) return {};
+		const InputActionMap* map = FindMap(id.substr(0, slash));
+		std::string_view name = id.substr(slash + 1), partName;
+		if(const size_t second = name.find('/'); second != std::string_view::npos){
+			partName = name.substr(second + 1);
+			name = name.substr(0, second);
+		}
+		const InputAction* action = map ? map->FindAction(name) : nullptr;
+		if(!action) return {};
+		CompositeType composite = CompositeType::None;
+		for(const InputBinding& binding : action->bindings) if(composite == CompositeType::None) composite = binding.composite;
+		const auto find = [&](int part, bool gamepad) -> std::string {
+			const int binding = FindPlayerBinding(*action, part, gamepad);
+			if(binding < 0) return {};
+			const auto paths = EffectivePaths(*map, *action, binding, part);
+			return paths.empty() ? std::string{} : ControlPromptName(paths.front());
+		};
+		const auto device = [&](bool gamepad) -> std::string {
+			if(!partName.empty()) return find(ParseCompositePart(composite, partName), gamepad);
+			if(composite != CompositeType::None){
+				std::string all;
+				for(int part = 0; part < CompositePartCount(composite); ++part){
+					const std::string one = find(part, gamepad);
+					if(!one.empty()) all += (all.empty() ? "" : " ") + one;
+				}
+				if(!all.empty()) return all;
+			}
+			// Stick 全体や、その 1 軸。
+			for(const InputBinding& binding : action->bindings){
+				Control control;
+				if(binding.composite != CompositeType::None || !ParseControlPath(binding.path, control)) continue;
+				if((control.Device() == DeviceKind::Gamepad) != gamepad) continue;
+				if(control.kind == ControlKind::GamepadStick && control.b <= 2) return control.a == 0 ? "Left Stick" : "Right Stick";
+				if(const std::string one = find(kPathPart, gamepad); !one.empty()) return one;
+				return ControlPromptName(binding.path);
+			}
+			return {};
+		};
+		const std::string first = device(m_usingGamepad);
+		return first.empty() ? device(!m_usingGamepad) : first;
+	};
+	std::string out;
+	while(!text.empty()){
+		const size_t open = text.find('{');
+		const size_t close = open == std::string_view::npos ? open : text.find('}', open);
+		if(close == std::string_view::npos) break;
+		out += text.substr(0, open);
+		const std::string name = prompt(text.substr(open + 1, close - open - 1));
+		out += name.empty() ? std::string(text.substr(open, close - open + 1)) : name;
+		text.remove_prefix(close + 1);
+	}
+	return out += text;
+}
+
+bool InputActionSystem::StartPlayerRebind(std::string_view map, std::string_view action, int part){
+	const InputActionMap* m = FindMap(map);
+	const InputAction* a = m ? m->FindAction(action) : nullptr;
+	if(!a || (FindPlayerBinding(*a, part, false) < 0 && FindPlayerBinding(*a, part, true) < 0)) return false;
+	m_playerRebind = {};
+	m_playerRebind.active = true;
+	m_playerRebind.target.map = std::string(map);
+	m_playerRebind.target.action = std::string(action);
+	m_playerRebind.target.part = part;
+	return true;
+}
+
+void InputActionSystem::CancelPlayerRebind(){ m_playerRebind = {}; }
+
+void InputActionSystem::ProcessPlayerRebind(){
+	if(m_mute && ReadControl(m_snapshot, m_muteUntil).Magnitude() < 0.3f) m_mute = false;
+	if(!m_playerRebind.active) return;
+	if(!m_playerRebind.armed){
+		m_playerRebind.armed = true;
+		return;
+	}
+	const std::optional<std::string> pressed = DetectPressedControl(m_previousSnapshot, m_snapshot);
+	if(!pressed) return;
+	BindingOverride target = m_playerRebind.target;
+	m_playerRebind = {};
+	// 決めたキーがそのままメニューの決定や「戻る」にならないよう、離すまで何も反応させない。
+	m_mute = ParseControlPath(*pressed, m_muteUntil);
+	if(*pressed == "<Keyboard>/escape") return;
+	const InputActionMap* map = FindMap(target.map);
+	const InputAction* action = map ? map->FindAction(target.action) : nullptr;
+	if(!action) return;
+	target.binding = FindPlayerBinding(*action, target.part, pressed->starts_with("<Gamepad>"));
+	if(target.binding < 0) return;
+	target.path = *pressed;
+	AssignPlayerBinding(target);
+}
+
+// 同じ物を指すか ("shift" は左右どちらの Shift とも重なる)。
+static bool Overlaps(const std::string& a, const std::string& b){
+	Control x, y;
+	if(!ParseControlPath(a, x) || !ParseControlPath(b, y)) return false;
+	if(y.kind == ControlKind::AnyKey) std::swap(x, y);
+	if(x.kind == ControlKind::AnyKey) return (y.kind == ControlKind::Key || y.kind == ControlKind::AnyKey) && (y.a == x.a || y.a == x.b);
+	return a == b;
+}
+
+void InputActionSystem::AssignPlayerBinding(const BindingOverride& target){
+	const InputActionMap map = *FindMap(target.map);     // SetBindingOverride は m_maps を変えないが、読み違えないよう写しを使う
+	const InputAction& own = *map.FindAction(target.action);
+	const std::vector<std::string> old = EffectivePaths(map, own, target.binding, target.part);
+	if(std::find(old.begin(), old.end(), target.path) == old.end()){
+		// 同じ Map で使われていたら入れ替える。別の割り当てが残るなら、それだけにする。
+		for(const InputAction& action : map.actions){
+			for(size_t i = 0; i < action.bindings.size(); ++i){
+				const InputBinding& binding = action.bindings[i];
+				if(binding.modifier != own.bindings[static_cast<size_t>(target.binding)].modifier) continue;
+				const int first = binding.composite == CompositeType::None ? kPathPart : 0;
+				const int last = binding.composite == CompositeType::None ? kPathPart : CompositePartCount(binding.composite) - 1;
+				for(int part = first; part <= last; ++part){
+					const std::vector<std::string> paths = EffectivePaths(map, action, static_cast<int>(i), part);
+					const auto same = [&](const std::string& path){ return Overlaps(path, target.path); };
+					if(std::none_of(paths.begin(), paths.end(), same)) continue;
+					const auto rest = std::find_if_not(paths.begin(), paths.end(), same);
+					SetBindingOverride({ map.name, action.name, static_cast<int>(i), part, rest != paths.end() ? *rest : old.empty() ? std::string() : old.front() });
+				}
+			}
+		}
+	}
+	SetBindingOverride(target);
 }
 
 } // namespace input

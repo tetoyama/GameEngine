@@ -6,6 +6,7 @@
 #include "HubSettings.h"
 
 #include "HubText.h"
+#include "ProjectOps.h"
 
 #include <algorithm>
 #include <chrono>
@@ -54,6 +55,7 @@ RecentProject* HubSettings::FindProject(const std::filesystem::path& root) {
 }
 
 RecentProject& HubSettings::UpsertProject(const std::filesystem::path& root, const std::string& name) {
+	std::erase_if(hiddenProjects, [&](const std::filesystem::path& hidden){ return SamePath(hidden, root); });
 	if(RecentProject* existing = FindProject(root)){
 		if(!name.empty()) existing->name = name;
 		return *existing;
@@ -63,7 +65,22 @@ RecentProject& HubSettings::UpsertProject(const std::filesystem::path& root, con
 }
 
 void HubSettings::RemoveProject(const std::filesystem::path& root) {
-	std::erase_if(recentProjects, [&](const RecentProject& project){ return SamePath(project.root, root); });
+	if(std::erase_if(recentProjects, [&](const RecentProject& project){ return SamePath(project.root, root); }) > 0) hiddenProjects.push_back(root);
+}
+
+int HubSettings::DiscoverProjects() {
+	if(lastProjectLocation.empty()) return 0;
+	int added = 0;
+	std::error_code ec;
+	for(std::filesystem::directory_iterator it(lastProjectLocation, ec), end; !ec && it != end; it.increment(ec)){
+		const std::filesystem::path root = it->path();
+		if(FindProject(root) || std::any_of(hiddenProjects.begin(), hiddenProjects.end(), [&](const std::filesystem::path& hidden){ return SamePath(hidden, root); })) continue;
+		const ProjectSummary summary = LoadProjectSummary(root);
+		if(!summary.exists) continue;
+		recentProjects.insert(recentProjects.begin(), RecentProject{ root, summary.name, 0 });
+		++added;
+	}
+	return added;
 }
 
 bool HubSettings::AddEngine(const EngineInstall& engine) {
@@ -125,6 +142,8 @@ bool LoadSettings(const std::filesystem::path& file, HubSettings& settings, std:
 	try {
 		settings.defaultEngine = PathFromUtf8(ReadString(root, "DefaultEngine"));
 		settings.lastProjectLocation = PathFromUtf8(ReadString(root, "LastProjectLocation"));
+		settings.sourceRoot = PathFromUtf8(ReadString(root, "SourceRoot"));
+		if(ReadString(root, "BuildConfiguration") == "Debug") settings.buildConfiguration = "Debug";
 		if(const YAML::Node background = root["LaunchInBackground"]; background && background.IsScalar()){
 			settings.launchInBackground = background.as<bool>(false);
 		}
@@ -138,6 +157,10 @@ bool LoadSettings(const std::filesystem::path& file, HubSettings& settings, std:
 				engine.engineRoot = PathFromUtf8(ReadString(entry, "EngineRoot"));
 				if(!engine.exePath.empty()) settings.AddEngine(engine);
 			}
+		}
+
+		if(const YAML::Node hidden = root["HiddenProjects"]; hidden && hidden.IsSequence()){
+			for(const YAML::Node& entry : hidden) if(entry.IsScalar()) settings.hiddenProjects.push_back(PathFromUtf8(entry.as<std::string>()));
 		}
 
 		if(const YAML::Node projects = root["RecentProjects"]; projects && projects.IsSequence()){
@@ -168,6 +191,8 @@ bool SaveSettings(const HubSettings& settings, const std::filesystem::path& file
 	out << YAML::Key << "DefaultEngine" << YAML::Value << PathToUtf8(settings.defaultEngine);
 	out << YAML::Key << "LastProjectLocation" << YAML::Value << PathToUtf8(settings.lastProjectLocation);
 	out << YAML::Key << "LaunchInBackground" << YAML::Value << settings.launchInBackground;
+	out << YAML::Key << "SourceRoot" << YAML::Value << PathToUtf8(settings.sourceRoot);
+	out << YAML::Key << "BuildConfiguration" << YAML::Value << settings.buildConfiguration;
 
 	out << YAML::Key << "Engines" << YAML::Value << YAML::BeginSeq;
 	for(const EngineInstall& engine : settings.engines){
@@ -177,6 +202,10 @@ bool SaveSettings(const HubSettings& settings, const std::filesystem::path& file
 		if(!engine.engineRoot.empty()) out << YAML::Key << "EngineRoot" << YAML::Value << PathToUtf8(engine.engineRoot);
 		out << YAML::EndMap;
 	}
+	out << YAML::EndSeq;
+
+	out << YAML::Key << "HiddenProjects" << YAML::Value << YAML::BeginSeq;
+	for(const std::filesystem::path& hidden : settings.hiddenProjects) out << PathToUtf8(hidden);
 	out << YAML::EndSeq;
 
 	out << YAML::Key << "RecentProjects" << YAML::Value << YAML::BeginSeq;

@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ModernImGui/ModernImGui.h"
 #include <cstddef>
 #include <memory>
 #include <string>
@@ -77,7 +78,7 @@ inline void Draw(
 		gpuInstances.reallocationCount;
 
 	ImGui::SetNextWindowSize(ImVec2(720.0f, 560.0f), ImGuiCond_FirstUseEver);
-	if(ImGui::Begin("Scene Storage Runtime Telemetry", nullptr)){
+	if(ImGui::Begin("Scene Storage Runtime Telemetry", nullptr, MImGui::StartupWindowFlags())){
 		ImGui::Text("Scene: %s", scene->SceneName.c_str());
 		ImGui::Text("Entity Growth: %llu",
 			static_cast<unsigned long long>(entityGrowth));

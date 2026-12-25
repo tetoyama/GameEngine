@@ -401,6 +401,67 @@ void TestLayersAndApi(){
 	std::puts("layers / api: ok");
 }
 
+// 再生位置を Parameter で決める State: 時間では進まず、抜けていく間は最後の姿勢で止まり、1 周しても足音は 1 回ずつ。
+void TestTimeParameter(){
+	ControllerAsset asset;
+	Parameter phase;
+	phase.name = "Phase";
+	phase.type = ParameterType::Float;
+	Parameter go;
+	go.name = "Go";
+	go.type = ParameterType::Trigger;
+	asset.parameters = {phase, go};
+	Layer layer;
+	State climb = ClipState("Climb", "idle");
+	climb.timeParameter = "Phase";
+	Event step;
+	step.name = "Step";
+	step.time = 0.1f;
+	climb.events = {step};
+	State jump = ClipState("Jump", "jump", false);
+	jump.timeParameter = "Phase";
+	layer.states = {climb, jump};
+	Transition leave = MakeTransition("Climb", "Jump", 4 * kDt);
+	leave.conditions = {MakeCondition("Go", ConditionMode::If)};
+	layer.transitions = {leave};
+	asset.layers = {layer};
+	Runtime runtime;
+	assert(runtime.Initialize(asset, &Clips));
+	runtime.SetFloat("Phase", 0.5f);
+	for(int i = 0; i < 5; ++i) runtime.Update(kDt);
+	assert(Near(runtime.Output()[0].clips[0].time, 0.5f));
+	int steps = 0;
+	for(int i = 1; i <= 20; ++i){            // 2 周する
+		runtime.SetFloat("Phase", std::fmod(0.5f + 0.1f * static_cast<float>(i), 1.0f));
+		runtime.Update(kDt);
+		steps += CountEvents(runtime, "Step");
+	}
+	assert(steps == 2);
+	runtime.SetFloat("Phase", 0.7f);
+	runtime.Update(kDt);
+	runtime.SetTrigger("Go");
+	runtime.SetFloat("Phase", 0.0f);
+	runtime.Update(kDt);
+	runtime.SetFloat("Phase", 0.25f);
+	runtime.Update(kDt);
+	for(const ClipSample& sample : runtime.Output()[0].clips) assert(Near(sample.time / sample.duration, sample.clip == "jump" ? 0.25f : 0.7f));
+
+	// 次の State が使わない Parameter なら、抜けていく間も値に従って動き続ける。
+	asset.layers[0].states[1].timeParameter.clear();
+	Runtime moving;
+	assert(moving.Initialize(asset, &Clips));
+	moving.SetFloat("Phase", 0.4f);
+	moving.Update(kDt);
+	moving.SetTrigger("Go");
+	moving.Update(kDt);
+	moving.SetFloat("Phase", 0.5f);
+	moving.Update(kDt);
+	bool seen = false;
+	for(const ClipSample& sample : moving.Output()[0].clips) if(sample.clip == "idle"){ seen = true; assert(Near(sample.time / sample.duration, 0.5f)); }
+	assert(seen);
+	std::puts("time parameter: ok");
+}
+
 void TestDeterminism(){
 	auto trace = []{
 		Runtime runtime;
@@ -434,6 +495,7 @@ int main(){
 	TestLoopEventsAndExitTime();
 	TestBlendTreeTimeSync();
 	TestLayersAndApi();
+	TestTimeParameter();
 	TestDeterminism();
 	std::puts("AnimatorStateMachineSmokeTest: all passed");
 	return 0;

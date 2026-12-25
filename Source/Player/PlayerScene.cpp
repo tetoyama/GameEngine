@@ -149,6 +149,7 @@ std::optional<PlayerScene> LoadPlayerScene(std::string_view yamlText, std::strin
 					}
 				} else if(type == "MaterialComponent"){
 					object.material.shaderId = I(component, "ShaderID", 1);
+					if(object.material.shaderId == 5) object.material.shaderId = 2;     // MToon は 3 段階のトゥーンで代える
 					const YAML::Node material = component["Material"];
 					if(material){
 						object.material.baseColor = V4(material, "BaseColor", { 1, 1, 1, 1 });

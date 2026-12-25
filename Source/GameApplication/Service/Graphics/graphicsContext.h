@@ -97,6 +97,23 @@ enum class PostProcessBufferID {
 
 class GraphicsContext : public IService {
 public:
+	// ドット絵を描く間だけ、画像の拡大 (Pixel Shader の s0) をぼかさない設定にする。
+	class PixelSamplerScope {
+	public:
+		PixelSamplerScope(GraphicsContext& graphics, bool enabled)
+			: m_context(enabled && graphics.m_PixelSampler ? graphics.GetDeviceContext() : nullptr){
+			if(!m_context) return;
+			m_context->PSGetSamplers(0, 1, m_previous.GetAddressOf());
+			m_context->PSSetSamplers(0, 1, graphics.m_PixelSampler.GetAddressOf());
+		}
+		~PixelSamplerScope(){ if(m_context) m_context->PSSetSamplers(0, 1, m_previous.GetAddressOf()); }
+		PixelSamplerScope(const PixelSamplerScope&) = delete;
+		PixelSamplerScope& operator=(const PixelSamplerScope&) = delete;
+	private:
+		ID3D11DeviceContext* m_context;
+		Microsoft::WRL::ComPtr<ID3D11SamplerState> m_previous;
+	};
+
 	// M-5 Phase 2: 共有定数バッファ(b0/b1/b2)のUpload戦略。
 	// 生成(CreateConstantBuffers)と全Upload経路がこの1定数を共有するため、
 	// 問題発生時はUpdateSubresourceへ戻すだけでロールバックできる。
@@ -293,6 +310,12 @@ public:
 		);
 	}
 
+	// b10。重ね貼りや法線の強さを使う描画の直前に呼ぶ。
+	void SetSurfaceConstants(const CbSurface& data){
+		D3D11ConstantBufferUpload::Upload(m_DeviceContext.Get(), m_CbSurface, data, kConstantBufferUploadStrategy);
+		m_DeviceContext->PSSetConstantBuffers(10, 1, &m_CbSurface);
+	}
+
 	void ResetViewport();
 	void ResetBuffer(const float clearColor[4]);
 	void SetWorldViewProjection2D();
@@ -418,6 +441,7 @@ private:
 	ID3D11Buffer* m_CbPerFrame = nullptr;
 	ID3D11Buffer* m_CbPerCamera = nullptr;
 	ID3D11Buffer* m_CbPerObject = nullptr;
+	ID3D11Buffer* m_CbSurface = nullptr;
 	DebugLogService* m_DebugLog = nullptr;
 
 	// H2: デバイスロスト状態。true以降はGraceful終了へ向かう。
@@ -435,6 +459,7 @@ private:
 	// Post Effect Chain専用（s0）: Linear + CLAMP。画面空間のBlur等が反対側の画面端を
 	// 拾わないようにする。MaterialのUV Tiling用WRAPサンプラーとは分ける。
 	Microsoft::WRL::ComPtr<ID3D11SamplerState> m_PostEffectSampler;
+	Microsoft::WRL::ComPtr<ID3D11SamplerState> m_PixelSampler;
 	Microsoft::WRL::ComPtr<ID3D11BlendState> m_BlendStates[(int)BlendMode::COUNT];
 	BlendMode m_CurrentBlendMode = BlendMode::COUNT;
 

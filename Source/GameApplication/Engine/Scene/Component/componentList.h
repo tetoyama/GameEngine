@@ -36,6 +36,14 @@
 #include "Component/environmentMapComponent.h"
 #include "Component/LODGroupComponent.h"
 #include "Component/LightProbeComponents.h"
+#include "Component/decalComponent.h"
+#include "Component/grassComponent.h"
+#include "Component/voxelWorldComponent.h"
+#include "Component/sequenceComponent.h"
+#include "Component/footIKComponent.h"
+#include "Component/poseAdjustComponent.h"
+#include "Component/tilemapComponent.h"
+#include "Component/spriteAnimatorComponent.h"
 #include "Component/UIComponents.h"
 #include "Component/AnimatorComponent.h"
 #include "Game/Verification/AnimatorTimelineDriver.h"
@@ -222,6 +230,14 @@ struct ComponentStoragePreference<TransformComponent> {
     X(LODGroupComponent,COMPONENT_SPARSE)\
     X(LightProbeGroupComponent,COMPONENT_SPARSE)\
     X(ReflectionProbeComponent,COMPONENT_SPARSE)\
+    X(DecalComponent,COMPONENT_SPARSE)\
+    X(GrassComponent,COMPONENT_SPARSE)\
+    X(VoxelWorldComponent,COMPONENT_SPARSE)\
+    X(SequenceComponent,COMPONENT_SPARSE)\
+    X(FootIKComponent,COMPONENT_SPARSE)\
+    X(PoseAdjustComponent,COMPONENT_SPARSE)\
+    X(TilemapComponent,COMPONENT_SPARSE)\
+    X(SpriteAnimatorComponent,COMPONENT_SPARSE)\
     X(UIRectComponent,COMPONENT_SPARSE)\
     X(UIImageComponent,COMPONENT_SPARSE)\
     X(UITextComponent,COMPONENT_SPARSE)\

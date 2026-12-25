@@ -13,6 +13,10 @@
 #include "../common.hlsl"
 #endif
 
+#ifndef SCENE_LOOK_DEFINE_H
+#include "../sceneLookDefine.h"
+#endif
+
 #ifndef SHADOW_DEPTH_BIAS_HLSLI
 #include "ShadowDepthBias.hlsli"
 #endif
@@ -34,6 +38,9 @@ SamplerComparisonState ShadowSampler : register(s1);
 // ================= Environment Map =================
 Texture2D EnvironmentMap : register(t7);
 SamplerState EnvSampler : register(s3);
+
+// ================= Scene Look =================
+Texture2D<float> AmbientOcclusionTexture : register(t26);
 
 uint GetMaterialID(PS_IN In)
 {
@@ -62,7 +69,11 @@ MaterialInput GetMaterialInput(PS_IN In)
     float4 mat = GMaterial.Sample(PointSampler, input.uv);
     input.Metallic = mat.r;
     input.Roughness = mat.g;
-    input.AO = mat.b;
+    // 既存 Scene は AO を使わない時代の 0 を保存しているため、0 は「未設定」とみなす。
+    input.AO = mat.b > 0.0f ? mat.b : 1.0f;
+    input.ScreenAO = (SceneLookFlags & SCENE_LOOK_FLAG_AO) != 0u
+        ? AmbientOcclusionTexture.Load(int3(pixelCoord, 0))
+        : 1.0f;
     input.Emissive = GEmissive.Sample(PointSampler, input.uv);
 
     uint4 param = GParam.Load(int3(pixelCoord, 0));
@@ -88,7 +99,7 @@ int ResolveShadowAtlasTileForEntry(int lightEntryIndex)
     [loop]
     for (int entryIndex = 0; entryIndex < endEntry; ++entryIndex)
     {
-        LIGHT entry = Lights[entryIndex];
+        LIGHT entry = Lights[LightSlot(entryIndex)];
         if (entry.Enable != 0 && entry.CastShadow != 0)
         {
             ++tileIndex;
@@ -203,7 +214,7 @@ float ShadowFactorCascades(
     for (int c = 0; c < cascadeCount; c++)
     {
         int safeIdx = min(firstLightIdx + c, LIGHT_MAX_COUNT - 1);
-        LIGHT cLight = Lights[safeIdx];
+        LIGHT cLight = Lights[LightSlot(safeIdx)];
 
         float4 csp = mul(float4(worldPos, 1.0), cLight.LightView);
         csp = mul(csp, cLight.LightProjection);
@@ -255,11 +266,11 @@ float ShadowFactorCascades(
             float deltaZ_view = deltaZ_ndc / max(abs(zScale), 0.000001f);
             float3 occluderPos = worldPos - cLight.Direction.xyz * deltaZ_view;
 
-            LIGHT prevLight = Lights[safeIdx - 1];
+            LIGHT prevLight = Lights[LightSlot(safeIdx - 1)];
             float4 prevSp = mul(float4(occluderPos, 1.0), prevLight.LightView);
             prevSp = mul(prevSp, prevLight.LightProjection);
 
-            LIGHT firstLight = Lights[min(firstLightIdx, LIGHT_MAX_COUNT - 1)];
+            LIGHT firstLight = Lights[LightSlot(min(firstLightIdx, LIGHT_MAX_COUNT - 1))];
             float4 firstSp = mul(float4(occluderPos, 1.0), firstLight.LightView);
             firstSp = mul(firstSp, firstLight.LightProjection);
 
@@ -345,7 +356,7 @@ float ShadowFactorPoint(
     if (firstLightIdx >= LIGHT_MAX_COUNT || faceCount <= 0)
         return 1.0;
 
-    LIGHT firstFaceLight = Lights[firstLightIdx];
+    LIGHT firstFaceLight = Lights[LightSlot(firstLightIdx)];
     float3 direction = worldPos - firstFaceLight.Position.xyz;
     int selectedFace = SelectPointShadowFace(direction);
 
@@ -356,7 +367,7 @@ float ShadowFactorPoint(
     if (faceLightIdx >= LIGHT_MAX_COUNT)
         return 1.0;
 
-    LIGHT faceLight = Lights[faceLightIdx];
+    LIGHT faceLight = Lights[LightSlot(faceLightIdx)];
     if (!faceLight.Enable || !faceLight.CastShadow ||
         faceLight.LightType != LIGHT_TYPE_POINT || faceLight.Dummy > -1)
         return 1.0;

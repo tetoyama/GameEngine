@@ -6,11 +6,16 @@
 #include "Backends/ImGui/imgui.h"
 #include "DebugTools/ImGuiSystem.h"
 #include "MenuBar.h"
+#include "Graphics/ShaderCompileBatch.h"
 #include "AnimatorEditorPanel.h"
+#include "MaterialGraphPanel.h"
 #include "ScriptEditorPanel.h"
+#include "GameExportPanel.h"
 #include "ModernImGui/AppleTransport.h"
 #include "ModernImGui/EditorIconWidgets.h"
 #include "Scene/sceneManager.h"
+#include "Scene/scene.h"
+#include "Editor/Selection/SelectionOperations.h"
 
 void MenuBar::Register(MenuEvent event, const Callback& callback){
 	m_eventCallbacks[event] = callback;
@@ -35,12 +40,7 @@ void MenuBar::Draw(const EditorDrawContext ctx){
 		}
 	}
 
-	if(ImGui::IsKeyPressed(ImGuiKey_Z, false) && ImGui::GetIO().KeyCtrl){
-		Invoke(MenuEvent::Edit_Undo);
-	}
-	if(ImGui::IsKeyPressed(ImGuiKey_Y, false) && ImGui::GetIO().KeyCtrl){
-		Invoke(MenuEvent::Edit_Redo);
-	}
+	HandleShortcuts();
 
 	if(showMenuBar && ImGui::BeginMainMenuBar()){
 		RenderFileMenu();
@@ -84,18 +84,30 @@ void MenuBar::Draw(const EditorDrawContext ctx){
 			if(ImGui::MenuItem("Module Manager", nullptr, showModuleManager)){
 				showModuleManager = !showModuleManager;
 			}
-			if(ImGui::MenuItem("Animator Editor")){
-				AnimatorEditorPanel::Open("");
+			if(ImGui::MenuItem("Animator Editor", nullptr, AnimatorEditorPanel::IsOpen())){
+				if(AnimatorEditorPanel::IsOpen()) AnimatorEditorPanel::Close();
+				else AnimatorEditorPanel::Open("");
+			}
+			if(ImGui::MenuItem("Material Graph", nullptr, MaterialGraphPanel::IsOpen())){
+				if(MaterialGraphPanel::IsOpen()) MaterialGraphPanel::Close();
+				else MaterialGraphPanel::Open("");
 			}
 			if(ImGui::MenuItem("Audio Mixer", nullptr, showAudioMixer)){
 				showAudioMixer = !showAudioMixer;
 			}
+			ImGui::Separator();
+			if(ImGui::MenuItem("Reset Layout")) Invoke(MenuEvent::Window_ResetLayout);
 
 			ImGui::EndMenu();
 		}
 
 		// Script.dll が登録したメニュー項目と Editor ウィンドウ (ISSUE-069)。
 		ScriptEditorPanel::DrawMenu(m_editor);
+
+		// 裏でコンパイル中の Shader。終わるまで前の Shader で描いているので、見た目が変わらない理由が分かるようにする。
+		if(const graphics::ShaderCompileProgress shaders = graphics::BackgroundShaderProgress(); shaders.total > 0){
+			ImGui::TextDisabled("Compiling shaders %d / %d", static_cast<int>(shaders.finished), static_cast<int>(shaders.total));
+		}
 
 		if(m_editor){
 			const float menuEndX = ImGui::GetCursorPosX();
@@ -253,6 +265,33 @@ void MenuBar::Draw(const EditorDrawContext ctx){
 	}
 }
 
+// メニューに書いてあるショートカット。文字の入力中は、入力欄の Ctrl+Z / C / V などを優先する。
+void MenuBar::HandleShortcuts(){
+	const ImGuiIO& io = ImGui::GetIO();
+	if(!io.KeyCtrl || io.KeyAlt || io.WantTextInput) return;
+	if(ImGui::IsPopupOpen(nullptr, ImGuiPopupFlags_AnyPopupId | ImGuiPopupFlags_AnyPopupLevel)) return;
+	const auto pressed = [](ImGuiKey key){ return ImGui::IsKeyPressed(key, false); };
+
+	if(pressed(ImGuiKey_Z)) Invoke(io.KeyShift ? MenuEvent::Edit_Redo : MenuEvent::Edit_Undo);
+	else if(pressed(ImGuiKey_Y)) Invoke(MenuEvent::Edit_Redo);
+	else if(io.KeyShift) return;
+	else if(pressed(ImGuiKey_S)) Invoke(MenuEvent::File_Save);
+	else if(pressed(ImGuiKey_N)) Invoke(MenuEvent::File_New);
+	else if(pressed(ImGuiKey_O)) Invoke(MenuEvent::File_Open);
+	else if(pressed(ImGuiKey_Q)) Invoke(MenuEvent::File_Exit);
+	else if(pressed(ImGuiKey_X)) SelectionOperations::CutSelection(m_editor);
+	else if(pressed(ImGuiKey_C)) SelectionOperations::CopySelection(m_editor);
+	else if(pressed(ImGuiKey_V)) SelectionOperations::Paste(m_editor, PasteTarget());
+}
+
+// 選択のある Scene。何も選んでいなければ、開いている最初の Scene。
+SceneContext* MenuBar::PasteTarget() const{
+	if(!m_editor || !m_editor->sceneManager) return nullptr;
+	if(!m_editor->selection.Empty() && m_editor->selection.Context()) return m_editor->selection.Context();
+	for(const auto& [name, scene] : m_editor->sceneManager->GetActiveScenes()) if(scene) return scene->GetSceneContext();
+	return nullptr;
+}
+
 void MenuBar::Invoke(MenuEvent event){
 	auto it = m_eventCallbacks.find(event);
 	if(it != m_eventCallbacks.end()){
@@ -272,6 +311,10 @@ void MenuBar::RenderFileMenu(){
 			Invoke(MenuEvent::File_Save);
 		}
 
+		ImGui::Separator();
+		if(ImGui::MenuItem("Export Game...")){
+			GameExportPanel::Open();
+		}
 		ImGui::Separator();
 
 		if(ImGui::MenuItem("Exit", "Ctrl+Q")){
@@ -308,16 +351,19 @@ void MenuBar::RenderEditMenu(){
 		}
 
 		ImGui::Separator();
-		if(ImGui::MenuItem("Cut", "Ctrl+X")){}
-		if(ImGui::MenuItem("Copy", "Ctrl+C")){}
-		if(ImGui::MenuItem("Paste", "Ctrl+V")){}
+		const bool hasSelection = m_editor && !m_editor->selection.Empty();
+		if(ImGui::MenuItem("Cut", "Ctrl+X", false, hasSelection)) SelectionOperations::CutSelection(m_editor);
+		if(ImGui::MenuItem("Copy", "Ctrl+C", false, hasSelection)) SelectionOperations::CopySelection(m_editor);
+		if(ImGui::MenuItem("Paste", "Ctrl+V", false, SelectionOperations::CanPaste())) SelectionOperations::Paste(m_editor, PasteTarget());
 
 		ImGui::Separator();
 		if(ImGui::MenuItem("Scene Settings...")){
 			showSceneSettings = true;
+			ImGui::SetWindowFocus("Scene Settings");
 		}
 		if(ImGui::MenuItem("Project Settings...")){
 			showProjectSettings = true;
+			ImGui::SetWindowFocus("Project Settings");
 		}
 
 		ImGui::EndMenu();

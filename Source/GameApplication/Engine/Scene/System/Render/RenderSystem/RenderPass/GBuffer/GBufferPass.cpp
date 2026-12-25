@@ -1,4 +1,5 @@
 #include "GBufferPass.h"
+#include "../../SurfaceMapBinding.h"
 
 #include <algorithm>
 #include <array>
@@ -141,7 +142,9 @@ void GBufferPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* co
 	m_GBufferPixelShader = m_context->resource->Load<PixelShaderData>("Asset\\Shader\\GBufferPS.cso");
 
 	D3D11_SAMPLER_DESC samplerDesc{};
-	samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+	// 斜めから見た床・道路の模様がぼけないよう異方性フィルタを使う。
+	samplerDesc.Filter = D3D11_FILTER_ANISOTROPIC;
+	samplerDesc.MaxAnisotropy = 8;
 	samplerDesc.AddressU = samplerDesc.AddressV = samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_WRAP;
 	samplerDesc.ComparisonFunc = D3D11_COMPARISON_ALWAYS;
 	samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
@@ -172,7 +175,7 @@ void GBufferPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* co
 	pRenderTargets.resize(GBufferSlot_Max);
 	pRenderTargets[GBufferSlot_Albedo] = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_COLOR_NO_DSV);
 	pRenderTargets[GBufferSlot_Normal] = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_COLOR_NO_DSV);
-	pRenderTargets[GBufferSlot_Position] = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_COLOR_NO_DSV);
+	pRenderTargets[GBufferSlot_Position] = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_POSITION);
 	pRenderTargets[GBufferSlot_Material] = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_COLOR_NO_DSV);
 	pRenderTargets[GBufferSlot_Emissive] = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_COLOR_NO_DSV);
 	pRenderTargets[GBufferSlot_Param] = new RenderTarget(size, context->graphics, RENDERTARGET_TYPE_UINT4);
@@ -524,7 +527,8 @@ void GBufferPass::Execute(const RenderPassContext& context){
 					group,
 					packetBuffer.Packets()
 				);
-			if(!material.IsEligible()){
+			// 材質グラフは Shader が別なので、この経路では 1 つずつ描く (GPU 駆動の経路はまとめて描ける)。
+			if(!material.IsEligible() || material.state.graph){
 				++m_staticBatchTelemetry.materialFallbackCount;
 				continue;
 			}
@@ -550,6 +554,7 @@ void GBufferPass::Execute(const RenderPassContext& context){
 				1,
 				&diffuseTexture
 			);
+			material.state.surface.Apply(*graphics);
 
 			StaticBatchDrawSubmissionDesc draw;
 			draw.pipeline =
@@ -681,7 +686,13 @@ void GBufferPass::Execute(const RenderPassContext& context){
 			m_materialStencilWriteState.Get(),
 			ResolveMaterialStencilRef(packet.materialKey)
 		);
+		const bool graphShader = packet.bindings.material && packet.bindings.material->graph.Used() &&
+			MaterialGraphRuntime::Instance().Bind(*graphics, packet.bindings.material->graph, materialgraphbase::GBuffer);
 		renderable->Execute(passContext, packet);
+		if(graphShader){
+			MaterialGraphRuntime::Instance().Unbind(*deviceContext);
+			deviceContext->PSSetShader(m_GBufferPixelShader->m_PixelShader.Get(), nullptr, 0);
+		}
 	}
 	if(stagedLodFade != 0) m_context->graphics->StageLodFade(0);
 

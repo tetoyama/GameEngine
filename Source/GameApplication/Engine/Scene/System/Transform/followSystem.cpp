@@ -16,6 +16,7 @@
 #include "Component/modelRendererComponent.h"
 
 #include "Backends/Assimp/matrix4x4.h"
+#include "System/Render/Animation/AnimationPoseEvaluator.h"
 
 #include <DirectXMath.h>
 
@@ -68,16 +69,15 @@ void FollowSystem::ProcessFollow() {
 
 			DirectX::XMVECTOR worldPos = DirectX::XMVectorZero();
 			DirectX::XMFLOAT4 worldQuat = { 0.0f, 0.0f, 0.0f, 1.0f };
+			const bool needRotation = follow->followRotation || follow->localOffset;
 			bool hasBoneResult = false;
 
 			// --- ボーン追従 ---
 			if (!follow->boneName.empty()) {
 				auto* mr = context->component->GetComponent<ModelRendererComponent>(follow->targetEntity);
 				if (mr && mr->model) {
-					auto it = mr->model->m_BoneIndexMap.find(follow->boneName);
-					if (it != mr->model->m_BoneIndexMap.end()) {
-						uint32_t boneIdx = it->second;
-						const aiMatrix4x4& wm = mr->model->m_Bones[boneIdx].WorldMatrix;
+					aiMatrix4x4 wm;
+					if (AnimationPoseEvaluator::BoneTransform(*mr->model, mr->evaluatedBones, follow->boneName, wm)) {
 
 						// assimp の列ベクトル規約では a4, b4, c4 が並進成分
 						DirectX::XMVECTOR boneModelPos =
@@ -88,7 +88,7 @@ void FollowSystem::ProcessFollow() {
 						hasBoneResult = true;
 
 						// 回転追従：ボーンのモデル空間軸をワールド空間に変換して回転行列を構築
-						if (follow->followRotation) {
+						if (needRotation) {
 							// assimp 列 1-3 = ボーンのローカル X/Y/Z 軸（モデル空間）
 							DirectX::XMVECTOR bx = DirectX::XMVector3Normalize(
 								DirectX::XMVector3TransformNormal(
@@ -127,7 +127,7 @@ void FollowSystem::ProcessFollow() {
 				DirectX::XMStoreFloat4x4(&m, targetWorldMat);
 				worldPos = DirectX::XMVectorSet(m._41, m._42, m._43, 1.0f);
 
-				if (follow->followRotation) {
+				if (needRotation) {
 					// ローカル回転ではなくワールド回転を取得するため行列から分解する
 					DirectX::XMVECTOR s, q, t;
 					if (DirectX::XMMatrixDecompose(&s, &q, &t, targetWorldMat)) {
@@ -143,6 +143,7 @@ void FollowSystem::ProcessFollow() {
 				follow->positionOffset.z,
 				0.0f
 			);
+			if (follow->localOffset) offset = DirectX::XMVector3Rotate(offset, DirectX::XMLoadFloat4(&worldQuat));
 			DirectX::XMVECTOR finalWorldPos = DirectX::XMVectorAdd(worldPos, offset);
 
 			// --- 位置適用 ---
@@ -169,7 +170,10 @@ void FollowSystem::ProcessFollow() {
 			if (follow->followRotation) {
 				// 親がいる場合はワールド回転を親の逆回転でローカル空間に変換する
 				// worldQuat = localQuat * parentQuat → localQuat = worldQuat * inv(parentQuat)
-				DirectX::XMVECTOR finalQuat = DirectX::XMLoadFloat4(&worldQuat);
+				const float toRadians = DirectX::XM_PI / 180.0f;
+				DirectX::XMVECTOR finalQuat = DirectX::XMQuaternionMultiply(
+					DirectX::XMQuaternionRotationRollPitchYaw(follow->rotationOffset.x * toRadians, follow->rotationOffset.y * toRadians, follow->rotationOffset.z * toRadians),
+					DirectX::XMLoadFloat4(&worldQuat));
 				if (transform->parent != 0 && context->entity->IsAlive(transform->parent)) {
 					auto* parentTransform =
 						context->component->GetComponent<TransformComponent>(transform->parent);

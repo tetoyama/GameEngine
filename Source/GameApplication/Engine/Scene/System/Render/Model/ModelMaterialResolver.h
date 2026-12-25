@@ -32,7 +32,11 @@ struct ModelMaterialResolveResult {
 namespace ModelMaterialResolver {
 
 inline const MaterialDescriptor& EngineDefaultDescriptor() noexcept {
-	static const MaterialDescriptor descriptor{};
+	static const MaterialDescriptor descriptor = []{
+		MaterialDescriptor lit;
+		lit.shaderID = 1;
+		return lit;
+	}();
 	return descriptor;
 }
 

@@ -115,9 +115,13 @@ inline void DestroyRecursive(Entity entity, SceneContext* context){
 	context->entity->Destroy(entity);
 }
 
+// asCopies: make new entities instead of bringing the old IDs back.
+// keepOutside: references to entities outside the snapshots stay (false when they come from another scene).
 inline EntityRestoreMap RestoreAll(
 	const std::vector<EntitySnapshot>& snapshots,
-	SceneContext* context
+	SceneContext* context,
+	bool asCopies = false,
+	bool keepOutside = true
 ){
 	EntityRestoreMap restoredEntities;
 	if(!context || !context->entity || !context->component){
@@ -127,7 +131,7 @@ inline EntityRestoreMap RestoreAll(
 	restoredEntities.reserve(snapshots.size());
 
 	for(const EntitySnapshot& snapshot : snapshots){
-		const Entity restored = context->entity->CreateID(snapshot.entity);
+		const Entity restored = asCopies ? context->entity->Create() : context->entity->CreateID(snapshot.entity);
 		if(restored){
 			restoredEntities[snapshot.entity.GetIndex()] = restored;
 		}
@@ -156,7 +160,7 @@ inline EntityRestoreMap RestoreAll(
 				iterator != restoredEntities.end()){
 				return iterator->second;
 			}
-			return context->entity->Resolve(index);
+			return keepOutside ? context->entity->Resolve(index) : Entity{};
 		};
 
 	for(const auto& [oldIndex, restoredEntity] : restoredEntities){
@@ -178,8 +182,11 @@ inline EntityRestoreMap RestoreAll(
 		}
 	}
 
-	for(const auto& [oldIndex, restoredEntity] : restoredEntities){
-		(void)oldIndex;
+	// In snapshot order, so that children keep their order.
+	for(const EntitySnapshot& snapshot : snapshots){
+		const auto restoredIterator = restoredEntities.find(snapshot.entity.GetIndex());
+		if(restoredIterator == restoredEntities.end()) continue;
+		const Entity restoredEntity = restoredIterator->second;
 		TransformComponent* transform =
 			context->component->GetComponent<TransformComponent>(restoredEntity);
 		if(!transform || !transform->parent) continue;

@@ -48,6 +48,8 @@ struct ProjectLaunchOptions {
 	// 自動検証やHub / MCP経由の起動確認用。
 	unsigned long long quitAfterFrames = 0;
 	double quitAfterSeconds = 0.0;
+	// `--autosave-seconds N`: 保存していない編集の写しを取る間隔。負なら既定 (対話起動だけ 60 秒)、0 なら取らない。
+	double autosaveSeconds = -1.0;
 	// `--disable-module <id>` (複数可)。manifestの上から無効化する。必須Moduleを指定すると起動を中止する。
 	// 自動検証でLLM / AgentOS / Audioなど重いModuleを外してメモリを抑える用途。
 	std::vector<std::string> disabledModules;
@@ -58,11 +60,26 @@ struct ProjectLaunchOptions {
 	// 有効な External Module のうち配布物へ同梱するファイルの一覧を書き出して終了する (Window / Device を作らない)。
 	std::filesystem::path moduleDeploymentPath;
 	std::string deployTarget = "player";
+	// `--export-game <dir>`: Project を配れるゲームのフォルダとして書き出して終了する (Export/GameExporter.h)。
+	std::filesystem::path exportGamePath;
+	std::string exportConfiguration; // `--export-configuration Release|Debug` (既定 Release)
+	bool exportNoBuild = false;      // `--export-no-build`: ビルド済みのものを使う
+	bool exportNoCheck = false;      // `--export-no-check`: 書き出したゲームを試しに起動しない
 
 	// `--scene <path>`: 開始Sceneを上書きする (Project manifest / ApplicationConfig より優先)。
 	std::string startScene;
 	// `--play`: 開始Sceneを再生状態で始める (自動検証用)。非対話起動では 1 Frame = 固定 1 Step で進め、Frame番号で決定的にする。
 	bool playOnStart = false;
+
+	// `--game`: Editor を読み込まず、開始Sceneを全画面描画で最初から再生する (書き出したゲームと同じ動作)。
+	// 実行ファイルの隣に GameData/Project.geproject があれば、引数なしでも --game --project GameData になる。
+	bool gameMode = false;
+	// `--user-data <dir>`: セーブ・設定・ログの保存先を変える (自動検証用)。
+	std::filesystem::path userDataPath;
+	// `--language <code>`: 表示言語 (設定より優先。保存しない)。
+	std::string language;
+	// 非対話起動でも、ウィンドウに届いたマウスで UI を操作する (--window-mouse。Tools/Verify/Test-GameInput.ps1 用)。
+	bool windowMouse = false;
 
 	// 自動検証用の診断 (Engine/Diagnostics/LaunchDiagnostics.h)。
 	// `--capture-frame <n> --capture-path <png> [--capture-view final|editor|player]`
@@ -88,7 +105,7 @@ struct ProjectLaunchOptions {
 	std::filesystem::path validateOutputPath;
 	// `--profile-record <file.json> [--profile-frames <n>] [--profile-start <n>]` (ISSUE-073):
 	// Profiler の記録を n Frame 取って保存する。--perf-report と併用すると perf 窓に合わせて記録する
-	// (開始は perf 窓の 8 Frame 前、長さは perf 窓 + 8)。Tools/Verify/Compare-ProfilerRecording.py で突き合わせる。
+	// (開始は perf 窓の 8 Frame 前、長さは perf 窓 + 8)。Tools/Verify/Compare-ProfilerRecording.ps1 で突き合わせる。
 	std::filesystem::path profileRecordPath;
 	unsigned long long profileFrames = 0;      // 0 = perf 窓に合わせる (perf 無しなら 300)
 	unsigned long long profileStartFrame = 0;  // 0 = 自動
@@ -119,6 +136,10 @@ std::filesystem::path ResolveEnginePath(std::string_view relativePath);
 const ProjectLaunchOptions& LaunchOptions();
 // 人が操作する通常起動か。falseならモーダルダイアログや前面化を行ってはならない。
 bool IsInteractiveLaunch();
+
+// プレイヤーごとのデータ (セーブ / 設定 / 操作の割り当て / ログ) の既定の場所。
+// %APPDATA%/<Game.Company か GameEngine>/<Project 名>。取得できなければ空。
+std::filesystem::path DefaultUserDataDirectory();
 
 // 変更をProject.geprojectへ書き戻す (Editor の Module Manager 用)。
 ManifestResult SaveActiveManifest(const ProjectManifest& manifest);

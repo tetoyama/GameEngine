@@ -80,6 +80,7 @@ private:
 	SceneManagerContext* m_context = nullptr;
 	Microsoft::WRL::ComPtr<IWICImagingFactory> m_wicFactory;
 	std::unordered_map<std::uint64_t, MotionState> m_motionStates;
+	std::uint64_t m_textRevision = 0; // 最後に画像化した表示言語
 	std::uint64_t m_lastCueEntity = 0;
 	CueKind m_cueKind = CueKind::None;
 	std::chrono::steady_clock::time_point m_cueStarted{};

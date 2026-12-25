@@ -39,6 +39,6 @@ Entities:
         UV_Slice_Y: 1
         AnimationNum: 0
       - Component: ModelRendererComponent
-        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset\Model\ball.fbx}
+        FilePath: Asset/Model/Basic/ball.obj
         isBlender: false
         AnimationTime: 0

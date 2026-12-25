@@ -122,7 +122,9 @@ public:
 		return g_pScene;
 	}
 
+	// 当たり判定の線。作るのは重いので、最後に読まれてから少しの間だけ作る (ゲームモードでは誰も読まない)。
 	const physx::PxRenderBuffer& GetRenderBuffer(){
+		m_debugLineSteps.store(30, std::memory_order_relaxed);
 		return g_pScene->getRenderBuffer();
 	}
 
@@ -238,7 +240,17 @@ public:
 	//------------------------------------------------------------------
 	uint8_t MoveCharacter(CharacterControllerComponent& character, const Vector3& displacement, float dt);
 	void TeleportCharacter(CharacterControllerComponent& character, const Vector3& position);
+	bool ResizeCharacter(CharacterControllerComponent& character, float height);
 	void ReleaseCharacterRuntime(CharacterControllerComponent* character);
+
+	//------------------------------------------------------------------
+	// Static meshes that are not ColliderComponents (generated terrain).
+	// CookStaticMesh may run on any thread; the other two belong to the main
+	// thread outside the in-flight step. Hits report `entity`.
+	//------------------------------------------------------------------
+	physx::PxTriangleMesh* CookStaticMesh(const std::vector<float>& vertices, const std::vector<uint32_t>& indices) const;
+	physx::PxRigidStatic* AddStaticMesh(physx::PxTriangleMesh* mesh, const Vector3& position, Entity entity, SceneContext* context, uint32_t layerBit = 1u);
+	void RemoveStaticMesh(physx::PxRigidStatic* actor);
 
 	// Joint / character gizmos for PhysXDebugPass (Edit and Play mode).
 	void CollectGizmoLines(std::vector<PhysicsGizmoLine>& out) const;
@@ -345,6 +357,8 @@ private:
 	std::mutex m_simulationMutex;
 	bool       UpdatingPhysics = false;
 	std::atomic<bool> m_simulationInFlight{false};
+	std::atomic<int> m_debugLineSteps{0};
+	bool m_debugLines = false;
 	std::unique_ptr<PhysicsSimulationCallback> m_simCallback;
 
 	// [M-6修正] ActorEntityInfoの所有をPhysicSystemへ一元化する。
@@ -399,6 +413,7 @@ private:
 		physx::PxMaterial& material);
 
 	void BuildMeshCollider(ColliderShape& col, ModelRendererComponent* modelRenderer);
+	void BuildMeshShape(ColliderShape& col, ModelRendererComponent* modelRenderer, const struct TilemapComponent* map);
 	void DrawLayerEditor();
 };
 

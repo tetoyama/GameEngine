@@ -84,8 +84,8 @@ float4 ShadeMaterial_RimToon(MaterialInput materialInput)
         + rimColor;
 
     // Emissive contribution (HDR: not clamped, drives bloom)
-    float3 emissive = materialInput.Emissive.rgb * materialInput.Emissive.a;
+    float3 emissive = SceneLookFromDisplay(materialInput.Emissive.rgb) * materialInput.Emissive.a;
 
-    return float4(saturate(finalColor) + emissive,
+    return float4(SceneLookFromDisplay(saturate(finalColor)) + emissive,
                   materialInput.baseColor.a);
 }

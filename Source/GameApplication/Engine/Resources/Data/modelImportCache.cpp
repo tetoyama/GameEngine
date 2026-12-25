@@ -12,6 +12,7 @@
 #include "Backends/Assimp/scene.h"
 #include "Backends/Assimp/version.h"
 
+#include "Assets/HotReloadRules.h"
 #include "Project/ProjectAssetPaths.h"
 #include "Project/ProjectPaths.h"
 #include "Diagnostics/StartupTimeline.h"
@@ -23,6 +24,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -373,7 +375,19 @@ std::optional<CacheKey> MakeKey(const std::string& path, unsigned int flags, flo
 		std::to_string(aiGetVersionPatch()) + "." + std::to_string(aiGetVersionRevision()) +
 		"|" + LowerAscii(project::PathToUtf8(fs::path(source.generic_wstring()))) +
 		"|flags " + std::to_string(flags) + "|scale " + std::to_string(scaleBits);
-	const std::string stamp = std::to_string(size) + "|" + std::to_string(writeTime.time_since_epoch().count());
+	std::string stamp = std::to_string(size) + "|" + std::to_string(writeTime.time_since_epoch().count());
+	// OBJ の材質は別ファイル (.mtl)。書き換えたら別 Key にする。
+	if(LowerAscii(project::PathToUtf8(source.extension())) == ".obj"){
+		std::ifstream file(source, std::ios::binary);
+		const std::string text((std::istreambuf_iterator<char>(file)), {});
+		for(const std::string& library : assets::hotreload::ParseObjMaterialLibraries(text)){
+			const fs::path material = source.parent_path() / project::PathFromEngineString(library);
+			std::error_code missing;
+			const uintmax_t materialSize = fs::file_size(material, missing);
+			const auto materialTime = fs::last_write_time(material, missing);
+			stamp += missing ? "|none" : "|" + std::to_string(materialSize) + "|" + std::to_string(materialTime.time_since_epoch().count());
+		}
+	}
 
 	CacheKey key;
 	key.directory = CacheDirectory();
@@ -443,7 +457,8 @@ const aiScene* ImportAndCook(const std::string& path, unsigned int flags, float 
 
 } // namespace
 
-const aiScene* ImportScene(const std::string& path, unsigned int flags, float scale){
+namespace {
+const aiScene* ImportAny(const std::string& path, unsigned int flags, float scale){
 	if(CacheDisabled()) return ImportSource(path, flags, scale);
 	const std::optional<CacheKey> key = MakeKey(path, flags, scale);
 	if(!key) return ImportSource(path, flags, scale);
@@ -462,6 +477,30 @@ const aiScene* ImportScene(const std::string& path, unsigned int flags, float sc
 		fs::remove(key->cacheFile, ec);
 	}
 	return ImportAndCook(path, flags, scale, *key);
+}
+
+// glTF の時刻はミリ秒 (1000 tick/秒) で来る。Animator を使わない再生は 60 tick/秒 で進むので、そろえる。
+void NormalizeTicks(const aiScene* scene){
+	for(unsigned int i = 0; scene && i < scene->mNumAnimations; ++i){
+		aiAnimation* animation = scene->mAnimations[i];
+		if(!animation || animation->mTicksPerSecond != 1000.0) continue;
+		constexpr double ratio = 60.0 / 1000.0;
+		animation->mTicksPerSecond = 60.0;
+		animation->mDuration *= ratio;
+		for(unsigned int c = 0; c < animation->mNumChannels; ++c){
+			aiNodeAnim* channel = animation->mChannels[c];
+			for(unsigned int k = 0; k < channel->mNumPositionKeys; ++k) channel->mPositionKeys[k].mTime *= ratio;
+			for(unsigned int k = 0; k < channel->mNumRotationKeys; ++k) channel->mRotationKeys[k].mTime *= ratio;
+			for(unsigned int k = 0; k < channel->mNumScalingKeys; ++k) channel->mScalingKeys[k].mTime *= ratio;
+		}
+	}
+}
+} // namespace
+
+const aiScene* ImportScene(const std::string& path, unsigned int flags, float scale){
+	const aiScene* scene = ImportAny(path, flags, scale);
+	NormalizeTicks(scene);
+	return scene;
 }
 
 } // namespace model_import_cache

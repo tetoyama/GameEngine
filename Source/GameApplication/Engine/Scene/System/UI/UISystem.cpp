@@ -18,6 +18,7 @@
 #include "Platform/InputSystem/InputSystem.h"
 #include "Platform/InputSystem/InputActionsYaml.h"
 #include "Project/ProjectPaths.h"
+#include "GameRuntime/GameRuntimeService.h"
 
 #include <Windows.h>
 
@@ -315,6 +316,31 @@ Tree BuildTree(SceneContext* context, ui::Vec2 screen){
 	return tree;
 }
 
+// 名前で 1 つの Widget を引く。BuildTree は全 Widget のレイアウトまで計算するので、Script が毎フレーム何度も呼ぶ
+// SetVisible / SetText などには重い。同じ名前が 2 つ以上あるときだけ BuildTree の順 (描画順) で選ぶ。
+Entity FindWidget(SceneContext* context, std::string_view name, ui::Vec2 screen){
+	if(!context || !context->component || name.empty()) return {};
+	Entity found{};
+	for(const Entity entity : context->component->FindEntitiesWithComponent<UIRectComponent>()){
+		const NameComponent* candidate = context->component->GetComponent<NameComponent>(entity);
+		if(!candidate || candidate->name != name) continue;
+		if(found){
+			const Tree tree = BuildTree(context, screen);
+			const int index = tree.FindByName(name);
+			return index < 0 ? Entity{} : tree.nodes[static_cast<size_t>(index)].entity;
+		}
+		found = entity;
+	}
+	return found;
+}
+
+UISelectableSettings* SelectableOf(ComponentRegistry& components, Entity entity){
+	if(auto* button = components.GetComponent<UIButtonComponent>(entity)) return &button->selectable;
+	if(auto* toggle = components.GetComponent<UIToggleComponent>(entity)) return &toggle->selectable;
+	if(auto* slider = components.GetComponent<UISliderComponent>(entity)) return &slider->selectable;
+	return nullptr;
+}
+
 std::vector<ui::HitCandidate> HitCandidates(const Tree& tree, std::vector<int>& nodeOfCandidate){
 	std::vector<ui::HitCandidate> candidates;
 	nodeOfCandidate.clear();
@@ -392,7 +418,12 @@ const char* UISystem::DefaultActionMapYaml(){
 		"        Type: Button\n"
 		"        Bindings:\n"
 		"          - Path: <Keyboard>/escape\n"
-		"          - Path: <Gamepad>/buttonEast\n";
+		"          - Path: <Gamepad>/buttonEast\n"
+		"      - Name: Pause\n"
+		"        Type: Button\n"
+		"        Bindings:\n"
+		"          - Path: <Keyboard>/escape\n"
+		"          - Path: <Gamepad>/start\n";
 }
 
 // =======================================================================
@@ -427,7 +458,10 @@ void UISystem::RegisterTasks(SystemScheduleBuilder& builder){
 		SystemTaskDomain::Frame,
 		SystemPhase::Early,
 		0,
-		[this](const SystemTaskContext& context){ UpdateFrame(context.deltaTime); }
+		[this](const SystemTaskContext& context){
+			// 時間を止めていてもメニューは動かす。
+			UpdateFrame(m_context ? m_context->unscaledDeltaTime : context.deltaTime);
+		}
 	);
 	// Custom Script の OnDraw (Default, priority 0) の後、RenderSystem の Submit (Late) の前。
 	builder.AddTask(
@@ -460,17 +494,19 @@ UISystem::Pointer UISystem::ReadPointer() const{
 	if(m_pointerOverride) return m_overridePointer;
 	Pointer pointer;
 	// 非対話起動 (検証) では実マウスを読まない (非表示ウィンドウ上のカーソル位置で結果が変わらないように)。
-	if(!m_context || !m_context->input || !project::IsInteractiveLaunch()) return pointer;
+	if(!m_context || !m_context->input || !(project::IsInteractiveLaunch() || project::LaunchOptions().windowMouse)) return pointer;
 	const input::DeviceSnapshot& snapshot = m_context->input->Actions().Snapshot();
 	const ui::Vec2 screen = ScreenSize();
 	float scaleX = 1.0f;
 	float scaleY = 1.0f;
-	if(m_context->graphics && m_context->graphics->m_width > 0 && m_context->graphics->m_height > 0){
-		scaleX = screen.x / static_cast<float>(m_context->graphics->m_width);
-		scaleY = screen.y / static_cast<float>(m_context->graphics->m_height);
+	const std::optional<RECT> view = m_context->input->PlayerView();
+	if(!view) return pointer;
+	if(view->right > view->left && view->bottom > view->top){          // 画面の大きさと描いた大きさが違う時
+		scaleX = screen.x / static_cast<float>(view->right - view->left);
+		scaleY = screen.y / static_cast<float>(view->bottom - view->top);
 	}
 	pointer.position = { snapshot.mouseX * scaleX, snapshot.mouseY * scaleY };
-	pointer.down = snapshot.mouseButtons[static_cast<size_t>(platform::MouseButton::Left)];
+	pointer.down = snapshot.mouseButtons[static_cast<size_t>(platform::MouseButton::Left)] && !m_context->input->Actions().IsPlayerRebinding();
 	pointer.wheel = snapshot.scrollDelta;
 	pointer.valid = true;
 	return pointer;
@@ -834,15 +870,16 @@ void UISystem::DrawScene(SceneContext* context){
 		if(node.text && !node.text->text.empty()){
 			const ui::Color color = ui::Multiply(node.text->color, stateColor);
 			if(color.a <= 0.0f) continue;
+			const std::string shown = game::ResolveText(node.text->text); // "@key" は多言語の表から
 			const float size = node.text->fontSize * node.scale;
-			const ui::Vec2 origin = ui::TextOrigin(node.resolved, node.text->text, size, node.text->alignH, node.text->alignV);
-			const ui::Rect box{ origin.x, origin.y, ui::EstimateTextWidth(node.text->text, size), ui::EstimateLineHeight(size) };
+			const ui::Vec2 origin = ui::TextOrigin(node.resolved, shown, size, node.text->alignH, node.text->alignV);
+			const ui::Rect box{ origin.x, origin.y, ui::EstimateTextWidth(shown, size), ui::EstimateLineHeight(size) };
 			if(node.hasClip && !ui::InsideOf(box, node.clip, 2.0f)) continue;
-			const std::wstring text = Widen(node.text->text);
+			const std::wstring text = Widen(shown);
 			if(node.text->shadow){
-				// DemoHud (MiniGameRuntimeUi) と同じ影。
+				// DemoHud (MiniGameRuntimeUi) と同じ影。薄い文字では影が文字の中から透けるので、文字より速く薄くする。
 				const float offset = (std::max)(1.0f, 2.0f * node.scale);
-				renderer->DrawText2D(text, origin.x + offset, origin.y + offset, size, D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.82f));
+				renderer->DrawText2D(text, origin.x + offset, origin.y + offset, size, D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.82f * color.a * color.a));
 			}
 			renderer->DrawText2D(text, origin.x, origin.y, size, ToD2D(color));
 		}
@@ -953,24 +990,29 @@ bool UISystem::RequestNavigate(SceneContext* context, ui::NavDirection direction
 }
 
 bool UISystem::SetInteractable(SceneContext* context, std::string_view widget, bool interactable){
-	const Tree tree = BuildTree(context, ScreenSize());
-	const int index = tree.FindByName(widget);
-	if(index < 0) return false;
-	UISelectableSettings* selectable = tree.nodes[static_cast<size_t>(index)].Selectable();
+	const Entity entity = FindWidget(context, widget, ScreenSize());
+	if(!entity) return false;
+	UISelectableSettings* selectable = SelectableOf(*context->component, entity);
 	if(!selectable) return false;
 	selectable->interactable = interactable;
 	return true;
 }
 
 bool UISystem::SetVisible(SceneContext* context, std::string_view widget, bool visible){
-	const Tree tree = BuildTree(context, ScreenSize());
-	const int index = tree.FindByName(widget);
-	if(index < 0) return false;
-	tree.nodes[static_cast<size_t>(index)].rect->visible = visible;
+	const Entity entity = FindWidget(context, widget, ScreenSize());
+	UIRectComponent* rect = entity ? context->component->GetComponent<UIRectComponent>(entity) : nullptr;
+	if(!rect) return false;
+	rect->visible = visible;
 	return true;
 }
 
 bool UISystem::SetText(SceneContext* context, std::string_view widget, std::string_view text){
+	if(const Entity entity = FindWidget(context, widget, ScreenSize())){
+		if(UITextComponent* own = context->component->GetComponent<UITextComponent>(entity)){
+			own->text = std::string(text);
+			return true;
+		}
+	}
 	const Tree tree = BuildTree(context, ScreenSize());
 	const int index = tree.FindByName(widget);
 	if(index < 0) return false;
@@ -990,31 +1032,27 @@ bool UISystem::SetText(SceneContext* context, std::string_view widget, std::stri
 }
 
 std::optional<float> UISystem::GetValue(SceneContext* context, std::string_view widget) const{
-	const Tree tree = BuildTree(context, ScreenSize());
-	const int index = tree.FindByName(widget);
-	if(index < 0) return std::nullopt;
-	const Node& node = tree.nodes[static_cast<size_t>(index)];
-	if(node.slider) return node.slider->value;
-	if(node.toggle) return node.toggle->isOn ? 1.0f : 0.0f;
-	if(node.scroll) return node.scroll->scrollOffset.y;
+	const Entity entity = FindWidget(context, widget, ScreenSize());
+	if(!entity) return std::nullopt;
+	if(const auto* slider = context->component->GetComponent<UISliderComponent>(entity)) return slider->value;
+	if(const auto* toggle = context->component->GetComponent<UIToggleComponent>(entity)) return toggle->isOn ? 1.0f : 0.0f;
+	if(const auto* scroll = context->component->GetComponent<UIScrollViewComponent>(entity)) return scroll->scrollOffset.y;
 	return std::nullopt;
 }
 
 bool UISystem::SetValue(SceneContext* context, std::string_view widget, float value){
-	const Tree tree = BuildTree(context, ScreenSize());
-	const int index = tree.FindByName(widget);
-	if(index < 0) return false;
-	const Node& node = tree.nodes[static_cast<size_t>(index)];
-	if(node.slider){
-		node.slider->value = ui::SliderClampValue(value, node.slider->minValue, node.slider->maxValue, node.slider->wholeNumbers);
+	const Entity entity = FindWidget(context, widget, ScreenSize());
+	if(!entity) return false;
+	if(auto* slider = context->component->GetComponent<UISliderComponent>(entity)){
+		slider->value = ui::SliderClampValue(value, slider->minValue, slider->maxValue, slider->wholeNumbers);
 		return true;
 	}
-	if(node.toggle){
-		node.toggle->isOn = value >= 0.5f;
+	if(auto* toggle = context->component->GetComponent<UIToggleComponent>(entity)){
+		toggle->isOn = value >= 0.5f;
 		return true;
 	}
-	if(node.scroll){
-		node.scroll->scrollOffset.y = value;
+	if(auto* scroll = context->component->GetComponent<UIScrollViewComponent>(entity)){
+		scroll->scrollOffset.y = value;
 		return true;
 	}
 	return false;

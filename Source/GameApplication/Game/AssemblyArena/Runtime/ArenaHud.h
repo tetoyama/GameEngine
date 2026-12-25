@@ -62,7 +62,7 @@ public:
 
 	bool Available() const { return Renderer() != nullptr; }
 
-	void DrawBuild(const BuildHudState& state, bool autopilot) {
+	void DrawBuild(const BuildHudState& state, bool autopilot, const std::string& help) {
 		Title("ASSEMBLY ARENA", "GARAGE  /  BUILD", Cyan());
 
 		// Left panel: selection and cursor.
@@ -120,13 +120,13 @@ public:
 			Text(state.message, 24, 650, 18, D2D1::ColorF(0.85f, 0.95f, 1.0f, alpha));
 		}
 		if(!autopilot){
-			Text("WASD/RF move  Q/E rotate  1-7 part  SPACE place  X remove  M mirror  CTRL+Z/Y undo/redo  F5 save  F9 load  TAB drive",
-				24, 684, 13, Dim(), false);
+			Fill(0, 678, 1280, 28, D2D1::ColorF(0.02f, 0.03f, 0.06f, 0.78f));
+			Text(help, 24, 683, 14, Light(), false);
 		}
 	}
 
 	void DrawDrive(const DriveHudState& state, const ArenaCombat& combat, const DirectX::XMMATRIX& viewProjection,
-		bool autopilot) {
+		bool autopilot, const std::string& help) {
 		Title("ASSEMBLY ARENA", "TEST DRIVE", Orange());
 		char line[160];
 
@@ -201,7 +201,8 @@ public:
 		}
 
 		if(!autopilot){
-			Text("W/S drive  A/D steer  SHIFT thrust  SPACE fire  C camera  TAB garage", 24, 684, 13, Dim(), false);
+			Fill(0, 678, 1280, 28, D2D1::ColorF(0.02f, 0.03f, 0.06f, 0.78f));
+			Text(help, 24, 683, 14, Light(), false);
 		} else {
 			Text("AUTOPILOT", 1150, 684, 14, Orange(), false);
 		}

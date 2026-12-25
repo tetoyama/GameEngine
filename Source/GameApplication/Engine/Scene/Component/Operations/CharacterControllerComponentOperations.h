@@ -154,6 +154,10 @@ inline uint8_t CharacterControllerComponent::SimpleMove(const Vector3& horizonta
 	return flags;
 }
 
+inline bool CharacterControllerComponent::Resize(float height){
+	return system && pxController && system->ResizeCharacter(*this, height);
+}
+
 inline void CharacterControllerComponent::Teleport(const Vector3& position){
 	if(system) system->TeleportCharacter(*this, position);
 }

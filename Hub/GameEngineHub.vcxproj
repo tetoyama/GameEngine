@@ -93,6 +93,8 @@
     <ClCompile Include="Source\ProjectOps.cpp" />
     <ClCompile Include="Source\HubSelfTest.cpp" />
     <ClCompile Include="Source\HubNewProject.cpp" />
+    <ClCompile Include="Source\EngineBuild.cpp" />
+    <ClCompile Include="Source\HubBuildPanel.cpp" />
     <ClCompile Include="Source\HubTextures.cpp" />
     <ClCompile Include="Source\TemplateCatalog.cpp" />
     <ClCompile Include="..\Source\GameApplication\Service\Project\ProjectManifest.cpp" />
@@ -140,6 +142,7 @@
     <ClInclude Include="Source\HubApp.h" />
     <ClInclude Include="Source\HubSettings.h" />
     <ClInclude Include="Source\HubPlatform.h" />
+    <ClInclude Include="Source\EngineBuild.h" />
     <ClInclude Include="Source\ModuleCatalog.h" />
     <ClInclude Include="Source\ProjectOps.h" />
     <ClInclude Include="Source\HubSelfTest.h" />

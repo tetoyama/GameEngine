@@ -179,7 +179,7 @@ std::size_t SetComponentValue(
 		YAML::Node after = YAML::Clone(before);
 		if(!WriteLeaf(after, path, scalarValue)) continue;
 		composite->Add(std::make_unique<ComponentYamlChangeCommand>(
-			context, entity, typeID, YAML::Clone(before), after
+			context, entity, typeID, before, after
 		));
 	}
 	const std::size_t count = composite->Size();

@@ -228,8 +228,8 @@ private:
 			: ComponentRef<TransformComponent>{};
 	}
 
-	static bool IsStaticSolidHit(const PhysicsQueryHit& hit) {
-		return PlatformerPhysicsProbe::IsStaticSolid(hit);
+	static bool IsStandableSolidHit(const PhysicsQueryHit& hit) {
+		return PlatformerPhysicsProbe::IsStandableSolid(hit);
 	}
 
 	// Layer bits of the player's first collider (Default bit when unassigned).
@@ -264,7 +264,7 @@ private:
 	}
 
 	static bool IsStepFace(const PhysicsQueryHit& hit, const Vector3& direction) {
-		if(!IsStaticSolidHit(hit) || std::abs(hit.normal.y) > 0.48f) return false;
+		if(!IsStandableSolidHit(hit) || std::abs(hit.normal.y) > 0.48f) return false;
 		Vector3 horizontalNormal(hit.normal.x, 0.0f, hit.normal.z);
 		if(horizontalNormal.length() <= 0.0001f) return false;
 		horizontalNormal = horizontalNormal.normalize();
@@ -293,7 +293,7 @@ private:
 					distance,
 					selfMask,
 					player.GetEntityRef());
-				if(IsStaticSolidHit(hit)) return false;
+				if(IsStandableSolidHit(hit)) return false;
 			}
 		}
 		return true;
@@ -324,7 +324,7 @@ private:
 				selfMask,
 				player.GetEntityRef());
 			const float rise = hit.point.y - metrics.footY;
-			const bool valid = IsStaticSolidHit(hit) &&
+			const bool valid = IsStandableSolidHit(hit) &&
 				hit.normal.y >= minNormalY &&
 				rise > 0.018f &&
 				rise <= stepAssistHeight + 0.025f;
@@ -439,7 +439,7 @@ private:
 				upperDistance,
 				selfMask,
 				player.GetEntityRef());
-			if(IsStaticSolidHit(hit)) return;
+			if(IsStandableSolidHit(hit)) return;
 		}
 
 		const float inset = (std::max)(stepAssistTopInset, metrics.radius * 0.58f);

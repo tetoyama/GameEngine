@@ -91,8 +91,9 @@ void RenderTarget::Resize(const Vector2& _size, GraphicsContext* _graphicsContex
             }
 			break;
         case RENDERTARGET_TYPE_COLOR_NO_DSV:
+        case RENDERTARGET_TYPE_POSITION:
             {
-                td.Format = DXGI_FORMAT_R16G16B16A16_FLOAT;
+                td.Format = type == RENDERTARGET_TYPE_POSITION ? DXGI_FORMAT_R32G32B32A32_FLOAT : DXGI_FORMAT_R16G16B16A16_FLOAT;
                 td.BindFlags = D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE;
 
                 HRESULT hr = device->CreateTexture2D(&td, nullptr, tex.ReleaseAndGetAddressOf());
@@ -213,7 +214,12 @@ PickResult RenderTarget::Pick(const Vector2& uv, GraphicsContext* graphicsContex
 		switch(type){
 			case RENDERTARGET_TYPE_COLOR:
 			case RENDERTARGET_TYPE_COLOR_NO_DSV:
+			case RENDERTARGET_TYPE_POSITION:
 			{
+				if(desc.Format == DXGI_FORMAT_R32G32B32A32_FLOAT){
+					std::copy_n(reinterpret_cast<const float*>(mapped.pData), 4, result.f);
+					break;
+				}
 				// DXGI_FORMAT_R16G16B16A16_FLOAT の場合
 				// CPUでは float16 を直接扱えないため HALF から float へ変換
 				const DirectX::PackedVector::HALF* pHalf = reinterpret_cast<const DirectX::PackedVector::HALF*>(mapped.pData);

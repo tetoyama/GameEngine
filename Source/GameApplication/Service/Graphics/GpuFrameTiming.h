@@ -80,7 +80,7 @@ struct GpuNamedPassTiming {
 	bool valid = false;
 };
 
-inline constexpr std::size_t GpuNamedPassTimingCapacity = 96;
+inline constexpr std::size_t GpuNamedPassTimingCapacity = 192;
 
 struct GpuFrameTimingResult {
 	std::uint64_t frameSerial = 0;

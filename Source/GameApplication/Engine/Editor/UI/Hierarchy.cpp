@@ -203,7 +203,7 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 		&m_editor->GetUI<MenuBar>()->showSceneHierarchy;
 	if(!showSceneHierarchy || !*showSceneHierarchy) return;
 
-	if(!ImGui::Begin("Hierarchy", showSceneHierarchy)){
+	if(!ImGui::Begin("Hierarchy", showSceneHierarchy, MImGui::StartupWindowFlags())){
 		ImGui::End();
 		return;
 	}
@@ -244,8 +244,8 @@ void Hierarchy::Draw(const EditorDrawContext ctx){
 			if(ImGui::MenuItem("Save scene as...")){
 				const std::string oldSavePath = scenePair.second->ScenePath;
 				scenePair.second->ScenePath.clear();
-				scenePair.second->Save();
-				scenePair.second->ScenePath = oldSavePath;
+				// 取り消した時だけ元のファイルへ戻す。保存できたら、以後の保存先は新しいファイル。
+				if(!scenePair.second->Save()) scenePair.second->ScenePath = oldSavePath;
 			}
 			if(ImGui::MenuItem("Delete Scene")){
 				scenePair.second->isDestroy = true;

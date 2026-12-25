@@ -26,14 +26,26 @@ on:
       - "Tests/TemporalJitterSmokeTest.cpp"
       - "Tests/RuntimeUISmokeTest.cpp"
       - "Tests/AnimatorStateMachineSmokeTest.cpp"
+      - "Tests/SequenceMathSmokeTest.cpp"
+      - "Tests/FootIKMathSmokeTest.cpp"
+      - "Tests/TilemapMathSmokeTest.cpp"
       - "Tests/AnimatorLayerPoseSmokeTest.cpp"
       - "Tests/AudioSmokeTest.cpp"
       - "Tests/FileWatchDebounceSmokeTest.cpp"
+      - "Tests/GameRuntimeSmokeTest.cpp"
+      - "Source/GameApplication/Engine/GameRuntime/**"
+      - "Tests/GameExportSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Export/ExportReferences.h"
       - "Source/GameApplication/Engine/Assets/FileWatchDebounce.h"
       - "Source/GameApplication/Engine/Assets/HotReloadRules.h"
+      - "Source/GameApplication/Engine/Build/ScriptBuildRules.h"
       - "Tests/PrefabSmokeTest.cpp"
       - "Tests/SceneSchemaValidationSmokeTest.cpp"
       - "Tests/AutomationSchemaSmokeTest.cpp"
+      - "Tests/McpBridgeSmokeTest.cpp"
+      - "Tests/McpTestClient.h"
+      - "Tools/MCP/**"
+      - "Tests/NavigationSmokeTest.cpp"
       - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Tests/LodProbeBakeSmokeTest.cpp"
       - "Tests/ScriptReflectionSmokeTest.cpp"
@@ -69,14 +81,26 @@ on:
       - "Tests/TemporalJitterSmokeTest.cpp"
       - "Tests/RuntimeUISmokeTest.cpp"
       - "Tests/AnimatorStateMachineSmokeTest.cpp"
+      - "Tests/SequenceMathSmokeTest.cpp"
+      - "Tests/FootIKMathSmokeTest.cpp"
+      - "Tests/TilemapMathSmokeTest.cpp"
       - "Tests/AnimatorLayerPoseSmokeTest.cpp"
       - "Tests/AudioSmokeTest.cpp"
       - "Tests/FileWatchDebounceSmokeTest.cpp"
+      - "Tests/GameRuntimeSmokeTest.cpp"
+      - "Source/GameApplication/Engine/GameRuntime/**"
+      - "Tests/GameExportSmokeTest.cpp"
+      - "Source/GameApplication/Engine/Export/ExportReferences.h"
       - "Source/GameApplication/Engine/Assets/FileWatchDebounce.h"
       - "Source/GameApplication/Engine/Assets/HotReloadRules.h"
+      - "Source/GameApplication/Engine/Build/ScriptBuildRules.h"
       - "Tests/PrefabSmokeTest.cpp"
       - "Tests/SceneSchemaValidationSmokeTest.cpp"
       - "Tests/AutomationSchemaSmokeTest.cpp"
+      - "Tests/McpBridgeSmokeTest.cpp"
+      - "Tests/McpTestClient.h"
+      - "Tools/MCP/**"
+      - "Tests/NavigationSmokeTest.cpp"
       - "Source/GameApplication/Engine/Automation/AutomationSchema.*"
       - "Tests/LodProbeBakeSmokeTest.cpp"
       - "Tests/ScriptReflectionSmokeTest.cpp"
@@ -133,21 +157,35 @@ jobs:
             "AssemblyArenaCoreSmokeTest",
             "RuntimeUISmokeTest",
             "AnimatorStateMachineSmokeTest",
+            "SequenceMathSmokeTest",
+            "FootIKMathSmokeTest",
+            "TilemapMathSmokeTest",
             "AnimatorLayerPoseSmokeTest",
             "TransformDirtyPropagationSmokeTest",
             "AudioSmokeTest",
             "FileWatchDebounceSmokeTest",
+            "GameRuntimeSmokeTest",
+            "GameExportSmokeTest",
             "PrefabSmokeTest",
             "ProfilerSmokeTest",
             "AutomationSchemaSmokeTest",
+            "McpBridgeSmokeTest",
+            "NavigationSmokeTest",
             "LodProbeBakeSmokeTest",
             "SceneSchemaValidationSmokeTest",
             "ScriptReflectionSmokeTest",
-            "OptInModuleSmokeTest"
+            "OptInModuleSmokeTest",
+            "ShaderCompileBatchSmokeTest",
+            "MotionSpringSmokeTest",
+            "MaterialGraphSmokeTest",
+            "PostGraphCompilerSmokeTest",
+            "GrassScatterSmokeTest"
           )
 
           # yaml-cpp を使うテストは、リポジトリの yaml-cppd.lib (/MDd) とリンクする。
           $yamlTests = @(
+            "MaterialGraphSmokeTest",
+            "GameRuntimeSmokeTest",
             "PrefabSmokeTest",
             "SceneSchemaValidationSmokeTest"
           )

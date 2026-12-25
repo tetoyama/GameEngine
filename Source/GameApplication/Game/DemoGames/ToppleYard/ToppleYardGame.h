@@ -59,7 +59,7 @@ public:
 	}
 
 	void OnUpdate(float dt) override {
-		SampleActions();
+		SampleActions(dt);
 		if(!m_bound) return;
 		m_visualTime += dt;
 		UpdateVisuals(dt);
@@ -198,16 +198,16 @@ private:
 
 		m_beepLow = DemoSynth::Beep(523.25f, 0.22f, 0.5f);
 		m_beepHigh = DemoSynth::Beep(1046.5f, 0.5f, 0.55f);
-		m_fireSound = m_audio.Load("Asset/Audio/Shot.wav");
+		m_fireSound = m_audio.Load("Asset/Audio/Synth/Shot.wav");
 		m_boomSound = DemoSynth::Thud(55.0f, 0.85f);
 		m_crashSound = DemoSynth::Crash(0.7f);
-		m_impactSound = m_audio.Load("Asset/Game/Platformer/Sound/Impact.wav");
-		m_clatterSound = m_audio.Load("Asset/Audio/Bone.wav");
-		m_finishSound = m_audio.Load("Asset/Game/Platformer/Sound/Clear.wav");
+		m_impactSound = m_audio.Load("Asset/Audio/Synth/Impact.wav");
+		m_clatterSound = m_audio.Load("Asset/Audio/Synth/Break.wav");
+		m_finishSound = m_audio.Load("Asset/Audio/Synth/Clear.wav");
 		m_tickSound = DemoSynth::Beep(1568.0f, 0.03f, 0.12f);
 		if(AudioComponent* music = m_music.TryGet()) {
 			if(!music->m_AudioData && !music->FilePath.empty()) music->m_AudioData = m_audio.Load(music->FilePath.c_str());
-			DemoAudio::StartLoop(context, m_music, music->m_AudioData, 0.18f);
+			DemoAudio::StartLoop(context, m_music, music->m_AudioData, 0.4f);
 		}
 
 		m_yaw = 0.0f;
@@ -564,12 +564,12 @@ private:
 			const float x = hud.CardX(w), y = hud.CardY(h);
 			hud.TextCenter("TOPPLE YARD", 640.0f, y + 26.0f, 62.0f, accent);
 			hud.TextCenter(Format("%d blocks  -  %d cannon balls", total, shots), 640.0f, y + 102.0f, 18.0f, dim);
-			const char* lines[] = {"A / D   turn the cannon", "W / S   raise / lower", "Space   fire",
+			const char* lines[] = {"{ToppleYard/Aim/Left} / {ToppleYard/Aim/Right}   turn the cannon", "{ToppleYard/Aim/Up} / {ToppleYard/Aim/Down}   raise / lower", "{ToppleYard/Fire}   fire",
 				"every block that falls or tips over scores"};
 			float ly = y + 136.0f;
-			for(const char* line : lines) { hud.Text(line, x + 90.0f, ly, 18.0f); ly += 26.0f; }
+			for(const char* line : lines) { hud.Text(Prompt(line), x + 90.0f, ly, 18.0f); ly += 26.0f; }
 			const float blink = 0.55f + 0.45f * std::sin(m_visualTime * 4.0f);
-			hud.TextCenter(m_session.phaseTime > 1.0f ? "press Enter" : "settling...", 640.0f, y + h - 38.0f, 20.0f,
+			hud.TextCenter(m_session.phaseTime > 1.0f ? Prompt("press {ToppleYard/Start}") : std::string("settling..."), 640.0f, y + h - 38.0f, 20.0f,
 				Rgba(1, 1, 1, blink));
 			return;
 		}

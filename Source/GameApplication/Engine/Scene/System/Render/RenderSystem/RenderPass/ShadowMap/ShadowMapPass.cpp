@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #include "ShadowMapPass.h"
+#include "../../RenderQuality.h"
 #include "System/Render/RenderSystem/renderSystem.h"
 #include "sceneManager.h"
 #include "../RenderPassContext.h"
@@ -31,6 +32,9 @@
 #include <Component/LightComponent.h>
 #include <Component/cameraComponent.h>
 #include <Component/environmentMapComponent.h>
+#include <Component/materialComponent.h>
+#include "System/Render/MaterialGraph/MaterialGraphRuntime.h"
+#include "System/Voxel/voxelSystem.h"
 #include <System/Render/RenderSystem/Renderable/Terrain/RenderableTerrain.h>
 #include <System/Render/RenderSystem/Renderable/Wave/RenderableWave.h>
 #include <System/Render/RenderSystem/Renderable/Particle/RenderableParticle.h>
@@ -62,7 +66,7 @@ void ShadowMapPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* 
 
 	D3D11_RASTERIZER_DESC rsDesc = {};
 	rsDesc.FillMode = D3D11_FILL_SOLID;
-	rsDesc.CullMode = D3D11_CULL_BACK;
+	rsDesc.CullMode = D3D11_CULL_NONE;     // 髪や布のような 1 枚の面も、裏から照らされた時に影を落とす
 	rsDesc.MultisampleEnable = FALSE;
 
 	// Directional / CSMは従来どおりDepth Clampを許可する。
@@ -160,7 +164,7 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 
 	RenderPassContext newContext = ctx;
 	newContext.passPhase = RenderPhase::PHASE_SHADOW;
-	newContext.screenSize = Vector2(SHADOWMAP_SIZE, SHADOWMAP_SIZE);
+	newContext.screenSize = shadowRenderTarget->size;
 
 	// ======== メインカメラ取得 ========
 	Vector3 mainCamPos = Vector3(
@@ -370,13 +374,15 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 					: 1.0f;
 				const float tanHalfFovV = tanf(fov * 0.5f);
 				const float tanHalfFovH = tanHalfFovV * aspect;
+				const bool orthographic = ctx.cameraData.cameraComponent->Orthographic;
+				const float orthographicHalf = ctx.cameraData.cameraComponent->OrthographicSize;
 
 				const XMMATRIX invCameraView =
 					XMMatrixInverse(nullptr, ctx.viewMatrix);
 
 				CsmDirectionalLightSettings csmSettings = lightcomp->csm;
 				csmSettings.Normalize();
-				const int requestedCascadeCount = csmSettings.cascadeCount;
+				const int requestedCascadeCount = (std::min)(csmSettings.cascadeCount, render::CurrentQuality().maxCascades);
 				const float csmNear = (std::max)(cameraNear, 0.1f);
 				const float csmFar = csmSettings.ResolveShadowFar(
 					csmNear,
@@ -419,24 +425,21 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 					const float splitFar = splitDepths[c];
 					prevSplit = splitFar;
 
+					// 半径と中心はカメラから見た座標で決める。原点から遠くても、向きを変えても、大きさが揺れない。
 					XMVECTOR corners[8];
 					int idx = 0;
 					for(int zi = 0; zi < 2; ++zi){
 						const float z = zi == 0 ? splitNear : splitFar;
-						const float hx = tanHalfFovH * z;
-						const float hy = tanHalfFovV * z;
+						const float hx = orthographic ? orthographicHalf * aspect : tanHalfFovH * z;
+						const float hy = orthographic ? orthographicHalf : tanHalfFovV * z;
 
 						for(int sx = -1; sx <= 1; sx += 2){
 							for(int sy = -1; sy <= 1; sy += 2){
-								const XMVECTOR viewCorner = XMVectorSet(
+								corners[idx++] = XMVectorSet(
 									sx * hx,
 									sy * hy,
 									z,
 									1.0f
-								);
-								corners[idx++] = XMVector3TransformCoord(
-									viewCorner,
-									invCameraView
 								);
 							}
 						}
@@ -467,15 +470,23 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 						0.001f
 					);
 
-					const XMVECTOR eyev =
-						center - lightDir * cascadeDepthRadius;
+					center = XMVector3TransformCoord(XMVectorSetW(center, 1.0f), invCameraView);
 					XMVECTOR upv = XMVectorSet(0, 1, 0, 0);
 					if(fabsf(XMVectorGetX(XMVector3Dot(upv, lightDir))) > 0.95f){
 						upv = XMVectorSet(0, 0, 1, 0);
 					}
 
+					// 影の画素の升目を世界に固定する (動いても影の縁がちらつかない)。1/1024 は、どの大きさのタイルでも画素の整数倍。
+					const XMMATRIX lightRotation = XMMatrixLookToLH(XMVectorZero(), lightDir, upv);
+					const float snap = cascadeXyRadius * 2.0f / 1024.0f;
+					const XMVECTOR inLight = XMVector3TransformNormal(center, lightRotation);
+					const XMVECTOR snapped = XMVectorSelect(inLight, XMVectorScale(XMVectorRound(XMVectorScale(inLight, 1.0f / snap)), snap), g_XMSelect1100);
+					center = XMVector3TransformNormal(snapped, XMMatrixTranspose(lightRotation));
+
+					const XMVECTOR eyev =
+						center - lightDir * cascadeDepthRadius;
 					const XMMATRIX lightView =
-						XMMatrixLookAtLH(eyev, center, upv);
+						XMMatrixLookToLH(eyev, lightDir, upv);
 					const XMMATRIX lightProj = XMMatrixOrthographicLH(
 						cascadeXyRadius * 2.0f,
 						cascadeXyRadius * 2.0f,
@@ -647,12 +658,9 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 				continue;
 			}
 
-			// Shadow対象外の通常Lightも単一Entryとして保持する。
-			light.Lights[lightCount] = lightData;
+			// ここへ来るのは影を作れなかった光 (2 つ目以降の CSM など)。行列が無いので、影なしの光として渡す。
+			light.Lights[lightCount] = LightGpuSubmissionPolicy::MakeUnshadowedLogicalEntry(lightData);
 			lightCount++;
-			if(lightData.CastShadow){
-				shadowCount++;
-			}
 			foundLight = true;
 		}
 	}
@@ -808,8 +816,22 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 					m_renderSystem->GetRenderableForPacketKind(packet.kind);
 				if(!renderable) continue;
 
+				// 透かしや頂点の位置を変える材質グラフだけ、影の形にも効かせる。
+				const bool graphShader = packet.bindings.material && packet.bindings.material->graph.changesShape &&
+					MaterialGraphRuntime::Instance().Bind(*graphicsContext, packet.bindings.material->graph, materialgraphbase::Shadow);
 				renderable->Execute(newContext, packet);
+				if(graphShader){
+					MaterialGraphRuntime::Instance().Unbind(*deviceContext);
+					deviceContext->PSSetShader(m_RenderablePixelShader->m_PixelShader.Get(), nullptr, 0);
+				}
 			}
+		}
+
+		if(VoxelSystem* voxels = systemRegistry ? systemRegistry->GetSystem<VoxelSystem>() : nullptr;
+			voxels && newContext.renderLayerVisibility[RenderLayer::Opaque3D]){
+			voxels->DrawShadow(newContext, perspectiveShadow, deviceContext);
+			deviceContext->PSSetShader(m_RenderablePixelShader->m_PixelShader.Get(), nullptr, 0);
+			deviceContext->PSSetSamplers(1, 1, &shadowSampler);
 		}
 
 		shadowNum++;

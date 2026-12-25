@@ -49,9 +49,6 @@ void main(in StaticBatchVSInput input, out StaticBatchVSOutput output)
     );
 
     output.Diffuse = input.Diffuse;
-    float2 divisor = UVEnd - UVStart;
-    divisor.x = abs(divisor.x) > 0.000001f ? divisor.x : 1.0f;
-    divisor.y = abs(divisor.y) > 0.000001f ? divisor.y : 1.0f;
-    output.TexCoord = UVStart + input.TexCoord / divisor;
+    output.TexCoord = TransformUV(input.TexCoord, UVStart, UVEnd);
     output.InstanceObject = input.InstanceObject;
 }

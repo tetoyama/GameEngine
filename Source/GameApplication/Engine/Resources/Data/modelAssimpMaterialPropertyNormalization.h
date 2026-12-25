@@ -428,6 +428,12 @@ inline ImportedMaterialDefinition NormalizeMaterial(
 	result.id = id;
 	result.sourceMaterialIndex = sourceMaterialIndex;
 
+	// Material Component を付けていないモデルも光を受ける。Unlit と明記されたもの (glTF KHR_materials_unlit) だけ例外。
+	std::int32_t shadingModel = 0;
+	const bool unlit = ReadIntegerProperty(source, AI_MATKEY_SHADING_MODEL, shadingModel) &&
+		shadingModel == static_cast<std::int32_t>(aiShadingMode_Unlit);
+	result.descriptor.shaderID = unlit ? 0 : 1;
+
 	ReadStringProperty(source, AI_MATKEY_NAME, result.name);
 	if(result.name.empty()){
 		result.name = "Material_" + std::to_string(sourceMaterialIndex);

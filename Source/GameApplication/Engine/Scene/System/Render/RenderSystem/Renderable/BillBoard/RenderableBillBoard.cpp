@@ -84,6 +84,7 @@ void RenderableBillBoard::Execute(const RenderPassContext& ctx, const RenderPack
 	}
 	GraphicsContext* graphicsContext = sceneContext->manager->graphics;
 	ID3D11DeviceContext* deviceContext = graphicsContext->GetDeviceContext();
+	const GraphicsContext::PixelSamplerScope sampler(*graphicsContext, packet.bindings.texture && packet.bindings.texture->PointFilter);
 
 	MATERIAL material{};
 	MaterialComponent* pMaterial = packet.bindings.material;

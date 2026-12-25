@@ -368,9 +368,12 @@ FodyWeavers.xsd
 Asset/imgui.ini
 /Asset/BRAIN/model
 Asset/imgui.ini
+!Templates/*/Asset/imgui.ini
 /Script/.hotreload
-# ISSUE-054 hot_reload_selftest.py (removed after the test)
+# AssetHotReloadE2ETest (removed after the test)
 /Source/Shader/AutoGenHotReloadTest/
 /Source/Shader/Material/HotReloadProbe.hlsli
 # ISSUE-096: per-project import cache (cooked models etc.); regenerated on demand
 Library/
+# Tools/MCP/build_mcp.ps1
+/Tools/MCP/Bin/

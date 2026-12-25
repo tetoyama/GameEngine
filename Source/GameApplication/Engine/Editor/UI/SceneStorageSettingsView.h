@@ -5,6 +5,7 @@
 // =======================================================================
 #pragma once
 
+#include "ModernImGui/ModernImGui.h"
 #include <algorithm>
 #include <climits>
 #include <cmath>
@@ -537,7 +538,7 @@ inline void Draw(EditorService* editor, bool* open){
 	if(!open || !*open) return;
 
 	ImGui::SetNextWindowSize(ImVec2(820.0f, 760.0f), ImGuiCond_FirstUseEver);
-	if(!ImGui::Begin("Scene Settings", open)){
+	if(!ImGui::Begin("Scene Settings", open, MImGui::StartupWindowFlags())){
 		ImGui::End();
 		return;
 	}

@@ -15,5 +15,7 @@ float4 main(PS_IN In) : SV_Target
         discard;
     }
 
+    float4 fog = EvaluateSceneFog(EnvSampler, input.worldPos, CameraPosition.xyz);
+    Result.rgb = lerp(Result.rgb, fog.rgb, fog.a);
     return Result;
 }

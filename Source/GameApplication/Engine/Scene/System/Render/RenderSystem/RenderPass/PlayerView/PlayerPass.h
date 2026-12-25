@@ -9,6 +9,7 @@
 #include <wrl/client.h>
 #include <vector>
 #include <memory>
+#include "Backends/myVector2.h"
 
 class IRenderable;
 struct RenderTarget;
@@ -53,8 +54,12 @@ public:
 private:
 	void ExecuteLegacy(RenderPassContext& viewContext);
 	void ExecuteFrameGraph(RenderPassContext& viewContext, RenderFrameGraphRuntime& runtime);
-	void CompositeRuntimeUi(const RenderPassContext& viewContext);
+	void CompositeRuntimeUi();
+	void Upscale(ID3D11ShaderResourceView* source, ID3D11RenderTargetView* target);
 
+	Vector2 m_outputSize{ 1.0f, 1.0f };   // 画面の大きさ。3D を描く大きさは画質の設定で小さくなる
+	bool m_upscale = false;
+	Microsoft::WRL::ComPtr<ID3D11SamplerState> m_linearClamp;
 	std::unique_ptr<PostEffectShader> m_runtimeUiCopyShader;
 	Microsoft::WRL::ComPtr<ID3D11BlendState> m_runtimeUiBlendState;
 	Microsoft::WRL::ComPtr<ID3D11DepthStencilState> m_runtimeUiDepthState;

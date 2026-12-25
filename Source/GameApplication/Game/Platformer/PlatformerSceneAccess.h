@@ -41,7 +41,7 @@ public:
 			std::abs(direction.x) < 0.1f &&
 			std::abs(direction.z) < 0.1f;
 		if(!downwardGroundProbe) {
-			return RaycastStaticSurface(origin, direction, maxDistance, ignore);
+			return RaycastStandableSurface(origin, direction, maxDistance, ignore);
 		}
 
 		// Keep the probe footprint well inside the 0.25 m capsule radius. A centre
@@ -62,7 +62,7 @@ public:
 		float peripheralReferenceDistance = 0.0f;
 
 		for(int index = 0; index < 5; ++index) {
-			const PhysicsQueryHit candidate = RaycastStaticSurface(
+			const PhysicsQueryHit candidate = RaycastStandableSurface(
 				origin + offsets[index],
 				direction,
 				maxDistance,
@@ -96,14 +96,15 @@ public:
 		return best;
 	}
 
-	static bool IsStaticSolid(const PhysicsQueryHit& hit) {
+	// 立てる物: 動かない物と、値で動く足場 (Kinematic)。力で転がる物は足場にしない。
+	static bool IsStandableSolid(const PhysicsQueryHit& hit) {
 		return hit.hit &&
 			!hit.collider.isTrigger &&
-			hit.collider.bodyType == PhysicsBodyType::Static;
+			hit.collider.bodyType != PhysicsBodyType::Dynamic;
 	}
 
 private:
-	PhysicsQueryHit RaycastStaticSurface(
+	PhysicsQueryHit RaycastStandableSurface(
 		const Vector3& origin,
 		const Vector3& direction,
 		float maxDistance,
@@ -111,7 +112,7 @@ private:
 	) const {
 		if(!physics || maxDistance <= 0.0f) return {};
 		PhysicsQueryFilter filter;
-		filter.StaticOnly().Triggers(PhysicsTriggerQuery::Ignore).Ignore(ignore);
+		filter.Bodies(PhysicsBodyMask_Static | PhysicsBodyMask_Kinematic).Triggers(PhysicsTriggerQuery::Ignore).Ignore(ignore);
 		return physics->Raycast(origin, direction, maxDistance, filter);
 	}
 

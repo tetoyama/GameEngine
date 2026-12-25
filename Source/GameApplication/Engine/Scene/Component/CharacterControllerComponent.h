@@ -47,6 +47,8 @@ public:
 	uint8_t Move(const Vector3& displacement, float dt);
 	uint8_t SimpleMove(const Vector3& horizontalVelocity, float dt);
 	void    Teleport(const Vector3& position);
+	// Capsule height while playing (crouch, slide). The feet stay where they are.
+	bool    Resize(float height);
 
 	bool    IsReady() const { return pxController != nullptr; }
 	bool    IsGrounded() const { return (collisionFlags & PhysicsCharacterCollision_Below) != 0; }

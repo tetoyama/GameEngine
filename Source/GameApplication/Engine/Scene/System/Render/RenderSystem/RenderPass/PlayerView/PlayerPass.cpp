@@ -1,4 +1,5 @@
 #include "PlayerPass.h"
+#include "../../RenderQuality.h"
 #include "System/Render/RenderSystem/renderSystem.h"
 #include "sceneManager.h"
 #include "../RenderPassContext.h"
@@ -18,6 +19,7 @@
 #include "System/Render/RenderSystem/FrameGraph/StandardViewGraph.h"
 
 #include <algorithm>
+#include <cmath>
 
 PlayerPass::PlayerPass() = default;
 PlayerPass::~PlayerPass() = default;
@@ -80,6 +82,12 @@ void PlayerPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* con
 			m_runtimeUiBlendState.ReleaseAndGetAddressOf()
 		);
 
+		D3D11_SAMPLER_DESC samplerDesc{};
+		samplerDesc.Filter = D3D11_FILTER_MIN_MAG_MIP_LINEAR;
+		samplerDesc.AddressU = samplerDesc.AddressV = samplerDesc.AddressW = D3D11_TEXTURE_ADDRESS_CLAMP;
+		samplerDesc.MaxLOD = D3D11_FLOAT32_MAX;
+		device->CreateSamplerState(&samplerDesc, m_linearClamp.ReleaseAndGetAddressOf());
+
 		D3D11_DEPTH_STENCIL_DESC depthDesc{};
 		depthDesc.DepthEnable = FALSE;
 		depthDesc.DepthWriteMask = D3D11_DEPTH_WRITE_MASK_ZERO;
@@ -93,6 +101,7 @@ void PlayerPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* con
 }
 
 void PlayerPass::Finalize(){
+	m_linearClamp.Reset();
 	m_runtimeUiDepthState.Reset();
 	m_runtimeUiBlendState.Reset();
 	m_runtimeUiCopyShader.reset();
@@ -117,18 +126,23 @@ void PlayerPass::Execute(const RenderPassContext& context){
 	RenderPassContext viewContext = context;
 	viewContext.cullingViewKind = CullingViewKind::Player;
 	viewContext.cullingViewInstanceID = 0;
+	// 画質の設定で 3D だけを小さく描き、最後に画面の大きさへ広げてから UI を重ねる。
+	m_outputSize = viewContext.screenSize;
+	const float scale = render::CurrentQuality().renderScale;
+	m_upscale = scale < 1.0f && m_runtimeUiCopyShader && m_linearClamp;
+	if(m_upscale){
+		viewContext.screenSize.x = (std::max)(1.0f, std::floor(m_outputSize.x * scale));
+		viewContext.screenSize.y = (std::max)(1.0f, std::floor(m_outputSize.y * scale));
+		playerRenderTarget->Resize(m_outputSize, m_context->graphics);
+	}
 	m_renderSystem->PrepareRenderPacketView(viewContext);
 
-	float clearColor[4] = {0.0f, 1.0f, 0.0f, 1.0f};
-	playerRenderTarget->Resize(viewContext.screenSize, m_context->graphics);
-	playerRenderTarget->Clear(m_context->graphics->GetDeviceContext(), clearColor);
 	RenderFrameGraphRuntime* runtime = m_renderSystem->GetFrameGraphRuntime();
 	if(runtime && runtime->UseFrameGraph()){
 		ExecuteFrameGraph(viewContext, *runtime);
 	}else{
 		ExecuteLegacy(viewContext);
-		CompositeRuntimeUi(viewContext);
-		result = postEffectPass->resultSrv;
+		CompositeRuntimeUi();
 	}
 	if(runtime) runtime->CaptureViewResult("Player", result);
 }
@@ -145,9 +159,18 @@ RenderTarget* PlayerPass::RenderCapture(RenderPassContext& viewContext){
 		viewContext.projectionMatrix
 	);
 	lightingPass->SetTextureSlot(gBufferPass.get(), shadowMapPass.get(), graphics);
+	// Bake も Scene Look と同じリニア HDR・空・霧で描く (結果はリニアの放射輝度)。
+	SceneLookRuntime& look = SceneLookRuntime::Instance();
+	look.BeginCapture(*graphics, viewContext);
 	lightingPass->Execute(viewContext);
+	if(look.Active() && lightingPass->pRenderTarget && gBufferPass->pDepthTarget){
+		look.DrawSky(*graphics, lightingPass->pRenderTarget->rtv.Get(), gBufferPass->pDepthTarget->srv.Get(), nullptr,
+			static_cast<std::uint32_t>(viewContext.screenSize.x), static_cast<std::uint32_t>(viewContext.screenSize.y));
+		look.BeginCapture(*graphics, viewContext);
+	}
 	forwardPass->SetInputs(lightingPass.get(), gBufferPass.get(), shadowMapPass.get());
 	forwardPass->Execute(viewContext);
+	look.EndCapture(*graphics);
 	return lightingPass->pRenderTarget;
 }
 
@@ -252,13 +275,12 @@ void PlayerPass::ExecuteFrameGraph(RenderPassContext& viewContext, RenderFrameGr
 	BuildStandardViewGraph(graph, view, viewContext, passes, timing, runtime, graphics, state);
 
 	const FrameResourceHandle postOutput = view.Get(FrameResource::PostOutput);
-	RenderPassContext* context = &viewContext;
 	graph.AddPass("RuntimeUI",
 		[&](RenderFramePassBuilder& builder){
 			builder.WriteRenderTarget(postOutput);
 		},
-		[this, context](RenderFramePassContext&){
-			CompositeRuntimeUi(*context);
+		[this](RenderFramePassContext&){
+			CompositeRuntimeUi();
 		});
 	RunEndViewStage(graph, view, runtime);
 
@@ -268,28 +290,58 @@ void PlayerPass::ExecuteFrameGraph(RenderPassContext& viewContext, RenderFrameGr
 	if(!executed){
 		// Graph構築に失敗したFrameはLegacy経路で描画し、画面を欠落させない。
 		ExecuteLegacy(viewContext);
-		CompositeRuntimeUi(viewContext);
+		CompositeRuntimeUi();
 	}
-	result = postEffectPass->resultSrv;
+}
+
+void PlayerPass::Upscale(ID3D11ShaderResourceView* source, ID3D11RenderTargetView* target){
+	GraphicsContext* graphics = m_context->renderer->GetGraphicsContext();
+	ID3D11DeviceContext* deviceContext = graphics->GetDeviceContext();
+	Microsoft::WRL::ComPtr<ID3D11BlendState> blend;
+	Microsoft::WRL::ComPtr<ID3D11DepthStencilState> depth;
+	Microsoft::WRL::ComPtr<ID3D11SamplerState> sampler;
+	FLOAT factor[4]{};
+	UINT mask = 0xffffffff, stencil = 0;
+	deviceContext->OMGetBlendState(blend.GetAddressOf(), factor, &mask);
+	deviceContext->OMGetDepthStencilState(depth.GetAddressOf(), &stencil);
+	deviceContext->PSGetSamplers(0, 1, sampler.GetAddressOf());
+
+	deviceContext->OMSetRenderTargets(1, &target, nullptr);
+	const D3D11_VIEWPORT viewport{ 0.0f, 0.0f, m_outputSize.x, m_outputSize.y, 0.0f, 1.0f };
+	deviceContext->RSSetViewports(1, &viewport);
+	deviceContext->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+	deviceContext->OMSetDepthStencilState(m_runtimeUiDepthState.Get(), 0);
+	deviceContext->PSSetSamplers(0, 1, m_linearClamp.GetAddressOf());
+	graphics->DrawQuad(m_runtimeUiCopyShader.get(), source);
+
+	deviceContext->PSSetSamplers(0, 1, sampler.GetAddressOf());
+	deviceContext->OMSetBlendState(blend.Get(), factor, mask);
+	deviceContext->OMSetDepthStencilState(depth.Get(), stencil);
 }
 
 // CustomScriptのRuntime UI CommandをPlayerPass最終Textureへ合成する。
-void PlayerPass::CompositeRuntimeUi(const RenderPassContext& viewContext){
+void PlayerPass::CompositeRuntimeUi(){
 	GraphicsContext* graphics = m_context->renderer->GetGraphicsContext();
 	ID3D11DeviceContext* deviceContext = graphics->GetDeviceContext();
 	// CustomScriptのRuntime UI CommandをPlayerPass最終Textureへ合成する。
 	// PlayViewはこのresultSrvを表示するため、Editor埋め込みとStandaloneで同一画面になる。
 	const UINT overlayWidth = static_cast<UINT>(
-		(std::max)(1.0f, viewContext.screenSize.x)
+		(std::max)(1.0f, m_outputSize.x)
 	);
 	const UINT overlayHeight = static_cast<UINT>(
-		(std::max)(1.0f, viewContext.screenSize.y)
+		(std::max)(1.0f, m_outputSize.y)
 	);
 	ID3D11ShaderResourceView* runtimeUiSrv =
 		m_context->renderer->RenderRuntime2DOverlay(overlayWidth, overlayHeight);
 
 	ID3D11RenderTargetView* finalRtv =
 		postEffectPass->resultRtv ? *postEffectPass->resultRtv : nullptr;
+	result = postEffectPass->resultSrv;
+	if(m_upscale && result){
+		finalRtv = playerRenderTarget->rtv.Get();
+		Upscale(result, finalRtv);
+		result = playerRenderTarget->srv.Get();
+	}
 	if(runtimeUiSrv && finalRtv && m_runtimeUiCopyShader &&
 		m_runtimeUiBlendState && m_runtimeUiDepthState){
 		Microsoft::WRL::ComPtr<ID3D11BlendState> previousBlendState;

@@ -28,6 +28,8 @@ inline YAML::Node Encode(const FollowComponent& follow){
 	node["TargetEntity"] = follow.targetEntity.GetIndex();
 	node["BoneName"] = follow.boneName;
 	node["PositionOffset"] = follow.positionOffset;
+	node["RotationOffset"] = follow.rotationOffset;
+	node["LocalOffset"] = follow.localOffset;
 	node["FollowPosition"] = follow.followPosition;
 	node["FollowRotation"] = follow.followRotation;
 	return node;
@@ -51,6 +53,12 @@ inline bool Decode(
 	}
 	if(node["PositionOffset"]){
 		follow.positionOffset = node["PositionOffset"].as<Vector3>();
+	}
+	if(node["RotationOffset"]){
+		follow.rotationOffset = node["RotationOffset"].as<Vector3>();
+	}
+	if(node["LocalOffset"]){
+		follow.localOffset = node["LocalOffset"].as<bool>();
 	}
 	if(node["FollowPosition"]){
 		follow.followPosition = node["FollowPosition"].as<bool>();
@@ -168,6 +176,8 @@ inline void Inspect(FollowComponent& follow, SceneContext* context){
 	}
 
 	ImGui::UndoDragVec3("Offset", follow.positionOffset);
+	ImGui::UndoCheckbox("Offset Along Target", &follow.localOffset);
+	ImGui::UndoDragVec3("Rotation Offset", follow.rotationOffset);
 	ImGui::UndoCheckbox("Follow Position", &follow.followPosition);
 	ImGui::SameLine();
 	ImGui::UndoCheckbox("Follow Rotation", &follow.followRotation);
@@ -200,7 +210,9 @@ inline void DescribeComponentSchema(schema::Tag<FollowComponent>, schema::Compon
 	desc.Add({
 		sc::EntityRef("TargetEntity", "Entity to follow (0 = none)."),
 		sc::String("BoneName", "Bone of the target's model to follow (empty = entity origin)."),
-		sc::Vec3("PositionOffset", "Offset added to the followed position."),
+		sc::Vec3("PositionOffset", "Offset added to the followed position, in metres."),
+		sc::Vec3("RotationOffset", "Turns the entity relative to the target, when FollowRotation is on (the grip of a weapon).").Units("deg"),
+		sc::Bool("LocalOffset", "Measure PositionOffset along the target's (bone's) own axes instead of the world's."),
 		sc::Bool("FollowPosition"),
 		sc::Bool("FollowRotation"),
 	});

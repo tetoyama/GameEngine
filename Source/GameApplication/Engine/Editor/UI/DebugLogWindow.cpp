@@ -134,12 +134,13 @@ uint32_t DebugLogWindow::BuildFilterMask() const{
 	return mask;
 }
 
-void DebugLogWindow::RebuildVisibleRows(){
-	visibleRows.clear();
-	visibleRows.reserve(cachedEntries.size());
-	filteredEntryCount = 0;
+void DebugLogWindow::AddVisibleRows(size_t firstEntry){
+	if(firstEntry == 0){
+		visibleRows.clear();
+		filteredEntryCount = 0;
+	}
 
-	for(size_t index = 0; index < cachedEntries.size(); ++index){
+	for(size_t index = firstEntry; index < cachedEntries.size(); ++index){
 		const LogEntry& entry = cachedEntries[index];
 		if(!PassesFilter(entry)) continue;
 		++filteredEntryCount;
@@ -167,23 +168,27 @@ void DebugLogWindow::RefreshCache(bool force){
 		search != cachedSearch ||
 		collapseDuplicates != cachedCollapseDuplicates;
 
-	bool snapshotUpdated = false;
+	// ログは増えるだけなので、増えた分だけ写して一覧に足す (毎回すべて写すと、長く使うほど重くなる)。
+	size_t firstNew = cachedEntries.size();
+	bool rebuild = force || filterChanged;
 	if(!capturePaused && sourceChanged){
-		cachedEntries = logSink->GetSnapshot();
-		cachedRevision = revision;
-		levelCounts.fill(0);
-		for(const LogEntry& entry : cachedEntries){
-			const size_t index = static_cast<size_t>(entry.level);
+		const uint64_t generation = cachedGeneration;
+		cachedRevision = logSink->Sync(cachedEntries, cachedGeneration);
+		if(generation != cachedGeneration){      // 消された
+			firstNew = 0;
+			levelCounts.fill(0);
+			selectedEntryIndex = InvalidEntryIndex;
+			rebuild = true;
+		}
+		for(size_t i = firstNew; i < cachedEntries.size(); ++i){
+			const size_t index = static_cast<size_t>(cachedEntries[i].level);
 			if(index < levelCounts.size()) ++levelCounts[index];
 		}
-		if(selectedEntryIndex >= cachedEntries.size()){
-			selectedEntryIndex = InvalidEntryIndex;
-		}
-		snapshotUpdated = true;
 	}
 
-	if(!force && !snapshotUpdated && !filterChanged) return;
-	RebuildVisibleRows();
+	if(rebuild) AddVisibleRows(0);
+	else if(firstNew < cachedEntries.size()) AddVisibleRows(firstNew);
+	else return;
 	cachedFilterMask = filterMask;
 	cachedSearch = search;
 	cachedCollapseDuplicates = collapseDuplicates;
@@ -250,7 +255,7 @@ void DebugLogWindow::Draw(const EditorDrawContext ctx){
 	ImGuiWindowClass windowClass;
 	windowClass.DockNodeFlagsOverrideSet = ImGuiDockNodeFlags_NoWindowMenuButton;
 	ImGui::SetNextWindowClass(&windowClass);
-	if(!ImGui::Begin("Debug Log", showDebugLogWindow, 0)){
+	if(!ImGui::Begin("Debug Log", showDebugLogWindow, MImGui::StartupWindowFlags())){
 		ImGui::End();
 		return;
 	}
@@ -276,11 +281,7 @@ void DebugLogWindow::Draw(const EditorDrawContext ctx){
 		sizeof(searchBuffer),
 		searchWidth
 	);
-	if(compactToolbar){
-		ImGui::Dummy(ImVec2(0.0f, 2.0f));
-	}else{
-		ImGui::SameLine();
-	}
+	if(!compactToolbar) ImGui::SameLine();
 
 	if(MImGui::Button(
 		capturePaused ? "Resume##LogCapture" : "Pause##LogCapture",
@@ -298,10 +299,13 @@ void DebugLogWindow::Draw(const EditorDrawContext ctx){
 	) && logSink){
 		logSink->Clear();
 		ClearLocalCache();
+		logSink->Sync(cachedEntries, cachedGeneration);
+		ClearLocalCache();
 	}
 
 	ImGui::Dummy(ImVec2(0.0f, 2.0f));
-	MImGui::Toggle("Auto Scroll##LogAutoScroll", &autoScroll);
+	// 入れた時は、どこを見ていても最新の行へ移る。
+	bool jumpToEnd = MImGui::Toggle("Auto Scroll##LogAutoScroll", &autoScroll) && autoScroll;
 	const float collapseWidth = ImGui::CalcTextSize("Collapse Repeats").x + 48.0f;
 	if(ImGui::GetContentRegionAvail().x > collapseWidth + spacing){
 		ImGui::SameLine();
@@ -393,6 +397,8 @@ void DebugLogWindow::Draw(const EditorDrawContext ctx){
 	ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, theme.cornerRadius);
 	ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(5.0f, 5.0f));
 	if(ImGui::BeginChild("LogRegion", ImVec2(0.0f, listHeight), false)){
+		// 行の高さと行間を clipper の計算に合わせる (ずれると、一覧が最後まで届かず行の位置も跳ねる)。
+		ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(style.ItemSpacing.x, 0.0f));
 		const bool wasNearBottom =
 			ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 10.0f;
 		const float rowHeight = 31.0f;
@@ -527,9 +533,11 @@ void DebugLogWindow::Draw(const EditorDrawContext ctx){
 			}
 		}
 
-		if(autoScroll && !capturePaused && wasNearBottom){
-			ImGui::SetScrollHereY(1.0f);
+		// 位置は次の Frame で、増えた後の高さに収まるように直される。
+		if(autoScroll && !capturePaused && (wasNearBottom || viewChanged || jumpToEnd)){
+			ImGui::SetScrollY(rowHeight * static_cast<float>(visibleRows.size()));
 		}
+		ImGui::PopStyleVar();
 	}
 	ImGui::EndChild();
 	ImGui::PopStyleVar(2);

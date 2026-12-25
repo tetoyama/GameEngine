@@ -30,6 +30,7 @@
 #include "Resources/Data/pixelShaderData.h"
 #include "Service/Config/configSystem.h"
 #include "Shader/TemporalAA/TemporalCommon.h"
+#include "System/Render/PostGraph/PostGraphRenderer.h"
 
 using namespace DirectX;
 
@@ -389,8 +390,10 @@ void TemporalAAFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& gr
 	auto found = m_views.find(view.name);
 	if(found == m_views.end()) return;
 	ViewState& state = found->second;
-	if(!state.jittered){
-		// TAA無効（検証運動のみ）。履歴は次に有効になった時に作り直す。
+	// TAA無効でも、動きのぼかしがあれば速度だけを作る。
+	const bool resolves = state.jittered;
+	if(!resolves && !PostGraphRenderer::Instance().WantsVelocity()){
+		// 履歴は次に有効になった時に作り直す。
 		state.hasPrevious = false;
 		return;
 	}
@@ -404,8 +407,8 @@ void TemporalAAFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& gr
 		RHI::FrameResourceDesc::Texture(width, height, RHI::Format::RGBA16_Float);
 	bool createdA = false;
 	bool createdB = false;
-	const FrameResourceHandle historyA = graph.Persistent("TemporalAA.HistoryA", historyDesc, &createdA);
-	const FrameResourceHandle historyB = graph.Persistent("TemporalAA.HistoryB", historyDesc, &createdB);
+	const FrameResourceHandle historyA = resolves ? graph.Persistent("TemporalAA.HistoryA", historyDesc, &createdA) : FrameResourceHandle{};
+	const FrameResourceHandle historyB = resolves ? graph.Persistent("TemporalAA.HistoryB", historyDesc, &createdB) : FrameResourceHandle{};
 	const FrameResourceHandle historyWrite = state.historyWriteIndex == 0 ? historyA : historyB;
 	const FrameResourceHandle historyRead = state.historyWriteIndex == 0 ? historyB : historyA;
 
@@ -420,7 +423,7 @@ void TemporalAAFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& gr
 	const XMFLOAT3 cameraForward = CameraForward(viewMatrix);
 
 	bool reset = !state.hasPrevious || createdA || createdB ||
-		state.historyWidth != width || state.historyHeight != height ||
+		(resolves && (state.historyWidth != width || state.historyHeight != height)) ||
 		sceneSignature != state.previousSceneSignature ||
 		cameraEntity != state.previousCameraEntity;
 	if(!reset){
@@ -490,7 +493,7 @@ void TemporalAAFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& gr
 	XMStoreFloat4x4(&state.previousViewProjection, currentViewProjection);
 	state.hasPrevious = true;
 	state.historyWriteIndex ^= 1;
-	state.historyWidth = width;
+	state.historyWidth = resolves ? width : 0;   // 速度だけの間は履歴が古くなるので、次に使う時に捨てる
 	state.historyHeight = height;
 	state.previousSceneSignature = sceneSignature;
 	state.previousCameraEntity = cameraEntity;
@@ -502,7 +505,7 @@ void TemporalAAFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& gr
 	const FrameResourceHandle velocity = view.Get(FrameResource::Velocity);
 	// 出力はPlayerPassの最終結果（PostEffectなし時）になり得るため、View専用のPersistentにする
 	// （Transientだと同Frameの別ViewのGraphに物理Textureを再利用される）。
-	const FrameResourceHandle output = graph.Persistent("TemporalAA.Output", historyDesc);
+	const FrameResourceHandle output = resolves ? graph.Persistent("TemporalAA.Output", historyDesc) : FrameResourceHandle{};
 	const float sharpness = state.settings.sharpness;
 
 	auto bindFullscreen = [this](RenderFramePassContext& pass, const CbTemporal& cb, uint32_t w, uint32_t h){
@@ -549,6 +552,17 @@ void TemporalAAFeature::AddPasses(RenderStage stage, RenderFrameGraphBuilder& gr
 			ID3D11RenderTargetView* nullRtv = nullptr;
 			dc->OMSetRenderTargets(1, &nullRtv, nullptr);
 		});
+
+	if(!resolves){
+		// 後ろの Pass のために、TAA の後と同じ状態へ戻す。
+		graph.AddPass("TemporalAA.Restore", [](RenderFramePassBuilder&){},
+			[context](RenderFramePassContext& pass){
+				pass.Graphics()->SetPerCameraConstants(context->CameraPosition, context->viewMatrix, context->projectionMatrix);
+				pass.Graphics()->SetBlendMode(BlendMode::Alpha);
+				pass.Graphics()->SetDepthMode(DepthMode::ReadOnly);
+			});
+		return;
+	}
 
 	// 3. Resolve → 履歴（シャープ化前の線形HDR）。
 	graph.AddPass("TemporalAA.Resolve",

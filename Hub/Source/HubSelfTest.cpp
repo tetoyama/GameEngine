@@ -5,6 +5,7 @@
 // =======================================================================
 #include "HubSelfTest.h"
 
+#include "EngineBuild.h"
 #include "HubPlatform.h"
 #include "HubSettings.h"
 #include "HubText.h"
@@ -65,11 +66,13 @@ int RunSelfTest(const std::vector<std::wstring>& arguments) {
 	bool quickCheck = false;
 	std::string templateName;
 	std::string regressionTemplate;
+	std::string buildConfiguration;
 	for(size_t i = 2; i < arguments.size(); ++i){
 		if(arguments[i] == L"--engine" && i + 1 < arguments.size()) enginePath = std::filesystem::absolute(arguments[++i]);
 		else if(arguments[i] == L"--catalog" && i + 1 < arguments.size()) catalogPath = std::filesystem::absolute(arguments[++i]);
 		else if(arguments[i] == L"--quick-check") quickCheck = true;
 		else if(arguments[i] == L"--template" && i + 1 < arguments.size()) templateName = Narrow(arguments[++i]);
+		else if(arguments[i] == L"--build" && i + 1 < arguments.size()) buildConfiguration = Narrow(arguments[++i]);
 		else if(arguments[i] == L"--regression" && i + 1 < arguments.size()) regressionTemplate = Narrow(arguments[++i]);
 	}
 
@@ -99,6 +102,26 @@ int RunSelfTest(const std::vector<std::wstring>& arguments) {
 	engine.label = "SelfTest Engine";
 	settings.AddEngine(engine);
 	log.Info("Engine root (auto): " + PathToUtf8(EffectiveEngineRoot(engine)));
+
+	// ---- engine build
+	log.Check(ClassifyBuildLine("C:\\a\\b.cpp(12,3): error C2065: 'x': undeclared") == BuildLineKind::Error &&
+		ClassifyBuildLine("LINK : fatal error LNK1104: cannot open file") == BuildLineKind::Error &&
+		ClassifyBuildLine("b.cpp(3): warning C4100: unused") == BuildLineKind::Warning &&
+		ClassifyBuildLine("  renderSystem.cpp") == BuildLineKind::SourceFile &&
+		ClassifyBuildLine("  Script.vcxproj -> C:\\Script.dll") == BuildLineKind::Other, "Build output lines are recognised");
+	EngineBuild build;
+	const bool refused = !build.Start(workDirectory, "Release", false, workDirectory / L"build.log", &error) && !error.empty();
+	log.Check(refused, "A folder without GameEngine.sln is refused: " + error);
+	if(!buildConfiguration.empty()){
+		const std::filesystem::path root = EffectiveEngineRoot(engine);
+		error.clear();
+		const bool started = build.Start(root, buildConfiguration, false, workDirectory / L"build.log", &error);
+		log.Check(started, "Start engine build " + error);
+		while(build.Running() && !build.Poll()) Sleep(50);
+		log.Check(build.CurrentState() == EngineBuild::State::Succeeded, "Engine build " + buildConfiguration + ": " +
+			std::to_string(build.CompiledFiles()) + " files, " + std::to_string(static_cast<int>(build.Seconds())) + " s " + build.Message());
+		for(const std::string& line : build.Errors()) log.Info(line);
+	}
 
 	// ---- catalog
 	CatalogCache catalogs(home / L"Catalogs");
@@ -146,7 +169,7 @@ int RunSelfTest(const std::vector<std::wstring>& arguments) {
 	for(const auto& projectTemplate : templates){
 		log.Info("  [" + projectTemplate.category + "] " + projectTemplate.name + " \"" + projectTemplate.displayName + "\" order=" +
 			std::to_string(projectTemplate.order) + " tags=" + std::to_string(projectTemplate.tags.size()) +
-			" cases=" + std::to_string(projectTemplate.verification.size()) + (projectTemplate.generator.empty() ? "" : " generator") +
+			" cases=" + std::to_string(projectTemplate.verification.size()) +
 			(projectTemplate.thumbnail.empty() ? "" : " thumbnail") + (projectTemplate.loadWarning.empty() ? "" : " WARN " + projectTemplate.loadWarning));
 	}
 	int templateIndex = FindDefaultTemplate(templates);
@@ -184,13 +207,6 @@ int RunSelfTest(const std::vector<std::wstring>& arguments) {
 	const CreateProjectResult created = CreateProject(request);
 	log.Check(created.ok, "Create project " + PathToUtf8(created.root) + " " + created.error);
 	for(const auto& note : created.notes) log.Info("note: " + note);
-	if(created.ok && chosen && !chosen->generator.empty()){
-		const GeneratorResult generated = RunTemplateGenerator(*chosen, created.root);
-		char seconds[32] = {};
-		std::snprintf(seconds, sizeof(seconds), "%.1f s", generated.seconds);
-		log.Check(generated.ok, "Generator " + PathToUtf8(chosen->generator.filename()) + ": " + generated.message + " (" + seconds + ")");
-		if(!generated.ok && !generated.outputTail.empty()) log.Info(generated.outputTail);
-	}
 	if(!created.ok) return 1;
 
 	log.Check(project::IsProjectDirectory(created.root), "Project.geproject written");
@@ -219,6 +235,12 @@ int RunSelfTest(const std::vector<std::wstring>& arguments) {
 	log.Check(LoadSettings(SettingsFilePath(), reloaded, &error), "Reload Hub.yaml " + error);
 	log.Check(reloaded.FindProject(created.root) != nullptr, "Project is in the recent list after reload");
 	log.Check(reloaded.DefaultEngine() && SamePath(reloaded.DefaultEngine()->exePath, enginePath), "Default engine persisted");
+	reloaded.lastProjectLocation = projectsDirectory;
+	log.Check(reloaded.DiscoverProjects() == 0, "Known projects are not listed twice");
+	reloaded.RemoveProject(created.root);
+	log.Check(reloaded.DiscoverProjects() == 0 && !reloaded.FindProject(created.root), "A removed project stays off the list");
+	reloaded.hiddenProjects.clear();
+	log.Check(reloaded.DiscoverProjects() == 1 && reloaded.FindProject(created.root), "A new project in the folder is listed by itself");
 	const ProjectSummary summary = LoadProjectSummary(created.root);
 	log.Check(summary.exists && summary.name == projectName, "Project summary: " + summary.name + " / engine " + summary.engineVersion);
 

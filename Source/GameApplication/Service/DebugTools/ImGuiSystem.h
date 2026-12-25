@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #pragma once
+#include <filesystem>
 #include <functional>
 #include <memory>
 #include <DirectXMath.h>
@@ -39,9 +40,12 @@ public:
 	void Begin();
 	void End();
 	void OnResize();
+	// 次の Frame の前に、このレイアウト (ini) で窓を並べ直す。
+	void RequestLayout(std::filesystem::path ini){ m_requestedLayout = std::move(ini); }
 
 private:
 	bool initialized_ = false;
+	std::filesystem::path m_requestedLayout;
 	ImGuiServiceHooks m_hooks;
 	GraphicsContext* m_GraphicsContext = nullptr;
 	DirectX::XMMATRIX m_view;

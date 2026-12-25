@@ -1,0 +1,129 @@
+// =======================================================================
+//
+// VoxelScriptAPI.h
+//
+// Script DLL からブロックの世界 (VoxelWorldComponent) を使う API Table ("engine.voxel")。Script からは下の VoxelAPI を使う:
+//
+//   #include "Scene/System/Voxel/VoxelScriptAPI.h"
+//   const VoxelAPI voxel(GetModuleTable<ScriptVoxelAPI>(), ref);
+//   const auto hit = voxel.Raycast(eye, forward, 5.0f);
+//   if(hit) voxel.Break(hit.block);                                                                 // 見ているブロックを壊す。中の水は残る
+//   if(const auto cell = voxel.Aim(hit, forward, voxel.Find("stone"), VoxelBuild::Stairs)) voxel.SetCell(*cell);   // その手前に階段を置く
+//
+// 位置はどれも Scene の座標で、その点を含むブロックを指す。ブロックの番号 0 は空気。
+// 拡張は末尾への追加だけ。追加したら kTableVersion を上げる。
+//
+// =======================================================================
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <string>
+#include <string_view>
+
+#include "Backends/myVector3.h"
+#include "Scene/Entity/Entity.h"
+#include "Scene/Reference/EntityRef.h"
+#include "Scene/scene.h"
+#include "Voxel/VoxelForm.h"
+
+struct ScriptVoxelHit {
+	Vector3 point, normal;
+	Vector3 block;                  // 当たったブロックの中心
+	Vector3 before;                 // その手前の、空いているブロックの中心
+	float distance = 0.0f;
+	uint32_t id = 0;
+	uint8_t hit = 0;
+	explicit operator bool() const { return hit != 0; }
+};
+
+// 1 マスの中身。form は voxel::FormOf の番号 (0 = 丸ごと。voxel::kSlab、voxel::MakeStairs など)、liquid は同じマスに入っている液体のブロックの番号。
+struct ScriptVoxelCell {
+	Vector3 position;               // マスの中心 (SetCell では、中の点ならどこでもよい)
+	uint32_t id = 0, form = 0, liquid = 0;
+};
+enum class VoxelBuild : uint32_t { Block, Slab, Stairs };
+
+struct ScriptVoxelAPI {
+	uint32_t structSize;
+	// 読み込み済みの所なら 1。
+	uint8_t (*getBlock)(SceneContext* scene, const Vector3* position, uint32_t* id);
+	uint8_t (*setBlock)(SceneContext* scene, const Vector3* position, uint32_t id);
+	uint8_t (*raycast)(SceneContext* scene, const Vector3* origin, const Vector3* direction, float maxDistance, ScriptVoxelHit* out);
+	// 立てる一番上のブロックの上面の高さ。
+	uint8_t (*surface)(SceneContext* scene, float x, float z, float* height);
+	uint32_t (*find)(SceneContext* scene, const char* name);
+	const char* (*name)(SceneContext* scene, uint32_t id);
+	const char* (*biome)(SceneContext* scene, float x, float z);
+	// ---- 版 2 ----
+	uint8_t (*getCell)(SceneContext* scene, const Vector3* position, ScriptVoxelCell* cell);
+	uint8_t (*setCell)(SceneContext* scene, const ScriptVoxelCell* cell);
+	uint8_t (*aim)(SceneContext* scene, const ScriptVoxelHit* hit, const Vector3* look, uint32_t id, uint32_t build, ScriptVoxelCell* cell);
+	uint8_t (*breakBlock)(SceneContext* scene, const Vector3* position);
+	uint32_t (*liquid)(SceneContext* scene, const Vector3* position);
+	size_t (*save)(SceneContext* scene, char* buffer, size_t capacity);
+	uint8_t (*load)(SceneContext* scene, const char* data, size_t size);
+	// ---- 版 3 ----
+	uint8_t (*open)(SceneContext* scene, int32_t seed, const Vector3* origin);
+	uint8_t (*world)(SceneContext* scene, uint64_t* seed, Vector3* origin);
+	uint8_t (*findStart)(SceneContext* scene, float x, float z, Vector3* place);
+	int32_t (*seedOf)(const char* text, size_t size);
+
+	static constexpr const char* kTableId = "engine.voxel";
+	static constexpr uint32_t kTableVersion = 3;
+
+	static const ScriptVoxelAPI* Table(); // Engine 側だけ
+};
+
+class VoxelAPI {
+public:
+	VoxelAPI(const ScriptVoxelAPI* table, const EntityRef& self) : m(table), m_scene(self.GetScene()) {}
+	explicit operator bool() const { return m != nullptr; }
+
+	uint32_t GetBlock(const Vector3& position) const { uint32_t id = 0; if(m) m->getBlock(m_scene, &position, &id); return id; }
+	bool IsLoaded(const Vector3& position) const { uint32_t id = 0; return m && m->getBlock(m_scene, &position, &id); }
+	bool SetBlock(const Vector3& position, uint32_t id) const { return m && m->setBlock(m_scene, &position, id); }
+	// 形と液体まで読む / 決める。階段の角は、周りの階段に合わせて直る。
+	std::optional<ScriptVoxelCell> GetCell(const Vector3& position) const { ScriptVoxelCell cell; return m && m->getCell(m_scene, &position, &cell) ? std::optional(cell) : std::nullopt; }
+	bool SetCell(const ScriptVoxelCell& cell) const { return m && m->setCell(m_scene, &cell); }
+	// 見ている面へ置くと、どのマスが何になるか。まだ置かない。スラブは当たった高さ、階段は見ている向き (look) で決まり、水の中なら水に浸かる。
+	std::optional<ScriptVoxelCell> Aim(const ScriptVoxelHit& hit, const Vector3& look, uint32_t id, VoxelBuild build = VoxelBuild::Block) const {
+		ScriptVoxelCell cell;
+		return m && m->aim(m_scene, &hit, &look, id, static_cast<uint32_t>(build), &cell) ? std::optional(cell) : std::nullopt;
+	}
+	bool Break(const Vector3& position) const { return m && m->breakBlock(m_scene, &position); }
+	// その点を包む液体のブロックの番号。0 = 水の中ではない。泳ぎの判定に使う。
+	uint32_t LiquidAt(const Vector3& position) const { return m ? m->liquid(m_scene, &position) : 0; }
+	// 掘ったり置いたりした所の全部。GameAPI::Save へそのまま渡せる。Load は今の変更と入れ替える。
+	std::string Save() const {
+		std::string data(m ? m->save(m_scene, nullptr, 0) : 0, '\0');
+		if(!data.empty()) m->save(m_scene, data.data(), data.size());
+		return data;
+	}
+	bool Load(std::string_view data) const { return m && m->load(m_scene, data.data(), data.size()); }
+	// ---- 種と世界 ----
+	// この種の、手つかずの世界に替える。origin は世界の座標 0 の、Scene での位置 (x と z は 16 m 単位に丸める)。種 0 は World の YAML の種。
+	// 埋まったキャラクターは上げないので、続けて居場所を決める。変更は、続けて Load すれば戻る。
+	bool Open(int32_t seed, const Vector3& origin) const { return m && m->open(m_scene, seed, &origin); }
+	struct World { uint64_t seed = 0; Vector3 origin; };
+	std::optional<World> Current() const { World world; return m && m->world(m_scene, &world.seed, &world.origin) ? std::optional(world) : std::nullopt; }
+	// 歩き始められる場所の足元。(x, z) に近い陸を、遠くまで探す (0.1 〜 1 秒ほど)。陸が無ければ nullopt。
+	std::optional<Vector3> FindStart(float x, float z) const { Vector3 place; return m && m->findStart(m_scene, x, z, &place) ? std::optional(place) : std::nullopt; }
+	// 人が打った文字 → 種。整数はその数、それ以外は文字から決まる数。
+	int32_t SeedOf(std::string_view text) const { return m ? m->seedOf(text.data(), text.size()) : 1; }
+
+	// 固体のブロックだけに当たる (草花と水、スラブの上の空いた所は通り抜ける)。
+	ScriptVoxelHit Raycast(const Vector3& origin, const Vector3& direction, float maxDistance) const {
+		ScriptVoxelHit hit;
+		if(m) m->raycast(m_scene, &origin, &direction, maxDistance, &hit);
+		return hit;
+	}
+	float SurfaceHeight(float x, float z, float fallback = 0.0f) const { if(m) m->surface(m_scene, x, z, &fallback); return fallback; }
+	uint32_t Find(const char* name) const { return m ? m->find(m_scene, name) : 0; }
+	const char* Name(uint32_t id) const { return m ? m->name(m_scene, id) : ""; }
+	const char* Biome(float x, float z) const { return m ? m->biome(m_scene, x, z) : ""; }
+
+private:
+	const ScriptVoxelAPI* m;
+	SceneContext* m_scene;
+};

@@ -56,6 +56,20 @@
 
 #define TextureSlot_Max         (9)
 
+// 重ね貼り (Material/SurfaceMaps.hlsli): t9-11 色、t12-14 法線、t15-17 ORM、t18 マスク
+#define SURFACE_LAYER_MAX                (3)
+#define TextureSlot_SurfaceLayer         (9)
+#define TextureSlot_SurfaceLayerCount    (10)
+#define SURFACE_LAYER_BLEND_MIX          (0)
+#define SURFACE_LAYER_BLEND_MULTIPLY     (1)
+#define SURFACE_LAYER_BLEND_ADD          (2)
+#define SURFACE_LAYER_BLEND_OVERLAY      (3)
+#define SURFACE_LAYER_MASK_WHOLE         (0)
+#define SURFACE_LAYER_MASK_TEXTURE       (1)
+#define SURFACE_LAYER_MASK_UP_FACING     (2)
+#define SURFACE_LAYER_HAS_NORMAL         (1u)
+#define SURFACE_LAYER_HAS_ORM            (2u)
+
 #define GBufferSlot_Albedo      (0)
 #define GBufferSlot_Normal      (1)
 #define GBufferSlot_Position    (2)
@@ -150,11 +164,17 @@
 #define MATERIAL_FLAG_USE_ROUGHNESS_TEXTURE     (1 << 2)
 #define MATERIAL_FLAG_USE_METALLIC_TEXTURE      (1 << 3)
 #define MATERIAL_FLAG_USE_ENVIRONMENT_MAP       (1 << 4)
+#define MATERIAL_FLAG_USE_ORM_TEXTURE           (1 << 5)    // t5: R = AO, G = Roughness, B = Metallic
+#define MATERIAL_FLAG_USE_AO_TEXTURE            (1 << 6)
+#define MATERIAL_FLAG_USE_EMISSIVE_TEXTURE      (1 << 7)
+#define MATERIAL_FLAG_USE_BUMP_TEXTURE          (1 << 8)    // t1 は法線ではなく高さ
+#define MATERIAL_FLAG_NO_SUNLIGHT               (1 << 10)   // 空の届かない所 (洞窟の中)。平行光を当てない
+#define MATERIAL_FLAG_USE_SURFACE_LAYERS        (1 << 9)    // CbSurface (重ね貼り、法線の強さ) を使う
 
 #define LIGHT_MAX_COUNT         (64)
 
 #ifdef LOW_RESOLUTION
-#define SHADOWMAP_SIZE          (2048)
+#define SHADOWMAP_SIZE          (4096)
 #else
 #define SHADOWMAP_SIZE          (16384)
 #endif // LOW_RESOLUTION

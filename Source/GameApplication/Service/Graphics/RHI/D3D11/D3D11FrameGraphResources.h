@@ -143,6 +143,9 @@ inline std::unique_ptr<D3D11FramePhysicalResource> CreateD3D11FrameResource(
 		if(HasUsage(desc.usage, FrameResourceUsage::RenderTarget)) textureDesc.BindFlags |= D3D11_BIND_RENDER_TARGET;
 		if(HasUsage(desc.usage, FrameResourceUsage::DepthStencil)) textureDesc.BindFlags |= D3D11_BIND_DEPTH_STENCIL;
 		if(HasUsage(desc.usage, FrameResourceUsage::UnorderedAccess)) textureDesc.BindFlags |= D3D11_BIND_UNORDERED_ACCESS;
+		if(desc.mipLevels > 1 && !depth && HasUsage(desc.usage, FrameResourceUsage::ShaderResource) && HasUsage(desc.usage, FrameResourceUsage::RenderTarget)){
+			textureDesc.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+		}
 		Microsoft::WRL::ComPtr<ID3D11Texture2D> texture;
 		if(FAILED(device->CreateTexture2D(&textureDesc, nullptr, texture.GetAddressOf()))) return nullptr;
 		physical->resource = texture;

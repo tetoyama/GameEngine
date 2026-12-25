@@ -1,5 +1,7 @@
 #include "common.hlsl"
 #include "commonDefine.h"
+#include "Material/SurfaceMaps.hlsli"
+#include "MaterialGraph/MaterialGraph.hlsli"
 
 struct StaticBatchPSInput
 {
@@ -30,7 +32,7 @@ StaticBatchGBufferOutput main(StaticBatchPSInput input)
 {
     StaticBatchGBufferOutput output;
 
-    float4 baseColor = Material.BaseColor;
+    float4 baseColor = Material.BaseColor * float4(input.Diffuse.rgb, 1.0f);   // 頂点カラー (持たないモデルは白)。不透明なので A は使わない
     if ((Material.MaterialFlags & MATERIAL_FLAG_USE_DIFFUSE_TEXTURE) != 0)
     {
         baseColor *= DiffuseTexture.Sample(LinearSampler, input.TexCoord);
@@ -41,18 +43,35 @@ StaticBatchGBufferOutput main(StaticBatchPSInput input)
     }
 
     float3 normal = normalize(input.Normal.xyz);
+    float metallic = Material.Metallic;
+    float roughness = Material.Roughness;
+    float ao = Material.AO;
+    float3 emissive = Material.EmissiveColor;
+    ApplySurfaceMaps(
+        LinearSampler, input.TexCoord, input.WorldPosition.xyz, Material.MaterialFlags,
+        baseColor.rgb, normal, metallic, roughness, ao, emissive);
+    float emissiveIntensity = Material.EmissiveIntensity;
+#ifdef MATERIAL_GRAPH
+    ApplyMaterialGraph(
+        LinearSampler, input.TexCoord, input.WorldPosition.xyz, normalize(input.Normal.xyz), input.Diffuse,
+        baseColor, normal, metallic, roughness, ao, emissive, emissiveIntensity);
+    if (baseColor.a < ALPHA_CLIP_THRESHOLD)
+    {
+        discard;
+    }
+#endif
     output.Albedo = baseColor;
     output.Normal = float4(normal * 0.5f + 0.5f, 1.0f);
     output.Position = float4(input.WorldPosition.xyz, 1.0f);
     output.MaterialData = float4(
-        Material.Metallic,
-        Material.Roughness,
-        Material.AO,
+        metallic,
+        roughness,
+        ao,
         0.0f
     );
     output.Emissive = float4(
-        Material.EmissiveColor,
-        Material.EmissiveIntensity
+        emissive,
+        emissiveIntensity
     );
 
     output.Parameter = MakeGBufferParameter(

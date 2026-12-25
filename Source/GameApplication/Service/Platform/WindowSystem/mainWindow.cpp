@@ -40,6 +40,9 @@ bool MainWindow::Create(const HINSTANCE hInstance, const int nCmdShow, const APP
 
 	m_width = appconfig.Width;
 	m_height = appconfig.Height;
+	m_windowedWidth = m_width;
+	m_windowedHeight = m_height;
+	const bool gameMode = project::LaunchOptions().gameMode;
 
 	// ウィンドウクラス名
 	const wchar_t CLASS_NAME[] = L"GameWindowClass";
@@ -51,6 +54,12 @@ bool MainWindow::Create(const HINSTANCE hInstance, const int nCmdShow, const APP
 	wc.lpszClassName = CLASS_NAME;
 
 	// ウィンドウクラスの登録
+	if(gameMode){
+		// 書き出し時に差し替えられる、実行ファイルのアイコン。
+		wc.hIcon = LoadIconW(hInstance, MAKEINTRESOURCEW(101));
+		wc.hCursor = LoadCursorW(nullptr, IDC_ARROW);
+		wc.hbrBackground = static_cast<HBRUSH>(GetStockObject(BLACK_BRUSH));
+	}
 	RegisterClass(&wc);
 
 	//ウィンドウサイズの調整
@@ -68,7 +77,18 @@ bool MainWindow::Create(const HINSTANCE hInstance, const int nCmdShow, const APP
 		const std::wstring name = projectName.empty()
 			? project::ProjectRoot().filename().wstring()
 			: std::filesystem::path(std::u8string(projectName.begin(), projectName.end())).wstring();
-		windowTitle = name + L" - Game Engine";
+		windowTitle = gameMode ? name : name + L" - Game Engine";
+	}
+
+	int windowX = 0;
+	int windowY = 0;
+	if(gameMode){
+		// 作業領域の中央。
+		RECT work{};
+		if(SystemParametersInfoW(SPI_GETWORKAREA, 0, &work, 0)){
+			windowX = (std::max)(work.left, (work.left + work.right - (rc.right - rc.left)) / 2);
+			windowY = (std::max)(work.top, (work.top + work.bottom - (rc.bottom - rc.top)) / 2);
+		}
 	}
 
 	// ウィンドウの生成
@@ -77,7 +97,7 @@ bool MainWindow::Create(const HINSTANCE hInstance, const int nCmdShow, const APP
 		CLASS_NAME,         // クラス名
 		windowTitle.c_str(), // ウィンドウタイトル
 		DwStyle,			// ウィンドウスタイル
-		0, 0,				// 位置
+		windowX, windowY,	// 位置
 		rc.right - rc.left,		//ウィンドウの横幅
 		rc.bottom - rc.top,		//ウィンドウの高さ
 		nullptr,            // 親ウィンドウ
@@ -127,12 +147,19 @@ bool MainWindow::Create(const HINSTANCE hInstance, const int nCmdShow, const APP
 	UpdateWindow(m_HWND);
 
 	// アイコンの設定
-	if(FAILED(InitIcon(m_HWND))){
+	if(!gameMode && FAILED(InitIcon(m_HWND))){
 		MAINWINDOW_LOG(LogLevel::Error, "アイコンの初期化に失敗しました");
 		OutputDebugStringA("アイコンの初期化に失敗しました。\n");
 		return false;
 	}
 	PollEvents();
+
+	// 画面に入りきらない窓は OS が縮める。頼んだ大きさで描くと、絵が縮んでにじみ、マウスの位置もずれる。
+	RECT client{};
+	if(GetClientRect(m_HWND, &client) && client.right > 0 && client.bottom > 0){
+		m_width = client.right;
+		m_height = client.bottom;
+	}
 
 	if(appconfig.FullScreen && project::IsInteractiveLaunch()){
 		SetBorderlessFullscreen(true);
@@ -208,8 +235,8 @@ void MainWindow::SetBorderlessFullscreen(bool enable){
 		SetWindowLong(m_HWND, GWL_STYLE, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX);
 
 		// クライアントサイズ調整
-		m_width = 1280;  // 必要に応じて定数化
-		m_height = 720;
+		m_width = m_windowedWidth;
+		m_height = m_windowedHeight;
 		RECT rc = {0, 0, m_width, m_height};
 		AdjustWindowRect(&rc, WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX, FALSE);
 		int winWidth = rc.right - rc.left;
@@ -233,6 +260,23 @@ void MainWindow::SetBorderlessFullscreen(bool enable){
 		KillTimer(m_HWND, 1);
 		MAINWINDOW_LOG(LogLevel::Debug, "ウィンドウ表示への復帰が完了しました");
 	}
+}
+
+void MainWindow::SetDisplayMode(int width, int height, bool fullscreen){
+	if(!m_HWND || width <= 0 || height <= 0) return;
+	m_windowedWidth = width;
+	m_windowedHeight = height;
+	if(fullscreen != m_fullscreen){
+		SetBorderlessFullscreen(fullscreen);
+		return;
+	}
+	if(fullscreen) return;
+	RECT rc = { 0, 0, width, height };
+	AdjustWindowRect(&rc, static_cast<DWORD>(GetWindowLongPtr(m_HWND, GWL_STYLE)), FALSE);
+	// WM_SIZE が Renderer と ImGui の大きさを合わせる。
+	SetWindowPos(m_HWND, nullptr, 0, 0, rc.right - rc.left, rc.bottom - rc.top, SWP_NOMOVE | SWP_NOZORDER | SWP_NOACTIVATE);
+	m_width = width;
+	m_height = height;
 }
 
 LRESULT CALLBACK MainWindow::StaticWindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam){
@@ -312,13 +356,25 @@ LRESULT MainWindow::WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lPara
 				MAINWINDOW_LOG(LogLevel::Debug, "F11 によるフルスクリーン切り替えを要求しました");
 				SetBorderlessFullscreen(!m_fullscreen);
 			}
-			if(wParam == VK_ESCAPE){//エスケープキーが押された
-				MAINWINDOW_LOG(LogLevel::Debug, "ESC によるウィンドウ終了要求を受け取りました");
-				SendMessage(hwnd, WM_CLOSE, 0, 0);
+			// エディタの ESC は、ゲームが留めたカーソルを放すだけ。名前変更の取り消しや試遊中のポーズにも使うので、終了はしない (Ctrl+Q)。
+			if(wParam == VK_ESCAPE && !project::LaunchOptions().gameMode && m_inputSystem) m_inputSystem->SuspendCursorLock();
+			break;
+		case WM_SYSKEYDOWN:
+			if(wParam == VK_RETURN && project::LaunchOptions().gameMode && (lParam & 0x40000000) == 0){ // Alt+Enter
+				SetBorderlessFullscreen(!m_fullscreen);
+				return 0;
 			}
+			break;
+		case WM_SYSCHAR:
+			if(wParam == VK_RETURN && project::LaunchOptions().gameMode) return 0; // 警告音を鳴らさない
+			break;
+		case WM_SYSCOMMAND:
+			// Alt 単独でシステムメニューに入るとゲームが止まって見える。
+			if((wParam & 0xFFF0) == SC_KEYMENU && project::LaunchOptions().gameMode) return 0;
 			break;
 		case WM_CLOSE://ウィンドウを閉じたい
 			if(!project::IsInteractiveLaunch() ||
+				project::LaunchOptions().gameMode ||
 				project::LaunchOptions().quitAfterFrames != 0 ||
 				project::LaunchOptions().quitAfterSeconds > 0.0){
 				// 自動検証 / 外部制御起動では確認ダイアログで停止させない。

@@ -2,6 +2,8 @@
 
 #include <ImGui/imgui.h>
 
+#include "MotionSpring.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -201,26 +203,17 @@ inline float Animate(
 	float dampingRatio = 1.0f
 ){
 	MotionState& state = MotionStates()[id];
+	// A widget that has just appeared shows its state at once (no slide from "off" on every selection or tab change).
+	const bool appeared = state.lastVisibleFrame < ImGui::GetFrameCount() - 1;
 	state.lastVisibleFrame = ImGui::GetFrameCount();
 
-	if(GetInteractionPreferences().reducedMotion){
+	if(appeared || GetInteractionPreferences().reducedMotion){
 		state.value = target;
 		state.velocity = 0.0f;
 		return target;
 	}
 
-	const float dt = (std::min)(ImGui::GetIO().DeltaTime, 1.0f / 15.0f);
-	const float acceleration =
-		(target - state.value) * frequency * frequency -
-		(2.0f * dampingRatio * frequency) * state.velocity;
-	state.velocity += acceleration * dt;
-	state.value += state.velocity * dt;
-
-	if(std::fabs(target - state.value) < 0.0005f &&
-		std::fabs(state.velocity) < 0.0005f){
-		state.value = target;
-		state.velocity = 0.0f;
-	}
+	StepSpring(state.value, state.velocity, target, frequency, dampingRatio, ImGui::GetIO().DeltaTime);
 	return state.value;
 }
 
@@ -239,6 +232,12 @@ inline float AnimateInteractive(
 		value = immediateFloor;
 	}
 	return value;
+}
+
+// Windows that open with the editor must not take focus: that would replace the tabs saved in the layout.
+// Windows opened later come to the front as usual.
+inline ImGuiWindowFlags StartupWindowFlags(){
+	return ImGui::GetFrameCount() < 10 ? ImGuiWindowFlags_NoFocusOnAppearing : ImGuiWindowFlags_None;
 }
 
 inline const char* VisibleLabelEnd(const char* label){

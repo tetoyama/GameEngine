@@ -6,6 +6,7 @@
 #include "renderSystem.h"
 #include "buildSetting.h"
 #include "Project/ProjectAssetPaths.h"
+#include "Project/ProjectPaths.h"
 
 #include <algorithm>
 #include <array>
@@ -20,6 +21,7 @@
 
 #include "Backends/DirectX11/DirectXTex.h"
 #include "Backends/ImGui/ImGui.h"
+#include "Backends/ImGui/imgui_internal.h"
 #include "Backends/ImGui/ImGuizmo.h"
 #include "Backends/myVector3.h"
 
@@ -33,6 +35,7 @@
 
 #include "DebugTools/debugSystem.h"
 #include "Diagnostics/StartupTimeline.h"
+#include "Assets/AssetHotReloadService.h"
 
 #include "Resources/Data/modelData.h"
 
@@ -71,6 +74,7 @@
 #include <Component/BillBoardRendererComponent.h>
 #include <Component/2DspriteRendererComponent.h>
 #include <Component/terrainComponent.h>
+#include <Component/tilemapComponent.h>
 #include <Component/waveComponent.h>
 #include <Component/particleComponent.h>
 #include <Component/EffectComponent.h>
@@ -131,7 +135,11 @@ void RenderSystem::Initialize(){
 	m_EditorPass = new EditorPass();
 	m_EditorPass->Initialize(this, m_context);
 
+	// Editor が無い (ゲームモード): Player View をバックバッファへ直接描く。
+	showPlayer = &m_standaloneView;
+	showEditor = &m_standaloneView;
 #ifdef _EDITOR
+	if(m_context->editor){
 	showPlayer = &m_context->editor->GetUI<MenuBar>()->showPlayerView;
 	showEditor = &m_context->editor->GetUI<MenuBar>()->showEditorView;
 
@@ -139,9 +147,7 @@ void RenderSystem::Initialize(){
 	PauseButtonTexture = m_context->resource->Load<TextureData>("Asset/Texture/UI/Control/Pause.png");
 	StopButtonTexture = m_context->resource->Load<TextureData> ("Asset/Texture/UI/Control/Stop.png");
 	StepButtonTexture = m_context->resource->Load<TextureData> ("Asset/Texture/UI/Control/Step.png");
-#else
-	showPlayer = nullptr;
-	showEditor = nullptr;
+	}
 #endif // _EDITOR
 
 	auto m_FullScreenVS = m_context->resource->Load<VertexShaderData>("Asset\\Shader\\PostEffectVS.cso");
@@ -175,6 +181,9 @@ void RenderSystem::Finalize(){
 	m_frameGraphRuntime.Finalize();
 	// ISSUE-064: Device より先に Probe の GPU 資源を捨てる。
 	ProbeLightingRuntime::Instance().Release();
+	SceneLookRuntime::Instance().Release();
+	PostGraphRenderer::Instance().Release();
+	MaterialGraphRuntime::Instance().Release();
 	LodRuntime::Reset();
 
 	for(auto renderable : m_renderables){
@@ -186,6 +195,8 @@ void RenderSystem::Finalize(){
 }
 
 void RenderSystem::Update(float deltaTime) {
+	SceneLookRuntime::Instance().Advance(deltaTime);
+	PostGraphRenderer::Instance().Advance(deltaTime);
 	
 	// コンポーネントを持つエンティティの検索
 	for (auto& [name, scene] : m_context->sceneManager->GetActiveScenes()) {
@@ -258,6 +269,18 @@ void RenderSystem::UpdateSkyBoxEnvironmentMap() {
 }
 
 
+namespace {
+// ゲーム画面を描いた所を入力へ伝える。window が無ければ Main Window の全体。
+void ShowPlayerViewToInput(InputService* input, const ImVec2& from, const ImVec2& to, ImGuiWindow* window){
+	if(!input) return;
+	const ImGuiViewport* main = ImGui::GetMainViewport();
+	const ImGuiWindow* hovered = ImGui::GetCurrentContext()->HoveredWindow;
+	const bool covered = hovered && (!window || hovered->RootWindow != window->RootWindow);
+	const RECT rect{std::lround(from.x - main->Pos.x), std::lround(from.y - main->Pos.y), std::lround(to.x - main->Pos.x), std::lround(to.y - main->Pos.y)};
+	input->ShowPlayerView(rect, window && window->Viewport ? static_cast<HWND>(window->Viewport->PlatformHandle) : nullptr, covered);
+}
+}
+
 void RenderSystem::Draw(){
 
 	// スカイスフィアの環境マップを自動更新
@@ -266,6 +289,14 @@ void RenderSystem::Draw(){
 	// ISSUE-064: LOD 表、Bake 要求、Bake 済み Probe 資産を描画前に同期する。
 	if(m_context->sceneManager){
 		LodRuntime::Synchronize(*m_context->sceneManager);
+		// 空・環境光・画作り。Bake も使うため先に同期する。Editor View も Main Camera の画作りで表示する。
+		SceneLookRuntime::Instance().Synchronize(
+			*m_context,
+			FindCameraEntity().cameraComponent,
+			m_frameGraphRuntime.UseFrameGraph()
+		);
+		PostGraphRenderer::Instance().Synchronize(*m_context, FindCameraEntity().cameraComponent, m_frameGraphRuntime.UseFrameGraph());
+		MaterialGraphRuntime::Instance().Update(*m_context);
 		LightingBaker::ProcessPending(m_PlayerPass, *m_context, playerRenderLayerVisible);
 		ProbeLightingRuntime::Instance().Synchronize(
 			*m_context->sceneManager,
@@ -293,11 +324,24 @@ void RenderSystem::Draw(){
 			static_cast<float>(m_context->renderer->GetGraphicsContext()->m_height)
 		);
 		m_context->PlayerScreenSize = fullScreenSize;
+		const ImVec2 origin = ImGui::GetMainViewport()->Pos;
+		ShowPlayerViewToInput(m_context->input, origin, ImVec2(origin.x + fullScreenSize.x, origin.y + fullScreenSize.y), nullptr);
+
+		// Scene の切り替え中などカメラが無い Frame は黒で消す。
+		const CameraEntityData fullScreenCamera = FindCameraEntity();
+		if(!fullScreenCamera.cameraComponent){
+			const float black[4] = { 0.0f, 0.0f, 0.0f, 1.0f };
+			m_context->graphics->ResetViewport();
+			m_context->graphics->GetDeviceContext()->ClearRenderTargetView(*m_context->graphics->GetpRenderTargetView(), black);
+			m_context->graphics->GetDeviceContext()->OMSetRenderTargets(1, m_context->graphics->GetpRenderTargetView(), m_context->graphics->GetDepthStencilView());
+			m_frameGraphRuntime.EndFrame(&m_context->renderer->GetGpuPassTimingProfiler());
+			return;
+		}
 
 		RenderPassContext renderPassContext(
 			RenderPhase::PHASE_GBUFFER,
 			playerRenderLayerVisible,
-			FindCameraEntity(),
+			fullScreenCamera,
 			fullScreenSize
 		);
 		m_PlayerPass->Execute(renderPassContext);
@@ -407,6 +451,8 @@ void RenderSystem::BuildRenderPackets(){
 				components->GetComponent<ParticleComponent>(entity);
 			TerrainComponent* terrain =
 				components->GetComponent<TerrainComponent>(entity);
+			TilemapComponent* tilemap =
+				components->GetComponent<TilemapComponent>(entity);
 			WaveComponent* wave =
 				components->GetComponent<WaveComponent>(entity);
 			EffectComponent* effect =
@@ -489,6 +535,7 @@ void RenderSystem::BuildRenderPackets(){
 				packet.bindings.billboardRenderer = billboardRenderer;
 				packet.bindings.particle = particle;
 				packet.bindings.terrain = terrain;
+				packet.bindings.tilemap = tilemap;
 				packet.bindings.wave = wave;
 				packet.bindings.effect = effect;
 				worker.Add(std::move(packet));
@@ -509,7 +556,7 @@ void RenderSystem::BuildRenderPackets(){
 			if(particle){
 				appendPacket(RenderPacketKind::Particle);
 			}
-			if(terrain){
+			if(terrain || tilemap){
 				appendPacket(RenderPacketKind::Terrain);
 			}
 			if(wave){
@@ -565,6 +612,7 @@ void RenderSystem::RegisterTasks(SystemScheduleBuilder& builder){
 		.ReadComponent<BillBoardRendererComponent>()
 		.ReadComponent<ParticleComponent>()
 		.ReadComponent<TerrainComponent>()
+		.ReadComponent<TilemapComponent>()
 		.ReadComponent<WaveComponent>()
 		.ReadComponent<EffectComponent>()
 		.ReadComponent<EnvironmentMapComponent>()
@@ -656,7 +704,11 @@ bool RenderSystem::decode(const YAML::Node& node){
 
 	// 登録済みマテリアルごとに専用PSを生成・ロードする
 	// (DeferredPSList / ForwardPSList / ForwardPSDebug を構築)
-	LogShaderRecompileReport(ReCompilePixelShaders(), "config");
+	// 対話起動の Editor では裏でコンパイルし、終わるまで前回の .cso で描く。検証と書き出したゲームは待つ。
+	// 検証で裏の経路を通すには --hot-reload on を付ける。
+	const bool background = m_context->editor && AssetHotReloadService::Active() && AssetHotReloadService::EnabledAtLaunch();
+	LogShaderRecompileReport(ReCompilePixelShaders(
+		background ? ShaderRecompileMode::Background : ShaderRecompileMode::Blocking), "config");
 	
 	return true;
 }
@@ -924,7 +976,7 @@ void RenderSystem::SystemSetting() {
 				}
 				ImGui::SameLine();
 				if(ImGui::Button("Recompile")){
-					LogShaderRecompileReport(ReCompilePixelShaders(), "Recompile button");
+					LogShaderRecompileReport(ReCompilePixelShaders(ShaderRecompileMode::Background), "Recompile button");
 				}
 			} else{
 				ImGui::TextDisabled("No selection");
@@ -1044,7 +1096,7 @@ void RenderSystem::PlayerView(){
 	// 検証用 --player-view-realtime: Dock裏Tabでも描画させる（ImGui Tab選択のみ）。
 	const bool realtimePlayerView = m_frameGraphRuntime.PlayerViewRealtime();
 	if(realtimePlayerView) ImGui::SetNextWindowFocus();
-	if(!ImGui::Begin("Play View", showPlayer, 0)){
+	if(!ImGui::Begin("Play View", showPlayer, MImGui::StartupWindowFlags())){
 		ImGui::End();
 		restoreMainRenderTarget();
 		return;
@@ -1099,6 +1151,7 @@ void RenderSystem::PlayerView(){
 
 	if(m_PlayerPass->result){
 		ImGui::Image((ImTextureRef)m_PlayerPass->result, avail);
+		ShowPlayerViewToInput(m_context->input, ImGui::GetItemRectMin(), ImGui::GetItemRectMax(), ImGui::GetCurrentWindow());
 	}else{
 		ImGui::TextDisabled("Player render output is not available.");
 	}
@@ -1109,6 +1162,10 @@ void RenderSystem::PlayerView(){
 void RenderSystem::LogShaderRecompileReport(const ShaderRecompileReport& report, const char* trigger){
 	DebugLogService* debug = m_context ? m_context->debug : nullptr;
 	if(!debug) return;
+	if(report.started > 0 && report.pending){
+		debug->Info(std::string("Material shaders (") + trigger + "): compiling " + std::to_string(report.started) +
+			" in the background", "RenderSystem");
+	}
 	// コンパイルエラーは Editor の Console へ。直前の Shader を使い続けていることも書く。
 	for(const std::string& error : report.errors){
 		debug->Log(LogLevel::Error, std::string("Material shader compile failed (") + trigger +
@@ -1120,21 +1177,24 @@ void RenderSystem::LogShaderRecompileReport(const ShaderRecompileReport& report,
 	}
 }
 
-RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
+// Material Shader の生成とコンパイル。
+//
+//   1. 必要な Permutation (Material ごとの Deferred / Forward + Debug 2 種) を並べ、依存ファイルの内容ハッシュで
+//      ShaderCompileCache.yaml と比べる
+//   2. 作り直すものを ShaderCompileBatch で並列にコンパイルする
+//        Blocking:   終わるまで待つ (非対話起動・書き出したゲーム。描画結果を変えないため)
+//        Background: 始めたら戻る。それまでの Shader で描画を続け、終わったら PollBackgroundShaders が
+//                    もう一度ここを通して差し替える
+//   3. .cso と Cache を書き、Shader を差し替える
+//
+// コンパイル結果は依存ファイルのハッシュを含む key で引く。コンパイル中にソースが変わったら key が合わず、
+// もう一度コンパイルする。
+RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(ShaderRecompileMode mode){
 	namespace fs = std::filesystem;
-	using ShaderPtr = decltype(DeferredPSList)::value_type;
+	using ShaderPtr = std::shared_ptr<PixelShaderData>;
+	using Deps = std::vector<std::pair<std::string, long long>>;
+	constexpr const char* kShaderModel = "ps_5_0";
 	ShaderRecompileReport report;
-	// ISSUE-054: コンパイルに失敗した Shader は Cache に記録しない (次回もコンパイルし直してエラーを出す)。
-	// 添字で引く Sequence なので、失敗した位置には空の Map を置いて位置を保つ。
-	auto failedEntry = [](){
-		YAML::Node entry(YAML::NodeType::Map);
-		entry["failed"] = true;
-		return entry;
-		};
-	auto recordFailure = [&](const std::string& name, const std::string& materialPath, const std::string& errorText){
-		++report.failed;
-		report.errors.push_back(name + (materialPath.empty() ? std::string() : " (" + materialPath + ")") + ": " + errorText);
-		};
 
 	// 起動計測 (ISSUE-095): 再コンパイルした Permutation 数。0 なら Cache が効いた Warm 起動。
 	struct StartupShaderStats {
@@ -1156,24 +1216,12 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 	const fs::path shaderRoot = shaderDir.parent_path().empty() ? shaderDir : shaderDir.parent_path();
 	const fs::path cachePath = shaderDir / "ShaderCompileCache.yaml";
 
-	// 旧リソースを退避。変更なしなら再利用する
-	const auto oldDeferred = DeferredPSList;
-	const auto oldForward = ForwardPSList;
-	const ShaderPtr oldDeferredDebug =
-		(oldDeferred.size() > ShaderMaterials.size()) ? oldDeferred.back() : ShaderPtr{};
-	const ShaderPtr oldForwardDebug = ForwardPSDebug;
-
-	DeferredPSList.clear();
-	ForwardPSList.clear();
-	DeferredPSList.resize(ShaderMaterials.size());
-	ForwardPSList.resize(ShaderMaterials.size());
-
 	// 依存ファイルの stamp はファイル内容のハッシュ (FNV-1a 64bit) とする。
 	// 更新時刻はgit checkout / worktree作成で変わるため、時刻を使うと
 	// コミット済みキャッシュが常に外れて起動のたびに全Shaderを再コンパイルしていた。
 	// ISSUE-096: 共通 Header は Permutation ごとに同じファイルを読むので 1 回の呼び出しの中で覚えておく。
 	std::unordered_map<std::wstring, long long> stampMemo;
-	auto hashFile = [&](const fs::path& p) -> long long{
+	auto hashFile = [](const fs::path& p) -> long long{
 		std::ifstream file(p, std::ios::binary);
 		if(!file){
 			return -1;
@@ -1201,10 +1249,9 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 	// 絶対パスだとworktree / インストール先ごとにキャッシュが一致しなくなる。
 	const fs::path engineRoot =
 		project::PathFromEngineString(project::EngineAssetPath(".")).lexically_normal();
-	auto cacheKey = [engineRoot](const fs::path& p) -> std::string{
-		const fs::path& root = engineRoot;
-		if(!root.empty() && p.is_absolute()){
-			const fs::path relative = p.lexically_relative(root);
+	auto cacheKey = [&engineRoot](const fs::path& p) -> std::string{
+		if(!engineRoot.empty() && p.is_absolute()){
+			const fs::path relative = p.lexically_relative(engineRoot);
 			if(!relative.empty() && relative.native().rfind(L"..", 0) != 0){
 				return relative.generic_string();
 			}
@@ -1212,52 +1259,210 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 		return p.generic_string();
 		};
 
-	auto readCache = [&]() -> YAML::Node{
-		try{
-			if(fs::exists(cachePath)){
-				return YAML::LoadFile(cachePath.string());
-			}
-		} catch(const std::exception&){
+	auto makeDeps = [&](const fs::path& materialPath, bool forward, bool includeMaterialCount){
+		Deps deps;
+		auto addFile = [&](const fs::path& p){ deps.emplace_back(cacheKey(p), getStamp(p)); };
+		addFile(shaderRoot / "commonDefine.h");
+		addFile(shaderRoot / "common.hlsl");
+		addFile(shaderRoot / "clusteredLightingDefine.h");
+		addFile(shaderRoot / "probeLightingDefine.h");
+		addFile(shaderRoot / "Material/ProbeLighting.hlsli");
+		addFile(shaderRoot / "sceneLookDefine.h");
+		addFile(shaderRoot / "Material/SceneLook.hlsli");
+		addFile(shaderRoot / "Material/SurfaceMaps.hlsli");
+		addFile(shaderRoot / "Material/MaterialDefine.hlsli");
+		addFile(shaderRoot / "Material/MaterialFunc.hlsli");
+		addFile(shaderRoot / "Material" / (forward ? "FowardFunc.hlsli" : "DeferredFunc.hlsli"));
+		if(!materialPath.empty()) addFile(shaderRoot / "Material" / materialPath);
+		if(includeMaterialCount){
+			deps.emplace_back("__materialCount__", static_cast<long long>(ShaderMaterials.size()));
 		}
-		return YAML::Node();
+		return deps;
 		};
 
-	YAML::Node cacheRoot = readCache();
-
-	// ISSUE-096: 全 Permutation が Cache どおりなら ShaderCompileCache.yaml を書き直さない (Debug の YAML 出力が重い)。
-	bool cacheDirty = true;
-	{
-		const YAML::Node& root = cacheRoot;
-		try{
-			cacheDirty = !(root["Version"] && root["Version"].as<int>() == 2 &&
-				root["Deferred"] && root["Deferred"].IsSequence() && root["Deferred"].size() == ShaderMaterials.size() &&
-				root["Forward"] && root["Forward"].IsSequence() && root["Forward"].size() == ShaderMaterials.size());
-		} catch(const std::exception&){
-			cacheDirty = true;
+	// ---- 生成するソース ----
+	auto includes = [](bool forward, bool material){
+		std::string text =
+			"#include \"../commonDefine.h\"\n"
+			"#include \"../common.hlsl\"\n";
+		if(material){
+			text += "#include \"../Material/MaterialDefine.hlsli\"\n";
+			text += forward ? "#include \"../Material/FowardFunc.hlsli\"\n" : "#include \"../Material/DeferredFunc.hlsli\"\n";
+			text += "#include \"../Material/MaterialFunc.hlsli\"\n";
 		}
+		return text;
+		};
+	auto deferredSource = [&](const std::string& materialPath, const std::string& entryPoint, size_t index){
+		return includes(false, true) +
+			"#include \"../Material/" + materialPath + "\"\n"
+			"\n"
+			"float4 main(PS_IN In) : SV_Target\n"
+			"{\n"
+			"    if (GetMaterialID(In) != " + std::to_string(index) + "u)\n"
+			"    {\n"
+			"        discard;\n"
+			"    }\n"
+			"\n"
+			"    MaterialInput input = GetMaterialInput(In);\n"
+			"    return " + entryPoint + "(input);\n"
+			"}\n";
+		};
+	auto forwardSource = [&](const std::string& materialPath, const std::string& entryPoint){
+		return includes(true, true) +
+			"#include \"../Material/" + materialPath + "\"\n"
+			"\n"
+			"float4 main(PS_IN In) : SV_Target\n"
+			"{\n"
+			"    MaterialInput input = GetMaterialInput(In);\n"
+			"    float4 Result = " + entryPoint + "(input);\n"
+			"\n"
+			"    if (Result.a <= ALPHA_CLIP_THRESHOLD)\n"
+			"    {\n"
+			"        discard;\n"
+			"    }\n"
+			"\n"
+			"    float4 fog = EvaluateSceneFog(EnvSampler, input.worldPos, CameraPosition.xyz);\n"
+			"    Result.rgb = lerp(Result.rgb, fog.rgb, fog.a);\n"
+			"    return Result;\n"
+			"}\n";
+		};
+	auto deferredDebugSource = [&](){
+		return includes(false, true) +
+			"\n"
+			"float4 main(PS_IN In) : SV_Target\n"
+			"{\n"
+			"    if (GetMaterialID(In) < " + std::to_string(ShaderMaterials.size()) + "u)\n"
+			"    {\n"
+			"        discard;\n"
+			"    }\n"
+			"    return float4(1, 0, 1, 1);\n"
+			"}\n";
+		};
+	auto forwardDebugSource = [&](){
+		return includes(true, false) +
+			"\n"
+			"float4 main(PS_IN In) : SV_Target\n"
+			"{\n"
+			"    return float4(1, 0, 1, 1);\n"
+			"}\n";
+		};
+
+	// ---- 1. 必要な Permutation ----
+	struct Permutation {
+		std::string name;        // 生成するファイルの名前 (拡張子なし)
+		fs::path hlsl;
+		fs::path cso;
+		std::string entryPoint;  // Debug は空
+		std::string material;
+		std::string source;
+		Deps deps;
+		std::string key;         // コンパイル結果を引く key (名前 + 依存のハッシュ)
+		YAML::Node cached;
+		ShaderPtr previous;
+		ShaderPtr shader;
+		bool reuse = false;
+		bool failed = false;
+	};
+
+	YAML::Node cacheRoot;
+	try{
+		if(fs::exists(cachePath)) cacheRoot = YAML::LoadFile(cachePath.string());
+	} catch(const std::exception&){
+		cacheRoot = YAML::Node();
 	}
+	// 途中で切れた Cache などで Map でなければ、無いものとして扱う。
+	if(!cacheRoot.IsMap()) cacheRoot = YAML::Node(YAML::NodeType::Map);
+	const YAML::Node& cache = cacheRoot;
+
+	const size_t materialCount = ShaderMaterials.size();
+	std::vector<Permutation> permutations;
+	permutations.reserve(materialCount * 2 + 2); // Deferred[n], Forward[n], DeferredDebug, ForwardDebug
+
+	auto addPermutation = [&](std::string name, std::string material, std::string entryPoint, std::string source,
+		Deps deps, YAML::Node cached, ShaderPtr previous){
+		Permutation item;
+		item.name = std::move(name);
+		item.hlsl = shaderDir / (item.name + ".hlsl");
+		item.cso = shaderDir / (item.name + ".cso");
+		item.material = std::move(material);
+		item.entryPoint = std::move(entryPoint);
+		item.source = std::move(source);
+		item.deps = std::move(deps);
+		item.key = item.name + "|" + item.entryPoint;
+		for(const auto& [path, stamp] : item.deps) item.key += "|" + path + "=" + std::to_string(stamp);
+		item.cached.reset(cached);
+		item.previous = std::move(previous);
+		permutations.push_back(std::move(item));
+		};
+	auto cachedAt = [&](const char* section, size_t index) -> YAML::Node{
+		const YAML::Node sequence = cache[section];
+		if(sequence && sequence.IsSequence() && index < sequence.size()) return sequence[index];
+		return YAML::Node();
+		};
+	auto cachedMap = [&](const char* section) -> YAML::Node{
+		const YAML::Node node = cache[section];
+		return node ? node : YAML::Node();
+		};
+
+	for(size_t i = 0; i < materialCount; ++i){
+		const ShaderMaterial& mat = ShaderMaterials[i];
+		const std::string material = fs::path(mat.filePath).generic_string();
+		addPermutation("DeferredRenderingPS_" + std::to_string(i), material, mat.entryPoint,
+			deferredSource(material, mat.entryPoint, i), makeDeps(fs::path(mat.filePath), false, false),
+			cachedAt("Deferred", i), i < DeferredPSList.size() ? DeferredPSList[i] : ShaderPtr{});
+	}
+	for(size_t i = 0; i < materialCount; ++i){
+		const ShaderMaterial& mat = ShaderMaterials[i];
+		const std::string material = fs::path(mat.filePath).generic_string();
+		addPermutation("ForwardRenderingPS_" + std::to_string(i), material, mat.entryPoint,
+			forwardSource(material, mat.entryPoint), makeDeps(fs::path(mat.filePath), true, false),
+			cachedAt("Forward", i), i < ForwardPSList.size() ? ForwardPSList[i] : ShaderPtr{});
+	}
+	addPermutation("DeferredRenderingPS_Debug", "", "", deferredDebugSource(), makeDeps(fs::path(), false, true),
+		cachedMap("DeferredDebug"), DeferredPSList.size() > materialCount ? DeferredPSList.back() : ShaderPtr{});
+	addPermutation("ForwardRenderingPS_Debug", "", "", forwardDebugSource(), makeDeps(fs::path(), true, false),
+		cachedMap("ForwardDebug"), ForwardPSDebug);
+
+	auto cacheMatches = [&](const Permutation& item) -> bool{
+		const YAML::Node& entry = item.cached;
+		std::error_code ec;
+		if(!entry || !entry.IsMap() || !fs::exists(item.cso, ec)) return false;
+		try{
+			auto equals = [&](const char* name, const std::string& value){
+				return entry[name] && entry[name].as<std::string>() == value;
+				};
+			if(!equals("hlsl", cacheKey(item.hlsl)) || !equals("cso", cacheKey(item.cso)) ||
+				!equals("entryPoint", item.entryPoint) || !equals("material", item.material) ||
+				!equals("shaderModel", kShaderModel)) return false;
+			const YAML::Node deps = entry["deps"];
+			if(!deps || !deps.IsSequence() || deps.size() != item.deps.size()) return false;
+			for(size_t i = 0; i < item.deps.size(); ++i){
+				const YAML::Node dep = deps[i];
+				if(!dep["path"] || !dep["stamp"] || dep["path"].as<std::string>() != item.deps[i].first ||
+					dep["stamp"].as<long long>() != item.deps[i].second) return false;
+			}
+			return true;
+		} catch(const std::exception&){
+			return false;
+		}
+		};
+	for(Permutation& item : permutations) item.reuse = cacheMatches(item);
 
 	// ISSUE-096: 起動時 (まだ 1 つも Pixel Shader を持っていない) は既存の .cso を並列に読み込んで
 	// Pixel Shader を作っておく (Driver の Shader 変換が 1 個あたり数 ms かかる)。下の通常経路の
-	// Load は Resource Cache に当たる。.cso が古くて作り直す場合は従来どおり Reload で入れ替わる。
-	if(oldDeferred.empty() && oldForward.empty() && !oldForwardDebug){
-		std::vector<std::string> preloadKeys;
-		auto addPreload = [&](const fs::path& csoPath){
-			std::error_code ec;
-			if(fs::is_regular_file(csoPath, ec)) preloadKeys.push_back(csoPath.string());
-			};
-		for(size_t i = 0; i < ShaderMaterials.size(); ++i){
-			addPreload(shaderDir / ("DeferredRenderingPS_" + std::to_string(i) + ".cso"));
-			addPreload(shaderDir / ("ForwardRenderingPS_" + std::to_string(i) + ".cso"));
-		}
-		addPreload(shaderDir / "DeferredRenderingPS_Debug.cso");
-		addPreload(shaderDir / "ForwardRenderingPS_Debug.cso");
+	// Load は Resource Cache に当たる。.cso が古くて作り直す場合は Reload で入れ替わる。
+	auto exists = [](const fs::path& path){
+		std::error_code ec;
+		return fs::is_regular_file(path, ec);
+		};
+	if(DeferredPSList.empty() && ForwardPSList.empty() && !ForwardPSDebug){
 		ResourceService* resourceService = m_context->resource;
 		std::vector<std::future<void>> preloads;
-		preloads.reserve(preloadKeys.size());
-		for(const std::string& key : preloadKeys){
+		preloads.reserve(permutations.size());
+		for(const Permutation& item : permutations){
+			if(!exists(item.cso)) continue;
 			try{
-				preloads.push_back(std::async(std::launch::async, [resourceService, key](){
+				preloads.push_back(std::async(std::launch::async, [resourceService, key = item.cso.string()](){
 					resourceService->Load<PixelShaderData>(key);
 				}));
 			} catch(const std::exception&){
@@ -1267,561 +1472,147 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 		for(std::future<void>& preload : preloads) preload.wait();
 	}
 
-	auto getSeqEntry = [](const YAML::Node& seq, size_t index) -> YAML::Node{
-		if(seq && seq.IsSequence() && index < seq.size()){
-			return seq[index];
+	auto assignLists = [&](){
+		DeferredPSList.clear();
+		ForwardPSList.clear();
+		for(size_t i = 0; i < materialCount; ++i) DeferredPSList.push_back(permutations[i].shader);
+		for(size_t i = 0; i < materialCount; ++i) ForwardPSList.push_back(permutations[materialCount + i].shader);
+		if(permutations[materialCount * 2].shader) DeferredPSList.push_back(permutations[materialCount * 2].shader);
+		ForwardPSDebug = permutations[materialCount * 2 + 1].shader;
+		};
+	// 新しい Shader が無いときに使うもの: 今の Shader、無ければディスクにある前回の .cso。
+	auto fallback = [&](const Permutation& item) -> ShaderPtr{
+		if(item.previous) return item.previous;
+		return exists(item.cso) ? m_context->resource->Load<PixelShaderData>(item.cso.string()) : ShaderPtr{};
+		};
+
+	// ---- 2. コンパイル ----
+	auto collectResults = [&](){
+		for(graphics::ShaderCompileResult& result : m_shaderBuild.TakeResults()){
+			std::string key = result.key;
+			m_shaderResults.insert_or_assign(std::move(key), std::move(result));
 		}
-		return YAML::Node();
 		};
+	if(m_shaderBuild.Active() && (mode == ShaderRecompileMode::Blocking || m_shaderBuild.Done())) collectResults();
 
-	auto makeDeps = [&](const fs::path& materialPath, bool forward, bool includeMaterialCount){
-		std::vector<std::pair<std::string, long long>> deps;
-
-		auto addFile = [&](const fs::path& p){
-			deps.emplace_back(cacheKey(p), getStamp(p));
-			};
-
-		addFile(shaderRoot / "commonDefine.h");
-		addFile(shaderRoot / "common.hlsl");
-		addFile(shaderRoot / "clusteredLightingDefine.h");
-		addFile(shaderRoot / "probeLightingDefine.h");
-		addFile(shaderRoot / "Material/ProbeLighting.hlsli");
-		addFile(shaderRoot / "Material/MaterialDefine.hlsli");
-		addFile(shaderRoot / "Material/MaterialFunc.hlsli");
-		addFile(shaderRoot / "Material" / (forward ? "FowardFunc.hlsli" : "DeferredFunc.hlsli"));
-
-		if(!materialPath.empty()){
-			addFile(shaderRoot / "Material" / materialPath);
+	if(!m_shaderBuild.Active()){
+		std::vector<graphics::ShaderCompileRequest> requests;
+		for(const Permutation& item : permutations){
+			if(item.reuse || m_shaderResults.contains(item.key)) continue;
+			std::ofstream ofs(item.hlsl, std::ios::trunc);
+			ofs << item.source;
+			ofs.close();
+			if(!ofs){
+				graphics::ShaderCompileResult result;
+				result.key = item.key;
+				result.error = "Failed to write " + item.hlsl.string();
+				m_shaderResults.insert_or_assign(item.key, std::move(result));
+				continue;
+			}
+			graphics::ShaderCompileRequest request;
+			request.key = item.key;
+			request.source = item.hlsl;
+			request.target = kShaderModel;
+			request.flags = D3DCOMPILE_ENABLE_STRICTNESS;
+			// 生成した .cso は Debug と Release、書き出したゲームが共有するので、Debug でも最適化して同じものを作る。
+			requests.push_back(std::move(request));
 		}
-
-		if(includeMaterialCount){
-			deps.emplace_back("__materialCount__", static_cast<long long>(ShaderMaterials.size()));
-		}
-
-		return deps;
-		};
-
-	auto depsMatch = [](const YAML::Node& node,
-						const std::vector<std::pair<std::string, long long>>& deps) -> bool{
-							if(!node || !node.IsSequence() || node.size() != deps.size()){
-								return false;
-							}
-
-							for(size_t i = 0; i < deps.size(); ++i){
-								const auto& d = deps[i];
-								const YAML::Node item = node[i];
-
-								if(!item || !item["path"] || !item["stamp"]){
-									return false;
-								}
-								if(item["path"].as<std::string>() != d.first){
-									return false;
-								}
-								if(item["stamp"].as<long long>() != d.second){
-									return false;
-								}
-							}
-							return true;
-		};
-
-	auto cacheMatches = [&](const YAML::Node& entry,
-							const fs::path& hlslPath,
-							const fs::path& csoPath,
-							const std::string& entryPoint,
-							const std::string& materialPath,
-							const std::string& shaderModel,
-							const std::vector<std::pair<std::string, long long>>& deps) -> bool{
-								if(!entry || !entry.IsMap()){
-									return false;
-								}
-								if(!fs::exists(csoPath)){
-									return false;
-								}
-								if(!entry["hlsl"] || entry["hlsl"].as<std::string>() != cacheKey(hlslPath)){
-									return false;
-								}
-								if(!entry["cso"] || entry["cso"].as<std::string>() != cacheKey(csoPath)){
-									return false;
-								}
-								if(!entry["entryPoint"] || entry["entryPoint"].as<std::string>() != entryPoint){
-									return false;
-								}
-								if(!entry["material"] || entry["material"].as<std::string>() != materialPath){
-									return false;
-								}
-								if(!entry["shaderModel"] || entry["shaderModel"].as<std::string>() != shaderModel){
-									return false;
-								}
-								if(!depsMatch(entry["deps"], deps)){
-									return false;
-								}
-								return true;
-		};
-
-	auto makeEntry = [&](const fs::path& hlslPath,
-						 const fs::path& csoPath,
-						 const std::string& entryPoint,
-						 const std::string& materialPath,
-						 const std::string& shaderModel,
-						 const std::vector<std::pair<std::string, long long>>& deps) -> YAML::Node{
-							 YAML::Node entry;
-							 entry["hlsl"] = cacheKey(hlslPath);
-							 entry["cso"] = cacheKey(csoPath);
-							 entry["entryPoint"] = entryPoint;
-							 entry["material"] = materialPath;
-							 entry["shaderModel"] = shaderModel;
-
-							 YAML::Node depSeq(YAML::NodeType::Sequence);
-							 for(const auto& d : deps){
-								 YAML::Node item;
-								 item["path"] = d.first;
-								 item["stamp"] = d.second;
-								 depSeq.push_back(item);
-							 }
-							 entry["deps"] = depSeq;
-							 return entry;
-		};
-
-	auto writeDeferredSource = [&](std::ofstream& ofs,
-								   const std::string& materialPath,
-								   const std::string& entryPoint,
-								   size_t index){
-									   ofs
-										   << "#include \"../commonDefine.h\"\n"
-										   << "#include \"../common.hlsl\"\n"
-										   << "#include \"../Material/MaterialDefine.hlsli\"\n"
-										   << "#include \"../Material/DeferredFunc.hlsli\"\n"
-										   << "#include \"../Material/MaterialFunc.hlsli\"\n"
-										   << "#include \"../Material/" << materialPath << "\"\n"
-										   << "\n"
-										   << "float4 main(PS_IN In) : SV_Target\n"
-										   << "{\n"
-										   << "    if (GetMaterialID(In) != " << index << "u)\n"
-										   << "    {\n"
-										   << "        discard;\n"
-										   << "    }\n"
-										   << "\n"
-										   << "    MaterialInput input = GetMaterialInput(In);\n"
-										   << "    return " << entryPoint << "(input);\n"
-										   << "}\n";
-		};
-
-	auto writeForwardSource = [&](std::ofstream& ofs,
-								  const std::string& materialPath,
-								  const std::string& entryPoint){
-									  ofs
-										  << "#include \"../commonDefine.h\"\n"
-										  << "#include \"../common.hlsl\"\n"
-										  << "#include \"../Material/MaterialDefine.hlsli\"\n"
-										  << "#include \"../Material/FowardFunc.hlsli\"\n"
-										  << "#include \"../Material/MaterialFunc.hlsli\"\n"
-										  << "#include \"../Material/" << materialPath << "\"\n"
-										  << "\n"
-										  << "float4 main(PS_IN In) : SV_Target\n"
-										  << "{\n"
-										  << "    MaterialInput input = GetMaterialInput(In);\n"
-										  << "    float4 Result = " << entryPoint << "(input);\n"
-										  << "\n"
-										  << "    if (Result.a <= ALPHA_CLIP_THRESHOLD)\n"
-										  << "    {\n"
-										  << "        discard;\n"
-										  << "    }\n"
-										  << "\n"
-										  << "    return Result;\n"
-										  << "}\n";
-		};
-
-	auto writeDeferredDebugSource = [&](std::ofstream& ofs){
-		ofs
-			<< "#include \"../commonDefine.h\"\n"
-			<< "#include \"../common.hlsl\"\n"
-			<< "#include \"../Material/MaterialDefine.hlsli\"\n"
-			<< "#include \"../Material/DeferredFunc.hlsli\"\n"
-			<< "#include \"../Material/MaterialFunc.hlsli\"\n"
-			<< "\n"
-			<< "float4 main(PS_IN In) : SV_Target\n"
-			<< "{\n"
-			<< "    if (GetMaterialID(In) < " << ShaderMaterials.size() << "u)\n"
-			<< "    {\n"
-			<< "        discard;\n"
-			<< "    }\n"
-			<< "    return float4(1, 0, 1, 1);\n"
-			<< "}\n";
-		};
-
-	auto writeForwardDebugSource = [&](std::ofstream& ofs){
-		ofs
-			<< "#include \"../commonDefine.h\"\n"
-			<< "#include \"../common.hlsl\"\n"
-			<< "\n"
-			<< "float4 main(PS_IN In) : SV_Target\n"
-			<< "{\n"
-			<< "    return float4(1, 0, 1, 1);\n"
-			<< "}\n";
-		};
-
-	auto compileHlslToCso = [&](const fs::path& hlslPath,
-								const fs::path& csoPath,
-								const std::string& entryPoint,
-								std::string& errorOut) -> bool{
-									startupShaderStats.compiled += 1.0;
-									UINT flags = D3DCOMPILE_ENABLE_STRICTNESS;
-								#if defined(_DEBUG)
-									flags |= D3DCOMPILE_DEBUG | D3DCOMPILE_SKIP_OPTIMIZATION;
-								#endif
-
-									ID3DBlob* code = nullptr;
-									ID3DBlob* errorBlob = nullptr;
-
-									const HRESULT hr = D3DCompileFromFile(
-										hlslPath.c_str(),
-										nullptr,
-										D3D_COMPILE_STANDARD_FILE_INCLUDE,
-										entryPoint.c_str(),
-										"ps_5_0",
-										flags,
-										0,
-										&code,
-										&errorBlob
-									);
-
-									if(FAILED(hr)){
-										if(errorBlob){
-											errorOut = static_cast<const char*>(errorBlob->GetBufferPointer());
-											errorBlob->Release();
-										}
-										if(code){
-											code->Release();
-										}
-										return false;
-									}
-
-									std::ofstream ofs(csoPath, std::ios::binary | std::ios::trunc);
-									if(!ofs){
-										errorOut = "Failed to create cso file.";
-										if(code){
-											code->Release();
-										}
-										if(errorBlob){
-											errorBlob->Release();
-										}
-										return false;
-									}
-
-									ofs.write(
-										reinterpret_cast<const char*>(code->GetBufferPointer()),
-										static_cast<std::streamsize>(code->GetBufferSize())
-									);
-
-									if(!ofs){
-										errorOut = "Failed to write cso file.";
-										code->Release();
-										if(errorBlob){
-											errorBlob->Release();
-										}
-										return false;
-									}
-
-									code->Release();
-									if(errorBlob){
-										errorBlob->Release();
-									}
-									return true;
-		};
-
-	YAML::Node newCache;
-	YAML::Node deferredSeq(YAML::NodeType::Sequence);
-	YAML::Node forwardSeq(YAML::NodeType::Sequence);
-
-	const std::string shaderModel = "ps_5_0";
-
-	for(size_t i = 0; i < ShaderMaterials.size(); ++i){
-		const auto& mat = ShaderMaterials[i];
-		const fs::path materialPath = fs::path(mat.filePath);
-		const std::string materialPathStr = materialPath.generic_string();
-
-		// ============================================================
-		// Deferred
-		// ============================================================
-		{
-			const fs::path hlslPath = shaderDir / ("DeferredRenderingPS_" + std::to_string(i) + ".hlsl");
-			const fs::path csoPath = shaderDir / ("DeferredRenderingPS_" + std::to_string(i) + ".cso");
-			const std::string csoKey = csoPath.string();
-
-			const auto deps = makeDeps(materialPath, false, false);
-			const YAML::Node cachedEntry = getSeqEntry(cacheRoot["Deferred"], i);
-
-			const bool canReuse = cacheMatches(
-				cachedEntry,
-				hlslPath,
-				csoPath,
-				mat.entryPoint,
-				materialPathStr,
-				shaderModel,
-				deps
-			);
-
-			bool compileFailed = false;
-			if(!canReuse) cacheDirty = true;
-			if(canReuse && i < oldDeferred.size() && oldDeferred[i]){
-				DeferredPSList[i] = oldDeferred[i];
-			} else{
-				bool compiled = false;
-
-				if(!canReuse){
-					{
-						std::ofstream ofs(hlslPath, std::ios::trunc);
-						if(!ofs){
-							OutputDebugStringA(("Failed to create " + hlslPath.string() + "\n").c_str());
-							goto deferred_fallback;
-						}
-						writeDeferredSource(ofs, materialPathStr, mat.entryPoint, i);
-					}
-
-					std::string errorText;
-					compiled = compileHlslToCso(hlslPath, csoPath, "main", errorText);
-					if(!compiled){
-						OutputDebugStringA(
-							(std::string("DeferredRenderingPS_") + std::to_string(i) + " compile failed\n" + errorText + "\n").c_str()
-						);
-						recordFailure("DeferredRenderingPS_" + std::to_string(i), materialPathStr, errorText);
-						compileFailed = true;
-						goto deferred_fallback;
-					}
-					++report.compiled;
-				}
-
-				{
-					// 使用中でも読み直して中身を入れ替える (ISSUE-054。旧実装の Unload は使用中だと外れず、
-					// 古い Shader が返っていた)。Cache に無ければ通常の Load。
-					auto newPS = compiled
-						? m_context->resource->Reload<PixelShaderData>(csoKey)
-						: m_context->resource->Load<PixelShaderData>(csoKey.c_str());
-					if(newPS){
-						DeferredPSList[i] = newPS;
-					} else{
-						OutputDebugStringA(("DeferredRenderingPS_" + std::to_string(i) + " load failed\n").c_str());
-					}
-				}
-
-			deferred_fallback:
-				if(!DeferredPSList[i] && i < oldDeferred.size() && oldDeferred[i]){
-					DeferredPSList[i] = oldDeferred[i];
-				}
-			}
-
-			if(DeferredPSList[i] && !compileFailed){
-				deferredSeq.push_back(makeEntry(hlslPath, csoPath, mat.entryPoint, materialPathStr, shaderModel, deps));
-			} else{
-				deferredSeq.push_back(failedEntry());
-				cacheDirty = true;
-			}
-		}
-
-		// ============================================================
-		// Forward
-		// ============================================================
-		{
-			const fs::path hlslPath = shaderDir / ("ForwardRenderingPS_" + std::to_string(i) + ".hlsl");
-			const fs::path csoPath = shaderDir / ("ForwardRenderingPS_" + std::to_string(i) + ".cso");
-			const std::string csoKey = csoPath.string();
-
-			const auto deps = makeDeps(materialPath, true, false);
-			const YAML::Node cachedEntry = getSeqEntry(cacheRoot["Forward"], i);
-
-			const bool canReuse = cacheMatches(
-				cachedEntry,
-				hlslPath,
-				csoPath,
-				mat.entryPoint,
-				materialPathStr,
-				shaderModel,
-				deps
-			);
-
-			bool compileFailed = false;
-			if(!canReuse) cacheDirty = true;
-			if(canReuse && i < oldForward.size() && oldForward[i]){
-				ForwardPSList[i] = oldForward[i];
-			} else{
-				bool compiled = false;
-
-				if(!canReuse){
-					{
-						std::ofstream ofs(hlslPath, std::ios::trunc);
-						if(!ofs){
-							OutputDebugStringA(("Failed to create " + hlslPath.string() + "\n").c_str());
-							goto forward_fallback;
-						}
-						writeForwardSource(ofs, materialPathStr, mat.entryPoint);
-					}
-
-					std::string errorText;
-					compiled = compileHlslToCso(hlslPath, csoPath, "main", errorText);
-					if(!compiled){
-						OutputDebugStringA(
-							(std::string("ForwardRenderingPS_") + std::to_string(i) + " compile failed\n" + errorText + "\n").c_str()
-						);
-						recordFailure("ForwardRenderingPS_" + std::to_string(i), materialPathStr, errorText);
-						compileFailed = true;
-						goto forward_fallback;
-					}
-					++report.compiled;
-				}
-
-				{
-					// 使用中でも読み直して中身を入れ替える (ISSUE-054。旧実装の Unload は使用中だと外れず、
-					// 古い Shader が返っていた)。Cache に無ければ通常の Load。
-					auto newPS = compiled
-						? m_context->resource->Reload<PixelShaderData>(csoKey)
-						: m_context->resource->Load<PixelShaderData>(csoKey.c_str());
-					if(newPS){
-						ForwardPSList[i] = newPS;
-					} else{
-						OutputDebugStringA(("ForwardRenderingPS_" + std::to_string(i) + " load failed\n").c_str());
-					}
-				}
-
-			forward_fallback:
-				if(!ForwardPSList[i] && i < oldForward.size() && oldForward[i]){
-					ForwardPSList[i] = oldForward[i];
-				}
-			}
-
-			if(ForwardPSList[i] && !compileFailed){
-				forwardSeq.push_back(makeEntry(hlslPath, csoPath, mat.entryPoint, materialPathStr, shaderModel, deps));
-			} else{
-				forwardSeq.push_back(failedEntry());
-				cacheDirty = true;
-			}
+		if(!requests.empty()){
+			startupShaderStats.compiled = static_cast<double>(requests.size());
+			report.started = requests.size();
+			m_shaderBuild.Start(std::move(requests), mode == ShaderRecompileMode::Background);
+			if(mode == ShaderRecompileMode::Blocking) collectResults();
 		}
 	}
-
-	// ============================================================
-	// Deferred Debug
-	// ============================================================
-	{
-		const fs::path hlslPath = shaderDir / "DeferredRenderingPS_Debug.hlsl";
-		const fs::path csoPath = shaderDir / "DeferredRenderingPS_Debug.cso";
-		const std::string csoKey = csoPath.string();
-		const auto deps = makeDeps(fs::path(), false, true);
-		const YAML::Node cachedEntry = cacheRoot["DeferredDebug"];
-
-		const bool canReuse = cacheMatches(
-			cachedEntry,
-			hlslPath,
-			csoPath,
-			"",
-			"",
-			shaderModel,
-			deps
-		);
-
-		ShaderPtr debugPS;
-		if(!canReuse) cacheDirty = true;
-		if(canReuse && oldDeferredDebug){
-			debugPS = oldDeferredDebug;
-		} else{
-			if(!canReuse){
-				{
-					std::ofstream ofs(hlslPath, std::ios::trunc);
-					if(ofs){
-						writeDeferredDebugSource(ofs);
-					} else{
-						OutputDebugStringA(("Failed to create " + hlslPath.string() + "\n").c_str());
-					}
-				}
-
-				std::string errorText;
-				if(!compileHlslToCso(hlslPath, csoPath, "main", errorText)){
-					OutputDebugStringA(("DeferredRenderingPS_Debug compile failed\n" + errorText + "\n").c_str());
-					recordFailure("DeferredRenderingPS_Debug", "", errorText);
-				} else{
-					++report.compiled;
-					debugPS = m_context->resource->Reload<PixelShaderData>(csoKey);
-				}
-			} else{
-				debugPS = m_context->resource->Load<PixelShaderData>(csoKey.c_str());
-			}
-
-			if(!debugPS && oldDeferredDebug){
-				debugPS = oldDeferredDebug;
-			}
-		}
-
-		if(debugPS){
-			DeferredPSList.push_back(debugPS);
-			newCache["DeferredDebug"] = makeEntry(hlslPath, csoPath, "", "", shaderModel, deps);
-		} else{
-			cacheDirty = true;
-		}
-	}
-
-	// ============================================================
-	// Forward Debug
-	// ============================================================
-	{
-		const fs::path hlslPath = shaderDir / "ForwardRenderingPS_Debug.hlsl";
-		const fs::path csoPath = shaderDir / "ForwardRenderingPS_Debug.cso";
-		const std::string csoKey = csoPath.string();
-		const auto deps = makeDeps(fs::path(), true, false);
-		const YAML::Node cachedEntry = cacheRoot["ForwardDebug"];
-
-		const bool canReuse = cacheMatches(
-			cachedEntry,
-			hlslPath,
-			csoPath,
-			"",
-			"",
-			shaderModel,
-			deps
-		);
-
-		ShaderPtr debugPS;
-		if(!canReuse) cacheDirty = true;
-		if(canReuse && oldForwardDebug){
-			debugPS = oldForwardDebug;
-		} else{
-			if(!canReuse){
-				{
-					std::ofstream ofs(hlslPath, std::ios::trunc);
-					if(ofs){
-						writeForwardDebugSource(ofs);
-					} else{
-						OutputDebugStringA(("Failed to create " + hlslPath.string() + "\n").c_str());
-					}
-				}
-
-				std::string errorText;
-				if(!compileHlslToCso(hlslPath, csoPath, "main", errorText)){
-					OutputDebugStringA(("ForwardRenderingPS_Debug compile failed\n" + errorText + "\n").c_str());
-					recordFailure("ForwardRenderingPS_Debug", "", errorText);
-				} else{
-					++report.compiled;
-					debugPS = m_context->resource->Reload<PixelShaderData>(csoKey);
-				}
-			} else{
-				debugPS = m_context->resource->Load<PixelShaderData>(csoKey.c_str());
-			}
-
-			if(!debugPS && oldForwardDebug){
-				debugPS = oldForwardDebug;
-			}
-		}
-
-		if(debugPS){
-			ForwardPSDebug = debugPS;
-			newCache["ForwardDebug"] = makeEntry(hlslPath, csoPath, "", "", shaderModel, deps);
-		} else{
-			cacheDirty = true;
-		}
-	}
-
-	if(!cacheDirty){
+	if(m_shaderBuild.Active()){
+		// 裏でコンパイル中。終わるまで今の Shader のまま描く。
+		report.pending = true;
+		for(Permutation& item : permutations) item.shader = fallback(item);
+		assignLists();
 		return report;
 	}
 
+	// ---- 3. 差し替え ----
+	bool cacheDirty = true;
+	try{
+		cacheDirty = !(cache["Version"] && cache["Version"].as<int>() == 2 &&
+			cache["Deferred"] && cache["Deferred"].IsSequence() && cache["Deferred"].size() == materialCount &&
+			cache["Forward"] && cache["Forward"].IsSequence() && cache["Forward"].size() == materialCount);
+	} catch(const std::exception&){
+		cacheDirty = true;
+	}
+
+	for(Permutation& item : permutations){
+		const std::string csoKey = item.cso.string();
+		if(item.reuse){
+			item.shader = item.previous ? item.previous : m_context->resource->Load<PixelShaderData>(csoKey);
+			continue;
+		}
+		cacheDirty = true;
+		std::string error;
+		const auto found = m_shaderResults.find(item.key);
+		if(found == m_shaderResults.end()){
+			error = "no compile result";
+		} else if(!found->second.ok){
+			error = found->second.error;
+		} else{
+			std::ofstream ofs(item.cso, std::ios::binary | std::ios::trunc);
+			ofs.write(found->second.bytecode.data(), static_cast<std::streamsize>(found->second.bytecode.size()));
+			ofs.close();
+			if(!ofs) error = "Failed to write " + csoKey;
+		}
+		if(error.empty()){
+			++report.compiled;
+			// 使用中でも読み直して中身を入れ替える (ISSUE-054)。Cache に無ければ通常の Load。
+			item.shader = m_context->resource->Reload<PixelShaderData>(csoKey);
+			if(!item.shader) error = "load failed";
+		}
+		if(!error.empty()){
+			OutputDebugStringA((item.name + " compile failed\n" + error + "\n").c_str());
+			++report.failed;
+			report.errors.push_back(item.name + (item.material.empty() ? std::string() : " (" + item.material + ")") + ": " + error);
+			item.failed = true;
+			item.shader = fallback(item);
+		}
+	}
+	// 失敗した結果も残さない: 次に呼ばれたらコンパイルし直してエラーを出す (ISSUE-054)。
+	m_shaderResults.clear();
+	assignLists();
+
+	if(!cacheDirty){
+		return report; // ISSUE-096: 全部 Cache どおりなら書き直さない (Debug の YAML 出力が重い)
+	}
+
+	auto makeEntry = [&](const Permutation& item) -> YAML::Node{
+		YAML::Node entry(YAML::NodeType::Map);
+		if(item.failed || !item.shader){
+			// 添字で引く Sequence なので、失敗した位置にも Map を置いて位置を保つ。
+			entry["failed"] = true;
+			return entry;
+		}
+		entry["hlsl"] = cacheKey(item.hlsl);
+		entry["cso"] = cacheKey(item.cso);
+		entry["entryPoint"] = item.entryPoint;
+		entry["material"] = item.material;
+		entry["shaderModel"] = std::string(kShaderModel);
+		YAML::Node deps(YAML::NodeType::Sequence);
+		for(const auto& [path, stamp] : item.deps){
+			YAML::Node dep;
+			dep["path"] = path;
+			dep["stamp"] = stamp;
+			deps.push_back(dep);
+		}
+		entry["deps"] = deps;
+		return entry;
+		};
+	YAML::Node newCache;
+	newCache["DeferredDebug"] = makeEntry(permutations[materialCount * 2]);
+	newCache["ForwardDebug"] = makeEntry(permutations[materialCount * 2 + 1]);
 	newCache["Version"] = 2;
+	YAML::Node deferredSeq(YAML::NodeType::Sequence);
+	YAML::Node forwardSeq(YAML::NodeType::Sequence);
+	for(size_t i = 0; i < materialCount; ++i) deferredSeq.push_back(makeEntry(permutations[i]));
+	for(size_t i = 0; i < materialCount; ++i) forwardSeq.push_back(makeEntry(permutations[materialCount + i]));
 	newCache["Deferred"] = deferredSeq;
 	newCache["Forward"] = forwardSeq;
 
@@ -1838,6 +1629,13 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(){
 	}
 	return report;
 }
+
+bool RenderSystem::PollBackgroundShaders(ShaderRecompileReport& report){
+	if(!m_shaderBuild.Done()) return false;
+	report = ReCompilePixelShaders(ShaderRecompileMode::Background);
+	return !report.pending; // コンパイル中にソースが変わっていたら、変わった分をもう一度始めている
+}
+
 void RenderSystem::EditorView(){
 
 	GraphicsContext* graphicsContext = m_context->graphics;

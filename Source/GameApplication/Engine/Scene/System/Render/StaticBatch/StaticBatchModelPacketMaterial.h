@@ -6,6 +6,7 @@
 #include "System/Render/Model/ModelMaterialLegacyD3D11Bridge.h"
 #include "System/Render/Model/ModelMaterialPassRouting.h"
 #include "System/Render/RenderSystem/RenderPacket/StaticBatchResourceKey.h"
+#include "System/Render/RenderSystem/SurfaceMapBinding.h"
 
 enum class StaticBatchModelMaterialRejectReason : std::uint8_t {
 	None,
@@ -32,7 +33,10 @@ struct StaticBatchModelMaterialState {
 	MATERIAL material{};
 	UVMatrixBuffer uv{};
 	ID3D11ShaderResourceView* diffuseTexture = nullptr;
+	// 色以外のマップと重ね貼り。Group の Key に入るので、同じ Group なら必ず同じ。
+	surfacemap::Bindings surface;
 	std::uint32_t shaderID = 0;
+	MaterialGraphSettings* graph = nullptr;   // 材質グラフ。これも Key に入る
 
 	bool UsesDiffuseTexture() const noexcept {
 		return (material.MaterialFlags &

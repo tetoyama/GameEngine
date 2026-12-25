@@ -112,6 +112,7 @@ bool ReadState(const YAML::Node& node, State& state, std::string& error){
 	}
 	Read(node, "Speed", state.speed);
 	Read(node, "SpeedParameter", state.speedParameter);
+	Read(node, "TimeParameter", state.timeParameter);
 	Read(node, "Loop", state.loop);
 	ReadPosition(node["Position"], state.nodeX, state.nodeY);
 	if(node["Motion"]){
@@ -300,6 +301,7 @@ std::string WriteAnimatorYaml(const ControllerAsset& asset){
 				<< state.nodeX << state.nodeY << YAML::EndSeq;
 			out << YAML::Key << "Speed" << YAML::Value << state.speed;
 			out << YAML::Key << "SpeedParameter" << YAML::Value << state.speedParameter;
+			if(!state.timeParameter.empty()) out << YAML::Key << "TimeParameter" << YAML::Value << state.timeParameter;
 			out << YAML::Key << "Loop" << YAML::Value << state.loop;
 			out << YAML::Key << "Motion" << YAML::Value << YAML::BeginMap;
 			out << YAML::Key << "Type" << YAML::Value << ToString(state.motion.type);
@@ -412,6 +414,7 @@ std::string ValidateAnimator(const ControllerAsset& asset){
 		}
 		for(const State& state : layer.states){
 			checkParameter(layer.name, state.speedParameter, "speed");
+			checkParameter(layer.name, state.timeParameter, "time");
 			if(state.motion.type != MotionType::Clip){
 				if(state.motion.parameterX.empty()) add(layer.name + "/" + state.name + ": blend tree without ParameterX");
 				checkParameter(layer.name, state.motion.parameterX, "blend tree");

@@ -5,6 +5,7 @@
 // =======================================================================
 
 #include "timeService.h"
+#include <algorithm>
 #include <Windows.h>
 
 void TimeService::Initialize(){
@@ -74,10 +75,11 @@ void TimeService::Tick(){
 	}
 	frameBeginTime_ = now.QuadPart;
 
+	// 読み込みやウィンドウの移動で止まった分は、ゲームの時間としては進めない。
+	// 進めると、その 1 Frame で壁を抜けたり、FixedUpdate が何十回も続いてさらに遅れたりする。
 	deltaTime_ =
 		static_cast<float>(
-			static_cast<double>(current - prevTime_) /
-			frequency_);
+			(std::min)(static_cast<double>(current - prevTime_) / frequency_, kMaxDeltaTime));
 
 	totalTime_ =
 		static_cast<float>(
@@ -86,7 +88,7 @@ void TimeService::Tick(){
 
 	prevTime_ = current;
 
-	fixedTimeAccumulator_ += deltaTime_;
+	fixedTimeAccumulator_ += deltaTime_ * timeScale_;
 }
 
 bool TimeService::ShouldRunFixedUpdate(){

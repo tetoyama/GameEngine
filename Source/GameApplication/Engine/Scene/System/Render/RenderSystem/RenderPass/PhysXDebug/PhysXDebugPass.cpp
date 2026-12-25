@@ -125,7 +125,9 @@ void PhysXDebugPass::Execute(const RenderPassContext& ctx){
 			return DirectX::XMFLOAT4(r, g, b, a);
 		};
 
-		for (physx::PxU32 i = 0; i < rb.getNbLines(); i++) {
+		// 停止中は計算が進まず、最後に再生した時の線が残っている。
+		const bool simulated = m_context->sceneManager->State != SceneManagerState::Stopped;
+		for (physx::PxU32 i = 0; simulated && i < rb.getNbLines(); i++) {
 			const physx::PxDebugLine& line = rb.getLines()[i];
 
 			VERTEX_3D v0;

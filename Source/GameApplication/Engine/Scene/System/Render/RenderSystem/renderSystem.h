@@ -21,6 +21,10 @@
 #include "Backends/myVector3.h"
 #include "Scene/Entity/Entity.h"
 #include "Shader/common.hlsl"
+#include "Graphics/ShaderCompileBatch.h"
+#include "System/Render/Features/SceneLook/SceneLookRuntime.h"
+#include "System/Render/MaterialGraph/MaterialGraphRuntime.h"
+#include "System/Render/PostGraph/PostGraphRenderer.h"
 #include "System/Render/Lighting/ClusteredLightingSettings.h"
 #include "System/Render/RenderSystem/renderLayer.h"
 #include "System/Render/RenderSystem/ShaderMaterialProvider.h"
@@ -184,6 +188,7 @@ public:
 	}
 
 	PlayerPass* m_PlayerPass = nullptr;
+	bool m_standaloneView = false; // Editor が無いときの showPlayer / showEditor の実体
 	bool* showPlayer = nullptr;
 
 	bool playerRenderLayerVisible[(int)RenderLayer::MaxRenderLayer] =
@@ -204,9 +209,15 @@ public:
 	struct ShaderRecompileReport {
 		size_t compiled = 0;
 		size_t failed = 0;
+		size_t started = 0;      // この呼び出しでコンパイルを始めた数
+		bool pending = false;    // 裏でコンパイル中 (まだ差し替えていない)
 		std::vector<std::string> errors;
 	};
-	ShaderRecompileReport ReCompilePixelShaders();
+	// Background: 裏で始めて report.pending = true で戻る。終わるまで今の Shader で描画を続ける。
+	enum class ShaderRecompileMode { Blocking, Background };
+	ShaderRecompileReport ReCompilePixelShaders(ShaderRecompileMode mode = ShaderRecompileMode::Blocking);
+	// 裏のコンパイルが終わっていれば差し替えて true (Main Thread のフレーム先頭から呼ぶ)。
+	bool PollBackgroundShaders(ShaderRecompileReport& report);
 	// errors を Console (Error) へ、件数を Info へ書く。trigger はログ用 ("hot reload" など)。
 	void LogShaderRecompileReport(const ShaderRecompileReport& report, const char* trigger);
 
@@ -317,6 +328,8 @@ public:
 		const RenderPacketCullingView& view,
 		const RenderPacket& packet
 	) const {
+		// 空の球は Scene Look が背景として描く。
+		if(SceneLookRuntime::Instance().HidesEntity(packet.sceneContextID, packet.entity.GetPackedValue())) return false;
 		return m_renderWorld.ShouldRender(view, packet);
 	}
 
@@ -370,6 +383,8 @@ private:
 	std::vector<std::shared_ptr<PixelShaderData>> DeferredPSList;
 	std::vector<std::shared_ptr<PixelShaderData>> ForwardPSList;
 	std::shared_ptr<PixelShaderData> ForwardPSDebug;
+	graphics::ShaderCompileBatch m_shaderBuild;
+	std::unordered_map<std::string, graphics::ShaderCompileResult> m_shaderResults; // 差し替え待ち (key は依存のハッシュ入り)
 	CbLightingDebug m_lightingDebugSettings{};
 	ClusteredLightingSettings m_clusteredLightingSettings{};
 	// EngineConfigから読んだ値。起動引数で上書きした実行ではこちらを保存する。

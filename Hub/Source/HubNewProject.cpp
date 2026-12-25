@@ -5,7 +5,7 @@
 // New Project ダイアログ (Unity Hub 風のテンプレートギャラリー)。
 //   - Starter / Sample / Test のカテゴリタブ (Test は "Show test templates" で表示)
 //   - 名前・タグ検索、サムネイル付きカード、詳細ペイン (README / Verification ケース)
-//   - 作成 (コピー + generate_*.py) と Run regression はワーカースレッドで実行し、UIを止めない
+//   - 作成 (コピー) と Run regression はワーカースレッドで実行し、UIを止めない
 //
 // =======================================================================
 #include "HubApp.h"
@@ -57,9 +57,6 @@ std::string Initials(const std::string& name) {
 	return result.empty() ? "?" : result;
 }
 
-std::string GeneratorLabel(const ProjectTemplate& projectTemplate) {
-	return PathToUtf8(projectTemplate.generator.filename());
-}
 
 } // namespace
 
@@ -133,9 +130,7 @@ void HubApp::StartCreateProject() {
 	request.name = newName_;
 	request.location = PathFromUtf8(newLocation_);
 	const ProjectTemplate* selected = SelectedTemplate();
-	std::optional<ProjectTemplate> templateCopy;
 	if(selected){
-		templateCopy = *selected;
 		request.templateDirectory = selected->directory;
 	}
 
@@ -149,53 +144,30 @@ void HubApp::StartCreateProject() {
 	}
 
 	createJob_.projectName = newName_;
-	createJob_.generatorName = selected && !selected->generator.empty() ? GeneratorLabel(*selected) : std::string{};
-	createJob_.step = std::make_shared<std::atomic<int>>(0);
-	createJob_.cancel = std::make_shared<std::atomic<bool>>(false);
-	createJob_.startedAt = ImGui::GetTime();
-	auto step = createJob_.step;
-	auto cancel = createJob_.cancel;
-	createJob_.pending = std::async(std::launch::async, [request, catalog, templateCopy, step, cancel]() mutable {
-		CreateOutcome outcome;
+	createJob_.pending = std::async(std::launch::async, [request, catalog]() mutable {
 		if(catalog) request.catalog = &*catalog;
-		outcome.project = CreateProject(request);
-		if(outcome.project.ok && templateCopy && !templateCopy->generator.empty() && !cancel->load()){
-			step->store(1);
-			outcome.generator = RunTemplateGenerator(*templateCopy, outcome.project.root, cancel.get());
-		}
-		return outcome;
+		return CreateProject(request);
 	});
 }
 
 void HubApp::PollCreateProject() {
 	if(!createJob_.pending.valid()) return;
 	if(createJob_.pending.wait_for(std::chrono::seconds(0)) != std::future_status::ready) return;
-	const CreateOutcome outcome = createJob_.pending.get();
+	const CreateProjectResult created = createJob_.pending.get();
 
-	if(!outcome.project.ok){
-		newError_ = outcome.project.error;
+	if(!created.ok){
+		newError_ = created.error;
 		return;
 	}
-	settings_.UpsertProject(outcome.project.root, createJob_.projectName);
-	settings_.lastProjectLocation = outcome.project.root.parent_path();
+	settings_.UpsertProject(created.root, createJob_.projectName);
+	settings_.lastProjectLocation = created.root.parent_path();
 	Save();
 	RefreshProjectRows();
-	selectedProject_ = outcome.project.root;
+	selectedProject_ = created.root;
 
-	if(outcome.generator.ran && !outcome.generator.ok){
-		// Project は作成済み。生成だけ失敗したことをダイアログに残して知らせる。
-		newError_ = "Project created, but scene generation failed: " + outcome.generator.message +
-			(outcome.generator.outputTail.empty() ? "" : "\n" + outcome.generator.outputTail);
-		SetStatus("Created " + PathToUtf8(outcome.project.root) + " — " + outcome.generator.message, true);
-		return;
-	}
-	std::string message = "Created " + PathToUtf8(outcome.project.root);
-	if(outcome.generator.ran){
-		char seconds[32] = {};
-		std::snprintf(seconds, sizeof(seconds), " (%.1f s)", outcome.generator.seconds);
-		message += " — " + outcome.generator.message + seconds;
-	} else if(!outcome.project.notes.empty()){
-		message += " — " + Join(outcome.project.notes, "; ");
+	std::string message = "Created " + PathToUtf8(created.root);
+	if(!created.notes.empty()){
+		message += " — " + Join(created.notes, "; ");
 	}
 	SetStatus(message);
 	closeNewProject_ = true;
@@ -344,11 +316,6 @@ void HubApp::DrawTemplateDetails(const ProjectTemplate& projectTemplate) {
 	ImGui::Spacing();
 	if(!projectTemplate.description.empty()) ImGui::TextWrapped("%s", projectTemplate.description.c_str());
 
-	if(!projectTemplate.generator.empty()){
-		ImGui::Spacing();
-		ColoredWrapped(kAccent, "Scene is generated on create: python -I " + GeneratorLabel(projectTemplate) + " --out <StartScene>");
-	}
-	if(!projectTemplate.generatorWarning.empty()) ColoredWrapped(kTextWarn, projectTemplate.generatorWarning);
 	if(!projectTemplate.loadWarning.empty()) ColoredWrapped(kTextWarn, projectTemplate.loadWarning);
 	if(!projectTemplate.hasTemplateYaml && projectTemplate.loadWarning.empty()){
 		DimText("No Template.yaml — name, category and description use folder defaults.");
@@ -580,13 +547,7 @@ void HubApp::DrawNewProjectDialog() {
 	if(!newError_.empty()) ColoredWrapped(kTextError, newError_);
 
 	if(creating){
-		const int step = createJob_.step ? createJob_.step->load() : 0;
-		const int elapsed = static_cast<int>(ImGui::GetTime() - createJob_.startedAt);
-		const std::string label = step == 0 ? "Copying template…" :
-			"Generating scene: python -I " + createJob_.generatorName + "  (" + std::to_string(elapsed) + " s)";
-		ImGui::ProgressBar(-1.0f * static_cast<float>(ImGui::GetTime()), ImVec2(fieldWidth, 0), label.c_str());
-		ImGui::SameLine();
-		if(ImGui::Button("Cancel generation") && createJob_.cancel) createJob_.cancel->store(true);
+		ImGui::ProgressBar(-1.0f * static_cast<float>(ImGui::GetTime()), ImVec2(fieldWidth, 0), "Copying template…");
 	} else {
 		const bool busy = catalogEntry && catalogEntry->state == CatalogState::Loading;
 		ImGui::BeginDisabled(busy);

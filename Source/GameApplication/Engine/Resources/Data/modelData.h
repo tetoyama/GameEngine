@@ -33,6 +33,13 @@ struct SKINNING_INPUT_VERTEX {
 	DirectX::XMFLOAT4 Diffuse;
 };
 
+// 頂点カラー。持たない Mesh は白。
+inline DirectX::XMFLOAT4 MeshVertexColor(const aiMesh& mesh, unsigned int vertex){
+	if(!mesh.HasVertexColors(0)) return {1.0f, 1.0f, 1.0f, 1.0f};
+	const aiColor4D& color = mesh.mColors[0][vertex];
+	return {color.r, color.g, color.b, color.a};
+}
+
 struct DEFORM_VERTEX {
 	aiVector3D Position;
 	aiVector3D Normal;
@@ -65,11 +72,31 @@ struct AnimationLayerBlend {
 	std::vector<float> boneMask;
 };
 
+// 姿勢の計算 (AnimationPoseEvaluator) が Model ごとに一度だけ調べる、骨の対応。中身は Model から決まる値だけ。
+// 作って使うのは Pose.Calculate の Task だけなので、排他はしない。
+struct ModelPoseCache {
+	struct Node {
+		std::int32_t parent = -1;   // nodes の中の番号 (親は必ず前にある)
+		std::int32_t bone = -1;
+	};
+	const aiScene* scene = nullptr;
+	std::size_t boneCount = 0;
+	std::vector<Node> nodes;
+	std::vector<const aiNode*> boneNodes;   // Bone 番号 → Node
+	std::vector<bool> isSkinBone;
+	std::vector<aiQuaternion> bindRotations;
+	std::vector<aiVector3D> bindPositions;
+};
+
 struct AnimationData {
 	std::string FilePath;
 	const aiScene* Scene = nullptr;
 	aiAnimation* Animation = nullptr;
 	bool isImported = true;
+
+	// Channel ごとの Bone 番号 (-1 = この Model に無い)。AnimationPoseEvaluator が最初の計算で作る。
+	mutable const aiAnimation* BoundAnimation = nullptr;
+	mutable std::vector<std::int32_t> ChannelBones;
 
 	void Release(){
 		if(isImported && Scene){
@@ -212,6 +239,7 @@ public:
 	bool enableRootMotion = false;
 
 	std::unordered_map<std::string, AnimationData> m_Animation;
+	mutable ModelPoseCache m_poseCache;
 	std::vector<DEFORM_VERTEX>* m_DeformVertex = nullptr;
 
 	std::vector<ID3D11Buffer*> m_SkinInputBuffer;

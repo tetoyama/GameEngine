@@ -6,12 +6,93 @@
 #include "audioContext.h"
 
 #include <Windows.h>
+#include <algorithm>
+#include <atomic>
 #include <mutex>
 #include <string>
 #include <vector>
+#include <xapo.h>
+#include "Audio/AudioLimiter.h"
 #include "Service/DebugTools/DebugSystem.h"
 
 #define AUDIO_LOG(level, msg) do { if(m_DebugLog) { m_DebugLog->Log(level, msg, __FUNCTION__, __FILE__, __LINE__); } } while(0)
+
+namespace {
+
+// Mastering Voice に付ける Limiter。音が重なって上限を超えても割れないようにする。
+// (SDK の CXAPOBase は動的 CRT を引き込み、静的 CRT のこのプロジェクトとリンクできないので IXAPO を直接書く)
+class LimiterEffect final : public IXAPO {
+public:
+	STDMETHODIMP QueryInterface(REFIID id, void** object) override {
+		if(!object) return E_POINTER;
+		*object = id == __uuidof(IUnknown) || id == __uuidof(IXAPO) ? static_cast<IXAPO*>(this) : nullptr;
+		if(!*object) return E_NOINTERFACE;
+		AddRef();
+		return S_OK;
+	}
+	STDMETHODIMP_(ULONG) AddRef() override { return ++m_references; }
+	STDMETHODIMP_(ULONG) Release() override {
+		const ULONG left = --m_references;
+		if(left == 0) delete this;
+		return left;
+	}
+
+	STDMETHODIMP GetRegistrationProperties(XAPO_REGISTRATION_PROPERTIES** properties) override {
+		if(!properties) return E_POINTER;
+		auto* result = static_cast<XAPO_REGISTRATION_PROPERTIES*>(CoTaskMemAlloc(sizeof(XAPO_REGISTRATION_PROPERTIES)));   // 呼んだ側が CoTaskMemFree する
+		if(!result) return E_OUTOFMEMORY;
+		*result = {};
+		result->clsid = { 0x6b1c6a0e, 0x7d0b, 0x4c38, { 0x9c, 0x55, 0x2a, 0x3b, 0x7e, 0x1d, 0x9f, 0x40 } };
+		wcscpy_s(result->FriendlyName, L"GameEngine Limiter");
+		result->MajorVersion = 1;
+		result->Flags = XAPO_FLAG_CHANNELS_MUST_MATCH | XAPO_FLAG_FRAMERATE_MUST_MATCH | XAPO_FLAG_BITSPERSAMPLE_MUST_MATCH |
+			XAPO_FLAG_BUFFERCOUNT_MUST_MATCH | XAPO_FLAG_INPLACE_SUPPORTED;
+		result->MinInputBufferCount = result->MaxInputBufferCount = result->MinOutputBufferCount = result->MaxOutputBufferCount = 1;
+		*properties = result;
+		return S_OK;
+	}
+	STDMETHODIMP IsInputFormatSupported(const WAVEFORMATEX*, const WAVEFORMATEX* requested, WAVEFORMATEX** supported) override { return Supports(requested, supported); }
+	STDMETHODIMP IsOutputFormatSupported(const WAVEFORMATEX*, const WAVEFORMATEX* requested, WAVEFORMATEX** supported) override { return Supports(requested, supported); }
+	STDMETHODIMP Initialize(const void*, UINT32) override { return S_OK; }
+	STDMETHODIMP_(void) Reset() override { m_limiter.Prepare(m_channels, m_sampleRate); }
+
+	STDMETHODIMP LockForProcess(UINT32 inputCount, const XAPO_LOCKFORPROCESS_BUFFER_PARAMETERS* input,
+		UINT32 outputCount, const XAPO_LOCKFORPROCESS_BUFFER_PARAMETERS* output) override {
+		if(inputCount != 1 || outputCount != 1 || !input || !output) return E_INVALIDARG;
+		m_channels = input[0].pFormat->nChannels;
+		m_sampleRate = input[0].pFormat->nSamplesPerSec;
+		m_limiter.Prepare(m_channels, m_sampleRate);
+		return S_OK;
+	}
+	STDMETHODIMP_(void) UnlockForProcess() override {}
+	STDMETHODIMP_(void) Process(UINT32, const XAPO_PROCESS_BUFFER_PARAMETERS* input, UINT32,
+		XAPO_PROCESS_BUFFER_PARAMETERS* output, BOOL enabled) override {
+		const size_t frames = input[0].ValidFrameCount, samples = frames * m_channels;
+		float* out = static_cast<float*>(output[0].pBuffer);
+		if(input[0].BufferFlags == XAPO_BUFFER_SILENT) std::fill_n(out, samples, 0.0f);   // 遅らせた残りを出し切る
+		else if(out != input[0].pBuffer) std::copy_n(static_cast<const float*>(input[0].pBuffer), samples, out);
+		if(enabled) m_limiter.Process(out, frames);
+		output[0].ValidFrameCount = input[0].ValidFrameCount;
+		output[0].BufferFlags = XAPO_BUFFER_VALID;
+	}
+	STDMETHODIMP_(UINT32) CalcInputFrames(UINT32 frames) override { return frames; }
+	STDMETHODIMP_(UINT32) CalcOutputFrames(UINT32 frames) override { return frames; }
+
+private:
+	~LimiterEffect() = default;
+	// XAudio2 の Effect は 32 bit float だけで動く。
+	static HRESULT Supports(const WAVEFORMATEX* format, WAVEFORMATEX** supported){
+		if(!format) return E_POINTER;
+		if(supported) *supported = nullptr;
+		return format->wBitsPerSample == 32 ? S_OK : XAPO_E_FORMAT_UNSUPPORTED;
+	}
+
+	std::atomic<ULONG> m_references{ 1 };
+	audio::Limiter m_limiter;
+	UINT32 m_channels = 2, m_sampleRate = 48000;
+};
+
+} // namespace
 
 // Mixer Group ごとの Submix Voice。親 Group の Submix へ送る (Master → Mastering Voice)。
 // XAudio2 の Submix は自分より Processing Stage の大きい Voice へしか送れないので、
@@ -101,7 +182,19 @@ bool AudioContext::Initialize(){
 			return false;
 		}
 
+		LimiterEffect* limiter = new LimiterEffect();
+		XAUDIO2_EFFECT_DESCRIPTOR effect{};
+		effect.pEffect = static_cast<IXAPO*>(limiter);
+		effect.InitialState = TRUE;
+		XAUDIO2_VOICE_DETAILS device{};
 		hr = m_XAudio->CreateMasteringVoice(&m_MasteringVoice);
+		if(SUCCEEDED(hr)){
+			m_MasteringVoice->GetVoiceDetails(&device);
+			effect.OutputChannels = device.InputChannels;
+			const XAUDIO2_EFFECT_CHAIN chain{ 1, &effect };
+			if(FAILED(m_MasteringVoice->SetEffectChain(&chain))) AUDIO_LOG(LogLevel::Warning, "Limiter を付けられませんでした (音が重なると割れることがあります)");
+		}
+		limiter->Release();   // Voice が持ち続ける
 		if(FAILED(hr)){
 			AUDIO_LOG(LogLevel::Error, "MasteringVoice の生成に失敗しました");
 			OutputDebugStringA("Failed to create MasteringVoice\n");

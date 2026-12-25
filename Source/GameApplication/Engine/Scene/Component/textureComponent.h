@@ -11,6 +11,7 @@
 #include <cfloat>
 #include <cmath>
 #include <memory>
+#include <utility>
 
 #include "Interface/IComponent.h"
 #include "Graphics/graphicsContext.h"
@@ -20,6 +21,7 @@
 #include "Resources/resourceService.h"
 #include "Resources/Loader/textureLoader.h"
 #include "Resources/Data/TextureData.h"
+#include "Scene/Component/textureSurface.h"
 
 // テクスチャリソースと UV 変換・スライスアニメーションを管理するコンポーネント。
 // UV_Slice_X / UV_Slice_Y は以下の契約で扱う。
@@ -32,10 +34,14 @@ class TextureComponent : public IComponent {
 public:
 	float UV_Slice_X = 1.0f;
 	float UV_Slice_Y = 1.0f;
+	float UV_Offset[2] = {0.0f, 0.0f};   // 繰り返しをずらす (1 = 画像 1 枚ぶん)
 
 	int AnimationNum = 0;
+	bool FlipX = false;         // 左右を反転する (2D のキャラクターの向き)
+	bool PointFilter = false;   // 拡大してもぼかさない (ドット絵)。Tilemap、Billboard、Sprite で使う
 
 	std::shared_ptr<TextureData> m_TextureData;
+	TextureSurface surface;     // 法線・粗さ・発光などのマップと、重ね貼り
 
 	static bool IsSliceValue(float value){
 		return value >= 1.0f;
@@ -53,6 +59,15 @@ public:
 			return 1;
 		}
 		return (std::max)(1, static_cast<int>(std::floor(value + 0.0001f)));
+	}
+
+	// 3D の描画に効く値のうち、FilePath・Slice・コマの番号以外をまとめた値。既定のままなら 0。
+	std::uint64_t SurfaceKey() const noexcept {
+		std::uint64_t key = surface.Key();
+		if(UV_Offset[0] != 0.0f || UV_Offset[1] != 0.0f){
+			key = key * 1099511628211ull ^ (static_cast<std::uint64_t>(std::bit_cast<std::uint32_t>(UV_Offset[0])) << 32 | std::bit_cast<std::uint32_t>(UV_Offset[1]));
+		}
+		return key;
 	}
 
 	int ResolveMaxAnimationFrame() const{
@@ -94,6 +109,9 @@ public:
 			uv.UVStart.y = 0.0f;
 			uv.UVEnd.y = spanY;
 		}
+		if(FlipX) std::swap(uv.UVStart.x, uv.UVEnd.x);
+		uv.UVStart.x += UV_Offset[0]; uv.UVEnd.x += UV_Offset[0];
+		uv.UVStart.y += UV_Offset[1]; uv.UVEnd.y += UV_Offset[1];
 
 		return uv;
 	}
@@ -106,6 +124,13 @@ public:
 		node["UV_Slice_X"] = UV_Slice_X;
 		node["UV_Slice_Y"] = UV_Slice_Y;
 		node["AnimationNum"] = AnimationNum;
+		node["FlipX"] = FlipX;
+		node["PointFilter"] = PointFilter;
+		if(UV_Offset[0] != 0.0f || UV_Offset[1] != 0.0f){
+			node["UV_Offset"].push_back(UV_Offset[0]);
+			node["UV_Offset"].push_back(UV_Offset[1]);
+		}
+		surface.Encode(node);
 		return node;
 	}
 
@@ -126,6 +151,12 @@ public:
 		if(node["AnimationNum"]){
 			AnimationNum = node["AnimationNum"].as<int>();
 		}
+		if(node["FlipX"]) FlipX = node["FlipX"].as<bool>();
+		if(node["PointFilter"]) PointFilter = node["PointFilter"].as<bool>();
+		if(const YAML::Node offset = node["UV_Offset"]; offset && offset.IsSequence() && offset.size() == 2){
+			for(int i = 0; i < 2; ++i) UV_Offset[i] = offset[i].as<float>();
+		}
+		surface.Decode(context, node);
 		return true;
 	}
 
@@ -168,6 +199,7 @@ public:
 		}
 
 		ImGui::TextDisabled("1 = Full / 2 = 2 slices / 0.5 = Repeat x2");
+		ImGui::UndoDragFloat2("Offset", UV_Offset, 0.005f, -1000.0f, 1000.0f);
 
 		int maxFrame = ResolveMaxAnimationFrame();
 		AnimationNum = (std::clamp)(AnimationNum, 0, maxFrame);
@@ -200,6 +232,10 @@ public:
 			}
 			ImGui::EndTable();
 		}
+
+		ImGui::UndoCheckbox("Flip X", &FlipX);
+		ImGui::SameLine();
+		ImGui::UndoCheckbox("Pixel Art", &PointFilter);
 
 		char filepathBuffer[256] = "";
 		if(m_TextureData && !m_TextureData->FilePath.empty()){
@@ -287,6 +323,7 @@ public:
 		}
 
 		ImGui::Spacing();
+		surface.Inspector(context);
 		ImGui::PopID();
 	}
 };
@@ -297,11 +334,16 @@ public:
 inline void DescribeComponentSchema(schema::Tag<TextureComponent>, schema::ComponentDesc& desc){
 	namespace sc = schema;
 	desc.category = "Rendering";
-	desc.description = "Diffuse texture with optional sprite-sheet slicing.";
+	desc.description = "Color texture with optional sprite-sheet slicing, surface maps (normal, roughness, metallic, occlusion, emissive) and up to three layers laid over it. "
+		"Maps and layers apply to models, terrain and water.";
 	desc.Add({
 		sc::AssetRef("FilePath", "texture", "Texture file. Omitted when no texture is loaded.").Conditional(),
 		sc::Float("UV_Slice_X", "Horizontal slice count (> 1) or UV span (<= 1)."),
 		sc::Float("UV_Slice_Y", "Vertical slice count (> 1) or UV span (<= 1)."),
 		sc::Int("AnimationNum", "Sprite-sheet frame index."),
+		sc::Bool("FlipX", "Mirror the image left to right."),
+		sc::Bool("PointFilter", "Keep hard pixels when enlarged (pixel art). Used by tilemaps, billboards and sprites."),
+		sc::FloatArray("UV_Offset", 2, "Shifts the picture (1 = one whole picture).").Conditional(),
 	});
+	TextureSurface::Describe(desc);
 }

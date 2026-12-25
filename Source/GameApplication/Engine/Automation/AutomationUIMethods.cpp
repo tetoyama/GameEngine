@@ -24,6 +24,7 @@
 #include "Scene/scene.h"
 #include "Registry/systemRegistry.h"
 #include "System/UI/UISystem.h"
+#include "Platform/InputSystem/InputSystem.h"
 
 namespace automation {
 namespace {
@@ -135,6 +136,8 @@ const MethodSpec kUIMethods[] = {
 	  }})json",
 	  R"json({"type": "object", "properties": {
 		"widgets": {"type": "array", "items": {"$ref": "#/$defs/widget"}},
+		"view": {"type": "array", "items": {"type": "number"}, "description": "Where the game is drawn in the main window: x, y, width, height in pixels. Missing when it is not on screen"},
+		"screen": {"type": "array", "items": {"type": "number"}, "description": "Width and height the widget rects are measured in"},
 		"frame": {"type": "integer", "description": "UI update frame"}
 	  }, "required": ["widgets", "frame"]})json",
 	  "[" UI_UNAVAILABLE "]" },
@@ -215,7 +218,12 @@ std::optional<MethodResult> DispatchUIMethod(SceneManager* scenes, const std::st
 				list.push_back(WidgetJson(widget, entry.name));
 			}
 		}
-		return MethodResult::Ok(Json{ { "widgets", list }, { "frame", uiSystem.Frame() } });
+		Json result{ { "widgets", list }, { "frame", uiSystem.Frame() } };
+		if(const SceneManagerContext* shared = scenes->GetContext()) result["screen"] = { shared->PlayerScreenSize.x, shared->PlayerScreenSize.y };
+		if(const SceneManagerContext* shared = scenes->GetContext(); shared && shared->input){
+			if(const auto view = shared->input->PlayerView()) result["view"] = { view->left, view->top, view->right - view->left, view->bottom - view->top };
+		}
+		return MethodResult::Ok(std::move(result));
 	}
 
 	if(method == "ui.events"){

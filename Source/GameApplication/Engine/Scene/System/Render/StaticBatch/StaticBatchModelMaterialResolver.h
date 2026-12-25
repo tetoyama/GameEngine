@@ -84,6 +84,15 @@ inline StaticBatchModelMaterialResolveResult Resolve(
 		return result;
 	}
 
+	if(packet.bindings.material && packet.bindings.material->graph.Used()){
+		result.state.graph = &packet.bindings.material->graph;
+		if(result.state.graph->changesShape){
+			result.rejectReason =
+				StaticBatchModelMaterialRejectReason::ExcludedByGBufferAlphaRule;
+			return result;
+		}
+	}
+
 	const ModelRendererComponent* renderer = packet.bindings.modelRenderer;
 	if(!renderer){
 		result.rejectReason =
@@ -232,6 +241,10 @@ inline StaticBatchModelMaterialResolveResult Resolve(
 		result.rejectReason =
 			StaticBatchModelMaterialRejectReason::MissingModelDiffuseTexture;
 		return result;
+	}
+
+	if(packet.bindings.texture){
+		result.state.surface = surfacemap::Resolve(*packet.bindings.texture, result.state.material);
 	}
 
 	const StaticBatchResourceKeySet keys =

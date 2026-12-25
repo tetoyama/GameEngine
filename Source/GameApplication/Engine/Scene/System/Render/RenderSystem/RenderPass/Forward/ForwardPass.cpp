@@ -43,6 +43,7 @@
 #include <algorithm>
 #include <Component/outlineComponent.h>
 #include <Component/materialComponent.h>
+#include "System/Render/MaterialGraph/MaterialGraphRuntime.h"
 #include <Component/RenderLayerComponent.h>
 
 void ForwardPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* context) {
@@ -72,7 +73,11 @@ void ForwardPass::SetInputs(LightingPass* lightingPass, GBufferPass* gBufferPass
 	m_shadowMapPass = shadowMapPass;
 }
 
-void ForwardPass::Execute(const RenderPassContext& ctx){
+void ForwardPass::Execute(const RenderPassContext& viewContext){
+
+	// View の Context は GBuffer 用のまま来る。Phase を直さないと、半透明のモデルが描かれない。
+	RenderPassContext ctx = viewContext;
+	ctx.passPhase = RenderPhase::PHASE_FORWARD;
 
 	GraphicsContext* graphics = m_context->graphics;
 	ID3D11DeviceContext* deviceContext = graphics->GetDeviceContext();
@@ -160,7 +165,11 @@ void ForwardPass::Execute(const RenderPassContext& ctx){
 		info.ObjectID = packet.entity;
 		info.ShaderID = materialID;
 		m_context->graphics->StageObjectInfo(info);
+		if(packet.bindings.material && packet.bindings.material->graph.Used()){
+			(void)MaterialGraphRuntime::Instance().Bind(*graphics, packet.bindings.material->graph, materialgraphbase::Forward + std::to_string(materialID));
+		}
 		renderable->Execute(ctx, packet);
+		MaterialGraphRuntime::Instance().Unbind(*deviceContext);
 	};
 
 	const RenderPacketFrameBuffer& packetBuffer =

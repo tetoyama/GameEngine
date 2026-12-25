@@ -36,8 +36,13 @@ struct HubSettings {
 	std::filesystem::path defaultEngine;
 	std::vector<RecentProject> recentProjects;
 	std::filesystem::path lastProjectLocation;
+	// 一覧から外した物。フォルダに残っていても、勝手に一覧へ戻さない。
+	std::vector<std::filesystem::path> hiddenProjects;
 	// Open時に `--background` を付ける (フォーカスを奪わない)。
 	bool launchInBackground = false;
+	// Engines 画面の "Build from source" で最後に選んだもの。
+	std::filesystem::path sourceRoot;
+	std::string buildConfiguration = "Release";
 
 	EngineInstall* FindEngine(const std::filesystem::path& exePath);
 	const EngineInstall* FindEngine(const std::filesystem::path& exePath) const;
@@ -48,6 +53,8 @@ struct HubSettings {
 	// 既存なら名前を更新し、無ければ追加する。
 	RecentProject& UpsertProject(const std::filesystem::path& root, const std::string& name);
 	void RemoveProject(const std::filesystem::path& root);
+	// lastProjectLocation にあって、まだ一覧に無い Project を先頭へ足す。足した数を返す。
+	int DiscoverProjects();
 
 	// 追加済みならfalse。
 	bool AddEngine(const EngineInstall& engine);

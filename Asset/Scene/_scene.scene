@@ -992,7 +992,7 @@ Entities:
             - 0
             - 0
       - Component: ModelRendererComponent
-        FilePath: {guid: d8ffadbb58fae75164d34fb2116ddd5f, path: Asset/Model\ball.fbx}
+        FilePath: Asset/Model/Basic/ball.obj
         isBlender: false
         AnimationTime: 38017.5078
   - Entity: 13

@@ -14,6 +14,8 @@ void CommandManager::Execute(std::unique_ptr<ICommand> cmd) {
 	}
 
 	cmd->Execute();
+	if(IsTemporaryEdit && IsTemporaryEdit()) return;
+	MarkEdited();
 	m_undoStack.push(std::move(cmd));
 
 	// 新しい操作が入ったらリドゥスタックをクリア
@@ -22,13 +24,16 @@ void CommandManager::Execute(std::unique_ptr<ICommand> cmd) {
 
 void CommandManager::Push(std::unique_ptr<ICommand> cmd) {
 	if (!cmd) return;
+	if(IsTemporaryEdit && IsTemporaryEdit()) return;
 	// Execute は呼ばずにスタックに積む（操作は既に外部で適用済み）
+	MarkEdited();
 	m_undoStack.push(std::move(cmd));
 	_ClearRedoStack();
 }
 
 void CommandManager::Undo() {
 	if (m_undoStack.empty()) return;
+	if(EndTemporary) EndTemporary();
 
 	auto& cmd = m_undoStack.top();
 
@@ -39,15 +44,18 @@ void CommandManager::Undo() {
 	}
 
 	cmd->Undo();
+	MarkEdited();
 	m_redoStack.push(std::move(cmd));
 	m_undoStack.pop();
 }
 
 void CommandManager::Redo() {
 	if (m_redoStack.empty()) return;
+	if(EndTemporary) EndTemporary();
 
 	auto& cmd = m_redoStack.top();
 	cmd->Execute();
+	MarkEdited();
 	m_undoStack.push(std::move(cmd));
 	m_redoStack.pop();
 }

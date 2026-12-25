@@ -53,3 +53,16 @@ public:
 private:
 	PhysicSystem& m_owner;
 };
+
+// 値で動く足場 (Kinematic) に載っている間、横の動きにもついていく。
+// PhysX は何も答えないと縦の動きだけを伝えるので、横に動く足場から取り残される。
+class PhysicsCharacterBehavior final : public physx::PxControllerBehaviorCallback {
+public:
+	physx::PxControllerBehaviorFlags getBehaviorFlags(const physx::PxShape&, const physx::PxActor& actor) override {
+		const physx::PxRigidDynamic* body = actor.is<physx::PxRigidDynamic>();
+		const bool platform = body && body->getRigidBodyFlags().isSet(physx::PxRigidBodyFlag::eKINEMATIC);
+		return platform ? physx::PxControllerBehaviorFlag::eCCT_CAN_RIDE_ON_OBJECT : physx::PxControllerBehaviorFlags(0);
+	}
+	physx::PxControllerBehaviorFlags getBehaviorFlags(const physx::PxController&) override { return physx::PxControllerBehaviorFlags(0); }
+	physx::PxControllerBehaviorFlags getBehaviorFlags(const physx::PxObstacle&) override { return physx::PxControllerBehaviorFlags(0); }
+};

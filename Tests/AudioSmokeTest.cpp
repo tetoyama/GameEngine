@@ -5,6 +5,7 @@
 // Header only: no audio device, no XAudio2.
 //   powershell -NoProfile -ExecutionPolicy Bypass -File Tools/Verify/Invoke-SmokeTest.ps1 -Test AudioSmokeTest
 
+#include "Audio/AudioLimiter.h"
 #include "Audio/AudioMath.h"
 #include "Audio/AudioMixerGraph.h"
 #include "Audio/AudioStream.h"
@@ -475,6 +476,51 @@ void TestWavHeader(){
 	CHECK(!ParseWavHeader(noFormat.data(), noFormat.size(), noFormat.size(), info));
 }
 
+// ------------------------------------------------------------------ output limiter
+
+void TestLimiter(){
+	constexpr size_t kFrames = 48000;
+	const auto tone = [](float amplitude, float hz, size_t i){ return amplitude * std::sin(static_cast<float>(i) * hz * 6.2831853f / 48000.0f); };
+	const auto run = [&](Limiter& limiter, std::vector<float>& samples){   // 480 frame ずつ (XAudio2 と同じ) 流す
+		for(size_t at = 0; at < samples.size(); at += 960) limiter.Process(samples.data() + at, (std::min)(samples.size() - at, size_t{ 960 }) / 2);
+	};
+	Limiter limiter;
+	limiter.Prepare(2, 48000);
+	const size_t delay = limiter.LatencyFrames();
+
+	// 上限より小さい音は、遅れるだけで 1 サンプルも変わらない。
+	std::vector<float> source(kFrames * 2);
+	for(size_t i = 0; i < kFrames; ++i){ source[i * 2] = tone(0.9f, 440, i); source[i * 2 + 1] = tone(0.3f, 97, i); }
+	std::vector<float> output = source;
+	run(limiter, output);
+	for(size_t i = delay; i < kFrames; ++i) for(size_t c = 0; c < 2; ++c) CHECK(output[i * 2 + c] == source[(i - delay) * 2 + c]);
+
+	// 途中で大きく超えても、上限の中に収まり、頭が平らに切れない (波の形は滑らかなまま)。左右の比も変わらない。
+	limiter.Prepare(2, 48000);
+	for(size_t i = 0; i < kFrames; ++i){ const float v = tone(i >= 20400 && i < 30000 ? 4.0f : 0.5f, 440, i); source[i * 2] = v; source[i * 2 + 1] = v * 0.5f; }
+	output = source;
+	run(limiter, output);
+	float peak = 0.0f;
+	for(size_t i = 1; i < kFrames; ++i){
+		peak = (std::max)(peak, std::fabs(output[i * 2]));
+		CHECK(std::fabs(output[i * 2] - output[i * 2 - 2]) < 0.09f);
+		CHECK(Near(output[i * 2 + 1], output[i * 2] * 0.5f, 1e-5f));
+	}
+	CHECK(peak <= Limiter::kCeiling + 1e-4f);
+	CHECK(peak > 0.9f);
+	// 静かになれば、元の大きさへ戻る。
+	for(size_t i = kFrames - 2000; i < kFrames; ++i) CHECK(Near(output[i * 2], source[(i - delay) * 2], 0.06f));
+
+	// 1 サンプルだけの突出と、壊れた値。
+	limiter.Prepare(1, 48000);
+	std::vector<float> spike(2000, 0.0f);
+	spike[700] = 10.0f;
+	spike[1200] = std::nanf("");
+	limiter.Process(spike.data(), spike.size());
+	CHECK(Near(spike[700 + delay], Limiter::kCeiling, 1e-3f));
+	CHECK(spike[1200 + delay] == 0.0f);
+}
+
 } // namespace
 
 int main(){
@@ -486,6 +532,7 @@ int main(){
 	TestDucking();
 	TestStreamScheduler();
 	TestWavHeader();
+	TestLimiter();
 	std::printf("AudioSmokeTest passed\n");
 	return 0;
 }

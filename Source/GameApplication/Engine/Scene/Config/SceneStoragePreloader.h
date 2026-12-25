@@ -5,6 +5,7 @@
 // =======================================================================
 #pragma once
 
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -18,7 +19,7 @@ namespace SceneStoragePreloader {
 // Nodeが存在しない旧Scene、ファイルを開けない場合、YAML解析失敗時は
 // 呼び出し元の設定を変更せずfalseを返す。
 inline bool DecodeFromFile(
-	const std::string& scenePath,
+	const std::filesystem::path& scenePath,
 	SceneStorageConfig& config
 ){
 	if(scenePath.empty()) return false;

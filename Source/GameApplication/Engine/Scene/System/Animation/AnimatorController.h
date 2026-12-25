@@ -118,6 +118,8 @@ struct State {
 	float speed = 1.0f;
 	// 空でなければ Float Parameter の値を speed に掛ける。
 	std::string speedParameter;
+	// 空でなければ、時間では進めず、Float Parameter の値をそのまま再生位置 (0〜1) にする。
+	std::string timeParameter;
 	bool loop = true;
 	std::vector<Event> events;
 	// Editor の Node 位置 (Grid 空間)。

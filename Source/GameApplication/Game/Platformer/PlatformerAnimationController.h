@@ -12,10 +12,10 @@
 
 class PlatformerAnimationController : public CustomScriptComponent {
 	BEGIN_REFLECT(PlatformerAnimationController)
-		REFLECT_FIELD(std::string, idleAnimation, std::string("Asset/Model/Akai_Idle.fbx"))
-		REFLECT_FIELD(std::string, runAnimation, std::string("Asset/Model/Akai_Run.fbx"))
-		REFLECT_FIELD(std::string, jumpUpAnimation, std::string("Asset/Model/Jumping Up.fbx"))
-		REFLECT_FIELD(std::string, fallAnimation, std::string("Asset/Model/Jumping Down.fbx"))
+		REFLECT_FIELD(std::string, idleAnimation, std::string("Asset/Model/Characters/Motion/Idle.glb"))
+		REFLECT_FIELD(std::string, runAnimation, std::string("Asset/Model/Characters/Motion/Run.glb"))
+		REFLECT_FIELD(std::string, jumpUpAnimation, std::string("Asset/Model/Characters/Motion/JumpUp.glb"))
+		REFLECT_FIELD(std::string, fallAnimation, std::string("Asset/Model/Characters/Motion/Fall.glb"))
 		REFLECT_FIELD(float, blendSpeed, 8.0f)
 		REFLECT_FIELD(float, runPlaybackScale, 1.0f)
 		REFLECT_FIELD(float, squashAmount, 0.12f)

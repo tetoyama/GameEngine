@@ -12,7 +12,7 @@
 //     購読者のコールバックは Main Thread・Update の前に呼ばれるので、Resource / Scene を触ってよい
 //   - Worker Thread は最初の AddRoot で起動する (誰も監視しなければ Thread も作らない)
 //
-// 使い方 (ISSUE-068 Script 自動ビルドもこの形で購読する):
+// 使い方 (ISSUE-068 ScriptHotReloadService もこの形で購読する):
 //
 //   FileWatchService* watch = context.Get<FileWatchService>().get();
 //   watch->AddRoot("project.script", project::ProjectRoot() / "Script");

@@ -40,6 +40,9 @@
 #include "Assets/AssetDatabaseService.h"
 #include "Assets/FileWatchService.h"
 #include "Assets/AssetHotReloadService.h"
+#include "Build/ScriptHotReloadService.h"
+#include "GameRuntime/GameRuntimeService.h"
+#include "Navigation/NavigationService.h"
 #include "Diagnostics/Profiler/EngineProfiler.h"
 
 #include <optional>
@@ -131,6 +134,12 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 			return FailInitialize(debug.get(), "ConfigService::Initialize returned false");
 		}
 	}
+	// Window の大きさ・全画面はプレイヤーの設定で決まるので、Window の生成より前。
+	auto gameRuntime = context->Get<GameRuntimeService>();
+	if(gameRuntime){
+		StartupScope scope("init.game");
+		if(!gameRuntime->Boot(debug.get(), config.get())) return false; // Steam から起動し直される
+	}
 	{
 		StartupScope scope("init.rhi");
 		if(!rhi->SelectBackend(config->engineConfig.graphics.backend)){
@@ -189,8 +198,7 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 		const int loaded = input->LoadInputActions(project::ResolveProjectPath(assetDirectory + "/Input"), &errors);
 		for(const std::string& error : errors) debug->Error("Input Actions: " + error, "Engine::Initialize");
 		if(project::IsInteractiveLaunch()){
-			input->SetUserBindingsPath(InputService::DefaultUserBindingsPath(
-				project::HasProject() ? project::ActiveManifest().name : std::string{}), true);
+			input->SetUserBindingsPath(project::DefaultUserDataDirectory() / "InputBindings.yaml", true);
 			std::string error;
 			if(input->LoadUserBindings(&error) || !error.empty()){
 				debug->Info("Input Actions: user bindings " + (error.empty() ? std::string("loaded") : error), "Engine::Initialize");
@@ -246,6 +254,17 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 		scenes->Initialize(managerContext);
 	}
 
+	if(gameRuntime){
+		GameRuntimeService::Dependencies gameDependencies{};
+		gameDependencies.debug = debug.get();
+		gameDependencies.config = config.get();
+		gameDependencies.window = window.get();
+		gameDependencies.input = input.get();
+		gameDependencies.scenes = scenes.get();
+		gameRuntime->Initialize(gameDependencies);
+	}
+	if(auto navigation = context->Get<NavigationService>()) navigation->Initialize(scenes.get(), debug.get());
+
 #ifdef _EDITOR
 	// ISSUE-054: 資産のホットリロード。Scene / Resource / AssetDatabase の準備ができてから監視を始める。
 	if(editor){
@@ -259,6 +278,14 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 			hotReloadDependencies.watch = context->Get<FileWatchService>().get();
 			hotReloadDependencies.graphics = graphics.get();
 			hotReload->Initialize(hotReloadDependencies);
+		}
+		// ISSUE-068: Script の自動ビルドと読み直し。ScriptSystem が Script.dll を読み込んだ後に始める。
+		if(auto scriptHotReload = context->Get<ScriptHotReloadService>()){
+			ScriptHotReloadService::Dependencies scriptDependencies{};
+			scriptDependencies.debug = debug.get();
+			scriptDependencies.scenes = scenes.get();
+			scriptDependencies.watch = context->Get<FileWatchService>().get();
+			scriptHotReload->Initialize(scriptDependencies);
 		}
 	}
 #endif
@@ -278,6 +305,9 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 			});
 			menu->Register(MenuEvent::Edit_Undo, [editor](){ editor->commandManager.Undo(); });
 			menu->Register(MenuEvent::Edit_Redo, [editor](){ editor->commandManager.Redo(); });
+			menu->Register(MenuEvent::Window_ResetLayout, [imgui](){
+				imgui->RequestLayout(project::EngineRoot() / "Templates/BlankProject/Asset/imgui.ini");
+			});
 		}
 	}
 
@@ -340,6 +370,21 @@ bool Engine::Initialize(EngineContext* context, HINSTANCE hInstance, int nCmdSho
 void Engine::Shutdown(EngineContext* context){
 	if(context) context->Shutdown();
 }
+
+namespace {
+
+// sleep_until は約 15 ms 刻みで、見えない Window の Process では timeBeginPeriod も効かないので、高精度 Timer で待つ。
+void WaitUntil(std::chrono::steady_clock::time_point time){
+	static const HANDLE timer = CreateWaitableTimerExW(nullptr, nullptr, CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+	const auto rest = std::chrono::duration_cast<std::chrono::nanoseconds>(time - std::chrono::steady_clock::now()).count();
+	if(rest <= 0) return;
+	LARGE_INTEGER due;
+	due.QuadPart = -(rest / 100);   // 100 ns 単位。負は相対時間
+	if(timer && SetWaitableTimerEx(timer, &due, 0, nullptr, nullptr, nullptr, 0)) WaitForSingleObject(timer, INFINITE);
+	else std::this_thread::sleep_until(time);
+}
+
+} // namespace
 
 void Engine::Run(EngineContext* context){
 	if(!context) return;
@@ -417,9 +462,12 @@ void Engine::Run(EngineContext* context){
 	// --export-schema / --validate-scene (ISSUE-100)。要求が無ければ何もしない。
 	schema::SchemaLaunchTools schemaTools(launch);
 	auto automationServer = context->Get<automation::AutomationService>();
+	auto gameRuntime = context->Get<GameRuntimeService>();
+	auto navigation = context->Get<NavigationService>();
 #ifdef _EDITOR
 	auto fileWatch = context->Get<FileWatchService>();
 	auto hotReload = context->Get<AssetHotReloadService>();
+	auto scriptHotReload = context->Get<ScriptHotReloadService>();
 #endif
 	// Profiler window / `--profile-record` (ISSUE-073)。記録していない間は各 Hook が bool を見て戻るだけ。
 	profiler::FrameProfiler& frameProfiler = profiler::EngineProfiler();
@@ -454,16 +502,23 @@ void Engine::Run(EngineContext* context){
 		// 外部 Automation 要求は Frame 先頭 (Update 前) の安全な境界でだけ実行する。
 		if(automationServer) automationServer->PumpFrameStart(launchFrameCount);
 		schemaTools.Update(launchFrameCount, scenes.get());
+		if(gameRuntime){
+			gameRuntime->Update(time->GetDeltaTime());
+			time->SetTimeScale(gameRuntime->TimeScale());
+		}
+		if(navigation) navigation->Update();
+		// 最小化中は Present が待たないので、CPU / GPU を使い切らないようにする。
+		if(launch.gameMode && mainWindow->IsMinimized()) std::this_thread::sleep_for(std::chrono::milliseconds(50));
 #ifdef _EDITOR
 		// ISSUE-054: ファイル変更の反映も同じ境界 (前フレームの描画の後、Update の前) で行う。
 		if(fileWatch) fileWatch->Pump();
 		if(hotReload) hotReload->Update();
+		if(scriptHotReload) scriptHotReload->Update();
 #endif
 
 		// 非表示ウィンドウではPresentがVSyncで待たないため、CPU/GPUを空回りさせないよう約60fpsへ制限する。
 		if(launch.windowMode == project::WindowLaunchMode::Hidden && !launchDiagnostics.WantsUncappedFrames()){
-			const auto nextFrameTime = lastHiddenFrameTime + std::chrono::microseconds(16667);
-			std::this_thread::sleep_until(nextFrameTime);
+			WaitUntil(lastHiddenFrameTime + std::chrono::microseconds(16667));
 			lastHiddenFrameTime = std::chrono::steady_clock::now();
 		}
 
@@ -478,17 +533,14 @@ void Engine::Run(EngineContext* context){
 		time->Tick();
 		// `--play` の非対話起動: 壁時計に依らず 1 Frame = 固定 1 Step (検証の Frame番号決定性)。
 		const bool lockstep = launch.playOnStart && launch.windowMode != project::WindowLaunchMode::Normal;
-		if(lockstep){
-			while(time->ShouldRunFixedUpdate()){}
+		if(lockstep) time->UseLockstep();
+		while(time->ShouldRunFixedUpdate()){
 			PROFILE_SCOPE("FixedUpdate");
 			scenes->FixedUpdate(time->GetFixedDeltaTime());
 			time->EndFixedUpdate();
 		}
-		while(!lockstep && time->ShouldRunFixedUpdate()){
-			PROFILE_SCOPE("FixedUpdate");
-			scenes->FixedUpdate(time->GetFixedDeltaTime());
-			time->EndFixedUpdate();
-		}
+
+		if(lockstep) time->EndLockstep();
 
 		time->BeginDeltaUpdate();
 		{
@@ -501,7 +553,8 @@ void Engine::Run(EngineContext* context){
 			// Script/System scheduleから予約されたAdditive Sceneを、
 			// 次フレームのschedule開始前に安全に初期化する。
 			scenes->ProcessQueuedAdditiveSceneLoads();
-			scenes->Update(lockstep ? time->GetFixedDeltaTime() : time->GetDeltaTime());
+			const float frameTime = lockstep ? time->GetFixedDeltaTime() : time->GetDeltaTime();
+			scenes->Update(frameTime * time->GetTimeScale(), frameTime);
 		}
 		time->EndDeltaUpdate();
 		const double startupDrawStart = recordStartupFrame ? diagnostics::startup::NowMs() : 0.0;

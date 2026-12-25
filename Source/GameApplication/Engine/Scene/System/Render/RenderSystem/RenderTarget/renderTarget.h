@@ -20,6 +20,8 @@ enum RenderTargetType
 	RENDERTARGET_TYPE_COLOR_NO_DSV,
 	RENDERTARGET_TYPE_DEPTH,
 	RENDERTARGET_TYPE_UINT4,
+	// Scene の座標。16bit の小数では、原点から 500 m で 50 cm 刻みになって影や光が崩れるので 32bit で持つ。
+	RENDERTARGET_TYPE_POSITION,
 };
 
 struct PickResult {

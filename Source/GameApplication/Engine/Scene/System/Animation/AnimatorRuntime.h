@@ -169,6 +169,7 @@ private:
 	void EnterImmediately(int32_t layerIndex, int32_t state, float normalizedTime);
 	float EffectiveWeight(const LayerRuntime& runtime, size_t activeIndex) const;
 	void AdvanceLayer(int32_t layerIndex, float deltaSeconds);
+	void FollowTimeParameter(int32_t layerIndex);
 	void EvaluateTransitions(int32_t layerIndex);
 	void FireEvents(int32_t layerIndex);
 	void BuildOutput(int32_t layerIndex);
