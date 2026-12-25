@@ -5,6 +5,8 @@
 #include <set>
 #include <sstream>
 
+#include <Windows.h>
+
 #include "Backends/PhysX/PxPhysicsAPI.h"
 #include "DebugTools/debugSystem.h"
 #include "Project/ProjectAssetPaths.h"
@@ -22,6 +24,27 @@
 #include "System/Render/Features/Voxel/VoxelRenderer.h"
 #include "System/Render/RenderSystem/RenderPass/RenderPassContext.h"
 #include "System/Render/RenderSystem/RenderQuality.h"
+
+namespace {
+
+// 作った地形を取っておく場所。編集中は Library、ゲームとして動く時はプレイヤーごとの場所 (ゲームのフォルダーには書けないことがある)。
+std::filesystem::path CacheRoot(){
+	if(GetEnvironmentVariableW(L"GE_DISABLE_VOXEL_CACHE", nullptr, 0)) return {};
+	const project::ProjectLaunchOptions& options = project::LaunchOptions();
+	if(!options.gameMode) return project::HasProject() ? project::ProjectRoot() / "Library" / "Voxel" : std::filesystem::path{};
+	const std::filesystem::path user = options.userDataPath.empty() ? project::DefaultUserDataDirectory() : options.userDataPath;
+	return user.empty() ? user : user / "Cache" / "Voxel";
+}
+
+// 生成のコードはこの実行ファイルの中にあるので、作り直されたら取っておいた物を使わない。
+std::uint64_t BuildStamp(){
+	wchar_t path[MAX_PATH * 4]{};
+	if(!GetModuleFileNameW(nullptr, path, static_cast<DWORD>(std::size(path)))) return 0;
+	std::error_code error;
+	return voxel::Hash(static_cast<std::uint64_t>(std::filesystem::last_write_time(path, error).time_since_epoch().count()), static_cast<std::int64_t>(std::filesystem::file_size(path, error)), 0);
+}
+
+} // namespace
 
 VoxelSystem::VoxelSystem(SceneManagerContext* context) : m_context(context) {}
 VoxelSystem::~VoxelSystem() = default;
@@ -98,19 +121,27 @@ VoxelWorldInstance* VoxelSystem::Resolve(SceneContext* scene, Entity entity, con
 	std::unique_ptr<VoxelWorldInstance>& world = m_worlds[settings.worldPath + "|" + std::to_string(settings.seed)];
 	if(!world){
 		world = std::make_unique<VoxelWorldInstance>();
-		voxel::Rules rules = voxel::RulesLoader::Load(settings.worldPath, [](const std::string& path, std::string& text){
+		std::string all;
+		voxel::Rules rules = voxel::RulesLoader::Load(settings.worldPath, [&all](const std::string& path, std::string& text){
 			std::ifstream file(project::ResolveAssetFsPath(path), std::ios::binary);
 			if(!file) return false;
 			std::stringstream stream;
 			stream << file.rdbuf();
 			text = stream.str();
+			all += path + '\0' + text + '\0';
 			return true;
 		});
 		if(settings.seed) rules.terrain.seed = static_cast<std::uint64_t>(static_cast<std::uint32_t>(settings.seed));
 		const bool usable = rules.stone != voxel::kAir && !rules.biomes.empty();
 		if(m_context->debug) for(const std::string& error : rules.errors) m_context->debug->LOG_ERROR("[Voxel] " + error);
 		if(usable){
-			world->streamer = std::make_unique<voxel::Streamer>(std::move(rules));
+			std::unique_ptr<voxel::TerrainCache> cache;
+			if(const std::filesystem::path root = CacheRoot(); !root.empty()){
+				const std::string name = voxel::TerrainCache::KeyOf(all, rules.terrain.seed, BuildStamp());
+				voxel::TerrainCache::Prune(root, name);
+				cache = std::make_unique<voxel::TerrainCache>(root / name);
+			}
+			world->streamer = std::make_unique<voxel::Streamer>(std::move(rules), 0, std::move(cache));
 			world->renderer = std::make_unique<VoxelRenderer>(m_context, world->streamer->GetWorld().GetRules());
 			world->streamer->SetCook([this](const std::vector<float>& vertices, const std::vector<std::uint32_t>& indices) -> std::shared_ptr<void> {
 				PhysicSystem* physics = Physics();
@@ -164,8 +195,9 @@ std::vector<VoxelSystem::Visible> VoxelSystem::Prepare(const RenderPassContext& 
 				world->streamer->RemoveView(it->first);
 				it = world->views.erase(it);
 			}
-			// 遠くへ飛んだ直後も、何も無い絵を見せない。画面の写しは全部を、遊ぶ時は近くができる位だけを待つ。
-			const bool capture = project::LaunchOptions().captureFrame > 0;
+			// 遠くへ飛んだ直後も、何も無い絵を見せない。画面を写す少し前からは全部を、それまでは近くができる位だけを待つ。
+			const std::uint64_t shot = project::LaunchOptions().captureFrame;
+			const bool capture = shot > 0 && frame + 90 >= shot;
 			const bool wait = capture || !world->renderer->HasColumn(voxel::FloorDiv(static_cast<int>(std::floor(stream.x)), voxel::kChunk),
 				voxel::FloorDiv(static_cast<int>(std::floor(stream.z)), voxel::kChunk));
 			if(wait) world->streamer->Wait(false, capture ? 0.0 : 1.0);

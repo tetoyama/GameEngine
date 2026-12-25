@@ -21,7 +21,9 @@
 #include <climits>
 #include <compare>
 #include <map>
+#include <optional>
 #include <unordered_map>
+#include <unordered_set>
 
 #include "VoxelRules.h"
 
@@ -229,6 +231,8 @@ public:
 	void Change(int x, int y, int z, const Cell& block){
 		std::unique_lock lock(m_changeMutex);
 		m_changes[{CubeOf(x), CubeOf(y), CubeOf(z)}][(y & 15) << 8 | (z & 15) << 4 | (x & 15)] = block;
+		m_changeColumns.insert({CubeOf(x), 0, CubeOf(z)});
+		++m_changeCount;
 		if(block != kAir){
 			const auto top = m_changeTops.try_emplace({CubeOf(x), 0, CubeOf(z)}, y + 1).first;
 			top->second = (std::max)(top->second, y + 1);
@@ -240,10 +244,20 @@ public:
 		std::unique_lock lock(m_changeMutex);
 		m_changes = std::move(changes);
 		m_changeTops.clear();
+		m_changeColumns.clear();
+		++m_changeCount;
+		for(const auto& [key, blocks] : m_changes) m_changeColumns.insert({key.x, 0, key.z});
 		for(const auto& [key, blocks] : m_changes) for(const auto& [index, block] : blocks) if(block != kAir){
 			const auto top = m_changeTops.try_emplace({key.x, 0, key.z}, INT_MIN).first;
 			top->second = (std::max)(top->second, key.y * kChunk + (index >> 8) + 1);
 		}
+	}
+
+	// 周り reach 列までに、誰の変更も無いか。無ければ変更の通し番号を返す (後で同じ番号なら、その間も変わっていない)。
+	std::optional<std::uint64_t> Untouched(int cx, int cz, int reach) const {
+		std::shared_lock lock(m_changeMutex);
+		if(!m_changeColumns.empty()) for(int dz = -reach; dz <= reach; ++dz) for(int dx = -reach; dx <= reach; ++dx) if(m_changeColumns.contains({cx + dx, 0, cz + dz})) return std::nullopt;
+		return m_changeCount;
 	}
 
 	int BiomeOf(const TerrainColumn& column, double x, double z) const {
@@ -1111,6 +1125,8 @@ private:
 	mutable std::shared_mutex m_changeMutex;
 	Changes m_changes;
 	std::map<CubeKey, int> m_changeTops;
+	std::unordered_set<CubeKey, CubeHash> m_changeColumns;
+	std::uint64_t m_changeCount = 0;
 };
 
 // ---- はじめから入っているアルゴリズム ----

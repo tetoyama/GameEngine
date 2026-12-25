@@ -14,7 +14,9 @@
 #include <bit>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <future>
 
 #include "Engine/Voxel/VoxelSave.h"
@@ -499,6 +501,111 @@ void TestGround(const Rules& rules){
 	}
 }
 
+// ディスクに取っておいた地形: 読んだ物が作った物と同じで、変更した所には使われず、壊れていても作り直せる。
+void TestCache(const Rules& rules){
+	const std::filesystem::path root = std::filesystem::temp_directory_path() / ("voxel-cache-test-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count()));
+	const std::string name = TerrainCache::KeyOf("rules", rules.terrain.seed, 1);
+	Check(name != TerrainCache::KeyOf("rulez", rules.terrain.seed, 1) && name != TerrainCache::KeyOf("rules", rules.terrain.seed + 1, 1) && name != TerrainCache::KeyOf("rules", rules.terrain.seed, 2),
+		"a cached world is used only for the same rules, seed and build");
+	const StreamView view{8.0, 70.0, 8.0, 4, 700.0f};
+	const auto same = [](const std::vector<Quad>& a, const std::vector<Quad>& b){ return a.size() == b.size() && (a.empty() || std::memcmp(a.data(), b.data(), a.size() * sizeof(Quad)) == 0); };
+	const auto compare = [&](const StreamResults& a, const StreamResults& b){
+		std::map<CubeKey, const CubeResult*> meshes;
+		std::map<FarKey, const FarResult*> tiles;
+		std::size_t cubes = 0;
+		for(const CubeResult& cube : a.cubes) if(cube.mesh) meshes[cube.key] = &cube;
+		for(const FarResult& tile : a.tiles) tiles[tile.key] = &tile;
+		for(const CubeResult& cube : b.cubes) if(cube.mesh){
+			const auto at = meshes.find(cube.key);
+			++cubes;
+			if(at == meshes.end()) return false;
+			const ChunkMesh &x = *at->second->mesh, &y = *cube.mesh;
+			if(!same(x.opaque, y.opaque) || !same(x.dark, y.dark) || !same(x.leaves, y.leaves) || !same(x.cards, y.cards) || !same(x.water, y.water) || x.low != y.low || x.high != y.high ||
+				at->second->grass != cube.grass || at->second->foliage != cube.foliage) return false;
+		}
+		for(const FarResult& tile : b.tiles){
+			const auto at = tiles.find(tile.key);
+			if(at == tiles.end() || at->second->points.size() != tile.points.size() || std::memcmp(at->second->points.data(), tile.points.data(), tile.points.size() * sizeof(FarVertex)) != 0 ||
+				at->second->trees.size() != tile.trees.size() || at->second->low != tile.low || at->second->high != tile.high || at->second->water != tile.water) return false;
+		}
+		return cubes == meshes.size() && b.tiles.size() == tiles.size() && cubes > 100 && !tiles.empty();
+	};
+	const auto open = [&]{ return std::make_unique<Streamer>(rules, 4, std::make_unique<TerrainCache>(root / name)); };
+	const auto all = [&](Streamer& streamer){ streamer.SetView(0, view); streamer.Wait(false); return streamer.Take(); };
+	const auto began = std::chrono::steady_clock::now();
+	const auto elapsed = [&]{ return static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - began).count()); };
+
+	Streamer plain(rules, 4);
+	const StreamResults made = all(plain);
+	std::uint64_t bytes = 0;
+	{
+		const std::unique_ptr<Streamer> first = open();
+		Check(compare(made, all(*first)) && first->GetCache()->Hits() == 0, "filling the terrain cache does not change the terrain");
+		bytes = first->GetCache()->Bytes();
+		Check(bytes > 100000, "the terrain is written to the cache");
+		// 同じ世界を 2 つ目が開いても、読める。
+		const std::unique_ptr<Streamer> second = open();
+		Check(compare(made, all(*second)), "the same world can be open twice");
+	}
+	const int filled = elapsed();
+	const int x = 9, z = 7;
+	int y = 0;
+	Cell dug;
+	{
+		const std::unique_ptr<Streamer> again = open();
+		const StreamResults read = all(*again);
+		std::printf("     cache: %.1f MB, made in %d ms (three times), read in %d ms\n", static_cast<double>(bytes) / 1048576.0, filled, elapsed() - filled);
+		Check(compare(made, read) && again->GetCache()->Hits() >= made.tiles.size() + 100 && again->GetCache()->Bytes() == bytes, "a world read from the cache is the same");
+		// 中身は、頼まれてから作る。
+		bool equal = again->SurfaceHeight(x, z) == plain.SurfaceHeight(x, z);
+		y = static_cast<int>(std::floor(plain.SurfaceHeight(x, z) - 0.25f));
+		for(int up = y - 20; up <= y + 40; ++up) for(const int far : {0, 40}){
+			const std::optional<Cell> a = plain.GetCell(x + far, up, z), b = again->GetCell(x + far, up, z);
+			equal &= !a || (b && a->Same(*b));
+		}
+		Check(equal, "blocks below a cached mesh can be read");
+		// 掘った所は作り直し、取っておいた物は変えない。
+		dug = *plain.GetCell(x, y, z);
+		Check(plain.Break(x, y, z) && again->Break(x, y, z), "a cached world can be dug");
+		plain.Wait(false);
+		again->Wait(false);
+		const StreamResults a = plain.Take(), b = again->Take();
+		std::map<CubeKey, const CubeResult*> last;
+		for(const CubeResult& cube : a.cubes) if(cube.mesh) last[cube.key] = &cube;
+		bool changed = !last.empty();
+		std::size_t found = 0;
+		for(const CubeResult& cube : b.cubes) if(cube.mesh) if(const auto at = last.find(cube.key); at != last.end()){ ++found; changed &= same(at->second->mesh->opaque, cube.mesh->opaque); }
+		Check(changed && found >= last.size() && again->GetCache()->Bytes() == bytes, "digging rebuilds the mesh and leaves the cache alone");
+	}
+	{
+		const std::unique_ptr<Streamer> back = open();
+		const bool clean = compare(made, all(*back));
+		Check(clean && back->GetCell(x, y, z) && back->GetCell(x, y, z)->Same(dug), "the cache never holds what a player dug");
+	}
+	// 途中で切れたファイルと、書き換わったファイル。
+	int harmed = 0;
+	for(const auto& file : std::filesystem::directory_iterator(root / name)) if(const auto size = file.file_size(); file.path().extension() == ".pack" && size > 4000){
+		if(harmed++ % 2) std::filesystem::resize_file(file.path(), size - 1000);
+		else{
+			std::fstream stream(file.path(), std::ios::in | std::ios::out | std::ios::binary);
+			stream.seekp(static_cast<std::streamoff>(size / 2));
+			stream.write("broken!", 7);
+		}
+	}
+	{
+		const std::unique_ptr<Streamer> mended = open();
+		Check(harmed > 1 && compare(made, all(*mended)), "damaged cache files are made again");
+	}
+	// 古い世界から捨てる。自分の物でないフォルダーは残す。
+	std::error_code error;
+	std::filesystem::create_directories(root / "0123456789abcdef", error);
+	std::ofstream(root / "0123456789abcdef" / "used").put('1');
+	std::filesystem::create_directories(root / "keep me", error);
+	TerrainCache::Prune(root, "0123456789abcdef", 1000);
+	Check(!std::filesystem::exists(root / name) && std::filesystem::exists(root / "0123456789abcdef") && std::filesystem::exists(root / "keep me"), "old cached worlds are removed, and nothing else");
+	std::filesystem::remove_all(root, error);
+}
+
 } // namespace
 
 int main(){
@@ -512,6 +619,7 @@ int main(){
 	TestStart(rules);
 	// 残りの確かめと同時に走らせ、最後に待つ。
 	std::vector<std::future<void>> apart;
+	apart.push_back(std::async(std::launch::async, [&]{ TestCache(rules); }));
 	apart.push_back(std::async(std::launch::async, [&]{ TestSlabs(rules, -156, 82, "shore"); }));
 	apart.push_back(std::async(std::launch::async, [&]{ TestSlabs(rules, -110, 75, "slope"); }));
 	apart.push_back(std::async(std::launch::async, [&]{ TestGround(rules); }));

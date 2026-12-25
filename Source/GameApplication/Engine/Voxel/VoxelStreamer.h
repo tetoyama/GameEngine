@@ -10,6 +10,7 @@
 //   3. できた物は近い順に Take で受け取る。離れた物も同じ所で知らせる
 //   4. RequestBodies で当たり判定の立方体を頼む。三角形を物理の形にする処理は Cook で渡す
 //   5. SetCell / Break は結果がすぐ GetCell に出て、見た目と当たり判定は次に作り終えた時に変わる
+//   6. TerrainCache を渡すと、できた物をディスクに取っておき、次からは読む。読めた所のブロックの中身は、要る時に作る
 //
 // 座標はすべてブロックの世界の座標。高さに上限は無い。
 //
@@ -21,6 +22,7 @@
 #include <set>
 #include <thread>
 
+#include "VoxelCache.h"
 #include "VoxelEdit.h"
 #include "VoxelMesh.h"
 
@@ -47,12 +49,13 @@ class Streamer {
 public:
 	using Cook = std::function<std::shared_ptr<void>(const std::vector<float>& vertices, const std::vector<std::uint32_t>& indices)>;
 
-	explicit Streamer(Rules rules, int threads = 0);
+	explicit Streamer(Rules rules, int threads = 0, std::unique_ptr<TerrainCache> cache = nullptr);
 	~Streamer();
 	Streamer(const Streamer&) = delete;
 	Streamer& operator=(const Streamer&) = delete;
 
 	const World& GetWorld() const noexcept { return m_world; }
+	const TerrainCache* GetCache() const noexcept { return m_cache.get(); }
 
 	void SetView(int id, const StreamView& view);
 	void RemoveView(int id);
@@ -88,21 +91,26 @@ public:
 
 private:
 	struct Build { std::uint32_t wanted = 1, built = 0; bool running = false; bool Waiting() const { return built != wanted; } };
-	struct ColumnState { bool built = false, running = false; int low = 0, high = -1, left = 0; };     // left: まだ 1 度も作っていない立方体の数
-	struct Job { enum class Kind { Body, Column, Cube, Far } kind; int x, y, z; };
+	struct ColumnState { bool built = false, running = false, warm = false; int low = 0, high = -1, left = 0; };     // left: まだ 1 度も作っていない立方体の数
+	// Warm: ディスクから読んだ列の、ブロックの中身を先に作る (近くでは、掘ったり調べたりするのですぐ要る)。
+	struct Job { enum class Kind { Body, Column, Cube, Far, Warm } kind; int x, y, z; };
 	template<typename T> struct Slot { std::once_flag once; std::shared_ptr<const T> value; std::atomic<bool> ready{false}; };
 
-	std::shared_ptr<const Cube> CubeAt(const CubeKey& key);
-	std::shared_ptr<const SkyColumn> SkyAt(int cx, int cz);
+	std::shared_ptr<const Cube> CubeAt(const CubeKey& key) const;
+	std::shared_ptr<const SkyColumn> SkyAt(int cx, int cz) const;
 	void Work();
 	bool Next(Job& job);
 	void Run(const Job& job, Mesher& mesher);
 	void RunColumn(int cx, int cz);
+	void RunWarm(int cx, int cz);
+	FarResult MakeFar(const FarKey& key);
+	CubeResult MakeMesh(const CubeKey& key, Mesher& mesher);
 	bool Write(int x, int y, int z, const Cell& cell);               // SetCell のうち、1 マス分
 	void Forget(const std::map<ColumnKey, ColumnState>& columns, const std::map<int, StreamView>& views, const std::set<CubeKey>& bodies);
 	// ここから下は m_mutex を持って呼ぶ。
 	void Refresh();
 	void AddCubes(const ColumnKey& key, ColumnState& column);
+	void AddWarm(const ColumnKey& key, const ColumnState& column);
 	void AddCube(const CubeKey& key);
 	void Touch(const CubeKey& key);                                  // もう 1 度作る
 	void Enqueue(double priority, const Job& job);
@@ -111,7 +119,10 @@ private:
 	bool Near(const CubeKey& key, int slack) const;
 	void AddFar(const StreamView& view, const FarKey& key, std::set<FarKey>& wanted) const;
 
+	static constexpr int kWarmWide = 3;                              // この数の立方体までは、中身も先に作る
+
 	World m_world;
+	std::unique_ptr<TerrainCache> m_cache;
 	std::vector<std::thread> m_threads;
 	mutable std::mutex m_mutex;
 	mutable std::condition_variable m_wake, m_done;
@@ -131,8 +142,8 @@ private:
 	std::uint32_t m_epoch = 0;                                       // SetChanges のたびに増える
 
 	mutable std::mutex m_blockMutex;
-	std::unordered_map<CubeKey, std::shared_ptr<Slot<Cube>>, CubeHash> m_blocks;
-	std::map<ColumnKey, std::shared_ptr<Slot<SkyColumn>>> m_skies;
+	mutable std::unordered_map<CubeKey, std::shared_ptr<Slot<Cube>>, CubeHash> m_blocks;
+	mutable std::map<ColumnKey, std::shared_ptr<Slot<SkyColumn>>> m_skies;
 };
 
 } // namespace voxel

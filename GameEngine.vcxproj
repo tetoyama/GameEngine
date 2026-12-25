@@ -2109,6 +2109,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelEdit.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelSave.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelStart.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelCache.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelTerrain.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelRules.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelWorld.h" />

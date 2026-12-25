@@ -12,7 +12,7 @@ double Middle(int cell){ return (cell + 0.5) * kChunk; }
 
 } // namespace
 
-Streamer::Streamer(Rules rules, int threads) : m_world(std::move(rules)){
+Streamer::Streamer(Rules rules, int threads, std::unique_ptr<TerrainCache> cache) : m_world(std::move(rules)), m_cache(std::move(cache)){
 	if(threads <= 0) threads = (std::max)(2, static_cast<int>(std::thread::hardware_concurrency()) - 3);
 	for(int n = 0; n < threads; ++n) m_threads.emplace_back([this]{ Work(); });
 }
@@ -134,6 +134,13 @@ void Streamer::AddCubes(const ColumnKey& key, ColumnState& column){
 	}
 }
 
+void Streamer::AddWarm(const ColumnKey& key, const ColumnState& column){
+	if(!m_cache || !column.built || column.warm) return;
+	const bool close = std::any_of(m_views.begin(), m_views.end(), [&](const auto& item){ return std::abs(key.x - CellOf(item.second.x)) <= kWarmWide && std::abs(key.z - CellOf(item.second.z)) <= kWarmWide; });
+	// 見える物より後、遠景より先。
+	if(close) Enqueue(5000.0 + Distance(key), {Job::Kind::Warm, key.x, 0, key.z});
+}
+
 void Streamer::Refresh(){
 	// 要らなくなった物。行き来でちらつかないように 2 つ分の余裕を持つ。
 	for(auto it = m_columns.begin(); it != m_columns.end();){
@@ -180,6 +187,7 @@ void Streamer::Refresh(){
 		m_queue.push_back({static_cast<float>(10000.0 + nearest * nearest * 0.02 + 100000.0 / key.step), {Job::Kind::Far, key.x, key.step, key.z}});
 	}
 	std::sort(m_queue.begin(), m_queue.end(), [](const auto& a, const auto& b){ return a.first > b.first; });
+	if(m_cache) for(const auto& [key, column] : m_columns) AddWarm(key, column);
 	m_wake.notify_all();
 	m_done.notify_all();
 }
@@ -206,6 +214,11 @@ bool Streamer::Next(Job& job){
 			useful = at != m_columns.end() && !at->second.built && !at->second.running;
 			if(useful) at->second.running = true;
 		}
+		else if(job.kind == Job::Kind::Warm){
+			const auto at = m_columns.find({job.x, job.z});
+			useful = at != m_columns.end() && at->second.built && !at->second.warm;
+			if(useful) at->second.warm = true;
+		}
 		else if(const auto at = m_far.find({job.y, job.x, job.z}); at != m_far.end() && at->second == 0){ at->second = 1; useful = true; }
 		if(!useful){
 			if(m_queue.empty()) m_done.notify_all();
@@ -222,7 +235,7 @@ void Streamer::Work(){
 	while(Next(job)) Run(job, mesher);
 }
 
-std::shared_ptr<const Cube> Streamer::CubeAt(const CubeKey& key){
+std::shared_ptr<const Cube> Streamer::CubeAt(const CubeKey& key) const {
 	std::shared_ptr<Slot<Cube>> slot;
 	{
 		std::scoped_lock lock(m_blockMutex);
@@ -234,7 +247,7 @@ std::shared_ptr<const Cube> Streamer::CubeAt(const CubeKey& key){
 	return slot->value;
 }
 
-std::shared_ptr<const SkyColumn> Streamer::SkyAt(int cx, int cz){
+std::shared_ptr<const SkyColumn> Streamer::SkyAt(int cx, int cz) const {
 	std::shared_ptr<Slot<SkyColumn>> slot;
 	{
 		std::scoped_lock lock(m_blockMutex);
@@ -256,10 +269,29 @@ void Streamer::RunColumn(int cx, int cz){
 		std::scoped_lock lock(m_mutex);
 		epoch = m_epoch;
 	}
-	const std::shared_ptr<const SkyColumn> sky = SkyAt(cx, cz);
-	// 自分の地面と、低い隣に向いた崖と、空の光が届く穴の底まで。
-	int low = (std::min)(CubeOf(m_world.ColumnsAt(cx, cz)->lowest - 1), sky->Bottom());
-	for(int n = 0; n < 9; ++n) low = (std::min)(low, CubeOf(m_world.ColumnsAt(cx + n % 3 - 1, cz + n / 3 - 1)->lowest));
+	int low = 0, high = 0;
+	const std::optional<std::uint64_t> untouched = m_cache ? m_world.Untouched(cx, cz, 0) : std::nullopt;
+	const CubeKey place{cx, 0, cz};
+	std::string data;
+	TerrainCache::Reader reader;
+	if(untouched && m_cache->Read(TerrainCache::Kind::Column, place, data)){
+		reader.data = data;
+		reader.Get(low);
+		reader.Get(high);
+	}
+	if(data.empty() || !reader.Done()){
+		const std::shared_ptr<const SkyColumn> sky = SkyAt(cx, cz);
+		// 自分の地面と、低い隣に向いた崖と、空の光が届く穴の底まで。
+		low = (std::min)(CubeOf(m_world.ColumnsAt(cx, cz)->lowest - 1), sky->Bottom());
+		for(int n = 0; n < 9; ++n) low = (std::min)(low, CubeOf(m_world.ColumnsAt(cx + n % 3 - 1, cz + n / 3 - 1)->lowest));
+		high = sky->top - 1;
+		if(untouched && m_world.Untouched(cx, cz, 0) == untouched){
+			TerrainCache::Writer writer;
+			writer.Put(low);
+			writer.Put(high);
+			m_cache->Write(TerrainCache::Kind::Column, place, writer.data);
+		}
+	}
 	std::scoped_lock lock(m_mutex);
 	--m_running;
 	if(const auto at = m_columns.find({cx, cz}); at != m_columns.end() && !at->second.built){
@@ -272,9 +304,10 @@ void Streamer::RunColumn(int cx, int cz){
 		}
 		column.built = true;
 		column.low = low;
-		column.high = sky->top - 1;
+		column.high = high;
 		column.left = 0;
 		AddCubes(at->first, column);
+		AddWarm(at->first, column);
 		for(int cy = column.low; cy <= column.high; ++cy) column.left += m_cubes.at({cx, cy, cz}).built == 0;
 		if(column.left == 0) m_results.cubes.push_back({{cx, 0, cz}, nullptr});
 		m_wake.notify_all();
@@ -282,17 +315,115 @@ void Streamer::RunColumn(int cx, int cz){
 	m_done.notify_all();
 }
 
+void Streamer::RunWarm(int cx, int cz){
+	std::vector<CubeKey> keys;
+	{
+		std::scoped_lock lock(m_mutex);
+		for(auto at = m_cubes.lower_bound({cx, INT_MIN, INT_MIN}); at != m_cubes.end() && at->first.x == cx; ++at){
+			if(at->first.z == cz && std::any_of(m_views.begin(), m_views.end(), [&](const auto& item){ return std::abs(at->first.y - CellOf(item.second.y)) <= kNearTall; })) keys.push_back(at->first);
+		}
+	}
+	SkyAt(cx, cz);
+	for(const CubeKey& key : keys) CubeAt(key);
+	std::scoped_lock lock(m_mutex);
+	--m_running;
+	m_done.notify_all();
+}
+
+// 遠景は、プレイヤーの変更によらない。
+FarResult Streamer::MakeFar(const FarKey& key){
+	const CubeKey place{key.x, key.step, key.z};
+	FarResult result;
+	std::string data;
+	if(m_cache && m_cache->Read(TerrainCache::Kind::Far, place, data)){
+		TerrainCache::Reader reader{data};
+		reader.Get(result.points);
+		reader.Get(result.trees);
+		if(!reader.Done()) result = {};
+	}
+	if(result.points.empty()){
+		FarTile built = BuildFarTile(m_world, key.x * key.step * kFarCells, key.z * key.step * kFarCells, key.step);
+		result.points = std::move(built.points);
+		result.trees = std::move(built.trees);
+		if(m_cache){
+			TerrainCache::Writer writer;
+			writer.Put(result.points);
+			writer.Put(result.trees);
+			m_cache->Write(TerrainCache::Kind::Far, place, writer.data);
+		}
+	}
+	result.key = key;
+	result.low = FLT_MAX;
+	result.high = -FLT_MAX;
+	for(const FarVertex& point : result.points){
+		result.low = (std::min)(result.low, point.height);
+		result.high = (std::max)(result.high, (std::max)(point.height, point.water));
+		result.water |= point.water > point.height;
+	}
+	return result;
+}
+
+CubeResult Streamer::MakeMesh(const CubeKey& key, Mesher& mesher){
+	CubeResult result;
+	result.key = key;
+	// 光は隣の列まで届くので、周り 1 列に変更が無い時だけ、ディスクの物を使える。
+	const std::optional<std::uint64_t> untouched = m_cache ? m_world.Untouched(key.x, key.z, 1) : std::nullopt;
+	std::string data;
+	if(untouched && m_cache->Read(TerrainCache::Kind::Mesh, key, data)){
+		auto mesh = std::make_shared<ChunkMesh>();
+		TerrainCache::Reader reader{data};
+		if(!data.empty()){
+			for(std::vector<Quad>* list : {&mesh->opaque, &mesh->dark, &mesh->leaves, &mesh->cards, &mesh->water}) reader.Get(*list);
+			reader.Get(mesh->low);
+			reader.Get(mesh->high);
+			reader.Get(result.grass);
+			reader.Get(result.foliage);
+		}
+		if(reader.Done()){
+			result.mesh = std::move(mesh);
+			return result;
+		}
+	}
+	Mesher::Neighbours cubes;
+	const auto load = [&](std::size_t n){ if(!cubes[n]) cubes[n] = CubeAt({key.x + static_cast<int>(n % 3) - 1, key.y + static_cast<int>(n / 9) - 1, key.z + static_cast<int>(n / 3 % 3) - 1}); };
+	load(Mesher::kCentre);
+	const bool air = cubes[Mesher::kCentre]->Uniform() && cubes[Mesher::kCentre]->Get(0, 0, 0) == kAir;
+	if(!air) for(const std::size_t n : Mesher::kFacing) load(n);
+	const bool empty = air || mesher.Hidden(cubes);
+	if(empty) result.mesh = std::make_shared<ChunkMesh>();
+	else{
+		for(std::size_t n = 0; n < cubes.size(); ++n) load(n);
+		Mesher::Skies skies;
+		for(int n = 0; n < 9; ++n) skies[static_cast<std::size_t>(n)] = SkyAt(key.x + n % 3 - 1, key.z + n / 3 - 1);
+		result.mesh = std::make_shared<ChunkMesh>(mesher.Build(cubes, skies, key.y));
+		const int bx = FloorDiv(key.x, kBatchWide), bz = FloorDiv(key.z, kBatchWide);
+		for(int n = 0; n < 4; ++n){
+			const std::shared_ptr<const Columns> columns = m_world.ColumnsAt((bx + (n & 1)) * kBatchWide, (bz + (n >> 1)) * kBatchWide);
+			const TerrainColumn& land = columns->At(0, 0);
+			result.grass[static_cast<std::size_t>(n)] = GrassTint(land.temperature, land.humidity, false);
+			result.foliage[static_cast<std::size_t>(n)] = GrassTint(land.temperature, land.humidity, true);
+		}
+	}
+	if(untouched && m_world.Untouched(key.x, key.z, 1) == untouched){
+		TerrainCache::Writer writer;                                 // 何も無い立方体は、空のまま入れる
+		if(!empty){
+			for(const std::vector<Quad>* list : {&result.mesh->opaque, &result.mesh->dark, &result.mesh->leaves, &result.mesh->cards, &result.mesh->water}) writer.Put(*list);
+			writer.Put(result.mesh->low);
+			writer.Put(result.mesh->high);
+			writer.Put(result.grass);
+			writer.Put(result.foliage);
+		}
+		m_cache->Write(TerrainCache::Kind::Mesh, key, writer.data);
+	}
+	return result;
+}
+
 void Streamer::Run(const Job& job, Mesher& mesher){
 	if(job.kind == Job::Kind::Column) return RunColumn(job.x, job.z);
+	if(job.kind == Job::Kind::Warm) return RunWarm(job.x, job.z);
 	if(job.kind == Job::Kind::Far){
 		const FarKey key{job.y, job.x, job.z};
-		FarTile built = BuildFarTile(m_world, key.x * key.step * kFarCells, key.z * key.step * kFarCells, key.step);
-		FarResult result{key, std::move(built.points), std::move(built.trees), FLT_MAX, -FLT_MAX, false};
-		for(const FarVertex& point : result.points){
-			result.low = (std::min)(result.low, point.height);
-			result.high = (std::max)(result.high, (std::max)(point.height, point.water));
-			result.water |= point.water > point.height;
-		}
+		FarResult result = MakeFar(key);
 		std::scoped_lock lock(m_mutex);
 		--m_running;
 		if(const auto at = m_far.find(key); at != m_far.end()){ at->second = 2; m_results.tiles.push_back(std::move(result)); }
@@ -328,13 +459,12 @@ void Streamer::Run(const Job& job, Mesher& mesher){
 		m_done.notify_all();
 	};
 
-	Mesher::Neighbours cubes;
-	const auto load = [&](std::size_t n){ if(!cubes[n]) cubes[n] = CubeAt({key.x + static_cast<int>(n % 3) - 1, key.y + static_cast<int>(n / 9) - 1, key.z + static_cast<int>(n / 3 % 3) - 1}); };
-	load(Mesher::kCentre);
-	const Cube& centre = *cubes[Mesher::kCentre];
-	const bool air = centre.Uniform() && centre.Get(0, 0, 0) == kAir;
-	if(!air) for(const std::size_t n : Mesher::kFacing) load(n);
 	if(body){
+		Mesher::Neighbours cubes;
+		const auto load = [&](std::size_t n){ cubes[n] = CubeAt({key.x + static_cast<int>(n % 3) - 1, key.y + static_cast<int>(n / 9) - 1, key.z + static_cast<int>(n / 3 % 3) - 1}); };
+		load(Mesher::kCentre);
+		const bool air = cubes[Mesher::kCentre]->Uniform() && cubes[Mesher::kCentre]->Get(0, 0, 0) == kAir;
+		if(!air) for(const std::size_t n : Mesher::kFacing) load(n);
 		std::vector<float> vertices;
 		std::vector<std::uint32_t> indices;
 		if(!air) Mesher::Collision(m_world.GetRules(), cubes, vertices, indices);
@@ -342,22 +472,7 @@ void Streamer::Run(const Job& job, Mesher& mesher){
 		finish([&](bool){ m_bodyResults.push_back(std::move(result)); });
 		return;
 	}
-	CubeResult result;
-	result.key = key;
-	if(air || mesher.Hidden(cubes)) result.mesh = std::make_shared<ChunkMesh>();
-	else{
-		for(std::size_t n = 0; n < cubes.size(); ++n) load(n);
-		Mesher::Skies skies;
-		for(int n = 0; n < 9; ++n) skies[static_cast<std::size_t>(n)] = SkyAt(key.x + n % 3 - 1, key.z + n / 3 - 1);
-		result.mesh = std::make_shared<ChunkMesh>(mesher.Build(cubes, skies, key.y));
-		const int bx = FloorDiv(key.x, kBatchWide), bz = FloorDiv(key.z, kBatchWide);
-		for(int n = 0; n < 4; ++n){
-			const std::shared_ptr<const Columns> columns = m_world.ColumnsAt((bx + (n & 1)) * kBatchWide, (bz + (n >> 1)) * kBatchWide);
-			const TerrainColumn& land = columns->At(0, 0);
-			result.grass[static_cast<std::size_t>(n)] = GrassTint(land.temperature, land.humidity, false);
-			result.foliage[static_cast<std::size_t>(n)] = GrassTint(land.temperature, land.humidity, true);
-		}
-	}
+	CubeResult result = MakeMesh(key, mesher);
 	finish([&](bool first){
 		m_results.cubes.push_back(std::move(result));
 		if(!first) return;
@@ -434,10 +549,16 @@ std::optional<Cell> Streamer::GetCell(int x, int y, int z) const {
 		std::scoped_lock lock(m_blockMutex);
 		if(const auto found = m_blocks.find(key); found != m_blocks.end() && found->second->ready) return found->second->value->CellAt(x & 15, y & 15, z & 15);
 	}
-	// 何も無い高い空は、立方体を作っていない。
-	std::scoped_lock lock(m_mutex);
-	if(const auto column = m_columns.find({key.x, key.z}); column != m_columns.end() && column->second.built && key.y > column->second.high) return Cell{};
-	return std::nullopt;
+	{
+		std::scoped_lock lock(m_mutex);
+		const auto column = m_columns.find({key.x, key.z});
+		if(column == m_columns.end() || !column->second.built) return std::nullopt;
+		// 何も無い高い空は、立方体を作っていない。
+		if(key.y > column->second.high) return Cell{};
+		if(!m_cache) return std::nullopt;
+	}
+	// メッシュだけをディスクから読んだ所は、中身を今作る。
+	return CubeAt(key)->CellAt(x & 15, y & 15, z & 15);
 }
 
 bool Streamer::SetCell(int x, int y, int z, const Cell& cell){
@@ -550,7 +671,7 @@ void Streamer::SetChanges(World::Changes next){
 	}
 	std::scoped_lock lock(m_mutex);
 	++m_epoch;
-	for(const ColumnKey& key : own) if(const auto at = m_columns.find(key); at != m_columns.end()) at->second.built = false;      // 見える高さの範囲を調べ直す
+	for(const ColumnKey& key : own) if(const auto at = m_columns.find(key); at != m_columns.end()) at->second.built = at->second.warm = false;      // 見える高さの範囲を調べ直す
 	for(auto& [key, state] : m_cubes) if(around.contains({key.x, key.z})) ++state.wanted;
 	for(auto& [key, state] : m_bodies) ++state.wanted;
 	Refresh();

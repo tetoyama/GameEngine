@@ -20,6 +20,7 @@ Status: **Canonical — 2026-12-25**
 | 視線と設置 | `VoxelEdit.h` | 本当の形に当たる視線、置く場所と形の決定、水の中かの判定 |
 | 保存 | `VoxelSave.h` | 変更だけを 1 本のデータにする / 戻す |
 | 読み込み | `VoxelStreamer.h` | 見る場所の周りを別スレッドで作る。物理と描画には依存しない |
+| 取り置き | `VoxelCache.h` | 作り終えたメッシュ・遠景をディスクに置き、同じ世界を開き直した時は読むだけにする。編集中は `Library/Voxel`、ゲームではプレイヤーごとの場所の `Cache/Voxel`。セーブではないので、いつ消してもよい (合計 1 GB まで。環境変数 `GE_DISABLE_VOXEL_CACHE` で無効) |
 | 表示・当たり判定 | `Scene/System/Voxel`、`Scene/System/Render/Features/Voxel` | GPU と PhysX へつなぐ |
 
 読み込むのは次の立方体だけ。
