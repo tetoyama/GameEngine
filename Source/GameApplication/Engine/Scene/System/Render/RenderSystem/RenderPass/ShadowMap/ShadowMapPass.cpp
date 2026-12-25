@@ -16,6 +16,7 @@
 #include "Component/transformComponent.h"
 #include "Registry/componentRegistry.h"
 #include "Resources/Data/pixelShaderData.h"
+#include "Resources/Data/vertexShaderData.h"
 
 #include "Shader/commonDefine.h"
 
@@ -63,6 +64,7 @@ void ShadowMapPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* 
 	renderables.push_back(renderSystem->GetRenderable<RenderableBillBoard>());
 
 	m_RenderablePixelShader = m_context->resource->Load<PixelShaderData>("Asset\\Shader\\shadowPS.cso");
+	m_RenderableVertexShader = m_context->resource->Load<VertexShaderData>("Asset\\Shader\\commonVS.cso");
 
 	D3D11_RASTERIZER_DESC rsDesc = {};
 	rsDesc.FillMode = D3D11_FILL_SOLID;
@@ -90,6 +92,7 @@ void ShadowMapPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* 
 
 void ShadowMapPass::Finalize() {
 	m_RenderablePixelShader.reset();
+	m_RenderableVertexShader.reset();
 
 	if(shadowSampler){
 		shadowSampler->Release();
@@ -723,6 +726,9 @@ void ShadowMapPass::Execute(const RenderPassContext& ctx){
 			? perspectiveShadowRS
 			: depthClampRS;
 		deviceContext->RSSetState(activeShadowRS);
+		// 前の分割で Voxel などが自分の頂点シェーダーを使った後なので、光ごとに設定し直す。
+		deviceContext->VSSetShader(m_RenderableVertexShader->m_VertexShader.Get(), nullptr, 0);
+		deviceContext->IASetInputLayout(m_RenderableVertexShader->m_VertexLayout.Get());
 
 		newContext.CameraPosition = currentLight.Position;
 		newContext.viewMatrix = DirectX::XMMatrixTranspose(

@@ -13,6 +13,7 @@
 class IRenderable;
 struct RenderTarget;
 struct PixelShaderData;
+struct VertexShaderData;
 
 // シャドウマップ生成パス
 class ShadowMapPass : public IRenderPass {
@@ -22,6 +23,7 @@ public:
 	void Execute(const RenderPassContext& ctx) override;
 
 	std::shared_ptr<PixelShaderData> m_RenderablePixelShader;
+	std::shared_ptr<VertexShaderData> m_RenderableVertexShader;
 
 	std::vector<IRenderable*> renderables;
 	// 現在のFrameで使うAtlas。Frame GraphがTransient資源を設定し、実行後にnullptrへ戻す。
