@@ -13,6 +13,8 @@
 #include "Component/UIComponents.h"
 #include "Component/transformComponent.h"
 #include "Component/entityNameComponent.h"
+#include "Resources/Data/TextureData.h"
+#include "Resources/resourceService.h"
 #include "Graphics/mainRenderer.h"
 #include "Graphics/graphicsContext.h"
 #include "Platform/InputSystem/InputSystem.h"
@@ -858,6 +860,17 @@ void UISystem::DrawScene(SceneContext* context){
 		if(target >= 0) tint[static_cast<size_t>(target)] = color;
 	}
 
+	const auto panelOf = [](const Node& node, const ui::Rect& rect){
+		Panel2D panel;
+		panel.x = rect.x;
+		panel.y = rect.y;
+		panel.width = rect.w;
+		panel.height = rect.h;
+		panel.clipped = node.hasClip;
+		if(node.hasClip) panel.clip = D2D1::RectF(node.clip.x, node.clip.y, node.clip.Right(), node.clip.Bottom());
+		return panel;
+	};
+
 	for(int index : tree.drawOrder){
 		const Node& node = tree.nodes[static_cast<size_t>(index)];
 		if(!node.visible) continue;
@@ -865,7 +878,21 @@ void UISystem::DrawScene(SceneContext* context){
 		if(node.image){
 			const ui::Color color = ui::Multiply(node.image->color, stateColor);
 			const ui::Rect rect = node.hasClip ? ui::Intersect(node.resolved, node.clip) : node.resolved;
-			if(color.a > 0.0f && !rect.Empty()) renderer->FillRect2D(rect.x, rect.y, rect.w, rect.h, ToD2D(color));
+			if(color.a > 0.0f && !rect.Empty()){
+				UIImageComponent& image = *node.image;
+				if(image.loadedPath != image.image){
+					image.loadedPath = image.image;
+					image.loaded = image.image.empty() ? nullptr : m_context->resource->Load<TextureData>(image.image);
+				}
+				Panel2D panel = panelOf(node, node.resolved);
+				panel.color = ToD2D(color);
+				panel.radius = image.radius * node.scale;
+				panel.blur = image.blur * node.scale;
+				if(image.loaded) panel.image = image.loaded->pTexture;
+				panel.slice = image.slice;
+				panel.sliceScale = node.scale;
+				renderer->DrawPanel2D(std::move(panel));
+			}
 		}
 		if(node.text && !node.text->text.empty()){
 			const ui::Color color = ui::Multiply(node.text->color, stateColor);
@@ -891,18 +918,16 @@ void UISystem::DrawScene(SceneContext* context){
 		const UISelectableSettings* selectable = node.Selectable();
 		if(node.visible && selectable && selectable->showHighlight && selectable->highlightThickness > 0.0f &&
 			selectable->highlightColor.a > 0.0f){
+			// 線の中心を通る矩形。板の角丸に沿わせる。
 			const float t = selectable->highlightThickness * node.scale;
 			const ui::Rect& r = node.resolved;
-			const ui::Rect edges[4] = {
-				{ r.x - t, r.y - t, r.w + t * 2.0f, t },
-				{ r.x - t, r.Bottom(), r.w + t * 2.0f, t },
-				{ r.x - t, r.y, t, r.h },
-				{ r.Right(), r.y, t, r.h },
-			};
-			for(const ui::Rect& edge : edges){
-				const ui::Rect clipped = node.hasClip ? ui::Intersect(edge, node.clip) : edge;
-				if(!clipped.Empty()) renderer->FillRect2D(clipped.x, clipped.y, clipped.w, clipped.h, ToD2D(selectable->highlightColor));
+			Panel2D ring = panelOf(node, { r.x - t * 0.5f, r.y - t * 0.5f, r.w + t, r.h + t });
+			ring.color = ToD2D(selectable->highlightColor);
+			ring.outline = t;
+			if(node.image && node.image->radius > 0.0f){
+				ring.radius = (std::min)(node.image->radius * node.scale, (std::min)(r.w, r.h) * 0.5f) + t * 0.5f;
 			}
+			renderer->DrawPanel2D(std::move(ring));
 		}
 	}
 }

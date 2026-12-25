@@ -37,3 +37,11 @@ Verification:
     Arguments: [--player-view-realtime, 1280x720, --taa, off]
     PerfFrames: 0
     PixelTolerance: 2
+  # 後ろの画面を読む材質 (Glass.matgraph) と、UI の板 (角丸・ぼかし・画像・色掛け・9 分割)。
+  - Name: glass-and-panels
+    Scene: Asset/Scene/GlassAndPanels.scene
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2

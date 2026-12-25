@@ -125,5 +125,14 @@ int main(){
 	assert(legacyRouting.submitForward);
 	assert(legacyRouting.sortBackToFront);
 
+	// 後ろの画面を読む材質は、不透明でも他を描き終えた後に描く。
+	RenderPacket glassPacket = opaquePacket;
+	MaterialComponent glassMaterial;
+	glassPacket.bindings.material = &glassMaterial;
+	assert(ModelMaterialPassRouting::ShouldSubmitGBuffer(glassPacket));
+	glassMaterial.graph.readsScene = true;
+	assert(!ModelMaterialPassRouting::ShouldSubmitGBuffer(glassPacket));
+	assert(ModelMaterialPassRouting::ShouldSubmitForward(glassPacket));
+
 	return 0;
 }

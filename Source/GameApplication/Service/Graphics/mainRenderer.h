@@ -54,7 +54,9 @@ public:
 	// PlayerPassが最終出力へ合成できる透明Textureへまとめて描画する。
 	void DrawText2D(const std::wstring& text, float x, float y, float fontSize, D2D1::ColorF color);
 	void FillRect2D(float x, float y, float width, float height, D2D1::ColorF color);
-	ID3D11ShaderResourceView* RenderRuntime2DOverlay(UINT width, UINT height);
+	void DrawPanel2D(Panel2D panel);
+	// backdrop: Panel2D::blur がぼかす、UI を重ねる前の画面。
+	ID3D11ShaderResourceView* RenderRuntime2DOverlay(UINT width, UINT height, ID3D11ShaderResourceView* backdrop = nullptr);
 
 	// 互換呼出。PlayerPassが消費できなかったCommandをSwapChainへ描かず破棄する。
 	void FlushRuntime2DOverlay();
@@ -127,7 +129,8 @@ public:
 private:
 	enum class Runtime2DCommandType : uint8_t {
 		Text,
-		FillRect
+		FillRect,
+		Panel
 	};
 
 	struct Runtime2DCommand {
@@ -139,6 +142,7 @@ private:
 		float height = 0.0f;
 		float fontSize = 0.0f;
 		D2D1::ColorF color = D2D1::ColorF(D2D1::ColorF::White);
+		size_t panel = 0;   // m_runtime2DPanels の番号
 	};
 
 	bool EnsureRuntime2DOverlayTarget(UINT width, UINT height);
@@ -148,7 +152,9 @@ private:
 	GraphicsContext* m_graphicsContext = nullptr;
 	std::unique_ptr<D2DRenderer> m_d2dRenderer;
 	GpuPassTimingProfiler m_gpuPassTimingProfiler;
+	void ClearRuntime2D(){ m_runtime2DCommands.clear(); m_runtime2DPanels.clear(); }
 	std::vector<Runtime2DCommand> m_runtime2DCommands;
+	std::vector<Panel2D> m_runtime2DPanels;
 
 	Microsoft::WRL::ComPtr<ID3D11Texture2D> m_runtime2DOverlayTexture;
 	Microsoft::WRL::ComPtr<ID3D11RenderTargetView> m_runtime2DOverlayRtv;

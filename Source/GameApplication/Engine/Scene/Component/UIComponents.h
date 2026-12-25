@@ -6,7 +6,7 @@
 //
 //   UIRectComponent          Widget の RectTransform (anchorMin/Max, pivot, anchoredPosition, sizeDelta)。
 //                            親は TransformComponent::parent (親も UIRect を持つとき、その Rect が基準)。
-//   UIImageComponent         単色の矩形 (Runtime 2D Overlay へ描く)。Widget の状態色はここへ掛かる。
+//   UIImageComponent         色か画像の板 (Runtime 2D Overlay へ描く)。角丸と、後ろの画面のぼかしも。Widget の状態色はここへ掛かる。
 //   UITextComponent          文字列 (Runtime 2D Overlay)。状態色はここへも掛かる。
 //   UIButtonComponent        Click。
 //   UIToggleComponent        Click で isOn を反転。checkmark (名前) の表示を isOn に合わせる。
@@ -27,7 +27,10 @@
 #include "System/UI/UILayoutMath.h"
 
 #include <algorithm>
+#include <memory>
 #include <string>
+
+struct TextureData;
 
 namespace UIComponentDetail {
 
@@ -141,21 +144,50 @@ public:
 class UIImageComponent final : public IComponent {
 public:
 	ui::Color color{ 1.0f, 1.0f, 1.0f, 1.0f };
+	float radius = 0.0f;       // 角の丸み。大きくすると両端が半円になる
+	float blur = 0.0f;         // 後ろのゲーム画面をぼかす半径。0 = ぼかさない
+	std::string image;         // 画像の資産パス。空なら色で塗る。色は画像に掛かる
+	float slice = 0.0f;        // 画像の端のこの幅 (画像のピクセル) は、板を大きくしても伸ばさない
+
+	// 読み込んだ画像 (UISystem が用意する。保存しない)
+	std::shared_ptr<TextureData> loaded;
+	std::string loadedPath;
 
 	YAML::Node encode() override{
 		YAML::Node node;
 		node["Color"] = UIComponentDetail::EncodeColor(color);
+		if(radius > 0.0f) node["Radius"] = radius;
+		if(blur > 0.0f) node["Blur"] = blur;
+		if(!image.empty()) node["Image"] = image;
+		if(slice > 0.0f) node["Slice"] = slice;
 		return node;
 	}
 
 	bool decode(SceneContext*, const YAML::Node& node) override{
 		if(!node.IsMap()) return false;
 		UIComponentDetail::DecodeColor(node["Color"], color);
+		// 既定値は保存しないので、無いキーは既定値へ戻す。
+		radius = (std::max)(0.0f, node["Radius"] ? node["Radius"].as<float>() : 0.0f);
+		blur = (std::max)(0.0f, node["Blur"] ? node["Blur"].as<float>() : 0.0f);
+		image = node["Image"] ? node["Image"].as<std::string>() : std::string{};
+		slice = (std::max)(0.0f, node["Slice"] ? node["Slice"].as<float>() : 0.0f);
 		return true;
 	}
 
 	void inspector(SceneContext*) override{
 		ImGui::UndoColorEdit4("Color", &color.r);
+		ImGui::UndoDragFloat("Radius", &radius, 0.25f, 0.0f, 512.0f);
+		ImGui::UndoDragFloat("Blur", &blur, 0.25f, 0.0f, 200.0f);
+		ImGui::SetItemTooltip("Blurs the game behind. Lower the alpha of Color to see it");
+		ImGui::UndoInputText("Image", &image);
+		if(ImGui::BeginDragDropTarget()){
+			if(const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_PATH")) image = static_cast<const char*>(payload->Data);
+			ImGui::EndDragDropTarget();
+		}
+		if(!image.empty()){
+			ImGui::UndoDragFloat("Slice", &slice, 0.25f, 0.0f, 512.0f);
+			ImGui::SetItemTooltip("Width of the picture's border, in its pixels, that is not stretched");
+		}
 	}
 };
 
@@ -616,9 +648,13 @@ inline void DescribeComponentSchema(schema::Tag<UIRectComponent>, schema::Compon
 inline void DescribeComponentSchema(schema::Tag<UIImageComponent>, schema::ComponentDesc& desc){
 	namespace sc = schema;
 	desc.category = "UI";
-	desc.description = "Filled rectangle (uses the entity's Texture when present).";
+	desc.description = "Panel filled with a color or a picture, with optional round corners and a blurred view of the game behind it.";
 	desc.Add({
 		sc::Color("Color", 4).Seq(),
+		sc::Float("Radius", "Corner radius in reference pixels. Values above half the short side make a capsule.").Range(0, 100000).Conditional(),
+		sc::Float("Blur", "Blur radius, in reference pixels, of the game behind the panel. Color is laid over it, so lower its alpha. Other UI behind the panel is not included.").Range(0, 200).Conditional(),
+		sc::AssetRef("Image", "texture", "Picture drawn instead of a plain color. Color multiplies it.").Conditional(),
+		sc::Float("Slice", "Border of the picture, in its pixels, that is not stretched.").Range(0, 100000).Conditional(),
 	});
 }
 

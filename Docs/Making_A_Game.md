@@ -91,8 +91,10 @@ Engine の `Script.dll` は構成ごとに `Script/Bin/Debug` と `Script/Bin/Re
 - 表面: `Asset/Texture/Surface/` に 15 種類 (ビルの窓、雪も)。`<名前>.png` の隣に `<名前>_normal.png`、`<名前>_orm.png` (AO / Roughness / Metallic)、`<名前>_emissive.png` (発光)
   があれば自動で使う。自分のテクスチャも同じ名前の付け方でよい。`TextureComponent` の **Surface Maps** で 1 枚ずつ選んでもよい。
 - 重ね貼り: `TextureComponent` の **Layers** で最大 3 枚。岩に雪 (`UpFacing`)、草地に土の道 (`MaskTexture`)、壁に汚れ (`Multiply`)、近くで見る面の細かい模様 (`Overlay`)。
-- 材質グラフ: 溶岩、苔、溶けて消える敵、光る膜などは、`MaterialComponent` の **Material Graph** で **New** を押してノードで作る。`Templates/MaterialGallery/Asset/MaterialGraph` の 7 つを写して始めるとよい。
+- 材質グラフ: 溶岩、苔、溶けて消える敵、光る膜などは、`MaterialComponent` の **Material Graph** で **New** を押してノードで作る。`Templates/MaterialGallery/Asset/MaterialGraph` の 8 つを写して始めるとよい。
+- ガラス・陽炎・レンズ: 材質グラフの `Scene Color` で後ろの画面を読み、ずらしてぼかす。`Emissive` につなぎ、`BaseColor` は黒にする。
 - 半透明: `BaseColor` の A を 1 未満にする。
+- UI の板: `UIImageComponent` の `Radius` で角丸、`Blur` で後ろのゲーム画面をぼかす (すりガラス。`Color` の A を下げる)、`Image` で絵。枠の付いた絵は `Slice` に枠の幅を入れると、大きさを変えても枠が伸びない。
 - 車: `Asset/Model/Vehicle/sports_car_*.obj` (車体・窓・黒い部品・前照灯・帯・車輪)。車体の色は `BaseColor` で変える。組み方は `Templates/NightApex` を見る。
 - 汚れ・ひび・水たまり・標示: `DecalComponent` を付けた Entity の箱 (Scale が大きさ) の中の面に、下 (-Y) へ向けて絵を貼る。
   `Asset/Texture/Decal/` に 6 種類。床に貼る時は Y を薄く (0.1〜0.3) して、動く物に付かないようにする。

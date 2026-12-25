@@ -1,0 +1,13 @@
+MaterialGraph: 1
+# 色の付いたガラス。後ろの画面を、面の向きでずらして読む。Blur を上げると、すりガラスになる。
+Nodes:
+  - {ID: 0, Type: Output, Position: [980, 80], Inputs: {BaseColor: [1, Out], Roughness: [2, Out], Emissive: [9, Out]}}
+  - {ID: 1, Type: Color, Position: [640, 0], Values: {Color: [0, 0, 0]}}
+  - {ID: 2, Type: Number, Position: [640, 120], Values: {Value: [0.05]}}
+  - {ID: 3, Type: WorldNormal, Position: [0, 160]}
+  - {ID: 4, Type: Vector2, Name: Bend, Position: [0, 300], Values: {Value: [-0.12, 0.12]}}
+  - {ID: 5, Type: Multiply, Position: [180, 200], Inputs: {A: [3, XYZ], B: [4, Out]}}
+  - {ID: 6, Type: Number, Name: Blur, Position: [180, 340], Values: {Value: [0]}}
+  - {ID: 7, Type: SceneColor, Position: [380, 240], Inputs: {Offset: [5, Out], Blur: [6, Out]}}
+  - {ID: 8, Type: Color, Name: Tint, Position: [380, 380], Values: {Color: [0.8, 0.95, 1]}}
+  - {ID: 9, Type: Multiply, Position: [660, 260], Inputs: {A: [7, Out], B: [8, Out]}}

@@ -25,6 +25,13 @@ cbuffer CbMaterialGraph : register(b11)
 };
 Texture2D MG_Textures[MATERIAL_GRAPH_TEXTURE_MAX] : register(t32);
 
+// Scene Color のノードが読む物。MG_PixelPosition は、呼ぶ前に材質の Shader が入れる。
+#ifdef MATERIAL_GRAPH_SCENE_COLOR
+#include "../Material/SceneLook.hlsli"
+Texture2D MG_SceneCopy : register(t44);
+static float2 MG_PixelPosition;
+#endif
+
 struct GraphInput
 {
     float2 uv;

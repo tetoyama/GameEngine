@@ -53,6 +53,42 @@ void MG_Triplanar(Texture2D image, SamplerState s, float3 position, float3 world
     a = color.a;
 }
 
+// 後ろに描かれた画面。offset と blur は画面の高さに対する割合。返すのは Emissive と同じ「表示の色 x 明るさ」。
+float3 MG_SceneColor(SamplerState s, float2 offset, float blur)
+{
+#ifdef MATERIAL_GRAPH_SCENE_COLOR
+    float width, height, levels;
+    MG_SceneCopy.GetDimensions(0, width, height, levels);
+    if (width < 1.0f)
+        return 0.0f;
+    float2 size = float2(width, height);
+    float2 center = MG_PixelPosition + offset * height;
+    float radius = clamp(blur, 0.0f, 0.5f) * height;
+    // 点の間隔に合わせて縮小した段を読み、少ない点でもむらを出さない。
+    float level = clamp(log2(max(radius * 0.35f, 1.0f)), 0.0f, levels - 1.0f);
+    float2 inset = exp2(ceil(level)) * 0.5f;   // 材質の Sampler は繰り返すので、画面の端は自分で止める
+    float3 sum = 0.0f;
+    float total = 0.0f;
+    int count = radius < 0.5f ? 1 : 24;
+    [loop]
+    for (int i = 0; i < count; ++i)
+    {
+        float along = count == 1 ? 0.0f : sqrt((i + 0.5f) / count);
+        float sine, cosine;
+        sincos(i * 2.3999632f, sine, cosine);
+        float weight = exp(-2.0f * along * along);
+        float2 at = clamp(center + float2(cosine, sine) * along * radius, inset, size - inset);
+        sum += MG_SceneCopy.SampleLevel(s, at / size, level).rgb * weight;
+        total += weight;
+    }
+    float3 color = max(sum / total, 0.0f);
+    float strength = max(max(color.r, max(color.g, color.b)), 1.0f);
+    return SceneLookHas(SCENE_LOOK_FLAG_LINEAR) ? LinearToSRGB(color / strength) * strength : color;
+#else
+    return 0.0f;
+#endif
+}
+
 float2 MG_Flipbook(float2 uv, float columns, float rows, float frame)
 {
     columns = max(floor(columns), 1.0f);

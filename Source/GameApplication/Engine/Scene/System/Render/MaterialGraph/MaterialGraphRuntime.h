@@ -109,6 +109,20 @@ private:
 	float m_time = 0.0f;
 };
 
+// 半透明を描く途中の画面の写し。Scene Color を使う材質が最初に来た時に、1 回だけ写す
+// (それより奥の物まで写る。Scene Color を使う物どうしは、互いの後ろに写らない)。
+class SceneColorCopy {
+public:
+	void Bind(GraphicsContext& graphics, ID3D11ShaderResourceView* scene);
+	void End(ID3D11DeviceContext& context);
+	void Release(){ m_view.Reset(); m_texture.Reset(); m_taken = false; }
+
+private:
+	Microsoft::WRL::ComPtr<ID3D11Texture2D> m_texture;
+	Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_view;
+	bool m_taken = false;
+};
+
 struct MaterialGraphExportResult {
 	int graphs = 0;
 	int shaders = 0;

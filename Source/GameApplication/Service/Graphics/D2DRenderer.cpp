@@ -5,13 +5,22 @@
 // =======================================================================
 #include "D2DRenderer.h"
 #include "GraphicsContext.h"
+#include <d2d1effects.h>
 #include <d2d1helper.h>
+#include <d2d1_1helper.h>
 #include <dwrite.h>
 #include <dxgi.h>
 #include <wrl/client.h>
 
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+#include "Backends/DirectX11/DirectXTex.h"
+
 #pragma comment(lib, "d2d1.lib")
 #pragma comment(lib, "dwrite.lib")
+#pragma comment(lib, "dxguid.lib")
 
 #define SAFE_RELEASE(p) if(p){ p->Release(); p = nullptr;}
 
@@ -21,8 +30,7 @@ D2DRenderer::D2DRenderer(GraphicsContext* context, HWND hwnd)
 }
 
 D2DRenderer::~D2DRenderer(){
-	m_textureBrush.Reset();
-	m_textureRenderTarget.Reset();
+	ReleaseTextureDraw();
 	SAFE_RELEASE(m_d2dRenderTarget);
 	SAFE_RELEASE(m_dwriteFactory);
 	SAFE_RELEASE(m_fontBrush);
@@ -91,17 +99,40 @@ void D2DRenderer::EndDraw(){
 	}
 }
 
-bool D2DRenderer::BeginTextureDraw(ID3D11Texture2D* texture){
-	m_textureDrawActive = false;
+void D2DRenderer::ReleaseTextureDraw(){
+	m_panelImages.clear();
+	m_backdrop.Reset();
+	m_blurEffect.Reset();
+	m_tintEffect.Reset();
 	m_textureBrush.Reset();
 	m_textureRenderTarget.Reset();
+	m_textureDrawActive = false;
+}
 
-	if(!texture || !m_graphicsContext || !m_dwriteFactory){
+// 画像の Bitmap と効果は Device に属するので、Context は作り直さずに使い続ける。
+bool D2DRenderer::EnsureTextureContext(){
+	if(m_textureRenderTarget && m_textureBrush) return true;
+	ReleaseTextureDraw();
+	ID2D1Factory* d2dFactory = m_graphicsContext->GetD2DFactory();
+	Microsoft::WRL::ComPtr<ID2D1Factory1> factory;
+	Microsoft::WRL::ComPtr<IDXGIDevice> dxgiDevice;
+	Microsoft::WRL::ComPtr<ID2D1Device> device;
+	if(!d2dFactory || FAILED(d2dFactory->QueryInterface(IID_PPV_ARGS(factory.GetAddressOf()))) ||
+		FAILED(m_graphicsContext->GetDevice()->QueryInterface(IID_PPV_ARGS(dxgiDevice.GetAddressOf()))) ||
+		FAILED(factory->CreateDevice(dxgiDevice.Get(), device.GetAddressOf())) ||
+		FAILED(device->CreateDeviceContext(D2D1_DEVICE_CONTEXT_OPTIONS_NONE, m_textureRenderTarget.GetAddressOf())) ||
+		FAILED(m_textureRenderTarget->CreateSolidColorBrush(D2D1::ColorF(D2D1::ColorF::White), m_textureBrush.GetAddressOf()))){
+		OutputDebugStringA("UI 用の Direct2D Context を作れませんでした。\n");
+		ReleaseTextureDraw();
 		return false;
 	}
+	return true;
+}
 
-	ID2D1Factory* d2dFactory = m_graphicsContext->GetD2DFactory();
-	if(!d2dFactory){
+bool D2DRenderer::BeginTextureDraw(ID3D11Texture2D* texture, ID3D11ShaderResourceView* backdrop){
+	m_textureDrawActive = false;
+
+	if(!texture || !m_graphicsContext || !m_dwriteFactory || !EnsureTextureContext()){
 		return false;
 	}
 
@@ -119,38 +150,186 @@ bool D2DRenderer::BeginTextureDraw(ID3D11Texture2D* texture){
 	}
 
 	const FLOAT dpi = static_cast<FLOAT>(GetDpiForWindow(m_hwnd));
-	D2D1_RENDER_TARGET_PROPERTIES props = D2D1::RenderTargetProperties(
-		D2D1_RENDER_TARGET_TYPE_DEFAULT,
-		D2D1::PixelFormat(
-			DXGI_FORMAT_R8G8B8A8_UNORM,
-			D2D1_ALPHA_MODE_PREMULTIPLIED
-		),
-		dpi,
-		dpi
-	);
-
-	hr = d2dFactory->CreateDxgiSurfaceRenderTarget(
+	Microsoft::WRL::ComPtr<ID2D1Bitmap1> target;
+	hr = m_textureRenderTarget->CreateBitmapFromDxgiSurface(
 		dxgiSurface.Get(),
-		&props,
-		m_textureRenderTarget.ReleaseAndGetAddressOf()
+		D2D1::BitmapProperties1(
+			D2D1_BITMAP_OPTIONS_TARGET,
+			D2D1::PixelFormat(DXGI_FORMAT_R8G8B8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED),
+			dpi,
+			dpi
+		),
+		target.GetAddressOf()
 	);
-	if(FAILED(hr) || !m_textureRenderTarget){
+	if(FAILED(hr) || !target){
 		return false;
+	}
+	m_textureRenderTarget->SetDpi(dpi, dpi);
+	m_textureRenderTarget->SetTarget(target.Get());
+
+	m_backdrop.Reset();
+	if(backdrop){
+		Microsoft::WRL::ComPtr<ID3D11Resource> resource;
+		Microsoft::WRL::ComPtr<ID3D11Texture2D> source;
+		Microsoft::WRL::ComPtr<IDXGISurface> surface;
+		backdrop->GetResource(resource.GetAddressOf());
+		if(SUCCEEDED(resource.As(&source)) && SUCCEEDED(source.As(&surface))){
+			D3D11_TEXTURE2D_DESC desc{};
+			source->GetDesc(&desc);
+			// 画面の a は不透明度ではないので読まない。
+			hr = m_textureRenderTarget->CreateBitmapFromDxgiSurface(
+				surface.Get(),
+				D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE, D2D1::PixelFormat(desc.Format, D2D1_ALPHA_MODE_IGNORE), dpi, dpi),
+				m_backdrop.GetAddressOf()
+			);
+			if(FAILED(hr)) OutputDebugStringA("UI のぼかしに使う画面を読めませんでした。\n");
+		}
 	}
 
-	hr = m_textureRenderTarget->CreateSolidColorBrush(
-		D2D1::ColorF(D2D1::ColorF::White),
-		m_textureBrush.ReleaseAndGetAddressOf()
-	);
-	if(FAILED(hr) || !m_textureBrush){
-		m_textureRenderTarget.Reset();
-		return false;
-	}
+	// しばらく使っていない画像を手放す。
+	++m_textureDrawSerial;
+	std::erase_if(m_panelImages, [this](const auto& entry){ return entry.second.used + 600 < m_textureDrawSerial; });
 
 	m_textureRenderTarget->BeginDraw();
+	m_textureRenderTarget->SetTransform(D2D1::Matrix3x2F::Identity());
 	m_textureRenderTarget->Clear(D2D1::ColorF(0.0f, 0.0f, 0.0f, 0.0f));
 	m_textureDrawActive = true;
 	return true;
+}
+
+// Texture を一度だけ CPU へ読み戻し、縮小した段ごとの Bitmap にする (形式を問わず使えるように)。
+const D2DRenderer::PanelImage* D2DRenderer::FindPanelImage(ID3D11ShaderResourceView* view){
+	PanelImage& image = m_panelImages[view];
+	image.used = m_textureDrawSerial;
+	if(image.source) return image.levels.empty() ? nullptr : &image;
+	image.source = view;
+
+	Microsoft::WRL::ComPtr<ID3D11Resource> resource;
+	view->GetResource(resource.GetAddressOf());
+	DirectX::ScratchImage pixels;
+	if(FAILED(DirectX::CaptureTexture(m_graphicsContext->GetDevice(), m_graphicsContext->GetDeviceContext(), resource.Get(), pixels))) return nullptr;
+	const auto replace = [&pixels](auto&& make){
+		DirectX::ScratchImage next;
+		if(FAILED(make(next))) return false;
+		pixels = std::move(next);
+		return true;
+	};
+	if(DirectX::IsCompressed(pixels.GetMetadata().format) && !replace([&](DirectX::ScratchImage& next){
+		return DirectX::Decompress(pixels.GetImages(), pixels.GetImageCount(), pixels.GetMetadata(), DXGI_FORMAT_UNKNOWN, next);
+	})) return nullptr;
+	// 色の値はそのまま使う (sRGB の印で明るさを変えない)。
+	if(DirectX::IsSRGB(pixels.GetMetadata().format)){
+		pixels.OverrideFormat(DirectX::MakeTypelessUNORM(DirectX::MakeTypeless(pixels.GetMetadata().format)));
+	}
+	if(pixels.GetMetadata().format != DXGI_FORMAT_R8G8B8A8_UNORM && !replace([&](DirectX::ScratchImage& next){
+		return DirectX::Convert(pixels.GetImages(), pixels.GetImageCount(), pixels.GetMetadata(), DXGI_FORMAT_R8G8B8A8_UNORM,
+			DirectX::TEX_FILTER_DEFAULT, DirectX::TEX_THRESHOLD_DEFAULT, next);
+	})) return nullptr;
+	if(!pixels.IsAlphaAllOpaque() && !replace([&](DirectX::ScratchImage& next){
+		return DirectX::PremultiplyAlpha(pixels.GetImages(), pixels.GetImageCount(), pixels.GetMetadata(), DirectX::TEX_PMALPHA_IGNORE_SRGB, next);
+	})) return nullptr;
+
+	for(std::size_t level = 0; level < pixels.GetMetadata().mipLevels; ++level){
+		const DirectX::Image* source = pixels.GetImage(level, 0, 0);
+		Microsoft::WRL::ComPtr<ID2D1Bitmap1> bitmap;
+		if(!source || FAILED(m_textureRenderTarget->CreateBitmap(
+			D2D1::SizeU(static_cast<UINT32>(source->width), static_cast<UINT32>(source->height)),
+			source->pixels, static_cast<UINT32>(source->rowPitch),
+			D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE, D2D1::PixelFormat(DXGI_FORMAT_R8G8B8A8_UNORM, D2D1_ALPHA_MODE_PREMULTIPLIED)),
+			bitmap.GetAddressOf()))) break;
+		image.levels.push_back(std::move(bitmap));
+	}
+	return image.levels.empty() ? nullptr : &image;
+}
+
+void D2DRenderer::DrawPanelBackdrop(const D2D1_RECT_F& rect, float blur){
+	if(!m_blurEffect && FAILED(m_textureRenderTarget->CreateEffect(CLSID_D2D1GaussianBlur, m_blurEffect.GetAddressOf()))) return;
+	m_blurEffect->SetInput(0, m_backdrop.Get());
+	m_blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_STANDARD_DEVIATION, (std::min)(blur * 0.5f, 100.0f));
+	m_blurEffect->SetValue(D2D1_GAUSSIANBLUR_PROP_BORDER_MODE, D2D1_BORDER_MODE_HARD);
+	m_textureRenderTarget->DrawImage(m_blurEffect.Get(), D2D1::Point2F(rect.left, rect.top), rect);
+}
+
+void D2DRenderer::DrawPanelImage(const Panel2D& panel, const PanelImage& image){
+	const D2D1_SIZE_F full = image.levels.front()->GetSize();
+	const float slice = (std::clamp)(panel.slice, 0.0f, (std::min)(full.width, full.height) * 0.5f);
+	std::size_t level = 0;
+	if(slice <= 0.0f){
+		// 小さく描く時は、縮小済みの段から読んでちらつきを防ぐ。
+		const float ratio = (std::min)(full.width / panel.width, full.height / panel.height);
+		if(ratio > 1.0f) level = (std::min)(static_cast<std::size_t>(std::log2(ratio)), image.levels.size() - 1);
+	}
+	ID2D1Bitmap1* bitmap = image.levels[level].Get();
+	const D2D1_SIZE_F size = bitmap->GetSize();
+
+	const bool tinted = panel.color.r < 1.0f || panel.color.g < 1.0f || panel.color.b < 1.0f;
+	if(tinted){
+		if(!m_tintEffect && FAILED(m_textureRenderTarget->CreateEffect(CLSID_D2D1ColorMatrix, m_tintEffect.GetAddressOf()))) return;
+		m_tintEffect->SetInput(0, bitmap);
+		m_tintEffect->SetValue(D2D1_COLORMATRIX_PROP_COLOR_MATRIX, D2D1::Matrix5x4F(
+			panel.color.r, 0, 0, 0, 0, panel.color.g, 0, 0, 0, 0, panel.color.b, 0, 0, 0, 0, panel.color.a, 0, 0, 0, 0));
+	}
+	const auto draw = [&](const D2D1_RECT_F& to, const D2D1_RECT_F& from){
+		const float width = to.right - to.left, height = to.bottom - to.top;
+		const float sourceWidth = from.right - from.left, sourceHeight = from.bottom - from.top;
+		if(width <= 0.0f || height <= 0.0f || sourceWidth <= 0.0f || sourceHeight <= 0.0f) return;
+		if(!tinted){
+			m_textureRenderTarget->DrawBitmap(bitmap, to, panel.color.a, D2D1_BITMAP_INTERPOLATION_MODE_LINEAR, from);
+			return;
+		}
+		m_textureRenderTarget->SetTransform(D2D1::Matrix3x2F::Scale(width / sourceWidth, height / sourceHeight) *
+			D2D1::Matrix3x2F::Translation(to.left, to.top));
+		m_textureRenderTarget->DrawImage(m_tintEffect.Get(), D2D1::Point2F(0.0f, 0.0f), from, D2D1_INTERPOLATION_MODE_LINEAR);
+		m_textureRenderTarget->SetTransform(D2D1::Matrix3x2F::Identity());
+	};
+	const float right = panel.x + panel.width, bottom = panel.y + panel.height;
+	if(slice <= 0.0f){
+		draw(D2D1::RectF(panel.x, panel.y, right, bottom), D2D1::RectF(0.0f, 0.0f, size.width, size.height));
+		return;
+	}
+	// 9 つに分けて、角はそのまま、辺は 1 方向、中は両方向に伸ばす。つなぎ目が透けないよう、画素の境で分ける。
+	const float edge = (std::min)(slice * panel.sliceScale, (std::min)(panel.width, panel.height) * 0.5f);
+	const float toX[4] = {panel.x, std::round(panel.x + edge), std::round(right - edge), right};
+	const float toY[4] = {panel.y, std::round(panel.y + edge), std::round(bottom - edge), bottom};
+	const float fromX[4] = {0.0f, slice, size.width - slice, size.width};
+	const float fromY[4] = {0.0f, slice, size.height - slice, size.height};
+	for(int row = 0; row < 3; ++row){
+		for(int column = 0; column < 3; ++column){
+			draw(D2D1::RectF(toX[column], toY[row], toX[column + 1], toY[row + 1]),
+				D2D1::RectF(fromX[column], fromY[row], fromX[column + 1], fromY[row + 1]));
+		}
+	}
+}
+
+void D2DRenderer::DrawPanelToTexture(const Panel2D& panel){
+	if(!m_textureDrawActive || panel.width <= 0.0f || panel.height <= 0.0f || panel.color.a <= 0.0f) return;
+	const D2D1_RECT_F rect = D2D1::RectF(panel.x, panel.y, panel.x + panel.width, panel.y + panel.height);
+	const float radius = (std::clamp)(panel.radius, 0.0f, (std::min)(panel.width, panel.height) * 0.5f);
+	const D2D1_ROUNDED_RECT rounded = D2D1::RoundedRect(rect, radius, radius);
+	if(panel.clipped) m_textureRenderTarget->PushAxisAlignedClip(panel.clip, D2D1_ANTIALIAS_MODE_ALIASED);
+	m_textureBrush->SetColor(panel.color);
+
+	if(panel.outline > 0.0f){
+		m_textureRenderTarget->DrawRoundedRectangle(rounded, m_textureBrush.Get(), panel.outline);
+	}else{
+		const PanelImage* image = panel.image ? FindPanelImage(panel.image.Get()) : nullptr;
+		const bool blurred = panel.blur > 0.0f && m_backdrop;
+		if(image || blurred){
+			Microsoft::WRL::ComPtr<ID2D1RoundedRectangleGeometry> mask;
+			if(radius > 0.0f) (void)m_graphicsContext->GetD2DFactory()->CreateRoundedRectangleGeometry(rounded, mask.GetAddressOf());
+			if(mask) m_textureRenderTarget->PushLayer(D2D1::LayerParameters1(rect, mask.Get()), nullptr);
+			else m_textureRenderTarget->PushAxisAlignedClip(rect, D2D1_ANTIALIAS_MODE_PER_PRIMITIVE);
+			if(blurred) DrawPanelBackdrop(rect, panel.blur);
+			if(image) DrawPanelImage(panel, *image);
+			if(mask) m_textureRenderTarget->PopLayer();
+			else m_textureRenderTarget->PopAxisAlignedClip();
+		}
+		if(!image){
+			if(radius > 0.0f) m_textureRenderTarget->FillRoundedRectangle(rounded, m_textureBrush.Get());
+			else m_textureRenderTarget->FillRectangle(rect, m_textureBrush.Get());
+		}
+	}
+	if(panel.clipped) m_textureRenderTarget->PopAxisAlignedClip();
 }
 
 void D2DRenderer::DrawTextToTexture(
@@ -212,17 +391,15 @@ void D2DRenderer::FillRectToTexture(
 }
 
 bool D2DRenderer::EndTextureDraw(){
-	if(!m_textureDrawActive || !m_textureRenderTarget){
-		m_textureBrush.Reset();
-		m_textureRenderTarget.Reset();
-		m_textureDrawActive = false;
-		return false;
-	}
+	if(!m_textureDrawActive) return false;
 
 	const HRESULT hr = m_textureRenderTarget->EndDraw();
 	m_textureDrawActive = false;
-	m_textureBrush.Reset();
-	m_textureRenderTarget.Reset();
+	// 描いた画面を持ち続けると、画面の大きさを変えられない。
+	m_textureRenderTarget->SetTarget(nullptr);
+	if(m_blurEffect) m_blurEffect->SetInput(0, nullptr);
+	m_backdrop.Reset();
+	if(FAILED(hr)) ReleaseTextureDraw();   // Device が失われた時は次の Frame で作り直す
 	return SUCCEEDED(hr);
 }
 

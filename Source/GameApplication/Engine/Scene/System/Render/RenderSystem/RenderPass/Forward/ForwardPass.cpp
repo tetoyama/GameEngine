@@ -65,6 +65,7 @@ void ForwardPass::Initialize(RenderSystem* renderSystem, SceneManagerContext* co
 
 void ForwardPass::Finalize() {
 	m_VertexShader.reset();
+	m_sceneCopy.Release();
 }
 
 void ForwardPass::SetInputs(LightingPass* lightingPass, GBufferPass* gBufferPass, ShadowMapPass* shadowMapPass) {
@@ -166,7 +167,9 @@ void ForwardPass::Execute(const RenderPassContext& viewContext){
 		info.ShaderID = materialID;
 		m_context->graphics->StageObjectInfo(info);
 		if(packet.bindings.material && packet.bindings.material->graph.Used()){
-			(void)MaterialGraphRuntime::Instance().Bind(*graphics, packet.bindings.material->graph, materialgraphbase::Forward + std::to_string(materialID));
+			MaterialGraphSettings& graph = packet.bindings.material->graph;
+			(void)MaterialGraphRuntime::Instance().Bind(*graphics, graph, materialgraphbase::Forward + std::to_string(materialID));
+			if(graph.readsScene) m_sceneCopy.Bind(*graphics, m_lightingPass->pRenderTarget->srv.Get());
 		}
 		renderable->Execute(ctx, packet);
 		MaterialGraphRuntime::Instance().Unbind(*deviceContext);
@@ -213,6 +216,7 @@ void ForwardPass::Execute(const RenderPassContext& viewContext){
 		}
 	}
 
+	m_sceneCopy.End(*deviceContext);
 	graphics->SetDepthMode(DepthMode::Write);
 	ID3D11RenderTargetView* nullRTV[1] = {nullptr};
 	deviceContext->OMSetRenderTargets(1, nullRTV, nullptr);

@@ -21,6 +21,7 @@
 #include "../Material/SurfaceMaps.hlsli"
 #endif
 
+#define MATERIAL_GRAPH_SCENE_COLOR 1   // 後ろの画面を読めるのは Forward だけ
 #include "../MaterialGraph/MaterialGraph.hlsli"
 
 // ================= Texture =================
@@ -58,6 +59,7 @@ MaterialInput GetMaterialInput(PS_IN In)
         LinearSampler, In.TexCoord, In.WorldPosition.xyz, Material.MaterialFlags,
         input.baseColor.rgb, input.normal, input.Metallic, input.Roughness, input.AO, input.Emissive.rgb);
 #ifdef MATERIAL_GRAPH
+    MG_PixelPosition = In.Position.xy;
     ApplyMaterialGraph(
         LinearSampler, In.TexCoord, In.WorldPosition.xyz, normalize(In.Normal.xyz), In.Diffuse,
         input.baseColor, input.normal, input.Metallic, input.Roughness, input.AO, input.Emissive.rgb, input.Emissive.a);
@@ -283,105 +285,6 @@ float ShadowFactorPoint(
 
     int tileIndex = ResolveShadowAtlasTileForEntry(faceLightIdx);
     return SampleShadowAtlasPCF(uv, depth, tileIndex, pcf);
-}
-
-float ShadowFactorCascades(
-    float3 worldPos,
-    int firstLightIdx,
-    int cascadeCount,
-    float receiverNdotL,
-    ShadowPCFParams pcf)
-{
-    uint texW, texH;
-    ShadowMap.GetDimensions(texW, texH);
-
-    float finalShadow = 1.0;
-
-    [loop]
-    for (int c = 0; c < cascadeCount; c++)
-    {
-        int safeIdx = min(firstLightIdx + c, LIGHT_MAX_COUNT - 1);
-        LIGHT cLight = Lights[LightSlot(safeIdx)];
-
-        float4 csp = mul(float4(worldPos, 1.0), cLight.LightView);
-        csp = mul(csp, cLight.LightProjection);
-
-        if (csp.w <= 0.0)
-            continue;
-
-        float3 ndc = csp.xyz / csp.w;
-        float2 cuv = ndc.xy * 0.5 + 0.5;
-        cuv.y = 1.0 - cuv.y;
-        float cdepth = ndc.z;
-
-        if (any(cuv < 0.0) || any(cuv > 1.0))
-            continue;
-
-        float bias = ResolveOrthographicShadowDepthBias(cLight.Param.w, receiverNdotL);
-        float depth = saturate(cdepth - bias);
-
-        int tileIndex = ResolveShadowAtlasTileForEntry(safeIdx);
-        float2 atlasTexelSize;
-        float2 sampleMin;
-        float2 sampleMax;
-        float2 suvBase = ResolveShadowAtlasSampleBase(
-            cuv,
-            tileIndex,
-            atlasTexelSize,
-            sampleMin,
-            sampleMax);
-        float shadow = SampleShadowAtlasPCFResolved(
-            suvBase,
-            depth,
-            atlasTexelSize,
-            sampleMin,
-            sampleMax,
-            pcf);
-
-        if (shadow >= 1.0 && c < cascadeCount - 1)
-            continue;
-
-        if (shadow < 1.0 && c > 0)
-        {
-            int2 safeLoadCoord = clamp(
-                int2(suvBase * float2(texW, texH)),
-                int2(0, 0),
-                int2((int) texW - 1, (int) texH - 1));
-            float rawDepth = ShadowMap.Load(int3(safeLoadCoord, 0)).r;
-            float zScale = cLight.LightProjection[2][2];
-            float deltaZ_ndc = abs(cdepth - rawDepth);
-            float deltaZ_view = deltaZ_ndc / max(abs(zScale), 0.000001f);
-            float3 occluderPos = worldPos - cLight.Direction.xyz * deltaZ_view;
-
-            LIGHT prevLight = Lights[LightSlot(safeIdx - 1)];
-            float4 prevSp = mul(float4(occluderPos, 1.0), prevLight.LightView);
-            prevSp = mul(prevSp, prevLight.LightProjection);
-
-            LIGHT firstLight = Lights[LightSlot(min(firstLightIdx, LIGHT_MAX_COUNT - 1))];
-            float4 firstSp = mul(float4(occluderPos, 1.0), firstLight.LightView);
-            firstSp = mul(firstSp, firstLight.LightProjection);
-
-            if (prevSp.w > 0.0 && firstSp.w > 0.0)
-            {
-                float3 prevNdc = prevSp.xyz / prevSp.w;
-                float2 prevUv = prevNdc.xy * 0.5 + 0.5;
-                prevUv.y = 1.0 - prevUv.y;
-                float3 firstNdc = firstSp.xyz / firstSp.w;
-
-                if (all(prevUv > 0.0) && all(prevUv < 1.0) &&
-                    firstNdc.z > 0.0 && prevNdc.z < 1.0)
-                {
-                    continue;
-                }
-            }
-        }
-
-        finalShadow = min(finalShadow, shadow);
-        if (finalShadow <= 0.0f)
-            break;
-    }
-
-    return finalShadow;
 }
 
 #endif

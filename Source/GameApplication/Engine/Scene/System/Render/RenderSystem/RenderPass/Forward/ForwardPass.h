@@ -5,6 +5,7 @@
 // =======================================================================
 #pragma once
 #include "../IRenderPass.h"
+#include "System/Render/MaterialGraph/MaterialGraphRuntime.h"
 #include <d3d11.h>
 #include <vector>
 #include <memory>
@@ -34,4 +35,5 @@ private:
 	LightingPass*  m_lightingPass  = nullptr;
 	GBufferPass*   m_gBufferPass   = nullptr;
 	ShadowMapPass* m_shadowMapPass = nullptr;
+	SceneColorCopy m_sceneCopy;
 };

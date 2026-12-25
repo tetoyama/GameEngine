@@ -117,6 +117,7 @@ struct Program {
 	std::string error;
 	int errorNode = -1;
 	unsigned outputs = 0;
+	bool readsScene = false;             // Scene Color を使う
 	bool Ok() const { return error.empty(); }
 };
 
@@ -245,6 +246,7 @@ private:
 		}
 		result.state = 1;
 		const NodeType& type = *node->type;
+		m_program.readsScene |= type.scene;
 		m_program.used[static_cast<std::size_t>(node - m_graph.nodes.data())] = 1;
 
 		int size = 1;

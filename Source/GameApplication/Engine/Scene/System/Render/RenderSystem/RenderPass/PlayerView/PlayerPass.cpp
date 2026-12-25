@@ -331,9 +331,6 @@ void PlayerPass::CompositeRuntimeUi(){
 	const UINT overlayHeight = static_cast<UINT>(
 		(std::max)(1.0f, m_outputSize.y)
 	);
-	ID3D11ShaderResourceView* runtimeUiSrv =
-		m_context->renderer->RenderRuntime2DOverlay(overlayWidth, overlayHeight);
-
 	ID3D11RenderTargetView* finalRtv =
 		postEffectPass->resultRtv ? *postEffectPass->resultRtv : nullptr;
 	result = postEffectPass->resultSrv;
@@ -342,6 +339,10 @@ void PlayerPass::CompositeRuntimeUi(){
 		Upscale(result, finalRtv);
 		result = playerRenderTarget->srv.Get();
 	}
+	// UI のぼかしは、UI を重ねる前の画面を読む。書き込み先のままでは読めない。
+	deviceContext->OMSetRenderTargets(0, nullptr, nullptr);
+	ID3D11ShaderResourceView* runtimeUiSrv =
+		m_context->renderer->RenderRuntime2DOverlay(overlayWidth, overlayHeight, result);
 	if(runtimeUiSrv && finalRtv && m_runtimeUiCopyShader &&
 		m_runtimeUiBlendState && m_runtimeUiDepthState){
 		Microsoft::WRL::ComPtr<ID3D11BlendState> previousBlendState;

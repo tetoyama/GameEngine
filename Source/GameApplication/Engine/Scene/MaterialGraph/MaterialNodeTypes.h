@@ -42,6 +42,7 @@ struct NodeType {
 	bool image = false;                  // 画像を 1 枚持つ
 	bool parameter = false;              // 名前を付けると、材質ごとに変えられる値になる
 	bool text = false;                   // HLSL を書き込むノード
+	bool scene = false;                  // 後ろに描かれた画面を読む (Forward で描く)
 };
 
 namespace types {
@@ -78,6 +79,7 @@ inline constexpr Pin kTimeIn[] = {Num("Speed", 1)};
 inline constexpr Pin kTimeOut[] = {Num("Time"), Num("Sine"), Num("Pulse")};
 inline constexpr Pin kDistanceIn[] = {Num("Near", 0), Num("Far", 50)};
 inline constexpr Pin kDistanceOut[] = {Num("Meters"), Num("Fade")};
+inline constexpr Pin kSceneColorIn[] = {Vec2("Offset", 0, 0), Num("Blur", 0)};
 inline constexpr Pin kMaterialOut[] = {{"BaseColor", 3}, Num("Metallic"), Num("Roughness"), Num("AO"), {"Emissive", 3}, Num("Opacity")};
 
 // ---- 画像 ----
@@ -160,6 +162,8 @@ inline constexpr NodeType kAll[] = {
 	{"VertexColor", "Vertex Color", "Input", "Colour painted on the model", {}, kVertexColor, "g.vertexColor.rgb; g.vertexColor.r; g.vertexColor.g; g.vertexColor.b; g.vertexColor.a"},
 	{"CameraDistance", "Camera Distance", "Input", "Metres from the camera, and 0 to 1 between Near and Far", kDistanceIn, kDistanceOut,
 		"distance(CameraPosition.xyz, g.worldPosition); saturate((distance(CameraPosition.xyz, g.worldPosition) - $0) / max($1 - $0, 1.0e-4f))"},
+	{"SceneColor", "Scene Color", "Input", "What is already drawn behind the surface, for glass, heat haze and lenses. Offset and Blur are parts of the screen height (0.02 = 2%). Connect to Emissive with a black BaseColor",
+		kSceneColorIn, kOut3, "MG_SceneColor(s, $0, $1)", nullptr, false, false, false, true},
 	{"Material", "Material Values", "Input", "The colour, maps and layers already set on the material and texture components", {}, kMaterialOut,
 		"g.baseColor; g.metallic; g.roughness; g.ao; g.emissive; g.opacity"},
 

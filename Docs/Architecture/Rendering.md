@@ -385,11 +385,13 @@ CPU参照実装と全3456 Clusterで一致（不一致0、最大107 Light / Clus
   最初の 1 回はその場で作り、編集中の作り直しは裏で行う。間違ったつなぎ方や HLSL のエラーの間は前の絵のまま、理由を画面とログに出す。
 - `Opacity` をつないだグラフは影の形も変わる。穴を開けるのは不透明のまま、透けさせる時は材質の `BaseColor` の A を 1 未満にする。
 - 静的な物は GPU 駆動の StaticBatch でまとめて描ける (`Opacity` を使うグラフと CPU の経路は 1 つずつ)。
+- **後ろの画面を読むには `Scene Color`** (ガラス、陽炎、レンズ)。`Offset` でずらし、`Blur` でぼかす (どちらも画面の高さに対する割合)。`Emissive` につなぎ、`BaseColor` は黒にする。
+  これを使う材質は、不透明でも他を描き終えた後 (Forward) に描く。画面の写しは、使う物がある時だけ、見る向きごとに 1 回作る。使う物どうしは互いの後ろに写らず、手前の物の色が縁に混じることがある。
 - 上限は値 128 個、画像 12 枚。対象は Model / Mesh など `GBufferPS` か Forward で描く物。頂点は動かせない。
 - 保存先は `Library/MaterialGraph`。`Export Game` は使う `.matgraph` の分を先に作って入れる。
 
 見本は `Templates/MaterialGallery` の `MaterialGraphs.scene` と `Asset/MaterialGraph`。ノードの表は `Scene/MaterialGraph/MaterialNodeTypes.h`
-(1 行足すと増える)、変換は `MaterialGraph.h`、実行時は `System/Render/MaterialGraph`、差し込み口は `Source/Shader/MaterialGraph` (b11、t32 - t43)。
+(1 行足すと増える)、変換は `MaterialGraph.h`、実行時は `System/Render/MaterialGraph`、差し込み口は `Source/Shader/MaterialGraph` (b11、t32 - t44)。
 
 ## Post effect
 

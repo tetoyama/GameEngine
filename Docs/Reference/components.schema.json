@@ -6946,8 +6946,14 @@
     },
     "UIImageComponent": {
       "additionalProperties": false,
-      "description": "Filled rectangle (uses the entity's Texture when present).",
+      "description": "Panel filled with a color or a picture, with optional round corners and a blurred view of the game behind it.",
       "properties": {
+        "Blur": {
+          "description": "Blur radius, in reference pixels, of the game behind the panel. Color is laid over it, so lower its alpha. Other UI behind the panel is not included.",
+          "maximum": 200.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "Color": {
           "default": [
             1.0,
@@ -6964,6 +6970,23 @@
         },
         "Component": {
           "const": "UIImageComponent"
+        },
+        "Image": {
+          "$ref": "#/$defs/assetRef",
+          "description": "Picture drawn instead of a plain color. Color multiplies it.",
+          "x-assetKind": "texture"
+        },
+        "Radius": {
+          "description": "Corner radius in reference pixels. Values above half the short side make a capsule.",
+          "maximum": 100000.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Slice": {
+          "description": "Border of the picture, in its pixels, that is not stretched.",
+          "maximum": 100000.0,
+          "minimum": 0.0,
+          "type": "number"
         }
       },
       "required": [

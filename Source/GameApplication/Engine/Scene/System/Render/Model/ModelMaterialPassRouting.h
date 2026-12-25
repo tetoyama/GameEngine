@@ -13,6 +13,8 @@ struct ModelMaterialPassRoutingDecision {
 namespace ModelMaterialPassRouting {
 
 inline bool RequiresAlphaBlend(const RenderPacket& packet) noexcept {
+	// 後ろの画面を読む材質は、不透明でも他を描き終えた後に描く。
+	if(packet.bindings.material && packet.bindings.material->graph.readsScene) return true;
 	if(const MaterialDescriptor* descriptor = packet.modelMaterial.GetDescriptor()){
 		if(descriptor->renderState.alphaMode == MaterialAlphaMode::Blend){
 			return true;

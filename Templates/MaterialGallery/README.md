@@ -14,6 +14,9 @@ up-facing sides, three layers through a mask, overlay + multiply. The far row is
 `Asset/Scene/MaterialGraphs.scene` shows the material graphs in `Asset/MaterialGraph`: lava, moss that follows the slope, tiles (one graph, two
 colours), dissolve, energy cells, HLSL code, wet ground. In front, a half transparent graph and plain glass. The pillars are batched.
 
+`Asset/Scene/GlassAndPanels.scene` adds glass that reads the picture behind it (`Glass.matgraph`: a ball that bends it, a frosted block) and UI
+panels: rounded corners, blur, pictures, a tint and a nine-slice frame.
+
 `Asset/Scene/Main.scene` is edited in the editor. Camera: (0, 4.1, -10) looking at the grid centre.
 
 What to look for: IBL reflections only on metallic > 0 (the PBR shader skips the environment term at metallic 0), the

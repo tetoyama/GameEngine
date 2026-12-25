@@ -73,6 +73,17 @@ void TestSizes(){
 	CHECK(program.Ok() && program.sizes.at(multiply) == 3 && program.outputs == WritesOpacity);
 }
 
+// 後ろの画面を読むグラフだと分かる (描く順が変わる)。つないでいなければ、ふつうの材質のまま。
+void TestSceneColor(){
+	Graph graph = Graph::Default();
+	const int scene = graph.Add(*FindType("SceneColor")).id;
+	CHECK(!Compile(graph).readsScene);
+	CHECK(graph.Connect(scene, 0, 0, Pin(*graph.nodes[0].type, "Emissive")));
+	const Program program = Compile(graph);
+	CHECK(program.Ok() && program.readsScene && program.outputs == WritesEmissive);
+	for(const char* base : {"GBufferPS", "StaticBatchGBufferPS", "shadowPS", "AutoGen/ForwardRenderingPS_0", "AutoGen/ForwardRenderingPS_1"}) CompileHlsl(program, base);
+}
+
 void TestMistakes(){
 	Graph graph = Graph::Default();
 	const int a = graph.Add(*FindType("OneMinus")).id;
@@ -168,6 +179,7 @@ void TestSamples(){
 int main(){
 	TestProgram();
 	TestSizes();
+	TestSceneColor();
 	TestMistakes();
 	TestEveryNode();
 	TestSamples();

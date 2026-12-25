@@ -27,6 +27,7 @@ struct MaterialGraphSettings {
 	std::shared_ptr<MaterialGraphAsset> asset;
 	std::map<std::string, std::shared_ptr<TextureData>> loadedImages;
 	bool changesShape = false;                            // 不透明度か頂点の位置を変えるグラフ。影の形も変わるので、まとめ描きしない
+	bool readsScene = false;                              // 後ろの画面を読むグラフ。他を描き終えた後 (Forward) に描く
 
 	bool Used() const noexcept { return !path.empty(); }
 
@@ -47,6 +48,7 @@ struct MaterialGraphSettings {
 		}
 		for(const auto& [name, image] : images){ text(name); text(image); }
 		if(changesShape) key = (key ^ 1) * 1099511628211ull;
+		if(readsScene) key = (key ^ 2) * 1099511628211ull;
 		return key == 0 ? 1 : key;
 	}
 };

@@ -6,6 +6,7 @@
 #include "MainRenderer.h"
 #include <dwrite.h>
 #include <d2d1.h>
+#include <algorithm>
 #include <utility>
 #include <vector>
 
@@ -48,6 +49,18 @@ void MainRenderer::FillRect2D(
 	command.width = width;
 	command.height = height;
 	command.color = color;
+	m_runtime2DCommands.push_back(std::move(command));
+}
+
+void MainRenderer::DrawPanel2D(Panel2D panel){
+	if(panel.width <= 0.0f || panel.height <= 0.0f){
+		return;
+	}
+
+	Runtime2DCommand command;
+	command.type = Runtime2DCommandType::Panel;
+	command.panel = m_runtime2DPanels.size();
+	m_runtime2DPanels.push_back(std::move(panel));
 	m_runtime2DCommands.push_back(std::move(command));
 }
 
@@ -122,19 +135,22 @@ void MainRenderer::ReleaseRuntime2DOverlayTarget() noexcept {
 
 ID3D11ShaderResourceView* MainRenderer::RenderRuntime2DOverlay(
 	UINT width,
-	UINT height
+	UINT height,
+	ID3D11ShaderResourceView* backdrop
 ){
 	if(m_runtime2DCommands.empty()){
 		return nullptr;
 	}
 
 	if(!m_d2dRenderer || !EnsureRuntime2DOverlayTarget(width, height)){
-		m_runtime2DCommands.clear();
+		ClearRuntime2D();
 		return nullptr;
 	}
 
-	if(!m_d2dRenderer->BeginTextureDraw(m_runtime2DOverlayTexture.Get())){
-		m_runtime2DCommands.clear();
+	const bool blurred = std::any_of(m_runtime2DPanels.begin(), m_runtime2DPanels.end(),
+		[](const Panel2D& panel){ return panel.blur > 0.0f; });
+	if(!m_d2dRenderer->BeginTextureDraw(m_runtime2DOverlayTexture.Get(), blurred ? backdrop : nullptr)){
+		ClearRuntime2D();
 		return nullptr;
 	}
 
@@ -159,23 +175,27 @@ ID3D11ShaderResourceView* MainRenderer::RenderRuntime2DOverlay(
 				command.color
 			);
 			break;
+
+		case Runtime2DCommandType::Panel:
+			m_d2dRenderer->DrawPanelToTexture(m_runtime2DPanels[command.panel]);
+			break;
 		}
 	}
 
 	const bool drawSucceeded = m_d2dRenderer->EndTextureDraw();
-	m_runtime2DCommands.clear();
+	ClearRuntime2D();
 	return drawSucceeded ? m_runtime2DOverlaySrv.Get() : nullptr;
 }
 
 void MainRenderer::FlushRuntime2DOverlay(){
 	// Runtime UIの正規出力先はPlayerPass。Cameraなし等で消費されなかったCommandを
 	// Editor全体のSwapChainへ漏らさず、このFrameの終端で破棄する。
-	m_runtime2DCommands.clear();
+	ClearRuntime2D();
 }
 
 void MainRenderer::BeginFrame() {
 	// 前Frameが途中終了してもRuntime UIを持ち越さない。
-	m_runtime2DCommands.clear();
+	ClearRuntime2D();
 
 	if(!m_graphicsContext || m_graphicsContext->IsDeviceLost()){
 		return;
@@ -187,7 +207,7 @@ void MainRenderer::BeginFrame() {
 
 void MainRenderer::EndFrame(bool vsync) {
 	if(!m_graphicsContext || m_graphicsContext->IsDeviceLost()){
-		m_runtime2DCommands.clear();
+		ClearRuntime2D();
 		m_gpuPassTimingProfiler.Reset();
 		return;
 	}

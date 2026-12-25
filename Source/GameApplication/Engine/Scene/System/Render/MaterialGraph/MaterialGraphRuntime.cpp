@@ -230,6 +230,7 @@ bool MaterialGraphRuntime::Bind(GraphicsContext& graphics, MaterialGraphSettings
 	if(!settings.asset) settings.asset = Load(settings.path);
 	if(!settings.asset) return false;
 	settings.changesShape = settings.asset->program && (settings.asset->program->outputs & (matgraph::WritesOpacity | matgraph::WritesOffset)) != 0;
+	settings.readsScene = settings.asset->program && settings.asset->program->readsScene;
 	const MaterialGraphAsset::Variant* variant = Prepare(*settings.asset, base);
 	if(!variant || !variant->program) return false;
 	ID3D11Device& device = *graphics.GetDevice();
@@ -281,6 +282,45 @@ std::string MaterialGraphRuntime::Source(const MaterialGraphAsset& asset, const 
 	std::string error;
 	std::string text = matgraph::ShaderSource(*asset.program, base, GeneratedShaderLibrary::ReadSource, error);
 	return text.empty() ? "// " + error : text;
+}
+
+void SceneColorCopy::Bind(GraphicsContext& graphics, ID3D11ShaderResourceView* scene){
+	if(m_taken || !scene) return;
+	ID3D11Device& device = *graphics.GetDevice();
+	ID3D11DeviceContext& context = *graphics.GetDeviceContext();
+	Microsoft::WRL::ComPtr<ID3D11Resource> resource;
+	Microsoft::WRL::ComPtr<ID3D11Texture2D> source;
+	scene->GetResource(resource.GetAddressOf());
+	if(FAILED(resource.As(&source))) return;
+	D3D11_TEXTURE2D_DESC wanted{};
+	source->GetDesc(&wanted);
+	D3D11_TEXTURE2D_DESC desc{};
+	if(m_texture) m_texture->GetDesc(&desc);
+	if(!m_texture || desc.Width != wanted.Width || desc.Height != wanted.Height || desc.Format != wanted.Format){
+		Release();
+		wanted.MipLevels = 0;
+		wanted.ArraySize = 1;
+		wanted.Usage = D3D11_USAGE_DEFAULT;
+		wanted.BindFlags = D3D11_BIND_SHADER_RESOURCE | D3D11_BIND_RENDER_TARGET;   // GenerateMips に両方要る
+		wanted.CPUAccessFlags = 0;
+		wanted.MiscFlags = D3D11_RESOURCE_MISC_GENERATE_MIPS;
+		if(FAILED(device.CreateTexture2D(&wanted, nullptr, m_texture.GetAddressOf())) ||
+			FAILED(device.CreateShaderResourceView(m_texture.Get(), nullptr, m_view.GetAddressOf()))){
+			Release();
+			return;
+		}
+	}
+	context.CopySubresourceRegion(m_texture.Get(), 0, 0, 0, 0, source.Get(), 0, nullptr);
+	context.GenerateMips(m_view.Get());
+	context.PSSetShaderResources(TextureSlot_SceneColorCopy, 1, m_view.GetAddressOf());
+	m_taken = true;
+}
+
+void SceneColorCopy::End(ID3D11DeviceContext& context){
+	if(!m_taken) return;
+	ID3D11ShaderResourceView* none = nullptr;
+	context.PSSetShaderResources(TextureSlot_SceneColorCopy, 1, &none);
+	m_taken = false;
 }
 
 MaterialGraphExportResult ExportMaterialGraphShaders(const std::vector<std::filesystem::path>& files, const std::filesystem::path& cache){

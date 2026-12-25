@@ -656,7 +656,7 @@ void GBufferPass::Execute(const RenderPassContext& context){
 		}
 		if(!m_renderSystem->ShouldRenderPacket(regularView, packet)) continue;
 		if(packet.bindings.material &&
-			packet.bindings.material->Material.BaseColor.w < 0.999f){
+			(packet.bindings.material->Material.BaseColor.w < 0.999f || packet.bindings.material->graph.readsScene)){
 			continue;
 		}
 

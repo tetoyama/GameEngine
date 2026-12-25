@@ -5,7 +5,7 @@
 Scene / Prefab YAML stores each component as an item of an entity's `Components` list: `- Component: <Name>` followed by the fields below at the same level. Machine-readable form: [components.schema.json](components.schema.json), [scene.schema.json](scene.schema.json). Validate a file with `GameEngine.exe --validate-scene <file>`.
 
 - Components: 112 (112 fully described; 31 use REFLECT_FIELD, 77 have a schema descriptor)
-- Fields: 763
+- Fields: 767
 - Types: `vector3 {x, y, z}` is a map, `[3 numbers]` is a flow sequence, `assetRef` is a path string or `{guid, path}` (FormatVersion 2), `entityRef` is the `Entity` ID of another entity in the same file (0 = none).
 - Flags: *optional* = only written in some states (not in the default encode); *runtime state* = saved but overwritten at runtime; *editor-only* = editor state with no runtime effect; *legacy* = read by decode, never written.
 
@@ -60,7 +60,7 @@ Scene / Prefab YAML stores each component as an item of an entity's `Components`
 | [EffectComponent](#effectcomponent) | Effects | 8 | declared |
 | [RuntimeTextComponent](#runtimetextcomponent) | UI | 13 | declared |
 | [UIRectComponent](#uirectcomponent) | UI | 8 | declared |
-| [UIImageComponent](#uiimagecomponent) | UI | 1 | declared |
+| [UIImageComponent](#uiimagecomponent) | UI | 5 | declared |
 | [UITextComponent](#uitextcomponent) | UI | 6 | declared |
 | [UIButtonComponent](#uibuttoncomponent) | UI | 16 | declared |
 | [UIToggleComponent](#uitogglecomponent) | UI | 18 | declared |
@@ -963,11 +963,15 @@ Runtime UI rectangle (anchors / pivot / size in reference pixels).
 
 ### UIImageComponent
 
-Filled rectangle (uses the entity's Texture when present).
+Panel filled with a color or a picture, with optional round corners and a blurred view of the game behind it.
 
 | Key | Type | Default | Range / Units / Values | Flags | Description |
 |---|---|---|---|---|---|
 | `Color` | color (rgba) [4 numbers] | `[1.0,1.0,1.0,1.0]` |  |  |  |
+| `Radius` | float |  | 0 .. 100000 | optional | Corner radius in reference pixels. Values above half the short side make a capsule. |
+| `Blur` | float |  | 0 .. 200 | optional | Blur radius, in reference pixels, of the game behind the panel. Color is laid over it, so lower its alpha. Other UI behind the panel is not included. |
+| `Image` | assetRef(texture) |  |  | optional | Picture drawn instead of a plain color. Color multiplies it. |
+| `Slice` | float |  | 0 .. 100000 | optional | Border of the picture, in its pixels, that is not stretched. |
 
 ### UITextComponent
 
