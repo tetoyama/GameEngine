@@ -82,7 +82,7 @@ Engine の `Script.dll` は構成ごとに `Script/Bin/Debug` と `Script/Bin/Re
 - 手持ちの VRM 1.0 は `Tools/Characters/import_vrm.ps1 -In モデル.vrm -Out プロジェクト\Asset\Model\名前.glb -Height 1.7` で、同じ動きが使える `.glb` になる。表情と揺れものは写さない。利用条件はモデルごとに確かめること。
   元の骨組みと体型のまま使うなら、`.vrm` を `.glb` に変えて置くだけでよい。その時は動きも、その骨の名前で書き出した物を使う (見本は `Templates/Parkour` の MIRAGE)。glTF のモーションのうち動かない骨は、モデル自身の骨の長さを使う。
 - Animator の State に `TimeParameter` (Float) を書くと、時間ではなくその値 (0〜1) が再生位置になる。よじ登りや壁走りのように、体の動きと絵を合わせたい時に使う。抜けていく State も、次の State が同じ値を使わなければ動き続ける。
-- モーションに後から骨の動きを足すには、モデルと同じ Entity に `PoseAdjustComponent` を付け、Script から値を変える。`Turns` は骨をその場で回し (頭を向ける、腕を広げる)、`Reaches` は手や足を World の点へ伸ばす (`Bend` で肘や膝の向き、`Forward` / `Up` と `TurnWeight` で手のひらや足の向きも決められる)。`Shift` は見た目だけをずらす。`FootIKComponent` の `LockFeet` は着いた足を留めて滑りを隠し、`Drop` は足を残して腰を下げる。見本は `Script/Script/ParkourCharacter.cpp` の `AdjustBody`。
+- モーションに後から骨の動きを足すには、モデルと同じ Entity に `PoseAdjustComponent` を付け、Script から値を変える。`Turns` は骨をその場で回し (頭を向ける、腕を広げる)、`Reaches` は手や足を World の点へ伸ばす (`Bend` で肘や膝の向き、`Forward` / `Up` と `TurnWeight` で手のひらや足の向きも決められる)。`Shift` は見た目だけをずらす。`Sway` は胸などの骨を支点に、そこから下の体を振る (ぶら下がった体の揺れ)。`FootIKComponent` の `LockFeet` は着いた足を留めて滑りを隠し、`Drop` は足を残して腰を下げる。見本は `Script/Script/ParkourCharacter.cpp` の `AdjustBody`。
 - アニメ調の人物は `MaterialComponent` の `ShaderID` を 5 (`MToonShader`) にする。VRM の MToon と同じ 2 色塗りで、`Metallic` が影の色の濃さ (標準 0.36)、`Roughness` が境目のぼかし (標準 0.1)。古いプロジェクトでは `Asset/EngineConfig.yaml` の `ShaderMaterial` に `MToonShader.hlsli: ShadeMaterial_MToon` を足す。
 - 太陽 (`Directional CSM`) の影は、`CSM.ShadowDistance` を 0 にしておくと手前 160 m に付く。広く見せたい時だけ増やす (増やすほど手前の影は粗くなる)。
 - 頂点カラーで塗られたモデル (OBJ / glTF / FBX) は、その色が `BaseColor` とテクスチャに掛かって出る。設定は不要。

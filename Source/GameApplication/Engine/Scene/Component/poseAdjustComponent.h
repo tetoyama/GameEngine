@@ -8,6 +8,7 @@
 //   Shift   : 体ごとずらす。
 //   Wall    : 頭や胴を、壁の面より手前に保つ (KeepOut の骨と半径)。足りない分だけ体を離す。
 //   Pull    : Pulls の付いた手足が届くまで、体を引き寄せる。ぶら下がりなど。
+//   Sway    : 骨 (胸など) とその先はそのまま、残りの体 (腰と脚) をその骨の周りに振る。ぶら下がった体の揺れなど。
 //   Reaches : 手や足の先を、World の点へ伸ばす。先・その親・そのまた親の 3 本を曲げる。先の向きも決められる。
 //
 // 値は Script から毎フレーム書き換えてよい。上から順に効き、FootIKComponent はこの後に解く。
@@ -52,8 +53,16 @@ struct PoseAdjustComponent {
 		float radius = 0.1f;
 		int index = -1;                   // 実行時
 	};
+	struct Sway {
+		std::string bone;                 // 動かさない骨。空なら使わない
+		std::string body;                 // 位置を調べる骨 (腰など)
+		Vector3 turn;                     // World の軸の向き × 角度 (度)
+		int index = -1, bodyIndex = -1;   // 実行時
+		Vector3 pivot, at;                // 実行時: 振る前の bone と body の位置 (Entity 空間)
+	};
 	bool enabled = true;
 	float weight = 1.0f;
+	Sway sway;
 	std::vector<Turn> turns;
 	std::vector<Reach> reaches;
 	float restYaw = 0.0f;                 // 基本姿勢が Entity の前から何度横を向いて作られているか。後ろ向きなら 180
@@ -100,6 +109,9 @@ struct PoseAdjustComponent {
 			item["Pulls"] = reach.pulls;
 			node["Reaches"].push_back(item);
 		}
+		node["SwayBone"] = sway.bone;
+		node["SwayBody"] = sway.body;
+		node["SwayTurn"] = sway.turn;
 		node["RestYaw"] = restYaw;
 		node["Shift"] = shift;
 		node["WallPoint"] = wallPoint;
@@ -151,6 +163,9 @@ struct PoseAdjustComponent {
 				reaches.push_back(std::move(reach));
 			}
 		}
+		if(node["SwayBone"]) sway.bone = node["SwayBone"].as<std::string>();
+		if(node["SwayBody"]) sway.body = node["SwayBody"].as<std::string>();
+		if(node["SwayTurn"]) sway.turn = node["SwayTurn"].as<Vector3>();
 		if(node["RestYaw"]) restYaw = node["RestYaw"].as<float>();
 		if(node["Shift"]) shift = node["Shift"].as<Vector3>();
 		if(node["WallPoint"]) wallPoint = node["WallPoint"].as<Vector3>();
@@ -197,6 +212,9 @@ struct PoseAdjustComponent {
 		ImGui::SeparatorText("Body");
 		ImGui::UndoDragFloat("Rest Pose Yaw (deg)", &restYaw, 1.0f, -180.0f, 180.0f);
 		ImGui::UndoDragFloat3("Shift (World)", &shift.x, 0.01f);
+		ImGui::UndoInputText("Sway Around Bone", &sway.bone);
+		ImGui::UndoInputText("Swayed Body Bone", &sway.body);
+		ImGui::UndoDragFloat3("Sway (World Axis x deg)", &sway.turn.x, 0.5f);
 		ImGui::UndoSliderFloat("Pull Weight", &pullWeight, 0.0f, 1.0f);
 		ImGui::UndoDragFloat3("Pull Direction (World)", &pull.x, 0.01f);
 		ImGui::UndoDragFloat2("Pull Range (m)", &pullRange.x, 0.01f);
@@ -248,6 +266,9 @@ inline void DescribeComponentSchema(schema::Tag<PoseAdjustComponent>, schema::Co
 			sc::Float("TwistLimit", "Most twist of the wrist or ankle from the rest pose.").Range(0, 180).Units("deg"),
 			sc::Bool("Pulls", "The body moves along Pull until this limb reaches."),
 		}), "Limbs bent towards a point."),
+		sc::String("SwayBone", "Bone, such as the chest, that keeps its pose together with everything below it while the rest of the body swings about it. Empty = no sway."),
+		sc::String("SwayBody", "Bone, such as the hips, whose position scripts can read before the sway."),
+		sc::Vec3("SwayTurn", "World axis times the angle of the swing.").Units("deg"),
 		sc::Float("RestYaw", "Which way the model's rest pose faces, from the entity's forward: 180 for a model built facing backwards. Used by Forward and Up.").Units("deg"),
 		sc::Vec3("Shift", "Moves the whole body, in world directions.").Units("m"),
 		sc::Vec3("WallPoint", "A point on the wall the body is kept out of (world).").Units("m"),

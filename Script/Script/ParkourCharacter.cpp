@@ -25,6 +25,22 @@ bool UsesPhase(int pose){ return pose != Locomotion && pose != Fall && pose != S
 
 // PoseAdjustComponent::reaches の並び。
 enum Limb { kRightHand = 0, kLeftFoot, kRightFoot, kLeftHand };
+constexpr int kLeftThigh = 6;            // PoseAdjustComponent::turns の並び。次が右
+float Part(float from, float to, float x){ return std::clamp((x - from) / (to - from), 0.0f, 1.0f); }
+// a を b へ向ける、最短の回転。軸 × 度。
+Vector3 Between(const Vector3& a, const Vector3& b){
+	const Vector3 axis = Vec3Cross(a, b);
+	const float size = axis.length();
+	return size < 1.0e-6f ? Vector3() : axis * (std::atan2(size, Dot(a, b)) / kRadian / size);
+}
+Vector3 Most(const Vector3& v, float most){ const float length = v.length(); return length > most ? v * (most / length) : v; }
+Vector3 Turned(const Vector3& v, const Vector3& turn){
+	const float angle = turn.length();
+	if(angle < 1.0e-4f) return v;
+	const Vector3 axis = turn * (1.0f / angle);
+	const float c = std::cos(angle * kRadian), s = std::sin(angle * kRadian);
+	return v * c + Vec3Cross(axis, v) * s + axis * (Dot(axis, v) * (1.0f - c));
+}
 float Fraction(float x){ return x - std::floor(x); }
 Vector3 Rotated(const Vector3& v, const DirectX::XMFLOAT4& turn){
 	DirectX::XMFLOAT3 out;
@@ -92,6 +108,9 @@ void ParkourCharacter::OnStart(){
 		adjust->turns.clear();
 		for(const char* bone : {"spine", "chest", "neck", "head"}) adjust->turns.push_back({bone});
 		for(const char* bone : {"upper_arm.L", "upper_arm.R"}) adjust->turns.push_back({bone, Vector3(), true});
+		for(const char* bone : {"upper_leg.L", "upper_leg.R"}) adjust->turns.push_back({bone});
+		adjust->sway.bone = "chest";
+		adjust->sway.body = "hips";
 		adjust->reaches.clear();
 		for(const char* bone : {"hand.R", "foot.L", "foot.R", "hand.L"}) adjust->reaches.push_back({bone});
 		for(const int hand : {kRightHand, kLeftHand}){ adjust->reaches[hand].bendLimit = 45.0f; adjust->reaches[hand].twistLimit = 65.0f; adjust->reaches[hand].pulls = true; }
@@ -214,6 +233,7 @@ void ParkourCharacter::Pilot(float dt){
 		else if(action == "spin"){ if(flying && m_spins == 0 && m_elapsed > 0.3f) m_jumpBuffer = 0.14f; }
 		else if(action == "stomp"){ if(flying && !m_stomp && m_elapsed > 0.35f) m_slideBuffer = 0.22f; }
 		else if(action == "roll"){ if(flying && m_velocity.y < -4.0f) m_slideBuffer = 0.22f; }
+		else if(action == "cancel"){ if(m_legStarted && m_move == Move::Vault && !m_vaultRoll && m_elapsed > 0.1f){ m_slideBuffer = 0.22f; Say("roll asked"); } }      // 乗り越えの途中でロール
 		else if(action == "land") land = true;                    // 着くまで次へ移らない
 		else if(action == "back") back = true;                    // 鉄棒で 1 度だけ後ろへ倒して、向き直る
 		else if(action == "idle") idle = true;                    // 入力なし (鉄棒に任せて揺れる)
@@ -302,6 +322,7 @@ void ParkourCharacter::Animate(float dt){
 	SetAnimatorFloat("Pace", std::clamp(pace, 0.0f, 2.5f));
 	SetAnimatorFloat("Phase", m_phase);
 	SetAnimatorFloat("Style", m_style);
+	SetAnimatorFloat("Side", m_slideMirror ? 1.0f : 0.0f);
 	SetAnimatorFloat("Roll", m_rollKind);
 	AdjustBody(pose, dt);
 	PlaceLimbs(pose, dt);
@@ -375,7 +396,24 @@ void ParkourCharacter::AdjustBody(int pose, float dt){
 		PointAt(line, std::clamp(m_along + 0.5f * way, 0.0f, Length(line)), ahead);
 		bank = std::clamp(std::remainder(std::atan2(ahead.x, ahead.z) - std::atan2(now.x, now.z), full) / kRadian * 0.6f, -10.0f, 10.0f);
 	}
-	const Vector3 euler(m_shownTilt + m_leanPitch * kRadian, m_bodyYaw + spin, (m_leanRoll - bank) * kRadian);
+	{      // 滑り: 体を、坂や階段の並びに沿わせる
+		float target = 0.0f;
+		if(pose == Slide && m_grounded){
+			const PhysicsAPI physics(GetModuleTable<ScriptPhysicsAPI>(), ref);
+			const Vector3 way = Unit(m_facing);
+			float count = 0.0f, s1 = 0.0f, h1 = 0.0f, ss = 0.0f, sh = 0.0f;
+			for(int i = 0; i < 6; ++i){
+				const float s = -0.6f + 0.4f * static_cast<float>(i);
+				const auto hit = physics.Raycast(m_feet + way * s + kUp, -kUp, 2.5f);
+				if(!hit || hit.distance <= 0.001f || hit.normal.y < 0.5f) continue;
+				const float h = 1.0f - hit.distance;
+				count += 1.0f; s1 += s; h1 += h; ss += s * s; sh += s * h;
+			}
+			if(const float under = count * ss - s1 * s1; count >= 3.0f && under > 1.0e-5f) target = std::clamp(-std::atan((count * sh - s1 * h1) / under) / kRadian, -35.0f, 35.0f);
+		}
+		m_slidePitch += (target - m_slidePitch) * Ease(1.0f / 0.15f, dt);
+	}
+	const Vector3 euler(m_shownTilt + (m_leanPitch + m_slidePitch) * kRadian, m_bodyYaw + spin, (m_leanRoll - bank) * kRadian);
 	if(std::fabs(m_poleTurn) < 1.0e-3f) transform->SetRotationEuler(euler);
 	else{
 		DirectX::XMFLOAT4 turned;
@@ -459,6 +497,7 @@ void ParkourCharacter::PlaceLimbs(int pose, float dt){
 	PoseAdjustComponent::Reach* const hands[] = {&adjust->reaches[kLeftHand], &adjust->reaches[kRightHand]};
 	PoseAdjustComponent::Reach* const feet[] = {&adjust->reaches[kLeftFoot], &adjust->reaches[kRightFoot]};
 	const Vector3 shoulders = (world(hands[0]->root) + world(hands[1]->root)) * 0.5f;
+	for(int side = 0; side < 2; ++side) hands[side]->bend = Vector3();
 	float hold[2] = {}, stand[2] = {}, pull = 0.0f, wall = 0.0f;       // 合わせたい強さ。左、右
 	Vector3 shift;
 	// 指の向きと手の甲の向きで置く。
@@ -479,7 +518,7 @@ void ParkourCharacter::PlaceLimbs(int pose, float dt){
 	switch(pose){
 	case Hang: {
 		const Vector3& out = m_ledge.normal;
-		const Vector3 right = Right(-out), wrist = out * 0.025f - kUp * 0.02f;
+		const Vector3 right = Right(-out), wrist = out * 0.025f - kUp * 0.055f;
 		const float weight = std::fabs(m_style), way = m_style < 0.0f ? -1.0f : 1.0f;
 		if(weight < 0.01f || way != m_shimmyWay) m_shimmyHeld[0] = m_shimmyHeld[1] = false;
 		m_shimmyWay = way;
@@ -507,9 +546,73 @@ void ParkourCharacter::PlaceLimbs(int pose, float dt){
 		adjust->pull = kUp;
 		adjust->pullRange = Vector2(-0.3f, 0.6f);
 		pull = 1.0f;
+		m_hangBelow = std::clamp(m_ledge.edge.y - shoulders.y, 0.2f, 0.7f);
+		// 脚は、腰の真下へ重さで垂れる。壁には触れさせない。横へ伝う間は、少し膝を開く。
+		m_bow = Approach(m_bow, std::clamp(std::fabs(m_shimmy) / 1.6f, 0.0f, 1.0f), dt / 0.25f);
+		const float bow = Smooth(m_bow);
+		for(int side = 0; side < 2; ++side){
+			const Vector3 hip = world(feet[side]->root), outside = right * sign[side];
+			const float length = m_legLength, phase = m_hangClock * 360.0f * kRadian / 1.7f + (side ? 1.9f : 0.0f);
+			const float reach = 0.97f - 0.04f * (0.5f + 0.5f * std::sin(phase + 1.0f)) - 0.06f * bow;
+			Vector3 at = hip + Turned(Turned(-kUp, right * (std::sin(phase) * 4.0f)), m_legSway) * (length * reach) + outside * (0.06f * bow);
+			if(const float gap = Dot(at - m_ledge.edge, out); gap < 0.12f) at += out * (0.12f - gap);
+			plant(side, at, Unit(-kUp * 0.85f + out * 0.15f + outside * (0.35f * bow)), -out, Unit(-out + outside * (0.9f * bow)));
+		}
+		adjust->turns[3].degrees += Vector3(std::sin(m_hangClock * 360.0f * kRadian / 4.3f + 0.7f) * 4.0f, std::sin(m_hangClock * 360.0f * kRadian / 3.1f) * 10.0f, 0.0f);
 		break;
 	}
-	case Climb: if(m_phase < 0.3f) hold[0] = hold[1] = 1.0f; break;                    // 体が縁を越えるまで手を離さない
+	case Climb: {      // 肩が縁より上へ出るまで手で引き、掌を返して押す。足は壁を蹴り、片方ずつ上へ乗せる
+		const Vector3& out = m_ledge.normal;
+		const Vector3 right = Right(-out);
+		const float phase = m_phase, contact = 1.0f - Smooth(Part(0.55f, 0.82f, phase)), push = Smooth(Part(0.15f, 0.55f, phase));
+		const Vector3 wrist = m_ledge.edge + out * (0.025f * (1.0f - push)) + kUp * (-0.055f + 0.08f * push);
+		if(contact > 0.0f){
+			const float above = -m_hangBelow + (0.25f + m_hangBelow) * Smooth(phase / 0.55f), base = shoulders.y - adjust->shifted.y - adjust->pulled * adjust->pulledWay.y;
+			shift = (kUp * std::clamp(m_ledge.edge.y + above - base, -0.6f, 0.8f) - out * 0.1f) * contact;
+			for(int side = 0; side < 2; ++side){
+				grip(side, wrist + right * (0.18f * sign[side]), Unit(kUp * (1.0f - push) - out * push, kUp), Unit(out * (1.0f - push) + kUp * push, out), contact);
+				hands[side]->bend = right * (0.65f * sign[side]) + out;
+			}
+		}
+		const PhysicsAPI physics(GetModuleTable<ScriptPhysicsAPI>(), ref);
+		for(int side = 0; side < 2; ++side){
+			const bool left = side == 0;
+			const Vector3 outside = right * sign[side], hip = world(feet[side]->root);
+			const float brace = (1.0f - Smooth(Part(0.06f, 0.20f, phase))) * (left ? 0.85f : 1.0f);
+			const float step = Smooth(left ? Part(0.34f, 0.61f, phase) : Part(0.22f, 0.51f, phase)) * (1.0f - Smooth(Part(0.83f, 1.0f, phase)));
+			if(step > 0.0f){
+				const Vector3 lane = m_ledge.edge + right * (0.20f * sign[side]), inside = lane - out * (left ? 0.23f : 0.16f);
+				const auto top = physics.Raycast(inside + kUp * 0.55f, -kUp, 1.1f);
+				if(!top || top.distance <= 0.001f || top.normal.y < kWalkable) continue;
+				const float cross = left ? 0.73f : 0.62f, over = Smooth(Part(cross - 0.09f, cross + 0.10f, phase));
+				Vector3 at = Vec3Lerp(lane + out * 0.23f + kUp * (left ? 0.15f : 0.18f), top.point + top.normal * 0.115f, over);
+				at.y -= (std::max)(at.y - hip.y + 0.14f, 0.0f);
+				plant(side, at, Unit(kUp * (1.0f - over) - out * over, kUp), Unit(out * (1.0f - over) + top.normal * over, kUp), Vec3Lerp(outside - out * 0.55f, -out + outside * 0.45f, over));
+				stand[side] = step;
+			}else if(brace > 0.0f){
+				const Vector3 from = world(feet[side]->start) + kUp * (left ? 0.08f : 0.30f);
+				const auto face = physics.Raycast(from + out * (0.4f - Dot(from - m_ledge.edge, out)), -out, 0.8f);
+				if(!face || face.distance <= 0.001f || std::fabs(face.normal.y) > 0.5f) continue;
+				plant(side, face.point + face.normal * 0.15f, kUp, face.normal, outside);
+				stand[side] = brace;
+			}
+		}
+		break;
+	}
+	case Slide: {      // 腰を床の高さへ下ろし、かかとを床に着ける
+		if(!m_grounded) break;
+		const float hips = adjust->sway.at.y - adjust->shifted.y;
+		if(adjust->sway.at.length() > 0.01f) shift = kUp * std::clamp(0.19f - hips, -0.3f, 0.15f);
+		const PhysicsAPI physics(GetModuleTable<ScriptPhysicsAPI>(), ref);
+		for(int side = 0; side < 2; ++side){
+			const Vector3 foot = world(feet[side]->start);
+			const auto hit = physics.Raycast(foot + kUp * 0.6f, -kUp, 1.8f);
+			const float lowest = m_feet.y - Dot(foot - m_feet, m_facing) * std::tan(m_slidePitch * kRadian) - 0.15f;
+			const float height = hit && hit.distance > 0.001f ? (std::max)(hit.point.y, lowest) : lowest;
+			plant(side, Vector3(foot.x, height + 0.09f, foot.z), Vector3(), Vector3(), Vector3());
+		}
+		break;
+	}
 	case WallCling: case WallSlide: {
 		const Vector3& out = m_wall;
 		const Vector3 right = Right(-out);
@@ -554,7 +657,9 @@ void ParkourCharacter::PlaceLimbs(int pose, float dt){
 		for(int side = 0; side < 2; ++side){
 			float release = 0.0f;
 			const float high = beat(m_phase + (side ? 0.5f : 0.0f), side ? 0.06f : 0.30f, 0.18f, release);
-			grip(side, at((std::min)(transform->position.y + 1.32f + high, highest)) + right * (0.045f * sign[side]) + away * (thick + 0.05f + 0.09f * release), right * -sign[side], away);
+			// 順手: 棒の外側に掌を当て、指を向こうへ回す。親指が上。前腕が下から来るので、指は少し上を向く。
+			const Vector3 outside = right * sign[side], fingers = Unit(away * -0.86f + kUp * 0.45f - outside * 0.2f), back = Unit(Along(outside + away * 0.35f, fingers));
+			grip(side, at((std::min)(transform->position.y + 1.32f + high, highest)) + back * (thick + 0.03f + 0.09f * release) - fingers * 0.075f, fingers, back);
 			const float low = beat(m_phase + (side ? 0.06f : 0.56f), side ? 0.24f : 0.40f, 0.34f, release);
 			const Vector3 out = right * sign[side];
 			plant(side, at((std::max)(transform->position.y + low, lowest)) + out * (thick + 0.05f + 0.07f * release) + away * (0.05f + 0.05f * release),
@@ -588,6 +693,7 @@ void ParkourCharacter::PlaceLimbs(int pose, float dt){
 	}
 	default: break;
 	}
+	SwingBody(pose, dt);
 	for(int side = 0; side < 2; ++side){
 		m_handHold[side] = Approach(m_handHold[side], hold[side], dt / 0.1f);
 		m_footHold[side] = Approach(m_footHold[side], stand[side], dt / 0.1f);
@@ -604,6 +710,99 @@ void ParkourCharacter::PlaceLimbs(int pose, float dt){
 	adjust->shift = shift;
 	adjust->wallWeight = wall;
 	adjust->pullWeight = pull;
+}
+
+// ぶら下がった体の揺れ。縁では、手を支点に腰が、腰を支点に足が、それぞれ重りとして振れる。
+// 掴んだ時の速さを持ち込み、横へ伝えば遅れて付いて来て、行き過ぎて戻る。壁の側へは入らない。
+// 鉄棒では、腰から下が回る勢いに遅れて付いて来る。手と胸の姿勢は変えない。
+void ParkourCharacter::SwingBody(int pose, float dt){
+	const auto* transform = GetComponent<TransformComponent>();
+	auto* adjust = GetComponent<PoseAdjustComponent>();
+	if(!transform || !adjust || adjust->turns.size() < kLeftThigh + 2 || dt <= 0.0f) return;
+	const DirectX::XMFLOAT4& turned = transform->GetRotation();
+	const auto world = [&](const Vector3& local){ return transform->position + Rotated(local, turned); };
+	const auto thighs = [&](const Vector3& turn){
+		const Vector3 local = Rotated(turn, {-turned.x, -turned.y, -turned.z, turned.w});
+		adjust->turns[kLeftThigh].degrees = adjust->turns[kLeftThigh + 1].degrees = local;
+	};
+	const auto& left = adjust->reaches[kLeftFoot];
+	const auto& right = adjust->reaches[kRightFoot];
+	const Vector3 hips = world(adjust->sway.at), chest = world(adjust->sway.pivot);
+	const bool hanging = pose == Hang && m_move == Move::Hang, swinging = pose == Swing;
+	thighs(Vector3());
+
+	if(hanging && adjust->sway.at.length() > 0.01f){
+		const Vector3& out = m_ledge.normal;
+		m_hangClock += dt;
+		const Vector3 grip = (adjust->reaches[kLeftHand].target + adjust->reaches[kRightHand].target) * 0.5f;
+		if(!m_hangSwings){
+			m_hangSwings = true;
+			m_hangPivot = m_hangBody.from = grip;
+			m_hangBody.at = m_hangLegs.from = hips;
+			m_hangLegs.at = hips - kUp * m_legLength;
+			m_hangBody.speed = m_hangLegs.speed = m_caught;
+			m_hangLength = (grip - hips).length();
+			m_hangBend = m_legSway = Vector3();
+		}
+		// 重りを 1 つ進める。棒の長さを保ち、壁の側と、外へ 0.2 m の間に収める。
+		const auto step = [&](Weight& weight, const Vector3& pivot, float length, float drag, const Vector3& push, float rest, float most){
+			const int steps = std::clamp(static_cast<int>(std::ceil(dt * 120.0f)), 1, 8);
+			const float h = dt / static_cast<float>(steps);
+			for(int i = 1; i <= steps; ++i){
+				const Vector3 at = Vec3Lerp(weight.from, pivot, static_cast<float>(i) / static_cast<float>(steps)), before = weight.at;
+				weight.speed += (kUp * -7.0f - weight.speed * drag + push) * h;
+				weight.at += weight.speed * h;
+				Vector3 arm = weight.at - at;
+				const float outside = Dot(arm, out);
+				arm += out * (std::clamp(outside, rest - 0.02f, rest + 0.20f) - outside);
+				arm = Turned(-kUp, Most(Between(-kUp, Unit(arm, -kUp)), most));
+				weight.at = at + arm * length;
+				weight.speed = (weight.at - before) * (1.0f / h);
+			}
+			weight.from = pivot;
+		};
+		m_hangPivot += (grip - m_hangPivot) * Ease(1.0f / 0.08f, dt);       // 手は片方ずつ動くので、なめらかに追う
+		m_hangLength += ((hips - m_hangPivot).length() - m_hangLength) * Ease(1.0f / 0.2f, dt);
+		const float restOut = Dot(hips - m_hangPivot, out);
+		step(m_hangBody, m_hangPivot, m_hangLength, 0.9f, Right(-out) * (std::sin(m_hangClock * 2.2f) * 0.3f), restOut, 32.0f);
+		const float clamped = std::clamp(0.0f, restOut - 0.02f, restOut + 0.20f);
+		const Vector3 rest = out * clamped - kUp * std::sqrt((std::max)(m_hangLength * m_hangLength - clamped * clamped, 0.0f));
+		m_hangBend = Most(Most(Between(rest, m_hangBody.at - m_hangPivot), 36.0f) * 0.35f, 10.0f);       // 見せるのは一部。重い体なので控えめに
+		const Vector3 low = chest + Turned(hips - chest, m_hangBend);
+		step(m_hangLegs, low, m_legLength, 1.4f, Vector3(), 0.0f, 42.0f);
+		m_legSway = Most(Between(-kUp, m_hangLegs.at - low) * 0.35f, 14.0f);
+		adjust->sway.turn = m_hangBend;
+		m_hangRelease = 1.0f;
+		m_flexing = false;
+		return;
+	}
+	if(!hanging){
+		m_hangSwings = false;
+		// 脚の長さは、伸びた脚で測っておく。
+		const float length = (std::max)((left.start - left.root).length(), (right.start - right.root).length());
+		if(length > 0.3f && length < 1.5f) m_legLength = (std::max)(m_legLength, length);
+	}
+	if(m_hangRelease > 0.0f){           // 離した後は 0.25 秒で戻す
+		m_hangRelease = (std::max)(m_hangRelease - dt / 0.25f, 0.0f);
+		adjust->sway.turn = m_hangBend * Smooth(m_hangRelease);
+		m_flex = m_flexSpeed = Vector3();
+		return;
+	}
+	if(swinging && m_flexing){
+		const Vector3 velocity = (transform->position - m_flexFrom) * (1.0f / dt);
+		m_flexChange += (Most((velocity - m_flexVelocity) * (1.0f / dt), 60.0f) - m_flexChange) * Ease(18.0f, dt);
+		m_flexVelocity = velocity;
+	}
+	else m_flexChange = m_flexVelocity = Vector3();
+	m_flexFrom = transform->position;
+	m_flexing = swinging;
+	const Vector3 hang = hips - chest;
+	if((!swinging && m_flex.length() < 1.0e-3f) || hang.length() < 0.01f){ adjust->sway.turn = m_flex = m_flexSpeed = Vector3(); return; }
+	const Vector3 way = Unit(hang), goal = swinging ? Most(Along(m_flexChange * -0.018f, way), 0.30f) : Vector3();
+	m_flexSpeed += ((goal - m_flex) * 45.0f - m_flexSpeed * (2.0f * std::sqrt(45.0f) * 0.30f)) * (std::min)(dt, 0.05f);
+	m_flex = Along(m_flex + m_flexSpeed * (std::min)(dt, 0.05f), way);
+	adjust->sway.turn = Most(Between(hang, hang + m_flex), 20.0f);
+	thighs(adjust->sway.turn * 0.8f);
 }
 
 // 再生位置を、時間ではなく体の動き (進んだ距離、棒の周りの角度、縁までの距離など) から決める。

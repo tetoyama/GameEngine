@@ -88,6 +88,40 @@ void MarkRegions(const ModelData& model, const aiNode* node, uint8_t region, Foo
 	for(unsigned int i = 0; i < node->mNumChildren; ++i) MarkRegions(model, node->mChildren[i], region, ik);
 }
 
+// 足に付いて動く頂点のうち、外側の物だけを覚える。どう傾いても、床に一番近いのはこのどれか。
+void FindSoles(const ModelData& model, FootIKComponent& ik){
+	if(!model.m_DeformVertex) return;
+	for(int side = 0; side < 2; ++side){
+		Foot& foot = ik.feet[side];
+		if(foot.ankle < 0) continue;
+		Foot::Sole best[26];
+		float furthest[26];
+		std::fill(std::begin(furthest), std::end(furthest), -1.0e30f);
+		for(unsigned int m = 0; m < model.AiScene->mNumMeshes; ++m){
+			const aiMesh* mesh = model.AiScene->mMeshes[m];
+			const auto& deform = model.m_DeformVertex[m];
+			if(!mesh || deform.size() < mesh->mNumVertices) continue;
+			for(unsigned int v = 0; v < mesh->mNumVertices; ++v){
+				int bone = -1;
+				for(int i = 0; i < 4; ++i) if(deform[v].BoneWeight[i] > 0.6f) bone = static_cast<int>(deform[v].BoneIndex[i]);
+				if(bone < 0 || static_cast<size_t>(bone) >= ik.regions.size() || ik.regions[bone] != side * 3 + 3) continue;
+				const aiVector3D& p = mesh->mVertices[v];
+				int way = 0;
+				for(int x = -1; x <= 1; ++x) for(int y = -1; y <= 1; ++y) for(int z = -1; z <= 1; ++z){
+					if(!x && !y && !z) continue;
+					const float along = (p.x * x + p.y * y + p.z * z) / std::sqrt(static_cast<float>(x * x + y * y + z * z));
+					if(along > furthest[way]){ furthest[way] = along; best[way] = { bone, { p.x, p.y, p.z } }; }
+					++way;
+				}
+			}
+		}
+		for(const Foot::Sole& point : best){
+			const bool known = std::any_of(foot.sole.begin(), foot.sole.end(), [&](const Foot::Sole& other){ return std::equal(point.at, point.at + 3, other.at); });
+			if(point.bone >= 0 && !known) foot.sole.push_back(point);
+		}
+	}
+}
+
 // 骨を探して、どの骨がどの関節に付いて動くかを覚える。モデルか名前が変わった時だけ。
 void Resolve(const ModelData& model, FootIKComponent& ik, const std::string& label, DebugLogService* debug){
 	const std::string names = ik.leftFoot + "|" + ik.rightFoot;
@@ -115,6 +149,7 @@ void Resolve(const ModelData& model, FootIKComponent& ik, const std::string& lab
 		ik.feet[side] = foot;
 	}
 	MarkRegions(model, root, 0, ik);
+	FindSoles(model, ik);
 }
 
 // 着いた足を、触れた所に留める。離れるか、離れすぎたら諦めて、ずれを滑らかに消す。
@@ -160,7 +195,7 @@ bool SolveEntity(const PhysicSystem& physics, const PhysicsQueryFilter& filter, 
 	const V3 origin{ toWorld.a4, toWorld.b4, toWorld.c4 };
 	const float range = (std::max)(ik.maxStep, 0.01f);
 
-	struct Target { footik::Leg leg; V3 forward; float rest = 0, lift = 0, offset = 0, floor = 0; bool hit = false; V3 normal{ 0, 1, 0 }; };
+	struct Target { footik::Leg leg; V3 forward, floorAt; float rest = 0, lift = 0, offset = 0, floor = 0; bool hit = false; V3 normal{ 0, 1, 0 }; };
 	Target targets[2];
 	const Ground center = Probe(physics, filter, origin, origin.y, range);
 	float highest = center.hit ? center.height : origin.y - range * 2.0f;
@@ -175,11 +210,12 @@ bool SolveEntity(const PhysicSystem& physics, const PhysicsQueryFilter& filter, 
 		target.rest = 0.12f * (footik::Length(target.leg.knee - target.leg.hip) + footik::Length(ankle - target.leg.knee));
 		target.lift = std::clamp((ankle.y - origin.y - target.rest) / 0.15f, 0.0f, 1.0f);
 		Ground ground = Probe(physics, filter, ankle, origin.y, range);
+		target.floorAt = ankle;
 		if(foot.toe >= 0){
 			// つま先だけが段に掛かる時は、段の上へ。
 			const Ground front = Probe(physics, filter, toe, origin.y, range);
 			const float plane = ground.hit ? ground.height - (ground.normal.x * (toe.x - ankle.x) + ground.normal.z * (toe.z - ankle.z)) / ground.normal.y : 0.0f;
-			if(front.hit && (!ground.hit || front.height > plane + 0.04f)) ground = front;
+			if(front.hit && (!ground.hit || front.height > plane + 0.04f)){ ground = front; target.floorAt = toe; }
 		}
 		if(!ground.hit) continue;
 		highest = (std::max)(highest, ground.height);
@@ -224,6 +260,20 @@ bool SolveEntity(const PhysicSystem& physics, const PhysicsQueryFilter& filter, 
 	}
 	if(weight <= 0.001f && drop <= 1.0e-4f && !holding) return false;
 
+	// 靴底が床より下へ出る分だけ、足首を上げる。
+	const auto sunk = [&](const Foot& foot, const Target& target, V3 goal, footik::Q turn){
+		float deepest = 0.0f;
+		if(!target.hit) return deepest;
+		// 段差へ足を掛ける途中は、滑らかに上がっている面に合わせる。
+		const float floor = (std::min)(target.floor, origin.y + foot.offset + 0.12f);
+		for(const Foot::Sole& point : foot.sole){
+			const aiVector3D posed = toWorld * (bones[point.bone].Matrix * aiVector3D(point.at[0], point.at[1], point.at[2]));
+			const V3 at = goal + footik::Rotate(turn, V3{ posed.x, posed.y, posed.z } - target.leg.ankle);
+			const float plane = floor - (foot.normal[0] * (at.x - target.floorAt.x) + foot.normal[2] * (at.z - target.floorAt.z)) / (std::max)(foot.normal[1], 0.3f);
+			deepest = (std::max)(deepest, plane - at.y);
+		}
+		return (std::min)(deepest, ik.maxStep);
+	};
 	aiMatrix4x4 deltas[7];
 	const V3 down{ 0, ik.pelvis * weight - drop, 0 };
 	deltas[0] = Move({}, {}, down);
@@ -231,10 +281,11 @@ bool SolveEntity(const PhysicSystem& physics, const PhysicsQueryFilter& filter, 
 		const Foot& foot = ik.feet[side];
 		const Target& target = targets[side];
 		const footik::Leg leg{ target.leg.hip + down, target.leg.knee + down, target.leg.ankle + down };
-		const V3 goal = target.leg.ankle + V3{ foot.shift[0], foot.offset * weight, foot.shift[2] };
-		const footik::LegResult solved = footik::SolveLeg(leg, goal, target.forward);
 		const float tilt = weight * (1.0f - target.lift);
 		const V3 normal = footik::Unit(V3{ 0, 1, 0 } * (1.0f - tilt) + V3{ foot.normal[0], foot.normal[1], foot.normal[2] } * tilt);
+		V3 goal = target.leg.ankle + V3{ foot.shift[0], foot.offset * weight, foot.shift[2] };
+		goal.y += sunk(foot, target, goal, footik::Arc({ 0, 1, 0 }, normal)) * weight;
+		const footik::LegResult solved = footik::SolveLeg(leg, goal, target.forward);
 		deltas[side * 3 + 1] = Move(solved.thigh, target.leg.hip, leg.hip);
 		deltas[side * 3 + 2] = Move(solved.shin, target.leg.knee, solved.knee);
 		deltas[side * 3 + 3] = Move(footik::Arc({ 0, 1, 0 }, normal), target.leg.ankle, solved.ankle);

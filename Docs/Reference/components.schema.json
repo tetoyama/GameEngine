@@ -5392,6 +5392,26 @@
           "description": "Moves the whole body, in world directions. [m]",
           "x-units": "m"
         },
+        "SwayBody": {
+          "default": "",
+          "description": "Bone, such as the hips, whose position scripts can read before the sway.",
+          "type": "string"
+        },
+        "SwayBone": {
+          "default": "",
+          "description": "Bone, such as the chest, that keeps its pose together with everything below it while the rest of the body swings about it. Empty = no sway.",
+          "type": "string"
+        },
+        "SwayTurn": {
+          "$ref": "#/$defs/vector3",
+          "default": {
+            "x": 0.0,
+            "y": 0.0,
+            "z": 0.0
+          },
+          "description": "World axis times the angle of the swing. [deg]",
+          "x-units": "deg"
+        },
         "Turns": {
           "default": [],
           "description": "Bones turned in place, together with everything below them.",

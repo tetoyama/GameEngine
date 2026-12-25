@@ -10,6 +10,7 @@ Parameters:
   - {Name: Style, Type: Float, Default: 0}
   - {Name: Stride, Type: Float, Default: 0}
   - {Name: Roll, Type: Float, Default: 0}
+  - {Name: Side, Type: Float, Default: 0}
 Layers:
   - Name: Base Layer
     Weight: 1
@@ -60,8 +61,11 @@ Layers:
         SpeedParameter: ""
         Loop: true
         Motion:
-          Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/Slide.glb
+          Type: BlendTree1D
+          ParameterX: Side
+          Children:
+            - {Clip: Asset/Model/MIRAGE/Motion/Slide.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/MIRAGE/Motion/Slide_Left.glb, Threshold: 1, Speed: 1}
         Events: []
       - Name: Roll
         Position: [0, -210]

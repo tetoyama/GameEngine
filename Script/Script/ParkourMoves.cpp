@@ -85,6 +85,16 @@ ParkourCharacter::Ledge ParkourCharacter::FindLedge(const Vector3& direction, fl
 bool ParkourCharacter::Headroom() const {
 	return !PhysicsAPI(GetModuleTable<ScriptPhysicsAPI>(), ref).OverlapCapsule(m_feet + kUp * (kHeight * 0.5f + 0.04f), kRadius - 0.01f, kHeight - 0.05f);
 }
+bool ParkourCharacter::LowAhead() const {
+	const Vector3 way = Unit(m_wish);
+	if(Dot(way, way) < 0.5f) return false;
+	const PhysicsAPI physics(GetModuleTable<ScriptPhysicsAPI>(), ref);
+	const auto open = [&](float height){
+		for(const float ahead : {0.0f, 0.125f, 0.25f}) if(physics.OverlapCapsule(m_feet + way * ahead + kUp * (height * 0.5f + 0.04f), kRadius - 0.01f, height - 0.03f)) return false;
+		return true;
+	};
+	return !open(kHeight) && open(kLow);
+}
 bool ParkourCharacter::NearGround() const {
 	const auto hit = PhysicsAPI(GetModuleTable<ScriptPhysicsAPI>(), ref).Raycast(m_feet + kUp * 0.1f, -kUp, 0.6f);
 	return hit && hit.normal.y >= kWalkable;
@@ -258,18 +268,22 @@ bool ParkourCharacter::Transition(){
 			const Ledge ledge = FindLedge(m_wish, reach, 0.38f, vaultHeight);
 			if(ledge.found && Dot(Unit(m_wish), ledge.normal) < -0.5f && ledge.distance <= (ledge.height > 1.33f ? (std::max)(0.75f, reach) : reach) && BeginVault(ledge)) return true;
 		}
-		if((m_slideHeld || m_slideBuffer > 0.0f) && m_slideReady && speed >= 4.0f){
-			m_slideReady = false;
-			m_slideRelease = 0.0f;
-			m_crouch = false;
-			if(m_slideWait <= 0.0f){ const float faster = (std::max)(speed, (std::min)(speed + 1.5f, 11.5f)); m_velocity = m_velocity * (faster / speed); }
-			m_slideWait = 0.8f;
-			Enter(Move::Slide);
-			AudioPlay("Roll Sound");
-			return true;
-		}
+		if(speed < 4.0f) m_slideBuffer = 0.0f;                     // 遅い時の押下は歩きを選んだもの。後で滑り出さない
+		if(m_jumpBuffer > 0.0f) return false;
+		if((m_slideHeld || m_slideBuffer > 0.0f) && m_slideReady && speed >= 4.0f){ BeginSlide(false); return true; }
+		if(m_slideHeld && LowAhead()){ BeginSlide(true); return true; }          // 低い所の手前
 		return false;
-	case Move::Slide:
+	case Move::Slide: {
+		const bool stand = Headroom();
+		if(m_jumpBuffer > 0.0f && stand) return false;             // TickSlide で跳ぶ
+		const bool under = m_slideHeld && LowAhead();
+		if(m_grounded && !m_crouch && stand && !under && input > 0.1f && m_ledgeWait <= 0.0f && m_jumpBuffer <= 0.0f){       // 速い滑りは、走りと同じに乗り越える
+			const float reach = (std::max)(0.85f, speed * 0.2f);
+			const Ledge ledge = FindLedge(m_wish, reach, 0.38f, vaultHeight);
+			// 下をくぐれる物は、くぐる。
+			const bool blocked = ledge.found && PhysicsAPI(GetModuleTable<ScriptPhysicsAPI>(), ref).OverlapCapsule(ledge.edge - ledge.normal * 0.2f + kUp * (m_feet.y - ledge.edge.y + kLow * 0.5f + 0.04f), kRadius - 0.01f, kLow - 0.03f);
+			if(blocked && Dot(Unit(m_wish), ledge.normal) < -0.5f && ledge.distance <= (ledge.height > 1.33f ? (std::max)(0.75f, reach) : reach) && BeginVault(ledge)) return true;
+		}
 		if(!m_grounded && m_coyote <= 0.0f){
 			if(!Headroom()) return false;
 			Carry(1.0f, kForever);
@@ -277,13 +291,20 @@ bool ParkourCharacter::Transition(){
 			return true;
 		}
 		if(rail()) return true;
-
-		if((m_slideRelease >= 0.2f || (!m_slideHeld && m_crouch)) && Headroom()){ m_steer = speed > 1.0f; Enter(Move::Ground); return true; }
+		const bool flowing = m_slideStomp && m_grounded && Along(m_velocity, m_ground).y < -0.05f * speed;
+		const bool stopped = m_grounded && (m_crouch || speed <= 2.2f) && !under;          // 頭の上が空いていれば立つ
+		if(stand && (stopped || (m_slideRelease >= 0.2f && !flowing))){
+			m_steer = speed > 1.0f;
+			if(!m_grounded) Carry(1.0f, kForever);
+			Enter(m_grounded ? Move::Ground : Move::Air);
+			return true;
+		}
 		return false;
+	}
 	case Move::Roll:
 		if(!m_grounded && m_coyote <= 0.0f && Headroom()){ Carry(12.0f, kForever); Enter(Move::Air); return true; }
 		if(m_elapsed < kRollSeconds) return false;
-		if(!Headroom()){ m_crouch = true; m_slideRelease = 0.0f; Enter(Move::Slide); return true; }
+		if(!Headroom()){ BeginSlide(true); return true; }
 		if(speed > 1.0f) m_velocity = m_velocity * ((speed + (std::min)(speed * 0.25f, 1.5f)) / speed);
 		m_steer = true;
 		Enter(Move::Ground);
@@ -325,7 +346,8 @@ void ParkourCharacter::Land(){
 	if(m_stomp && downhill > 0.17f){                 // 坂へ踏み付けると、そのまま滑り出す
 		const Vector3 slope = Unit(Flat(m_ground));
 		m_velocity = slope * (std::max)(speed, 8.0f);
-		m_slideReady = m_crouch = false;
+		m_slideReady = m_crouch = m_slideSpent = false;
+		m_slideStomp = true;
 		m_slideRelease = 0.0f;
 		Enter(Move::Slide, "stomp");
 		return;
@@ -513,26 +535,58 @@ void ParkourCharacter::TickGround(float dt){
 	}
 }
 
+void ParkourCharacter::BeginSlide(bool crouch){
+	const float speed = Planar(m_velocity);
+	m_crouch = crouch || speed < 4.0f;
+	m_slideReady = m_slideSpent = m_slideStomp = false;
+	m_slideBuffer = m_slideRelease = 0.0f;
+	const Vector3 right = Right(Unit(Flat(m_velocity), m_facing));
+	const float steer = Dot(m_wish, right), drift = Dot(m_velocity, right);
+	m_slideMirror = std::fabs(steer) > 0.3f ? steer < 0.0f : std::fabs(drift) > 0.75f ? drift < 0.0f : !m_slideMirror;
+	if(!m_crouch){
+		float faster = speed;
+		if(m_slideWait <= 0.0f){ faster = (std::max)(speed, (std::min)(speed + 1.5f, dashSpeed + 1.5f)); m_slideWait = 0.8f; }       // 連打しても、全力の速さ + 1.5 まで
+		m_velocity = m_velocity * ((std::min)(faster, slideMaxSpeed) / speed);
+	}
+	Enter(Move::Slide, m_crouch ? "crouch" : nullptr);
+	if(!m_crouch) AudioPlay("Roll Sound");
+}
+
 void ParkourCharacter::TickSlide(float dt){
 	if(m_jumpBuffer > 0.0f && Headroom()){ GroundJump(); TickAir(dt); return; }
 	float speed = Planar(m_velocity);
 	const float input = (std::min)(Planar(m_wish), 1.0f);
 	Vector3 direction = Unit(Flat(m_velocity), m_facing);
-	if(m_crouch){
-		speed = Approach(speed, 1.8f * input, 12.0f * dt);
-		if(input > 0.05f) direction = Unit(m_wish);
+	if(m_grounded && !m_crouch && speed <= 2.2f){ m_crouch = m_slideSpent = true; Say("slide to crouch"); }
+	if(input < 0.1f || m_slideBuffer > 0.0f) m_slideSpent = false;
+	if(m_grounded && m_crouch && !m_slideSpent && m_slideWait <= 0.0f && input >= 0.3f && m_jumpBuffer <= 0.0f){       // しゃがみから滑り出す
+		const Vector3 toward = Unit(m_wish);
+		const float drift = Dot(m_velocity, Right(toward));
+		m_slideMirror = std::fabs(drift) > 0.75f ? drift < 0.0f : !m_slideMirror;
+		speed = (std::min)((std::max)(speed, (std::max)(4.0f, moveSpeed) + 1.5f), (std::max)(slideMaxSpeed, 4.0f));
+		direction = toward;
+		m_crouch = false;
+		m_slideWait = 0.8f;
+		m_slideBuffer = m_slideRelease = 0.0f;
+		Say("crouch to slide");
+		AudioPlay("Roll Sound");
+	}
+	if(m_grounded && m_crouch){
+		const Vector3 gap = Flat(m_wish) * 1.8f - Flat(m_velocity);
+		const float length = gap.length(), most = 12.0f * dt;
+		const Vector3 planar = Flat(m_velocity) + (length > most ? gap * (most / length) : gap);
+		speed = Planar(planar);
+		if(speed > 0.05f) direction = Unit(planar);
 	}else{
-		const float downhill = Dot(Flat(m_ground), direction);      // 下りで正
-		speed += (12.0f * downhill - slideDeceleration) * dt;
-		if(input > 0.1f){
-			if(Dot(m_wish, direction) < -0.25f) speed -= 12.0f * dt;
-			else direction = Turn(direction, Unit(m_wish), 1.0f * dt);
+		const float ahead = Dot(m_wish, direction);
+		if(m_grounded && ahead < -0.25f) speed = Approach(speed, 0.0f, 12.0f * -ahead * dt);
+		else if(input > 0.1f) direction = Turn(direction, Unit(m_wish), 1.0f * dt);
+		if(m_grounded){
+			const float downhill = -Unit(Along(direction, m_ground)).y;      // 下りの間は減速しない
+			if(downhill > 0.001f && ahead >= -0.25f) speed += 12.0f * downhill * dt;
+			else speed = Approach(speed, 0.0f, (slideDeceleration + 12.0f * (std::max)(-downhill, 0.0f)) * dt);
 		}
-		speed = std::clamp(speed, 0.0f, slideMaxSpeed);
-		if(speed <= 2.2f){
-			if(!m_slideHeld && Headroom()){ Enter(Move::Ground); return; }
-			m_crouch = true;
-		}
+		speed = (std::min)(speed, slideMaxSpeed);
 	}
 	m_facing = direction;
 	m_velocity = direction * speed;
@@ -666,6 +720,7 @@ bool ParkourCharacter::TryHang(const Ledge& ledge){
 	// 上がふさがった細い段は、登れないので掴まない。
 	if(PhysicsAPI(GetModuleTable<ScriptPhysicsAPI>(), ref).Raycast(ledge.edge - ledge.normal * 0.1f + kUp * 0.05f, kUp, 0.6f)) return false;
 	m_ledge = ledge;
+	m_caught = m_velocity;              // 掴んだ勢いは、体の揺れになる
 	m_velocity = Vector3();
 	m_facing = -ledge.normal;
 	m_hangNeutral = false;
@@ -742,13 +797,12 @@ bool ParkourCharacter::JumpOutOfVault(){
 
 // 体が上に乗っていれば、その場でロール。柵なら向こう側へ抜けてから、0.14 秒ほどで床に着く速さで降りてロール。
 bool ParkourCharacter::RollOutOfVault(){
-	constexpr float kGain = 0.03f;
 	const Vector3 forward = -m_ledge.normal;
 	const float past = Dot(m_feet - m_ledge.edge, forward);
 	if(!m_ledge.over){
 		// 足が上面に着いていれば、勢いで縁を越える少し手前からでもよい。
 		const float over = m_feet.y - m_ledge.edge.y;
-		if(past >= 0.0f ? over < -0.02f : over < 0.01f || past < -0.2f || past + m_vaultSpeed * 0.05f < 0.0f) return false;
+		if(past >= 0.0f ? over < -0.02f : over < 0.01f || past < -0.4f || past + m_vaultSpeed * 0.05f < 0.0f) return false;
 		if(past < 0.0f) Step(forward * (0.02f - past), 1.0f / 60.0f);
 		LeaveVault();
 		return true;
@@ -756,11 +810,7 @@ bool ParkourCharacter::RollOutOfVault(){
 	if(m_vaultPhase == 0 || past < m_ledge.depth + kRadius) return false;
 	const Surface floor = Down(3.0f);
 	const float down = floor.found ? RollFall() : 8.5f;
-	if(floor.found){
-		const float drop = (std::max)(floor.gap, 0.0f);
-		// もともとの降り方の方が早ければ、そのまま。
-		if((std::sqrt(down * down + 2.0f * gravity * drop) - down) / gravity + kGain >= drop / 10.0f && drop < 0.3f) return false;
-	}
+	if(floor.found && floor.gap < 0.06f){ LeaveVault(); return true; }
 	const float input = Planar(m_wish);
 	m_velocity = (input > 0.05f && Dot(m_wish, forward) > 0.0f ? Unit(m_wish) : forward) * m_vaultSpeed;
 	m_velocity.y = -down;
@@ -803,7 +853,7 @@ Vector3 ParkourCharacter::HighBody() const {
 // 高い台: 踏み切って両手で縁を掴み、体を引き上げて上に立つ。見せる体はクリップの道すじ、当たりの体は台の角を避けて付いて行く。
 void ParkourCharacter::TickHighVault(float dt){
 	const Vector3 forward = -m_ledge.normal, before = m_feet;
-	const float rate = m_highFrame < kHighGrab ? std::clamp(m_vaultSpeed / 4.8f, 1.2f, 2.0f) : 1.6f;
+	const float rate = m_highFrame < kHighGrab ? std::clamp(m_vaultSpeed / 4.8f, 1.2f, 2.0f) : m_vaultRoll ? 2.2f : 1.6f;
 	m_highFrame = (std::min)(m_highFrame + 30.0f * rate * dt, 72.0f);
 	const Vector3 body = HighBody();
 	const float past = Dot(body - m_ledge.edge, forward), top = m_ledge.edge.y + 0.03f, lift = Smooth((m_highFrame - 38.0f) / 12.0f);
@@ -841,6 +891,7 @@ void ParkourCharacter::TickVault(float dt){
 	else if(m_slideBuffer > 0.0f || m_slideHeld) m_vaultRoll = true;
 	if(m_vaultRoll && RollOutOfVault()) return;
 	const Vector3 forward = -m_ledge.normal, before = m_feet;
+	if(m_vaultRoll && m_vaultPhase == 1 && m_ledge.over) m_vaultSpeed = Approach(m_vaultSpeed, (std::max)(m_vaultSpeed, 6.5f), 30.0f * dt);       // 遅くても、奥まで待たせない
 	if(m_jumpBuffer > 0.0f && !m_vaultRoll && JumpOutOfVault()){ Fly(dt); return; }
 	if(m_vaultKind == 3){ TickHighVault(dt); return; }
 	if(m_vaultPhase == 0){
@@ -869,7 +920,7 @@ void ParkourCharacter::TickVault(float dt){
 	// 向こう側へ、着地の衝撃なしに降りる。
 	Step(forward * (m_vaultSpeed * dt) - kUp * std::clamp(m_feet.y - VaultBody(), 0.0f, 16.0f * dt), dt);
 	if(Down(0.06f).found) LeaveVault();
-	else if(m_elapsed > m_vaultRise + 0.7f){ m_vaultAir = 0.5f; Carry(2.0f, kForever); m_velocity.y = -5.0f; Enter(Move::Air); }
+	else if(m_elapsed > m_vaultRise + 0.7f){ m_vaultAir = 0.5f; Carry(2.0f, kForever); m_velocity.y = m_vaultRoll ? -(std::max)(RollFall(), 5.0f) : -5.0f; Enter(Move::Air); }
 }
 
 void ParkourCharacter::TickHang(float dt){
@@ -910,8 +961,8 @@ void ParkourCharacter::TickHang(float dt){
 	m_ledge.edge += slide;
 	m_facing = -m_ledge.normal;
 	const Vector3 wanted = m_ledge.edge + m_ledge.normal * (kRadius + 0.04f) - kUp * kHang, gap = wanted - m_feet;
-	const float distance = gap.length();
-	Step(distance > 9.0f * dt ? gap * (9.0f * dt / distance) : gap, dt);
+	const float distance = gap.length() * (m_elapsed < 0.4f ? Ease(16.0f, dt) : 1.0f);       // 掴んだ時は、腕で受け止めて止まる
+	Step(Unit(gap) * (std::min)(distance, 9.0f * dt), dt);
 	m_velocity = right * m_shimmy;
 	if(m_elapsed > 0.4f && (wanted - m_feet).length() > 0.5f) drop(Vector3());
 }

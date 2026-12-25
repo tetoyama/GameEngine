@@ -87,6 +87,7 @@ private:
 	void AdjustBody(int pose, float dt);                 // 傾き、ひねり、腕、頭、足の留め方
 	void PlaceLimbs(int pose, float dt);                 // 手足を、掴んでいる所や触れている面に合わせる
 	float ChooseStride() const;                          // 走り出す時の、足の運びの始まり
+	void SwingBody(int pose, float dt);                  // ぶら下がった体と脚の揺れ
 	void PlaceCamera(float dt);
 	void DrawWire();
 
@@ -98,6 +99,8 @@ private:
 	bool AirTransition();
 	void Land();
 	void TickGround(float dt);
+	void BeginSlide(bool crouch);
+	bool LowAhead() const;                               // 立っては通れず、しゃがめば通れる所が、すぐ前にある
 	void TickSlide(float dt);
 	void TickRoll(float dt);
 	void TickAir(float dt);
@@ -154,6 +157,9 @@ private:
 
 	float m_slideWait = 0.0f, m_slideRelease = 0.0f;
 	bool m_slideReady = true, m_crouch = false;
+	bool m_slideSpent = false;                 // 滑りが止まってしゃがんだ: 入力を離すか押し直すまで、次は滑り出さない
+	bool m_slideStomp = false;                 // 坂への踏み付けから: 下っている間は、離しても滑り続ける
+	bool m_slideMirror = false;                // 前に出す足
 
 	Vector3 m_wall, m_wallAlong, m_kicked;
 	float m_wallSpeed = 0.0f, m_wallWait = 0.0f, m_wallCoyote = 0.0f, m_kickedTime = 0.0f, m_steerLock = 0.0f, m_stall = 0.0f;
@@ -204,6 +210,15 @@ private:
 	Vector3 m_shimmyGrip[2];
 	bool m_shimmyHeld[2] = {};
 	float m_shimmyWay = 0.0f;
+	// 縁の掴まり: 手を支点に、腰と足がそれぞれ重りとして揺れる
+	struct Weight { Vector3 at, speed, from; };
+	Weight m_hangBody, m_hangLegs;
+	bool m_hangSwings = false, m_flexing = false;
+	float m_hangClock = 0.0f, m_hangRelease = 0.0f, m_hangLength = 0.0f, m_hangBelow = 0.5f, m_bow = 0.0f;
+	Vector3 m_caught, m_hangPivot, m_hangBend, m_legSway;       // 掴んだ時の速さ、なめらかに追う支点、体と脚の振れ (軸 × 度)
+	Vector3 m_flex, m_flexSpeed, m_flexFrom, m_flexVelocity, m_flexChange;
+	float m_legLength = 0.0f;
+	float m_slidePitch = 0.0f;                                   // 滑っている面の傾き (度)
 	Vector3 m_smoothVelocity;                                    // 0.12 秒ならした速さ。今の速さとの差が加速
 	float m_leanPitch = 0.0f, m_leanRoll = 0.0f, m_brake = 0.0f, m_landSink = 0.0f, m_landTime = 1.0f;
 	float m_lookYaw = 0.0f, m_lookPitch = 0.0f, m_lookWeight = 0.0f, m_aim = 0.0f, m_railFeet = 0.0f;

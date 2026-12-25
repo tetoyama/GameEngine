@@ -242,6 +242,29 @@ Scene Vaults(){
 	return scene;
 }
 
+// 滑りと縁の試走: 低い通路をくぐる (滑り、しゃがみ)、下り坂と階段を滑る、跳んで向こうの縁に掴まる、柵を越えてロール。
+Scene Slides(){
+	Scene scene;
+	Sun(scene, "Key Light (CSM)", {0.35, -0.65, 0.65}, kDaySun, kDayAmbient, 3);
+	Sky(scene);
+	scene.Add("Camera", {{0, 2.4, -10}}, {Camera({0, 1.2, 0}, {.fov = 0.8})});
+	SolidBox(scene, "Floor", {0, -0.5, 24}, {12, 1, 72}, kTiles);
+	SolidBox(scene, "Low Roof", {0, 1.6, 15}, {5, 1.2, 4}, kWhite);             // 下は 1 m
+	SolidBox(scene, "Long Roof", {0, 1.6, 34}, {5, 1.2, 9}, kWhite);
+	// 坂の上は 0、下は -4
+	SolidBox(scene, "Slope", {0, -2.0 - 0.5 * std::cos(0.38), 65 - 0.5 * std::sin(0.38)}, {12, 1, 4.0 / std::sin(0.38)}, kWhite, Pitch(0.38));
+	SolidBox(scene, "Lower Floor", {0, -4.5, 85}, {12, 1, 30}, kTiles);
+	for(int i = 0; i < 12; ++i) SolidBox(scene, "Step " + Num(i + 1), {0, -4.75 - 0.18 * i, 100.16 + 0.32 * i}, {12, 1.5, 0.32}, kWhite);
+	SolidBox(scene, "Bottom Floor", {0, -6.68, 112.72}, {12, 1, 17.85}, kTiles);
+	// 7.5 m 先の、少し高い縁へ跳び、落ちながら掴まる
+	SolidBox(scene, "Far Ledge", {0, -8.4, 157}, {12, 7, 40}, kWhite);
+	SolidBox(scene, "Fence 1", {0, -4.4, 148}, {12, 1, 0.3}, kRed);
+	SolidBox(scene, "Fence 2", {0, -4.4, 158}, {12, 1, 0.3}, kRed);
+	SolidBox(scene, "Block", {0, -4.4, 171}, {12, 1, 6}, kWhite);
+	Runner(scene, {0, 0.05, 0}, -20, {"0 6", "0 20 slide", "0 26 stop", "0 31.8 walk slide", "0 40 slide", "0 50", "0 57", "0 76 slide", "0 92", "0 108 slide", "0 121.05", "0 137.2 jump land", "3 137.2 land", "3 139.5 land", "3 143", "3 151.5 slide", "3 162 cancel", "3 173 cancel stop"});
+	return scene;
+}
+
 // 動きの見本帳: Animator の Move の値ごとに 1 人ずつ。奥の列は横向き。
 Scene Motions(){
 	Scene scene;
@@ -271,6 +294,7 @@ std::vector<Output> ParkourScenes(){
 		{"Parkour/Asset/Scene/Vaults.scene", Vaults},
 		{"Parkour/Asset/Scene/Motions.scene", []{ return Motions(); }},
 		{"Parkour/Asset/Scene/Runway.scene", []{ return Runway(); }},
+		{"Parkour/Asset/Scene/Slides.scene", Slides},
 	};
 }
 

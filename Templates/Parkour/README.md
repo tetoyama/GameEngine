@@ -17,7 +17,8 @@
 |---|---|
 | 続けて跳ぶ | 着地してすぐ跳ぶと、2 回目、3 回目と高くなる。長く押すほど高い |
 | 乗り越え・よじ登り | 低い柵や台へ走り込む。跳ぶボタンは要らない |
-| 滑る | 走りながら滑るボタン。下り坂では速くなる |
+| 滑る | 走りながら滑るボタン。下り坂では速くなる。柵や台は、滑ったまま乗り越える |
+| しゃがむ | 低い通路の手前で滑るボタンを押し続ける。滑りが止まってもしゃがみになり、入力を離してもう一度倒すと滑り出す。頭の上が空けば立つ |
 | 空中スピン | 空中でもう一度跳ぶ。体が 1 回転して、落ちるのが少し遅れる (着地までに 2 回) |
 | 踏み付け | 空中で滑るボタン。真下へ落ち、坂に当たるとそのまま滑り出す |
 | ロール | 高い所から落ちる直前か、乗り越えの途中に滑るボタン。勢いが残る |
@@ -37,13 +38,15 @@
 - 動きの絵は `Asset/Animator/Mirage.animator` と `Asset/Model/MIRAGE/Motion`。VIBE-RUSH で使っているモーションを、MIRAGE の骨の動きに直して移した。`Motions.scene` で全部を並べて見られる。
 - 登る・越える・壁を走る・棒で回るなどは、時間ではなく体の動いた分で再生位置を決める (Animator の `TimeParameter`)。`ParkourCharacter::FollowBody` が、縁までの距離や棒の周りの角度から求める。
 - 乗り越えの高さは `ParkourVaultPath.h` の道すじ (元のモーションの体の軌道) に合わせる。当たり判定の体とは別に、見せる体だけを `PoseAdjustComponent` の `shift` で動かす。高い台 (`TickHighVault`) は、掴まっている間は前へ進まないので、時間で進める。
+- 縁にぶら下がった体の揺れは `ParkourCharacter::SwingBody`。手を支点に腰が、腰を支点に足が、それぞれ重りとして振れる。掴んだ時の速さを持ち込み、横へ伝うと遅れて付いて来る。鉄棒では、回る勢いに腰から下が遅れる。胸から下だけを回す所は `PoseAdjustComponent` の `Sway`。
+- 滑りは左足・右足のどちらを前に出すかを、倒した向きと流れている向きで決める。右足の絵は `Tools/Characters/mirror_motion.ps1` で左右を反転した物。体は坂や階段の並びに沿い、腰とかかとが床に着く。
 - 縁・壁・棒に触れる手足は `ParkourCharacter::PlaceLimbs` が、触れる場所と指の向きを毎フレーム決めて置く。横へ伝う時や棒を登る時は、片方ずつ持ち替える。
 - MIRAGE の材質は `MToonShader` (`ShaderID: 5`)。VRM の MToon と同じ 2 色のトゥーンで、`Metallic` が影の色の濃さ、`Roughness` が境目のぼかし。
 - 歩き・早足・走り・全力は 0 / 2.5 / 6 / 10 m/s で混ぜ、足の運び (`Stride`) は共通にする。動き出しの足は、今の足の位置と曲がる向きから選ぶ (`ChooseStride`)。
 - 体ごとの回転は `ParkourCharacter::AdjustBody`: 空中スピン、レールでの横向き、鉄棒から離れた後の起き上がり、加速と曲がりの傾き、着地の沈み込み、頭の向き、ワイヤーへ伸ばす腕。骨は `PoseAdjustComponent`、足は `FootIKComponent` (着いた足を留める) が動かす。当たり判定とカメラは回らない。
 - 別のキャラクターに替えるには、VRM 1.0 を `Tools/Characters/import_vrm.ps1` で直し、Animator を `Asset/Animator/Parkour.animator` (見本の動き) にする。`AdjustBody` が使う骨の名前は `OnStart` に書いてある。
 
-`Autopilot.scene` はコースを自動で走り抜ける検証用 (街は置いていない)。`Runway.scene` は平らな床で、歩き・走り・スピン・踏み付け・ロール・急停止を順に見せる。`Grips.scene` は鉄棒の向き直り、壁、縁、登り棒の掴まり方を順に見せる。`Vaults.scene` は 1 m から 2.4 m の台へ順に登る。`cameraTurn` を 90 にすると横から見られる。シーンは `Tools/TemplateScenes/parkour_scene.cpp` が書き出す。
+`Autopilot.scene` はコースを自動で走り抜ける検証用 (街は置いていない)。`Runway.scene` は平らな床で、歩き・走り・スピン・踏み付け・ロール・急停止を順に見せる。`Grips.scene` は鉄棒の向き直り、壁、縁、登り棒の掴まり方を順に見せる。`Vaults.scene` は 1 m から 2.4 m の台へ順に登る。`Slides.scene` は低い通路、坂と階段の滑り、落ちながらの縁つかみ、乗り越えからのロールを順に見せる。`cameraTurn` を 90 にすると横から見られる。シーンは `Tools/TemplateScenes/parkour_scene.cpp` が書き出す。
 
 ## 元のゲームとの違い
 

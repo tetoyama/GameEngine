@@ -31,6 +31,7 @@ void Resolve(const ModelData& model, PoseAdjustComponent& adjust, const std::str
 	for(const auto& turn : adjust.turns) names += turn.bone + "|";
 	for(const auto& reach : adjust.reaches) names += reach.bone + "|";
 	for(const auto& part : adjust.keepOut) names += part.bone + "|";
+	names += adjust.sway.bone + "|" + adjust.sway.body;
 	if(adjust.model == &model && adjust.resolvedNames == names && adjust.parents.size() == model.m_Bones.size()) return;
 	if(adjust.model != &model || adjust.parents.size() != model.m_Bones.size()){
 		adjust.order.clear();
@@ -48,6 +49,8 @@ void Resolve(const ModelData& model, PoseAdjustComponent& adjust, const std::str
 	for(auto& turn : adjust.turns) turn.index = find(turn.bone);
 	for(auto& reach : adjust.reaches) reach.index = find(reach.bone);
 	for(auto& part : adjust.keepOut) part.index = find(part.bone);
+	adjust.sway.index = find(adjust.sway.bone);
+	adjust.sway.bodyIndex = find(adjust.sway.body);
 }
 
 Q Axis(V3 axis, float degrees){
@@ -122,7 +125,7 @@ bool ApplyPoseAdjust(const DirectX::XMMATRIX& entityMatrix, const std::string& l
 	const float ease = footik::Follow(18.0f, deltaTime);
 	const bool moving = adjust.shift.length() > 0.0f || adjust.shifted.length() > 1.0e-4f || adjust.wallWeight > 0.0f || adjust.pushed > 1.0e-4f ||
 		adjust.pullWeight > 0.0f || std::fabs(adjust.pulled) > 1.0e-4f;
-	if(moving || !adjust.reaches.empty()){
+	if(moving || !adjust.reaches.empty() || adjust.sway.index >= 0){
 		const aiMatrix4x4 toWorld = posetools::FromRowMajor(entityMatrix);
 		if(std::fabs(toWorld.Determinant()) < 1.0e-12f) return changed;
 		aiMatrix4x4 toModel = toWorld;
@@ -183,6 +186,23 @@ bool ApplyPoseAdjust(const DirectX::XMMATRIX& entityMatrix, const std::string& l
 			}
 			adjust.pulled += (need - adjust.pulled) * ease;
 			move(From(adjust.pulledWay * adjust.pulled));
+		}
+		if(adjust.sway.index >= 0){
+			if(adjust.sway.bodyIndex >= 0) adjust.sway.at = To(Position(bones[adjust.sway.bodyIndex]));
+			adjust.sway.pivot = To(Position(bones[adjust.sway.index]));
+			if(const float angle = adjust.sway.turn.length(); angle > 1.0e-3f){
+				const V3 at = world(adjust.sway.index);
+				const aiMatrix4x4 delta = toModel * posetools::Move(Axis(From(adjust.sway.turn * (1.0f / angle)), angle * strength), at, at) * toWorld;
+				below.assign(bones.size(), 0);
+				for(const int bone : adjust.order){
+					const int parent = adjust.parents[bone];
+					below[bone] = bone == adjust.sway.index || (parent >= 0 && below[parent]);
+					if(below[bone]) continue;
+					bones[bone].WorldMatrix = delta * bones[bone].WorldMatrix;
+					bones[bone].Matrix = delta * bones[bone].Matrix;
+				}
+				changed = true;
+			}
 		}
 		for(auto& reach : adjust.reaches){
 			footik::Leg part;
