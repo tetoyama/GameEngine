@@ -15,5 +15,5 @@ Verification:
     Arguments: [--play, --player-view-realtime, 1280x720]
     PerfFrames: 0
     PixelTolerance: 2
-    ExpectLog: ['.parkour. arrived']
-    RejectLog: ['.parkour. fell', 'timed out', 'missing entity']
+    ExpectLog: ['.parkour. .*arrived']
+    RejectLog: ['.parkour. .*fell', 'timed out', 'missing entity']

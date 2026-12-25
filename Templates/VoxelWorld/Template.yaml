@@ -39,6 +39,7 @@ Verification:
     Scene: Asset/Scene/Worlds.scene
     CaptureView: player
     CaptureFrame: 1200
+    TimeoutSeconds: 1200
     Arguments: [--play, --player-view-realtime, 1280x720]
     PerfFrames: 0
     PixelTolerance: 2
