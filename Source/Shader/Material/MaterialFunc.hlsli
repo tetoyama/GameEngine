@@ -184,9 +184,10 @@ float SampleCascadePCFPrevious(
 }
 
 // PR #46時点のCSM選択・Fallback・合成処理を維持する。
-// Biasのみ固定値から受光面角度対応へ変更し、Cascade選択とPCF精度には触れない。
+// Cascade は元の位置で選び、影を調べる位置だけを法線の向きへずらす。
 float ShadowFactorCascadesPrevious(
     float3 worldPos,
+    float3 worldNormal,
     int firstLightIdx,
     int cascadeCount,
     int atlasOffset,
@@ -260,13 +261,25 @@ float ShadowFactorCascadesPrevious(
             float tilePixels = max((float) texW * tile, 1.0);
             float texelWorldSize =
                 (2.0 / max(orthoWidthScale, 0.000001)) / tilePixels;
+            // 面の傾きは法線オフセットが受け持つ。まわりを見る範囲 (PCF と補間) の分も離す。
+            const float3 offset = ResolveCascadeNormalOffset(
+                worldNormal,
+                normalize(-cLight.Direction.xyz),
+                texelWorldSize,
+                1.0 + radius * pcf.StepTexel * tile);
+            const float3 moved = mul(
+                mul(float4(worldPos + offset, 1.0), cLight.LightView),
+                cLight.LightProjection).xyz;
+            cuv = saturate(float2(moved.x * 0.5 + 0.5, 0.5 - moved.y * 0.5));
+            cdepth = moved.z;
+
             // Texel下限専用の調整倍率(0=既定x1)。Param.w倍率とは独立。
             float texelBiasScale = LightingDebugCsmTexelBiasScale > 0.0
                 ? LightingDebugCsmTexelBiasScale
                 : 1.0;
             const float texelBias = ResolveCascadeTexelProportionalBias(
                 texelWorldSize,
-                receiverNdotL,
+                1.0,
                 ndcPerWorldZ) * texelBiasScale;
             // Param.w は奥行きの割合なので、広い範囲を写す Cascade ほど実寸のずれが大きくなり (100 m で 0.4 m)、
             // 足元や細い手足の影が消えていた。画素の大きさから決まる必要量の 2.5 倍 + 1 cm までに抑える。
@@ -692,11 +705,10 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
             if (light.LightType == LIGHT_TYPE_DIRECTIONAL_CSM && light.Dummy == 1)
             {
                 int usedCascade = -1;
-                // CSMはCascade選択・UV・Fallbackの安定性を優先し、
-                // WorldSpace Receiver Biasで受光点を動かさない。
-                // Acne対策は比較深度側のParam.w / WorldSpace Bias変換 / CSM Texel比例Biasで行う。
+                // Acne対策は、影の画素の大きさに比例した法線オフセットと、小さな比較深度Biasで行う。
                 shadow = ShadowFactorCascadesPrevious(
                     input.worldPos,
+                    N,
                     currentEntryIndex,
                     entrySpan,
                     currentShadowAtlasOffset,

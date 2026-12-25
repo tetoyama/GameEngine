@@ -6,7 +6,7 @@ DeferredDebug:
   shaderModel: ps_5_0
   deps:
     - path: Source/Shader/commonDefine.h
-      stamp: -8483432017938157374
+      stamp: -6402971074390341515
     - path: Source/Shader/common.hlsl
       stamp: 2770600302774415969
     - path: Source/Shader/clusteredLightingDefine.h
@@ -24,7 +24,7 @@ DeferredDebug:
     - path: Source/Shader/Material/MaterialDefine.hlsli
       stamp: -7343645626612784503
     - path: Source/Shader/Material/MaterialFunc.hlsli
-      stamp: 7512333299407643243
+      stamp: -1033794355855771419
     - path: Source/Shader/Material/DeferredFunc.hlsli
       stamp: -7994347391455133380
     - path: __materialCount__
@@ -37,7 +37,7 @@ ForwardDebug:
   shaderModel: ps_5_0
   deps:
     - path: Source/Shader/commonDefine.h
-      stamp: -8483432017938157374
+      stamp: -6402971074390341515
     - path: Source/Shader/common.hlsl
       stamp: 2770600302774415969
     - path: Source/Shader/clusteredLightingDefine.h
@@ -55,7 +55,7 @@ ForwardDebug:
     - path: Source/Shader/Material/MaterialDefine.hlsli
       stamp: -7343645626612784503
     - path: Source/Shader/Material/MaterialFunc.hlsli
-      stamp: 7512333299407643243
+      stamp: -1033794355855771419
     - path: Source/Shader/Material/FowardFunc.hlsli
       stamp: -731672147289044131
 Version: 2
@@ -67,7 +67,7 @@ Deferred:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -85,7 +85,7 @@ Deferred:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/DeferredFunc.hlsli
         stamp: -7994347391455133380
       - path: Source/Shader/Material/UnlitShader.hlsli
@@ -97,7 +97,7 @@ Deferred:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -115,7 +115,7 @@ Deferred:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/DeferredFunc.hlsli
         stamp: -7994347391455133380
       - path: Source/Shader/Material/PBRShader.hlsli
@@ -127,7 +127,7 @@ Deferred:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -145,7 +145,7 @@ Deferred:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/DeferredFunc.hlsli
         stamp: -7994347391455133380
       - path: Source/Shader/Material/PBRToonShader.hlsli
@@ -157,7 +157,7 @@ Deferred:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -175,7 +175,7 @@ Deferred:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/DeferredFunc.hlsli
         stamp: -7994347391455133380
       - path: Source/Shader/Material/ToonShader.hlsli
@@ -187,7 +187,7 @@ Deferred:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -205,7 +205,7 @@ Deferred:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/DeferredFunc.hlsli
         stamp: -7994347391455133380
       - path: Source/Shader/Material/RimToonShader.hlsli
@@ -217,7 +217,7 @@ Deferred:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -235,7 +235,7 @@ Deferred:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/DeferredFunc.hlsli
         stamp: -7994347391455133380
       - path: Source/Shader/Material/MToonShader.hlsli
@@ -248,7 +248,7 @@ Forward:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -266,7 +266,7 @@ Forward:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/FowardFunc.hlsli
         stamp: -731672147289044131
       - path: Source/Shader/Material/UnlitShader.hlsli
@@ -278,7 +278,7 @@ Forward:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -296,7 +296,7 @@ Forward:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/FowardFunc.hlsli
         stamp: -731672147289044131
       - path: Source/Shader/Material/PBRShader.hlsli
@@ -308,7 +308,7 @@ Forward:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -326,7 +326,7 @@ Forward:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/FowardFunc.hlsli
         stamp: -731672147289044131
       - path: Source/Shader/Material/PBRToonShader.hlsli
@@ -338,7 +338,7 @@ Forward:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -356,7 +356,7 @@ Forward:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/FowardFunc.hlsli
         stamp: -731672147289044131
       - path: Source/Shader/Material/ToonShader.hlsli
@@ -368,7 +368,7 @@ Forward:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -386,7 +386,7 @@ Forward:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/FowardFunc.hlsli
         stamp: -731672147289044131
       - path: Source/Shader/Material/RimToonShader.hlsli
@@ -398,7 +398,7 @@ Forward:
     shaderModel: ps_5_0
     deps:
       - path: Source/Shader/commonDefine.h
-        stamp: -8483432017938157374
+        stamp: -6402971074390341515
       - path: Source/Shader/common.hlsl
         stamp: 2770600302774415969
       - path: Source/Shader/clusteredLightingDefine.h
@@ -416,7 +416,7 @@ Forward:
       - path: Source/Shader/Material/MaterialDefine.hlsli
         stamp: -7343645626612784503
       - path: Source/Shader/Material/MaterialFunc.hlsli
-        stamp: 7512333299407643243
+        stamp: -1033794355855771419
       - path: Source/Shader/Material/FowardFunc.hlsli
         stamp: -731672147289044131
       - path: Source/Shader/Material/MToonShader.hlsli

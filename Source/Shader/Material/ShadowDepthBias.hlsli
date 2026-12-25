@@ -136,6 +136,20 @@ float ResolveCascadeTexelProportionalBias(
     return min(worldBias * ndcPerWorldZ, CSM_TEXEL_BIAS_MAX_NDC);
 }
 
+// CSM の法線オフセット: 影を調べる位置を、面の外へ画素 reachTexels 個分ずらす。
+// 傾き t の面では画素 1 つで奥行きが texel * tan(t) ずれるが、面から texel * sin(t) 離すとちょうど打ち消せる。
+// 面から離れる量は傾きによらず画素の大きさで決まるので、光とほぼ平行な面でもしまが出ず、足元の影も離れない。
+float3 ResolveCascadeNormalOffset(
+    float3 worldNormal,
+    float3 directionToLight,
+    float texelWorldSize,
+    float reachTexels)
+{
+    const float facing = saturate(dot(worldNormal, directionToLight));
+    const float slope = max(sqrt(1.0f - facing * facing), CSM_NORMAL_OFFSET_MIN_SLOPE);
+    return worldNormal * (texelWorldSize * reachTexels * slope);
+}
+
 float ResolvePerspectiveShadowDepthBias(
     float viewDepth,
     float farPlane,

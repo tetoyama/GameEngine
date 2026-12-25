@@ -36,6 +36,8 @@
 // 定数項(texel単位)。大きいほど遠方Acneに強いが、接地影が浮く(Peter Panning)。
 // 2026-07-09: 1.0では足元の接地影が消えたため0.25へ調整。
 #define CSM_TEXEL_BIAS_CONST_TEXELS              (0.25f)
+// 法線オフセットの下限 (傾きの正弦)。法線マップで光を向いて見える所も、元の面は傾いていることがある。
+#define CSM_NORMAL_OFFSET_MIN_SLOPE              (0.35f)
 // CSMではWorldSpace Receiver Biasで受光点位置を動かさず、比較深度Biasへ変換する。
 // 位置オフセット由来のPeter Panningを避けるため、Texel比例Biasとは別上限を持つ。
 #define CSM_WORLD_SPACE_BIAS_MAX_NDC             (0.015f)
