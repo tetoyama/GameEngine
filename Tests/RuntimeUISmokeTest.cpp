@@ -352,9 +352,35 @@ void TestPrismRunResultPanelMatchesHud() {
 	CHECK(Near(middle.y, (40.0f - EstimateLineHeight(10)) * 0.5f));
 }
 
+// Press / hover feedback: the spring overshoots a little, settles exactly, and looks the same at any frame rate.
+void TestFeedbackMotion() {
+	float peak[2] = {};
+	const float rates[2] = { 1.0f / 60.0f, 1.0f / 144.0f };
+	for(int i = 0; i < 2; ++i) {
+		Spring spring;
+		spring.value = 0.95f;
+		for(float t = 0.0f; t < 1.0f; t += rates[i]) {
+			spring.Step(1.0f, rates[i]);
+			peak[i] = (std::max)(peak[i], spring.value);
+		}
+		CHECK(spring.value == 1.0f && spring.speed == 0.0f);
+		CHECK(peak[i] > 1.001f && peak[i] < 1.02f);
+	}
+	CHECK(Near(peak[0], peak[1], 2e-3f));
+	Spring slow;
+	slow.value = 0.0f;
+	for(int i = 0; i < 40; ++i) slow.Step(1.0f, 5.0f);      // a long hitch must not blow up
+	CHECK(slow.value == 1.0f);
+	CHECK(Near(Approach(Approach(0.0f, 1.0f, 18.0f, 0.02f), 1.0f, 18.0f, 0.02f), Approach(0.0f, 1.0f, 18.0f, 0.04f)));
+	CHECK(Approach(0.9999f, 1.0f, 18.0f, 0.001f) == 1.0f);
+	CHECK(SameRect(ScaleAround({ 100, 100, 200, 100 }, { 200, 150 }, 1.1f), 90, 95, 220, 110));
+	CHECK(SameRect(Lerp({ 0, 0, 10, 10 }, { 100, 50, 30, 20 }, 0.5f), 50, 25, 20, 15));
+}
+
 } // namespace
 
 int main() {
+	TestFeedbackMotion();
 	TestRectResolution();
 	TestCanvasScaler();
 	TestHorizontalLayout();

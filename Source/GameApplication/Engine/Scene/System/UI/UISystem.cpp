@@ -177,7 +177,7 @@ void Resolve(Tree& tree, int index, const ui::Rect& parentRect, float parentScal
 		const Node& owner = tree.nodes[static_cast<size_t>(node.sliderOwner)];
 		if(owner.order >= 0 && owner.slider){
 			const UISliderComponent& slider = *owner.slider;
-			const float t = ui::SliderNormalized(slider.value, slider.minValue, slider.maxValue);
+			const float t = ui::SliderNormalized(slider.value + slider.glide, slider.minValue, slider.maxValue);
 			if(node.sliderRole == 1){
 				rect = ui::SliderFillRect(parentRect, slider.direction, t);
 			} else {
@@ -231,6 +231,20 @@ void Resolve(Tree& tree, int index, const ui::Rect& parentRect, float parentScal
 			if(laidOut[k] == child){ childForced = &laidRects[k]; break; }
 		}
 		Resolve(tree, child, rect, scale, visible, childHasClip, childClip, childForced);
+	}
+}
+
+// 描く時だけ、index と子孫を index の中心のまわりで拡大する。
+void Grow(Tree& tree, int index, float scale){
+	const ui::Rect rect = tree.nodes[static_cast<size_t>(index)].resolved;
+	const ui::Vec2 center{ rect.x + rect.w * 0.5f, rect.y + rect.h * 0.5f };
+	std::vector<int> stack{ index };
+	while(!stack.empty()){
+		Node& node = tree.nodes[static_cast<size_t>(stack.back())];
+		stack.pop_back();
+		node.resolved = ui::ScaleAround(node.resolved, center, scale);
+		node.scale *= scale;
+		stack.insert(stack.end(), node.children.begin(), node.children.end());
 	}
 }
 
@@ -568,12 +582,21 @@ void UISystem::ChangeSelection(SceneContext* context, SceneState& state, const T
 	const int current = tree.Find(state.selected);
 	if(current == node && (node >= 0 || !state.selected)) return;
 	if(current >= 0) Emit(context, ScriptUIEventKind::Deselect, tree, current);
+	// 見えている Widget どうしなら、枠を前の場所から滑らせる。
+	const bool slide = node >= 0 && current >= 0 && tree.nodes[static_cast<size_t>(current)].visible;
+	state.ringFrom = slide ? state.selected : Entity{};
+	state.ringTime = slide ? 0.0f : 1.0f;
 	state.selected = node >= 0 ? tree.nodes[static_cast<size_t>(node)].entity : Entity{};
 	if(node >= 0) Emit(context, ScriptUIEventKind::Select, tree, node);
 }
 
 void UISystem::Click(SceneContext* context, const Tree& tree, int node){
 	const Node& target = tree.nodes[static_cast<size_t>(node)];
+	// キーやパッドで決めた時も、押し込んで戻る。マウスでは、離した時の弾みが強くなる。
+	if(UISelectableSettings* selectable = target.Selectable()){
+		if(selectable->feel.press < 0.5f) selectable->feel.scale.speed -= 60.0f * (1.0f - selectable->pressScale);
+		selectable->feel.press = 1.0f;
+	}
 	if(target.toggle){
 		target.toggle->isOn = !target.toggle->isOn;
 		Emit(context, ScriptUIEventKind::ValueChanged, tree, node, target.toggle->isOn ? 1.0f : 0.0f);
@@ -602,6 +625,7 @@ bool UISystem::StepSlider(SceneContext* context, const Tree& tree, int node, ui:
 	if(slider->wholeNumbers) step = (std::max)(1.0f, std::round(std::fabs(step)));
 	const float next = ui::SliderClampValue(slider->value + sign * std::fabs(step), slider->minValue, slider->maxValue, slider->wholeNumbers);
 	if(next != slider->value){
+		slider->glide += slider->value - next;
 		slider->value = next;
 		Emit(context, ScriptUIEventKind::ValueChanged, tree, node, next);
 	}
@@ -676,6 +700,7 @@ void UISystem::UpdateScene(SceneContext* context, float deltaTime, const Pointer
 			if(!slider) return;
 			const float value = ui::SliderValueFromPoint(tree.nodes[static_cast<size_t>(index)].resolved, slider->direction,
 				point.x, point.y, slider->minValue, slider->maxValue, slider->wholeNumbers);
+			slider->glide = 0.0f;
 			if(value != slider->value){
 				slider->value = value;
 				Emit(context, ScriptUIEventKind::ValueChanged, tree, index, value, point);
@@ -819,6 +844,50 @@ void UISystem::UpdateScene(SceneContext* context, float deltaTime, const Pointer
 		for(int index : tree.drawOrder) if(tree.nodes[static_cast<size_t>(index)].visible){ anyVisible = true; break; }
 		if(anyVisible) Emit(context, ScriptUIEventKind::Cancel, tree, selected);
 	}
+	Animate(context, state, tree, deltaTime);
+}
+
+void UISystem::Animate(SceneContext* context, SceneState& state, Tree& tree, float deltaTime){
+	(void)context;
+	const float dt = std::isfinite(deltaTime) ? (std::clamp)(deltaTime, 0.0f, 0.1f) : 0.0f;
+	const int selected = tree.Find(state.selected);
+	const int hovered = tree.Find(state.hovered);
+	const int pressed = tree.Find(state.pressed);
+	const int dragged = tree.Find(state.sliderDrag);
+	for(int index : tree.drawOrder){
+		Node& node = tree.nodes[static_cast<size_t>(index)];
+		UISelectableSettings* selectable = node.Selectable();
+		if(!selectable) continue;
+		UISelectableSettings::Feel& feel = selectable->feel;
+		if(!node.visible){           // 次に見えた時は、動きの途中からではなく落ち着いた姿で出す
+			feel.started = false;
+			continue;
+		}
+		const bool over = index == hovered && selectable->interactable;
+		const bool held = index == dragged || (index == pressed && over);
+		const ui::Color color = !selectable->interactable ? selectable->disabledColor
+			: held ? selectable->pressedColor
+			: over ? selectable->highlightedColor
+			: index == selected ? selectable->selectedColor
+			: selectable->normalColor;
+		const float scale = held ? selectable->pressScale : over ? selectable->hoverScale : 1.0f;
+		if(!feel.started){
+			feel = {};
+			feel.started = true;
+			feel.color = color;
+			feel.focus = index == selected ? 1.0f : 0.0f;
+			if(node.toggle) node.toggle->check = { node.toggle->isOn ? 1.0f : 0.0f, 0.0f };
+			if(node.slider) node.slider->glide = 0.0f;
+		}
+		feel.scale.Step(scale, dt);
+		feel.color = ui::Approach(feel.color, color, held ? 40.0f : 18.0f, dt);
+		feel.hover = ui::Approach(feel.hover, over || held ? 1.0f : 0.0f, 18.0f, dt);
+		feel.press = ui::Approach(feel.press, held ? 1.0f : 0.0f, held ? 40.0f : 12.0f, dt);
+		feel.focus = ui::Approach(feel.focus, index == selected ? 1.0f : 0.0f, 18.0f, dt);
+		if(node.toggle) node.toggle->check.Step(node.toggle->isOn ? 1.0f : 0.0f, dt);
+		if(node.slider) node.slider->glide *= std::exp(-20.0f * dt);
+	}
+	state.ringTime = (std::min)(1.0f, state.ringTime + dt / 0.16f);
 }
 
 // =======================================================================
@@ -842,22 +911,35 @@ void UISystem::DrawScene(SceneContext* context){
 	MainRenderer* renderer = m_context->renderer;
 	const SceneState* state = State(context);
 	const int selected = state ? tree.Find(state->selected) : -1;
-	const int hovered = state ? tree.Find(state->hovered) : -1;
-	const int pressed = state ? tree.Find(state->pressed) : -1;
 
-	// 状態色 (target の Image / Text に掛ける)。
+	// 状態色 (target の Image / Text に掛ける) と、触った時の大きさ。
+	// 大きさは子孫ごと見た目だけに掛ける。Layout と当たり判定は元の大きさのまま (縁で震えないように)。
 	std::vector<ui::Color> tint(tree.nodes.size(), ui::Color{});
+	std::vector<float> grow(tree.nodes.size(), 1.0f);
 	for(int index : tree.drawOrder){
 		const Node& node = tree.nodes[static_cast<size_t>(index)];
 		const UISelectableSettings* selectable = node.Selectable();
 		if(!selectable) continue;
-		ui::Color color = selectable->normalColor;
-		if(!selectable->interactable) color = selectable->disabledColor;
-		else if(index == pressed && index == hovered) color = selectable->pressedColor;
-		else if(index == hovered) color = selectable->highlightedColor;
-		else if(index == selected) color = selectable->selectedColor;
+		const UISelectableSettings::Feel& feel = selectable->feel;
+		const ui::Color color = feel.started ? feel.color : !selectable->interactable ? selectable->disabledColor
+			: index == selected ? selectable->selectedColor : selectable->normalColor;
+		if(feel.started && !node.slider) grow[static_cast<size_t>(index)] = (std::max)(0.0f, feel.scale.value);
 		const int target = selectable->targetGraphic.empty() ? index : tree.FindByName(selectable->targetGraphic, index);
 		if(target >= 0) tint[static_cast<size_t>(target)] = color;
+	}
+	for(int index : tree.drawOrder){      // 親が先に来るので、親の分を掛けながら 1 回で決まる
+		const Node& node = tree.nodes[static_cast<size_t>(index)];
+		float own = grow[static_cast<size_t>(index)];
+		if(node.toggleOwner >= 0){
+			const Node& owner = tree.nodes[static_cast<size_t>(node.toggleOwner)];
+			if(owner.toggle && owner.toggle->selectable.feel.started) own *= (std::max)(0.0f, owner.toggle->check.value);
+		}
+		if(node.sliderOwner >= 0 && node.sliderRole == 2){
+			const UISelectableSettings::Feel& feel = tree.nodes[static_cast<size_t>(node.sliderOwner)].slider->selectable.feel;
+			// 小さいつまみは少しの変化では見えないので、大きめに動かす。
+			if(feel.started) own *= (std::max)(0.0f, 1.0f + 3.0f * (feel.scale.value - 1.0f));
+		}
+		if(own != 1.0f) Grow(tree, index, (std::max)(0.01f, own));
 	}
 
 	const auto panelOf = [](const Node& node, const ui::Rect& rect){
@@ -912,7 +994,7 @@ void UISystem::DrawScene(SceneContext* context){
 		}
 	}
 
-	// 選択中の Widget の枠 (最前面)。
+	// 選択中の Widget の枠 (最前面)。選択が移ると、前の Widget から滑って来る。
 	if(selected >= 0){
 		const Node& node = tree.nodes[static_cast<size_t>(selected)];
 		const UISelectableSettings* selectable = node.Selectable();
@@ -920,7 +1002,11 @@ void UISystem::DrawScene(SceneContext* context){
 			selectable->highlightColor.a > 0.0f){
 			// 線の中心を通る矩形。板の角丸に沿わせる。
 			const float t = selectable->highlightThickness * node.scale;
-			const ui::Rect& r = node.resolved;
+			ui::Rect r = node.resolved;
+			if(const int from = tree.Find(state->ringFrom); from >= 0 && state->ringTime < 1.0f){
+				const float left = 1.0f - state->ringTime;
+				r = ui::Lerp(tree.nodes[static_cast<size_t>(from)].resolved, r, 1.0f - left * left * left);
+			}
 			Panel2D ring = panelOf(node, { r.x - t * 0.5f, r.y - t * 0.5f, r.w + t, r.h + t });
 			ring.color = ToD2D(selectable->highlightColor);
 			ring.outline = t;

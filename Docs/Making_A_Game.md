@@ -95,6 +95,8 @@ Engine の `Script.dll` は構成ごとに `Script/Bin/Debug` と `Script/Bin/Re
 - ガラス・陽炎・レンズ: 材質グラフの `Scene Color` で後ろの画面を読み、ずらしてぼかす。`Emissive` につなぎ、`BaseColor` は黒にする。
 - 半透明: `BaseColor` の A を 1 未満にする。
 - UI の板: `UIImageComponent` の `Radius` で角丸、`Blur` で後ろのゲーム画面をぼかす (すりガラス。`Color` の A を下げる)、`Image` で絵。枠の付いた絵は `Slice` に枠の幅を入れると、大きさを変えても枠が伸びない。
+- 触った手応え: Button / Toggle / Slider は、乗せると膨らみ、押すと沈み、離すと弾む。状態の色、選択の枠、Toggle の印も滑らかに動く。量は `HoverScale` / `PressScale` (1 で動かない)、色は `HighlightedColor` / `PressedColor`。文字や絵は Button の子に置くと一緒に動く。
+  見た目だけの動きで、当たり判定と並びは変わらない。3D の物などを同じ動きにするには、Script で `GetComponent<UIButtonComponent>(e)->selectable.feel` の `scale.value` / `hover` / `press` / `focus` を読む。
 - 車: `Asset/Model/Vehicle/sports_car_*.obj` (車体・窓・黒い部品・前照灯・帯・車輪)。車体の色は `BaseColor` で変える。組み方は `Templates/NightApex` を見る。
 - 汚れ・ひび・水たまり・標示: `DecalComponent` を付けた Entity の箱 (Scale が大きさ) の中の面に、下 (-Y) へ向けて絵を貼る。
   `Asset/Texture/Decal/` に 6 種類。床に貼る時は Y を薄く (0.1〜0.3) して、動く物に付かないようにする。

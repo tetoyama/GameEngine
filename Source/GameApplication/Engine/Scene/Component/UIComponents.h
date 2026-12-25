@@ -256,6 +256,18 @@ struct UISelectableSettings {
 	bool showHighlight = true;      // 選択中に枠を描く
 	ui::Color highlightColor{ 0.2f, 0.95f, 1.0f, 1.0f };
 	float highlightThickness = 2.0f;
+	float hoverScale = kHoverScale;   // Pointer を乗せた時の大きさ。Slider は Handle だけが変わる
+	float pressScale = kPressScale;   // 押している間の大きさ
+	static constexpr float kHoverScale = 1.04f, kPressScale = 0.95f;
+
+	// 触った時の動き。UISystem が毎 Frame 進める (保存しない)。
+	// Script は GetComponent で読んで、自前の絵も同じ動きにできる。
+	struct Feel {
+		bool started = false;
+		ui::Spring scale;                       // 今の大きさ。乗せる・押す・離すで弾む
+		float hover = 0.0f, press = 0.0f, focus = 0.0f;   // 0..1
+		ui::Color color;                        // 今の状態色
+	} feel;
 
 	void Encode(YAML::Node& node) const{
 		using namespace UIComponentDetail;
@@ -275,6 +287,8 @@ struct UISelectableSettings {
 		node["ShowHighlight"] = showHighlight;
 		node["HighlightColor"] = EncodeColor(highlightColor);
 		node["HighlightThickness"] = highlightThickness;
+		if(hoverScale != kHoverScale) node["HoverScale"] = hoverScale;
+		if(pressScale != kPressScale) node["PressScale"] = pressScale;
 	}
 
 	void Decode(const YAML::Node& node){
@@ -296,6 +310,9 @@ struct UISelectableSettings {
 		DecodeColor(node["HighlightColor"], highlightColor);
 		Read(node, "HighlightThickness", highlightThickness);
 		highlightThickness = (std::clamp)(highlightThickness, 0.0f, 32.0f);
+		// 既定値は保存しないので、無いキーは既定値へ戻す。
+		hoverScale = (std::clamp)(node["HoverScale"] ? node["HoverScale"].as<float>() : kHoverScale, 0.5f, 2.0f);
+		pressScale = (std::clamp)(node["PressScale"] ? node["PressScale"].as<float>() : kPressScale, 0.5f, 2.0f);
 	}
 
 	void Inspector(){
@@ -310,6 +327,9 @@ struct UISelectableSettings {
 			ImGui::UndoColorEdit4("Disabled", &disabledColor.r);
 			ImGui::TreePop();
 		}
+		ImGui::UndoDragFloat("Hover Scale", &hoverScale, 0.005f, 0.5f, 2.0f, "%.3f");
+		ImGui::SetItemTooltip("Size while the pointer is over it. 1 = does not move. A slider moves only its handle");
+		ImGui::UndoDragFloat("Press Scale", &pressScale, 0.005f, 0.5f, 2.0f, "%.3f");
 		UIComponentDetail::Combo("Navigation", navigation, navigationItems, 5);
 		if(navigation == Navigation::Explicit){
 			ImGui::UndoInputText("Select On Up", &navUp);
@@ -352,6 +372,7 @@ public:
 	UISelectableSettings selectable;
 	bool isOn = false;
 	std::string checkmark;   // isOn の時だけ表示する Entity の名前
+	ui::Spring check;        // Checkmark の今の大きさ (保存しない)
 
 	YAML::Node encode() override{
 		YAML::Node node;
@@ -387,6 +408,7 @@ public:
 	float keyStep = 0.0f;    // 方向キー 1 回の変化量 (0 = 範囲の 1/10)
 	std::string fill;        // 値に合わせて伸ばす Entity の名前
 	std::string handle;      // 値の位置へ動かす Entity の名前
+	float glide = 0.0f;      // 方向キーで変えた時、表示だけが遅れて追い付く分 (保存しない)
 
 	YAML::Node encode() override{
 		YAML::Node node;
@@ -620,6 +642,8 @@ inline std::vector<schema::FieldDesc> UISelectableSchema(){
 		sc::Bool("ShowHighlight", "Draw a frame while selected."),
 		sc::Color("HighlightColor", 4).Seq(),
 		sc::Float("HighlightThickness").Range(0, 32).Units("px"),
+		sc::Float("HoverScale", "Size while the pointer is over the widget (default 1.04, 1 = does not move). A slider moves only its handle.").Range(0.5, 2).Conditional(),
+		sc::Float("PressScale", "Size while the widget is held down (default 0.95). It springs back on release.").Range(0.5, 2).Conditional(),
 	};
 }
 

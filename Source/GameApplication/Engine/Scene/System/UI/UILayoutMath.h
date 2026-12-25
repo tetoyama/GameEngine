@@ -406,6 +406,41 @@ inline int FindNavigationTarget(const std::vector<Rect>& candidates, int current
 	return best;
 }
 
+// 目標へ少し行き過ぎて落ち着くばね。長い Frame でも発散しないよう、細かく刻んで進める。
+struct Spring {
+	float value = 1.0f;
+	float speed = 0.0f;
+
+	void Step(float target, float dt) noexcept {
+		constexpr float kStep = 1.0f / 240.0f, kStiffness = 900.0f, kDamping = 34.0f;
+		for(float left = (std::min)(dt, 0.1f); left > 0.0f; left -= kStep) {
+			const float h = (std::min)(left, kStep);
+			speed += (kStiffness * (target - value) - kDamping * speed) * h;
+			value += speed * h;
+		}
+		if(std::fabs(target - value) < 0.0005f && std::fabs(speed) < 0.005f) { value = target; speed = 0.0f; }
+	}
+};
+
+// value を target へ、フレームレートによらず同じ速さで近付ける。
+inline float Approach(float value, float target, float rate, float dt) noexcept {
+	const float next = target + (value - target) * std::exp(-rate * (std::max)(0.0f, dt));
+	return std::fabs(target - next) < 0.002f ? target : next;
+}
+
+inline Color Approach(const Color& value, const Color& target, float rate, float dt) noexcept {
+	return { Approach(value.r, target.r, rate, dt), Approach(value.g, target.g, rate, dt),
+		Approach(value.b, target.b, rate, dt), Approach(value.a, target.a, rate, dt) };
+}
+
+inline Rect Lerp(const Rect& a, const Rect& b, float t) noexcept {
+	return { a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.w + (b.w - a.w) * t, a.h + (b.h - a.h) * t };
+}
+
+inline Rect ScaleAround(const Rect& r, Vec2 center, float scale) noexcept {
+	return { center.x + (r.x - center.x) * scale, center.y + (r.y - center.y) * scale, r.w * scale, r.h * scale };
+}
+
 // 押しっぱなしの Navigate を「最初に 1 回、delay 後は interval ごと」に変換する。
 class NavigationRepeat {
 public:

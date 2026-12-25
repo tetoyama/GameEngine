@@ -116,6 +116,8 @@ private:
 		std::vector<Entity> pendingClicks;
 		ui::NavDirection pendingNavigate = ui::NavDirection::None;
 		ui::NavigationRepeat repeat;
+		Entity ringFrom{};        // 選択の枠が滑って来る元
+		float ringTime = 1.0f;    // 0..1。1 = 着いた
 	};
 
 	struct Pointer {
@@ -127,6 +129,8 @@ private:
 
 	void UpdateFrame(float deltaTime);
 	void UpdateScene(SceneContext* context, float deltaTime, const Pointer& pointer);
+	// 触った時の動きを進める。
+	void Animate(SceneContext* context, SceneState& state, Tree& tree, float deltaTime);
 	void DrawAll();
 	void DrawScene(SceneContext* context);
 	void EnsureActionMap() const;
