@@ -1868,7 +1868,7 @@ Entities:
         AnchorMin: [0.5, 0]
         AnchorMax: [0.5, 0]
         Pivot: [0.5, 0]
-        AnchoredPosition: [0, 58]
+        AnchoredPosition: [0, 68]
         SizeDelta: [372, 56]
         Visible: false
         RaycastTarget: false

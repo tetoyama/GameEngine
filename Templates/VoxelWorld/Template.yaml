@@ -39,11 +39,12 @@ Verification:
   - Name: survival
     Scene: Asset/Scene/Survival.scene
     CaptureView: player
-    CaptureFrame: 400
+    CaptureFrame: 1100
+    TimeoutSeconds: 900
     Arguments: [--play, --player-view-realtime, 1280x720]
     PerfFrames: 0
     PixelTolerance: 2
-    ExpectLog: ['.voxel-survival. check: survival 21 right 0 wrong']
+    ExpectLog: ['.voxel-survival. check: survival 35 right 0 wrong']
     RejectLog: ['check: wrong', 'items: ', '.Voxel. ']
   - Name: worlds
     Scene: Asset/Scene/Worlds.scene

@@ -4,8 +4,8 @@
 
 Scene / Prefab YAML stores each component as an item of an entity's `Components` list: `- Component: <Name>` followed by the fields below at the same level. Machine-readable form: [components.schema.json](components.schema.json), [scene.schema.json](scene.schema.json). Validate a file with `GameEngine.exe --validate-scene <file>`.
 
-- Components: 113 (113 fully described; 31 use REFLECT_FIELD, 78 have a schema descriptor)
-- Fields: 792
+- Components: 115 (115 fully described; 31 use REFLECT_FIELD, 80 have a schema descriptor)
+- Fields: 801
 - Types: `vector3 {x, y, z}` is a map, `[3 numbers]` is a flow sequence, `assetRef` is a path string or `{guid, path}` (FormatVersion 2), `entityRef` is the `Entity` ID of another entity in the same file (0 = none).
 - Flags: *optional* = only written in some states (not in the default encode); *runtime state* = saved but overwritten at runtime; *editor-only* = editor state with no runtime effect; *legacy* = read by decode, never written.
 
@@ -126,6 +126,8 @@ Scene / Prefab YAML stores each component as an item of an entity's `Components`
 | [PlatformerPlayerFeedback](#platformerplayerfeedback) | Game: Platformer | 25 | reflected |
 | [PlatformerPlayerAmbientFeedback](#platformerplayerambientfeedback) | Game: Platformer | 19 | reflected |
 | [PlatformerClearFeedback](#platformerclearfeedback) | Game: Platformer | 7 | reflected |
+| [NetworkComponent](#networkcomponent) | Network | 4 | declared |
+| [NetworkRoomComponent](#networkroomcomponent) | Network | 5 | declared |
 
 ## Core
 
@@ -626,6 +628,7 @@ Scene camera and its post-effect graph.
 | `Look.ContactLength` | float |  | 0.01 .. 5 |  | Length of the contact shadows in metres. |
 | `Look.GIIntensity` | float |  | 0 .. 8 |  | Light bounced between surfaces on screen (one bounce, PBR materials). 0 = off. |
 | `Look.GIRadius` | float |  | 0.1 .. 50 |  | How far bounced light reaches, in metres. |
+| `Look.WorldGI` | float |  | 0 .. 4 |  | Light bounced around the whole scene within about 60 m, also from surfaces off screen, and sky light blocked by walls and roofs. Fine detail comes from GIIntensity. 0 = off. |
 | `Look.Vignette` | float |  | 0 .. 1 | legacy (read only) |  |
 | `Look.FilmGrain` | float |  | 0 .. 1 | legacy (read only) |  |
 | `Look.AntiAliasing` | bool |  |  | legacy (read only) | FXAA. Not used while temporal anti-aliasing runs. |
@@ -695,7 +698,9 @@ Timeline: animates properties of entities with keys and fires events (doors, mov
 | `Tracks[].Keys` | array<object> |  |  |  |  |
 | `Tracks[].Keys[].Time` | float |  | >= 0 s |  |  |
 | `Tracks[].Keys[].Value` | array<float> |  |  |  | 1 to 4 numbers, depending on Property. |
-| `Tracks[].Keys[].Ease` | enum (name) |  | Linear, Hold, EaseIn, EaseOut, EaseInOut, Overshoot, Bounce, Smooth |  | How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths). |
+| `Tracks[].Keys[].Ease` | enum (name) |  | Linear, Hold, EaseIn, EaseOut, EaseInOut, Overshoot, Bounce, Smooth, Curve |  | How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths). Curve = shaped by Out of this key and In of the next one. |
+| `Tracks[].Keys[].In` | array<float> |  |  |  | Slope (change per second) arriving at this key. Used when the previous key's Ease is Curve. |
+| `Tracks[].Keys[].Out` | array<float> |  |  |  | Slope (change per second) leaving this key. Used when Ease is Curve. |
 | `Events` | array<object> | `[]` |  |  | Fired when the time passes them forwards. |
 | `Events[].Time` | float |  | >= 0 s |  |  |
 | `Events[].Action` | enum (name) |  | Signal, PlayAudio, PlayEffect, PlaySequence |  | Signal is read by scripts with SequenceComponent::Signaled. |
@@ -1847,4 +1852,29 @@ Adjusts the camera FOV to the screen aspect.
 | `confettiInterval` | float | `0.0900000036` |  | reflected |  |
 | `confettiPerBurst` | int | `24` |  | reflected |  |
 | `ScriptName` | string |  |  | optional | Script type name written by the CustomScriptComponent base encode. |
+
+## Network
+
+### NetworkComponent
+
+Shows the entity at the same place for every player of a multiplayer room: its owner (the host, or one player) moves it and everyone else follows. Scripts should act on it only while NetAPI::IsMine is true. Without a room everything is yours.
+
+| Key | Type | Default | Range / Units / Values | Flags | Description |
+|---|---|---|---|---|---|
+| `Rate` | float | `20.0` | 1 .. 60 |  | Updates per second while it moves. Nothing is sent at rest. |
+| `SyncTransform` | bool | `true` |  |  | Send position and rotation (not scale). |
+| `SyncAnimator` | bool | `true` |  |  | Send the parameters and triggers of the AnimatorComponent on the same entity. |
+| `SnapDistance` | float | `4.0` | >= 0 m |  | A longer move between two updates is shown as a jump instead of a slide. |
+
+### NetworkRoomComponent
+
+Multiplayer settings of the scene (one per scene): the prefab given to each player who joins and where it appears.
+
+| Key | Type | Default | Range / Units / Values | Flags | Description |
+|---|---|---|---|---|---|
+| `PlayerPrefab` | string | `""` |  |  | Prefab spawned for each player, with a NetworkComponent on its root. Empty = none. |
+| `SpawnPoint` | string | `"Spawn"` |  |  | Entities whose names start with this are used in turn as places to appear. |
+| `MaxPlayers` | int | `8` | 2 .. 64 |  | Including the host. |
+| `Port` | int | `27960` | 1024 .. 65535 |  | UDP port the host listens on. |
+| `PlayAlone` | bool | `true` |  |  | Also spawn your own player while not in a room. |
 
