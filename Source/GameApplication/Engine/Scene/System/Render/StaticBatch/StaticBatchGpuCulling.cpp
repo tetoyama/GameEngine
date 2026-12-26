@@ -27,6 +27,7 @@ namespace {
 constexpr std::uint32_t InstanceStride = 80;
 constexpr std::uint32_t ArgsStride = 20;
 constexpr std::uint32_t ArgsRegionCount = 2;
+constexpr std::uint32_t DrawLevels = MeshLodLevels + 1;     // 組ごとの描画の数 (元の形 + 減らした段)
 constexpr std::uint32_t CullThreadGroupSize = 64;
 constexpr std::uint32_t HzbThreadGroupSize = 8;
 constexpr std::uint32_t FlagAlwaysVisible = 1;
@@ -48,9 +49,11 @@ struct CullConstants {
 	float lodCamera[4];
 	// x = bias, y = orthographic, z = forcedLevel (-1 = なし), w = valid
 	float lodParams[4];
+	// x = 減らした形に許すずれ (画面の高さに対する割合、0 = 使わない)
+	float meshLod[4];
 };
 static_assert(sizeof(CullConstants) % 16 == 0);
-static_assert(sizeof(CullConstants) == 224);
+static_assert(sizeof(CullConstants) == 240);
 
 struct SmallConstants {
 	std::uint32_t values[4];
@@ -451,7 +454,7 @@ bool StaticBatchGpuCullingResources::CreateSourceBuffers(ID3D11Device* device){
 		groupCapacity == m_groupCapacity){
 		return true;
 	}
-	const std::size_t maxInstances = 0x7fffffffu / (InstanceStride * ArgsRegionCount);
+	const std::size_t maxInstances = 0x7fffffffu / (InstanceStride * ArgsRegionCount * DrawLevels);
 	if(instanceCapacity > maxInstances) return false;
 
 	m_instanceCapacity = 0;
@@ -498,24 +501,24 @@ bool StaticBatchGpuCullingResources::CreateSourceBuffers(ID3D11Device* device){
 		}
 	}
 	// Compacted output: raw UAV written by the CS, read as instance VB slot 1.
-	// Two regions (phase 1 / phase 2), each with every group's full range.
+	// Two regions (phase 1 / phase 2), each with every group's full range for every mesh LOD.
 	if(!CreateRawUavBuffer(
 		device,
-		static_cast<std::uint32_t>(instanceCapacity * InstanceStride * ArgsRegionCount),
+		static_cast<std::uint32_t>(instanceCapacity * InstanceStride * ArgsRegionCount * DrawLevels),
 		D3D11_BIND_VERTEX_BUFFER, 0, nullptr,
 		m_outputInstances, &m_outputInstancesUav)){
 		return false;
 	}
-	// Indirect args (5 uints per group per region) + identical template.
-	std::vector<std::uint32_t> zeros(groupCapacity * ArgsRegionCount * 5, 0);
+	// Indirect args (5 uints per mesh LOD per group per region) + identical template.
+	std::vector<std::uint32_t> zeros(groupCapacity * ArgsRegionCount * DrawLevels * 5, 0);
 	if(!CreateRawUavBuffer(
 		device,
-		static_cast<std::uint32_t>(groupCapacity * ArgsStride * ArgsRegionCount),
+		static_cast<std::uint32_t>(groupCapacity * ArgsStride * ArgsRegionCount * DrawLevels),
 		0, D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS, zeros.data(),
 		m_args, &m_argsUav) ||
 		!CreateRawUavBuffer(
 		device,
-		static_cast<std::uint32_t>(groupCapacity * ArgsStride * ArgsRegionCount),
+		static_cast<std::uint32_t>(groupCapacity * ArgsStride * ArgsRegionCount * DrawLevels),
 		0, D3D11_RESOURCE_MISC_DRAWINDIRECT_ARGS, zeros.data(),
 		m_argsTemplate, nullptr)){
 		return false;
@@ -528,7 +531,8 @@ bool StaticBatchGpuCullingResources::CreateSourceBuffers(ID3D11Device* device){
 
 bool StaticBatchGpuCullingResources::RefreshBounds(
 	const RenderPacketFrameBuffer& frame,
-	SceneManager& sceneManager
+	SceneManager& sceneManager,
+	const StaticBatchGeometryBindingCache& geometry
 ){
 	const StaticBatchInstanceDataBuffer& source = frame.StaticBatchInstances();
 	const std::span<const StaticBatchInstanceGroup> groups = source.Groups();
@@ -540,6 +544,8 @@ bool StaticBatchGpuCullingResources::RefreshBounds(
 	std::uint32_t cachedContextID = 0;
 	for(std::size_t groupIndex = 0; groupIndex < groups.size(); ++groupIndex){
 		const StaticBatchInstanceGroup& group = groups[groupIndex];
+		const StaticBatchD3D11GeometryBinding* binding = geometry.FindByGroupIndex(groupIndex);
+		const MeshLodTable lods = binding && binding->IsReady() && binding->GeometryResourceKey() == group.key.geometryKey ? binding->Lods() : MeshLodTable{};
 		for(std::size_t offset = 0; offset < group.instanceCount; ++offset){
 			const std::size_t index = group.firstInstance + offset;
 			if(index >= instances.size()) return false;
@@ -554,6 +560,10 @@ bool StaticBatchGpuCullingResources::RefreshBounds(
 			data.lodMinHeight = -1.0f;
 			data.lodMaxHeight = 3.0e38f;
 			data.lodInfo = 0;
+			const float scale = lods.count > 0 ? MeshLodMath::MaxScale(instance.worldMatrix.data()) : 0.0f;
+			for(std::uint32_t level = 0; level < MeshLodLevels; ++level){
+				data.meshErrors[level] = level < lods.count ? lods.levels[level].error * scale : -1.0f;
+			}
 
 			if(!cachedContext || cachedContextID != instance.sceneContextID){
 				cachedContext = sceneManager.GetContextFromID(instance.sceneContextID);
@@ -592,16 +602,19 @@ bool StaticBatchGpuCullingResources::RefreshBounds(
 }
 
 void StaticBatchGpuCullingResources::UploadArgsTemplate(ID3D11DeviceContext* context){
-	std::vector<std::uint32_t> args(m_groupCapacity * ArgsRegionCount * 5, 0);
+	std::vector<std::uint32_t> args(m_groupCapacity * ArgsRegionCount * DrawLevels * 5, 0);
 	for(std::uint32_t region = 0; region < ArgsRegionCount; ++region){
 		for(std::size_t group = 0; group < m_groupCount; ++group){
-			std::uint32_t* entry = &args[(region * m_groupCapacity + group) * 5];
-			entry[0] = m_groupIndexCounts[group];
-			entry[1] = 0;
-			entry[2] = 0;
-			entry[3] = 0;
-			entry[4] = m_groupFirstInstances[group] +
-				region * static_cast<std::uint32_t>(m_instanceCapacity);
+			for(std::uint32_t level = 0; level < DrawLevels; ++level){
+				const MeshLodRange lod = level == 0 ? MeshLodRange{0, m_groupIndexCounts[group]} : m_groupLods[group].levels[level - 1];
+				std::uint32_t* entry = &args[((region * m_groupCapacity + group) * DrawLevels + level) * 5];
+				entry[0] = lod.indexCount;
+				entry[1] = 0;
+				entry[2] = lod.firstIndex;
+				entry[3] = 0;
+				entry[4] = m_groupFirstInstances[group] +
+					(region * DrawLevels + level) * static_cast<std::uint32_t>(m_instanceCapacity);
+			}
 		}
 	}
 	context->UpdateSubresource(m_argsTemplate.Get(), 0, nullptr, args.data(), 0, 0);
@@ -629,7 +642,7 @@ bool StaticBatchGpuCullingResources::Synchronize(
 			m_sourceRevision = 0;
 			return false;
 		}
-		if(!RefreshBounds(frame, sceneManager)){
+		if(!RefreshBounds(frame, sceneManager, geometry)){
 			m_sourceRevision = 0;
 			return false;
 		}
@@ -645,12 +658,13 @@ bool StaticBatchGpuCullingResources::Synchronize(
 				static_cast<std::uint32_t>(source.Groups()[group].firstInstance);
 		}
 		m_groupIndexCounts.assign(m_groupCount, 0);
+		m_groupLods.assign(m_groupCount, {});
 		m_sourceRevision = source.SourceRevision();
 		++m_telemetry.sourceUploadCount;
 		argsDirty = true;
 	}else if(m_boundsPending || m_lodRevision != LodRuntime::Revision()){
 		// ISSUE-064: LOD Group の構成 / 閾値 / 中心が変わったときも Instance データを作り直す。
-		if(RefreshBounds(frame, sceneManager)){
+		if(RefreshBounds(frame, sceneManager, geometry)){
 			D3D11_BOX cullBox{0, 0, 0, static_cast<UINT>(m_cpuCullData.size() * sizeof(InstanceCullData)), 1, 1};
 			context->UpdateSubresource(m_cullData.Get(), 0, &cullBox, m_cpuCullData.data(), 0, 0);
 		}
@@ -666,6 +680,8 @@ bool StaticBatchGpuCullingResources::Synchronize(
 				: 0;
 		if(m_groupIndexCounts[group] != indexCount){
 			m_groupIndexCounts[group] = indexCount;
+			m_groupLods[group] = indexCount != 0 ? binding->Lods() : MeshLodTable{};
+			if(m_groupLods[group].count > 0) m_boundsPending = true;     // ずれの表も作り直す (次の Frame)
 			argsDirty = true;
 		}
 	}
@@ -717,6 +733,7 @@ void StaticBatchGpuCullingResources::Dispatch(
 	constants.lodParams[2] = static_cast<float>(
 		lodSettings.forcedLevel >= 0 ? lodSettings.forcedLevel : (lodSettings.enabled ? -1 : 0));
 	constants.lodParams[3] = desc.lod.valid ? 1.0f : 0.0f;
+	constants.meshLod[0] = desc.lod.valid && lodSettings.enabled ? lodSettings.meshError : 0.0f;
 	WriteConstants(context, m_cullConstants.Get(), constants);
 
 	// The output stream may still be bound as an instance VB from a draw.
@@ -821,9 +838,12 @@ void StaticBatchGpuCullingResources::DrawGroupIndirect(
 	const UINT stride = InstanceStride;
 	const UINT offset = 0;
 	context->IASetVertexBuffers(1, 1, &stream, &stride, &offset);
-	const std::size_t argsIndex = argsRegion * m_groupCapacity + groupIndex;
-	context->DrawIndexedInstancedIndirect(m_args.Get(), static_cast<UINT>(argsIndex * ArgsStride));
-	++m_telemetry.indirectDrawCount;
+	const std::size_t argsIndex = (argsRegion * m_groupCapacity + groupIndex) * DrawLevels;
+	const std::uint32_t draws = 1 + m_groupLods[groupIndex].count;
+	for(std::uint32_t level = 0; level < draws; ++level){
+		context->DrawIndexedInstancedIndirect(m_args.Get(), static_cast<UINT>((argsIndex + level) * ArgsStride));
+	}
+	m_telemetry.indirectDrawCount += draws;
 }
 
 void StaticBatchGpuCullingResources::UnbindInstanceStream(ID3D11DeviceContext* context){

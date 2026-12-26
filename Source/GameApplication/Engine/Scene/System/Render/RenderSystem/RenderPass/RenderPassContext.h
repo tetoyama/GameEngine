@@ -28,6 +28,8 @@ struct RenderPassContext {
 
 	bool renderLayerVisibility[RenderLayer::MaxRenderLayer]; // 各レンダーレイヤーの表示フラグ
 	RenderPhase passPhase = RenderPhase::PHASE_SHADOW;       // このパスで処理するフェーズ
+	float meshLodError = -1.0f;                              // 0 以上なら、画面の大きさでなくこの長さまでのずれを許して形を選ぶ
+	bool surfaceColor = false;                               // 影の段でも発光の画像を束ねる (場面を升目に塗る時)
 
 	DirectX::XMFLOAT4 CameraPosition = DirectX::XMFLOAT4(0.0f, 0.0f, 0.0f, 0.0f); // カメラのワールド位置
 

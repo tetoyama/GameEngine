@@ -64,6 +64,8 @@ Engine の `Script.dll` は構成ごとに `Script/Bin/Debug` と `Script/Bin/Re
 2. 目盛りをドラッグすると、その時刻の姿が画面に出る (下見)。物を動かして `Record` を押すと、その姿が Key になる。
    下見は保存されず、下見で動かした分は `Record` しなければ元へ戻る。
 3. ひし形をドラッグすると Key の時刻が、選ぶと下に値と次の Key までの変わり方 (`Ease to next`) が出る。カメラの道は `Smooth` にする。
+4. 細かい動きは `Curves` で作る。値の曲線が別の画面に出る。Key を選んで `Smooth` を押すと取っ手が出て、曲線を手で曲げられる (`Alt` で片側だけ)。
+   ダブルクリックで Key を足し、囲んで選べばまとめて動かせる。ホイールで拡大、中ボタンで移動、`F` で全体を収める。
 
 - 動かせる値: 位置、角度、大きさ、カメラの画角、光と物の色、発光、UI の位置と色、音量。`Relative` なら始めた時の値からの差 (大きさ・色・音量は倍率) になる。
 - 始め方: `Play On Start`、`Start when near` (名前の Entity が近づいたら開き、離れたら戻る)、スクリプトの `Play()` / `PlayBackwards()`。
@@ -81,7 +83,7 @@ Engine の `Script.dll` は構成ごとに `Script/Bin/Debug` と `Script/Bin/Re
   `UseDiffuseTexture` を true にすると、モデルの中の色と質感がそのまま出る。`Tools/Characters/build_characters.ps1` が計算だけで作るので、素材の権利を気にせず使える。
   `Asset/Model` 直下の Akai と Y Bot、その動きは出どころを確かめていないので、売る前に確認するか置き換える。
 - 手持ちの VRM 1.0 は `Tools/Characters/import_vrm.ps1 -In モデル.vrm -Out プロジェクト\Asset\Model\名前.glb -Height 1.7` で、同じ動きが使える `.glb` になる。表情と揺れものは写さない。利用条件はモデルごとに確かめること。
-  元の骨組みと体型のまま使うなら、`.vrm` を `.glb` に変えて置くだけでよい。その時は動きも、その骨の名前で書き出した物を使う (見本は `Templates/Parkour` の MIRAGE)。glTF のモーションのうち動かない骨は、モデル自身の骨の長さを使う。
+  元の骨組みと体型のまま使うなら、`.vrm` を `.glb` に変えて置くだけでよい。その時は動きも、その骨の名前で書き出した物を使う。Mixamo のモデルを別の骨組みの動きに合わせるなら `Tools/Characters/fit_mixamo.ps1` (見本は `Templates/Parkour` の YBot)。glTF のモーションのうち動かない骨は、モデル自身の骨の長さを使う。
 - Animator の State に `TimeParameter` (Float) を書くと、時間ではなくその値 (0〜1) が再生位置になる。よじ登りや壁走りのように、体の動きと絵を合わせたい時に使う。抜けていく State も、次の State が同じ値を使わなければ動き続ける。
 - モーションに後から骨の動きを足すには、モデルと同じ Entity に `PoseAdjustComponent` を付け、Script から値を変える。`Turns` は骨をその場で回し (頭を向ける、腕を広げる)、`Reaches` は手や足を World の点へ伸ばす (`Bend` で肘や膝の向き、`Forward` / `Up` と `TurnWeight` で手のひらや足の向きも決められる)。`Shift` は見た目だけをずらす。`Sway` は胸などの骨を支点に、そこから下の体を振る (ぶら下がった体の揺れ)。`FootIKComponent` の `LockFeet` は着いた足を留めて滑りを隠し、`Drop` は足を残して腰を下げる。見本は `Script/Script/ParkourCharacter.cpp` の `AdjustBody`。
 - アニメ調の人物は `MaterialComponent` の `ShaderID` を 5 (`MToonShader`) にする。VRM の MToon と同じ 2 色塗りで、`Metallic` が影の色の濃さ (標準 0.36)、`Roughness` が境目のぼかし (標準 0.1)。古いプロジェクトでは `Asset/EngineConfig.yaml` の `ShaderMaterial` に `MToonShader.hlsli: ShadeMaterial_MToon` を足す。

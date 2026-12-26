@@ -41,6 +41,14 @@ int main(){
 	const LegResult up = SolveLeg(straight, { 0, 0.35f, 0 }, forward);
 	Check(straight, up);
 	assert(Near(up.ankle, { 0, 0.35f, 0 }) && up.knee.z > 0.1f);
+	// ほとんど伸びた脚がわずかに逆へ反っていても、縮めた時に膝が後ろへ折れない。深く曲がった脚はそのまま。
+	const Leg bowed{ { 0, 0.9f, 0 }, { 0, 0.5f, -0.05f }, { 0, 0.1f, 0 } };
+	assert(SolveLeg(bowed, { 0, 0.3f, 0 }, forward).knee.z < -0.1f);
+	const LegResult front = SolveLeg(bowed, { 0, 0.3f, 0 }, forward, {}, 0.0f, true);
+	Check(bowed, front);
+	assert(front.knee.z > 0.1f);
+	const LegResult kept = SolveLeg(leg, { 0, 0.3f, 0 }, forward, {}, 0.0f, true);
+	assert(Near(kept.knee, SolveLeg(leg, { 0, 0.3f, 0 }, forward).knee));
 	// 届かない所へは、その向きへ伸びるだけ。
 	const LegResult far = SolveLeg(leg, { 0, -3, 0 }, forward);
 	Check(leg, far);

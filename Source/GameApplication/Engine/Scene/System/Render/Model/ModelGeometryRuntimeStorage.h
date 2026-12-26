@@ -20,6 +20,7 @@ struct ModelGeometryRuntimeMesh {
 	std::uint32_t vertexStride = 0;
 	std::uint32_t vertexCount = 0;
 	std::uint32_t indexCount = 0;
+	MeshLodTable lods;
 	RHI::IndexFormat indexFormat = RHI::IndexFormat::UInt32;
 
 	bool IsReady() const noexcept {
@@ -57,7 +58,7 @@ public:
 				source.vertices.size() >
 					(static_cast<std::size_t>((std::numeric_limits<std::uint32_t>::max)())) /
 						sizeof(VERTEX_3D) ||
-				source.indices.size() >
+				source.BufferIndices().size() >
 					(static_cast<std::size_t>((std::numeric_limits<std::uint32_t>::max)())) /
 						sizeof(std::uint32_t)){
 				ReleaseMeshes(device, replacement);
@@ -86,7 +87,7 @@ public:
 
 			RHI::BufferDesc indexDesc;
 			indexDesc.byteSize = static_cast<std::uint32_t>(
-				source.indices.size() * sizeof(std::uint32_t)
+				source.BufferIndices().size() * sizeof(std::uint32_t)
 			);
 			indexDesc.stride = static_cast<std::uint32_t>(sizeof(std::uint32_t));
 			indexDesc.usage = RHI::ResourceUsage::Immutable;
@@ -96,7 +97,7 @@ public:
 
 			mesh.indexBuffer = device.CreateBuffer(
 				indexDesc,
-				std::as_bytes(std::span<const std::uint32_t>(source.indices))
+				std::as_bytes(std::span<const std::uint32_t>(source.BufferIndices()))
 			);
 			if(!mesh.indexBuffer){
 				device.DestroyBuffer(mesh.vertexBuffer);
@@ -107,6 +108,7 @@ public:
 			mesh.vertexStride = vertexDesc.stride;
 			mesh.vertexCount = static_cast<std::uint32_t>(source.vertices.size());
 			mesh.indexCount = static_cast<std::uint32_t>(source.indices.size());
+			mesh.lods = source.lods;
 			mesh.indexFormat = RHI::IndexFormat::UInt32;
 			replacement.push_back(mesh);
 		}

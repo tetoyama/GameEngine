@@ -287,7 +287,7 @@ bool SolveEntity(const PhysicSystem& physics, const PhysicsQueryFilter& filter, 
 		const V3 normal = footik::Unit(V3{ 0, 1, 0 } * (1.0f - tilt) + V3{ foot.normal[0], foot.normal[1], foot.normal[2] } * tilt);
 		V3 goal = target.leg.ankle + V3{ foot.shift[0], foot.offset * weight, foot.shift[2] };
 		goal.y += sunk(foot, target, goal, footik::Arc({ 0, 1, 0 }, normal)) * weight;
-		const footik::LegResult solved = footik::SolveLeg(leg, goal, target.forward);
+		const footik::LegResult solved = footik::SolveLeg(leg, goal, target.forward, {}, 0.0f, true);
 		deltas[side * 3 + 1] = Move(solved.thigh, target.leg.hip, leg.hip);
 		deltas[side * 3 + 2] = Move(solved.shin, target.leg.knee, solved.knee);
 		deltas[side * 3 + 3] = Move(footik::Arc({ 0, 1, 0 }, normal), target.leg.ankle, solved.ankle);

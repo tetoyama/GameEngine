@@ -36,6 +36,9 @@
 #include "../Material/SceneLook.hlsli"
 #endif
 
+// 場面全体の間接光 (b12 / t28-t30)。
+#include "../Material/WorldLight.hlsli"
+
 // true の間、ライトの加算を物理ベース (リニア、クランプなし) で行う。PBR 材質だけが立てる。
 // Toon 系は従来の明るさを段階化のしきい値に使うため false のまま。
 static bool gPhysicalLighting = false;
@@ -611,6 +614,10 @@ void AccumulateClusteredLight(
         light.Color, attenuation, 1.0);
 }
 
+// 映り込みの向きの間接光 (ShadePhysical が使う)。
+static float gSkyVisible = 1.0f;
+static float3 gBouncedReflection = 0.0f;
+
 LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFParams shadowParam)
 {
     LightingResult result = (LightingResult) 0;
@@ -781,6 +788,20 @@ LightingResult ComputeLightingFromMaterialInput(MaterialInput input, ShadowPCFPa
     {
         // 空があれば、ライトの単色 Ambient の代わりに空の色と向きを持つ拡散光を使う。
         result.ambient = SampleSkyIrradiance(EnvSampler, N) * SceneLookAmbient;
+    }
+
+    // 場面全体の間接光: 空の光を見える割合だけ残し、周りの面から跳ね返った光を足す。
+    gSkyVisible = 1.0f;
+    gBouncedReflection = 0.0f;
+    if (gPhysicalLighting && WorldLightIntensity > 0.0f)
+    {
+        const WorldLightValue world = WorldLightAt(input.worldPos, N);
+        result.ambient = result.ambient * lerp(1.0f, WorldLightSky(world, N), saturate(WorldLightIntensity)) +
+            WorldLightBounce(world, N) * WorldLightIntensity;
+        const float3 mirrored = reflect(-V, N);
+        // 半分ほど空が見える所では映り込みを残す (点の値はぼけているので、そのままでは鏡の空が消える)。閉じた部屋では消える。
+        gSkyVisible = lerp(1.0f, smoothstep(0.0f, 0.4f, WorldLightSky(world, mirrored)), saturate(WorldLightIntensity));
+        gBouncedReflection = WorldLightBounce(world, mirrored) * WorldLightIntensity;
     }
 
     ApplyLightProbes(result.ambient, input.worldPos, N);

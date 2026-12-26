@@ -31,7 +31,7 @@
 #include <DirectXMath.h>
 #include <wrl/client.h>
 
-#include "System/Render/Lod/LodSelection.h"
+#include "System/Render/Lod/MeshLod.h"
 
 class ConfigService;
 class SceneManager;
@@ -233,6 +233,7 @@ public:
 		m_device.Reset();
 		m_cpuCullData.clear();
 		m_groupIndexCounts.clear();
+		m_groupLods.clear();
 		m_groupFirstInstances.clear();
 		m_sourceRevision = 0;
 		m_instanceCount = 0;
@@ -301,7 +302,7 @@ public:
 
 private:
 	bool CreateSourceBuffers(ID3D11Device* device);
-	bool RefreshBounds(const RenderPacketFrameBuffer& frame, SceneManager& sceneManager);
+	bool RefreshBounds(const RenderPacketFrameBuffer& frame, SceneManager& sceneManager, const StaticBatchGeometryBindingCache& geometry);
 	void UploadArgsTemplate(ID3D11DeviceContext* context);
 
 	struct InstanceCullData {
@@ -316,8 +317,11 @@ private:
 		float lodMaxHeight = 3.0e38f;
 		std::uint32_t lodInfo = 0;   // levelMask | levelCount << 8。0 = LOD Group に属さない
 		std::uint32_t lodPad = 0;
+		// 自動で減らした段 (MeshLod.h) ごとの、World の長さでのずれ。段が無ければ負。
+		float meshErrors[MeshLodLevels] = {-1.0f, -1.0f, -1.0f};
+		std::uint32_t meshPad = 0;
 	};
-	static_assert(sizeof(InstanceCullData) == 64);
+	static_assert(sizeof(InstanceCullData) == 80);
 
 	Microsoft::WRL::ComPtr<ID3D11Device> m_device;
 	Microsoft::WRL::ComPtr<ID3D11ComputeShader> m_cullShader;
@@ -338,6 +342,7 @@ private:
 
 	std::vector<InstanceCullData> m_cpuCullData;
 	std::vector<std::uint32_t> m_groupIndexCounts;
+	std::vector<MeshLodTable> m_groupLods;
 	std::vector<std::uint32_t> m_groupFirstInstances;
 	std::uint64_t m_sourceRevision = 0;
 	std::uint64_t m_lodRevision = 0;

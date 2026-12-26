@@ -414,6 +414,8 @@ void ApplyCommandLineOnce(){
 			}
 		}else if(arg == L"--lod-bias" && !value.empty()){
 			lod.bias = (std::max)(0.01f, static_cast<float>(_wtof(std::wstring(value).c_str())));
+		}else if(arg == L"--mesh-lod" && !value.empty()){
+			lod.meshError = value == L"off" ? 0.0f : static_cast<float>(_wtof(std::wstring(value).c_str())) / 1080.0f;
 		}else if(arg == L"--probes" && value == L"off"){
 			probes.lightProbesEnabled = false;
 			probes.reflectionProbesEnabled = false;

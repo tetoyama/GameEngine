@@ -144,7 +144,9 @@ inline void DescribeComponentSchema(schema::Tag<SequenceComponent>, schema::Comp
 			sc::Array("Keys", sc::ItemObject({
 				sc::Float("Time").Min(0).Units("s"),
 				sc::Array("Value", sc::Float({}), "1 to 4 numbers, depending on Property."),
-				sc::NameEnum("Ease", names(sequence::kEaseNames), "How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths)."),
+				sc::NameEnum("Ease", names(sequence::kEaseNames), "How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths). Curve = shaped by Out of this key and In of the next one."),
+				sc::Array("In", sc::Float({}), "Slope (change per second) arriving at this key. Used when the previous key's Ease is Curve."),
+				sc::Array("Out", sc::Float({}), "Slope (change per second) leaving this key. Used when Ease is Curve."),
 			})),
 		})),
 		sc::Array("Events", sc::ItemObject({

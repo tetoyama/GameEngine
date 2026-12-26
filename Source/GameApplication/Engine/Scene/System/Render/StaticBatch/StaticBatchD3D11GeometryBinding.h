@@ -59,6 +59,7 @@ public:
 		m_vertexStride = source.vertexStride;
 		m_vertexCount = source.vertexCount;
 		m_indexCount = source.indexCount;
+		m_lods = source.lods;
 		m_indexFormat = source.indexFormat;
 		m_geometryResourceKey = source.geometryResourceKey;
 		m_sourceRevision = source.sourceRevision;
@@ -169,6 +170,7 @@ public:
 	std::uint32_t VertexStride() const noexcept { return m_vertexStride; }
 	std::uint32_t VertexCount() const noexcept { return m_vertexCount; }
 	std::uint32_t IndexCount() const noexcept { return m_indexCount; }
+	const MeshLodTable& Lods() const noexcept { return m_lods; }
 	RHI::IndexFormat IndexFormat() const noexcept { return m_indexFormat; }
 	std::uint64_t GeometryResourceKey() const noexcept {
 		return m_geometryResourceKey;
@@ -255,6 +257,7 @@ private:
 	std::uint32_t m_vertexStride = 0;
 	std::uint32_t m_vertexCount = 0;
 	std::uint32_t m_indexCount = 0;
+	MeshLodTable m_lods;
 	RHI::IndexFormat m_indexFormat = RHI::IndexFormat::UInt32;
 	std::uint64_t m_geometryResourceKey = 0;
 	std::uint64_t m_sourceRevision = 0;

@@ -26,6 +26,7 @@ on:
       - "Tests/TemporalJitterSmokeTest.cpp"
       - "Tests/RuntimeUISmokeTest.cpp"
       - "Tests/AnimatorStateMachineSmokeTest.cpp"
+      - "Tests/MeshSimplifierSmokeTest.cpp"
       - "Tests/SequenceMathSmokeTest.cpp"
       - "Tests/FootIKMathSmokeTest.cpp"
       - "Tests/TilemapMathSmokeTest.cpp"
@@ -81,6 +82,7 @@ on:
       - "Tests/TemporalJitterSmokeTest.cpp"
       - "Tests/RuntimeUISmokeTest.cpp"
       - "Tests/AnimatorStateMachineSmokeTest.cpp"
+      - "Tests/MeshSimplifierSmokeTest.cpp"
       - "Tests/SequenceMathSmokeTest.cpp"
       - "Tests/FootIKMathSmokeTest.cpp"
       - "Tests/TilemapMathSmokeTest.cpp"
@@ -157,6 +159,7 @@ jobs:
             "AssemblyArenaCoreSmokeTest",
             "RuntimeUISmokeTest",
             "AnimatorStateMachineSmokeTest",
+            "MeshSimplifierSmokeTest",
             "SequenceMathSmokeTest",
             "FootIKMathSmokeTest",
             "TilemapMathSmokeTest",

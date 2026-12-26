@@ -455,7 +455,8 @@
             "ContactShadow": 0.699999988,
             "Enabled": true,
             "GIIntensity": 1.5,
-            "GIRadius": 8.0
+            "GIRadius": 8.0,
+            "WorldGI": 1.0
           },
           "description": "Linear HDR lighting and ambient occlusion. The other keys are shortcuts that set the matching post-effect nodes when loaded.",
           "properties": {
@@ -585,6 +586,12 @@
             "Vignette": {
               "deprecated": true,
               "maximum": 1.0,
+              "minimum": 0.0,
+              "type": "number"
+            },
+            "WorldGI": {
+              "description": "Light bounced around the whole scene within about 60 m, also from surfaces off screen, and sky light blocked by walls and roofs. Fine detail comes from GIIntensity. 0 = off.",
+              "maximum": 4.0,
               "minimum": 0.0,
               "type": "number"
             }
@@ -6044,7 +6051,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "Ease": {
-                      "description": "How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths).",
+                      "description": "How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths). Curve = shaped by Out of this key and In of the next one.",
                       "oneOf": [
                         {
                           "const": "Linear"
@@ -6069,8 +6076,25 @@
                         },
                         {
                           "const": "Smooth"
+                        },
+                        {
+                          "const": "Curve"
                         }
                       ]
+                    },
+                    "In": {
+                      "description": "Slope (change per second) arriving at this key. Used when the previous key's Ease is Curve.",
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
+                    },
+                    "Out": {
+                      "description": "Slope (change per second) leaving this key. Used when Ease is Curve.",
+                      "items": {
+                        "type": "number"
+                      },
+                      "type": "array"
                     },
                     "Time": {
                       "description": "[s]",

@@ -24,6 +24,7 @@
 #include "Graphics/graphicsContext.h"
 #include "System/Render/RenderSystem/RenderQuality.h"
 #include "SceneLookRuntime.h"
+#include "Shader/worldLightDefine.h"
 #include "System/Render/RenderSystem/FrameGraph/RenderFeature.h"
 #include "System/Render/RenderSystem/FrameGraph/RenderFrameGraph.h"
 #include "System/Render/RenderSystem/FrameGraph/RenderFrameView.h"
@@ -91,6 +92,8 @@ private:
 		const CbSceneLook* shared = view.GetBlackboard<CbSceneLook>();
 		if(!shared || SceneLookRuntime::Instance().Look().giIntensity <= 0.001f || !render::CurrentQuality().indirectLight) return;
 		CbSceneLook constants = *shared;
+		// 場面全体の間接光が大まかな跳ね返りを持つ間は、細かい所の分だけを足す。
+		if(view.GetBlackboard<CbWorldLight>()) constants.SceneLookIndirect.y *= 0.4f;
 		const uint32_t width = (std::max)(1u, view.width / 2);
 		const uint32_t height = (std::max)(1u, view.height / 2);
 		const FrameResourceHandle color = view.Get(FrameResource::SceneColor);

@@ -7,6 +7,7 @@
 #include <d3d11.h>
 
 #include "Service/Graphics/RHI/RHIDescriptors.h"
+#include "System/Render/Lod/MeshLod.h"
 
 // Static Batch Geometry生成元。移行中のNative D3D11 Buffer Importと、
 // Backend非依存CPU SnapshotからのRHI Buffer生成を同じ検証契約で扱う。
@@ -18,6 +19,7 @@ struct StaticBatchD3D11GeometrySource {
 	std::uint32_t vertexStride = 0;
 	std::uint32_t vertexCount = 0;
 	std::uint32_t indexCount = 0;
+	MeshLodTable lods;                       // indexData の後ろに続く、三角形を減らした段
 	RHI::IndexFormat indexFormat = RHI::IndexFormat::UInt32;
 	std::uint64_t geometryResourceKey = 0;
 

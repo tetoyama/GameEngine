@@ -617,6 +617,7 @@ Scene camera and its post-effect graph.
 | `Look.ContactLength` | float |  | 0.01 .. 5 |  | Length of the contact shadows in metres. |
 | `Look.GIIntensity` | float |  | 0 .. 8 |  | Light bounced between surfaces on screen (one bounce, PBR materials). 0 = off. |
 | `Look.GIRadius` | float |  | 0.1 .. 50 |  | How far bounced light reaches, in metres. |
+| `Look.WorldGI` | float |  | 0 .. 4 |  | Light bounced around the whole scene within about 60 m, also from surfaces off screen, and sky light blocked by walls and roofs. Fine detail comes from GIIntensity. 0 = off. |
 | `Look.Vignette` | float |  | 0 .. 1 | legacy (read only) |  |
 | `Look.FilmGrain` | float |  | 0 .. 1 | legacy (read only) |  |
 | `Look.AntiAliasing` | bool |  |  | legacy (read only) | FXAA. Not used while temporal anti-aliasing runs. |
@@ -686,7 +687,9 @@ Timeline: animates properties of entities with keys and fires events (doors, mov
 | `Tracks[].Keys` | array<object> |  |  |  |  |
 | `Tracks[].Keys[].Time` | float |  | >= 0 s |  |  |
 | `Tracks[].Keys[].Value` | array<float> |  |  |  | 1 to 4 numbers, depending on Property. |
-| `Tracks[].Keys[].Ease` | enum (name) |  | Linear, Hold, EaseIn, EaseOut, EaseInOut, Overshoot, Bounce, Smooth |  | How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths). |
+| `Tracks[].Keys[].Ease` | enum (name) |  | Linear, Hold, EaseIn, EaseOut, EaseInOut, Overshoot, Bounce, Smooth, Curve |  | How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths). Curve = shaped by Out of this key and In of the next one. |
+| `Tracks[].Keys[].In` | array<float> |  |  |  | Slope (change per second) arriving at this key. Used when the previous key's Ease is Curve. |
+| `Tracks[].Keys[].Out` | array<float> |  |  |  | Slope (change per second) leaving this key. Used when Ease is Curve. |
 | `Events` | array<object> | `[]` |  |  | Fired when the time passes them forwards. |
 | `Events[].Time` | float |  | >= 0 s |  |  |
 | `Events[].Action` | enum (name) |  | Signal, PlayAudio, PlayEffect, PlaySequence |  | Signal is read by scripts with SequenceComponent::Signaled. |

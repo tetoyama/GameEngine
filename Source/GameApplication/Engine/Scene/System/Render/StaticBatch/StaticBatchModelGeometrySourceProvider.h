@@ -116,10 +116,7 @@ public:
 			)
 		);
 		result.source.indexData = std::as_bytes(
-			std::span<const std::uint32_t>(
-				geometry.indices.data(),
-				geometry.indices.size()
-			)
+			std::span<const std::uint32_t>(geometry.BufferIndices())
 		);
 		result.source.vertexStride =
 			static_cast<std::uint32_t>(sizeof(VERTEX_3D));
@@ -127,6 +124,7 @@ public:
 			static_cast<std::uint32_t>(geometry.vertices.size());
 		result.source.indexCount =
 			static_cast<std::uint32_t>(geometry.indices.size());
+		result.source.lods = geometry.lods;
 		result.source.indexFormat = RHI::IndexFormat::UInt32;
 		result.source.geometryResourceKey = expectedGeometryResourceKey;
 		result.source.sourceRevision = model->GetGeometryRevision();

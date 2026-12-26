@@ -16,11 +16,12 @@ struct Quality {
 	bool ambientOcclusion = true;
 	bool fogLight = true;          // 霧に差す光
 	bool indirectLight = true;     // 画面内の間接光
+	bool worldLight = true;        // 場面全体の間接光
 
 	static constexpr Quality For(QualityLevel level){
 		switch(level){
-		case QualityLevel::Low: return { 0.67f, 2048, 3, false, false, false };
-		case QualityLevel::Medium: return { 0.8f, 2048, 4, true, true, false };
+		case QualityLevel::Low: return { 0.67f, 2048, 3, false, false, false, false };
+		case QualityLevel::Medium: return { 0.8f, 2048, 4, true, true, false, false };
 		case QualityLevel::Ultra: return { 1.0f, 8192, 4, true, true };
 		default: return {};
 		}

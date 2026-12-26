@@ -1629,6 +1629,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\modelImportCache.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Resources\Data\modelLods.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\textureData.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2253,6 +2256,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\SceneViewTools.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\SequenceCurveEditor.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\CommandPalette.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2492,6 +2498,12 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodSelection.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\MeshLod.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\MeshSimplifier.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodRuntime.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -2702,6 +2714,9 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Resources\Data\modelImportCache.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Resources\Data\modelLods.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\Registry\componentRegistry.cpp">
@@ -3013,6 +3028,9 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ProbeLighting\ProbeLightingFeature.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\WorldLight\WorldLightFeature.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\LightingPass\LightingPass.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
@@ -3052,6 +3070,9 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsScriptAPI.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\SequenceCurveEditor.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\SequenceInspector.cpp">
@@ -3517,6 +3538,8 @@
     <None Include="Source\Shader\Material\MaterialFunc.hlsli" />
     <None Include="Source\Shader\probeLightingDefine.h" />
     <None Include="Source\Shader\Material\ProbeLighting.hlsli" />
+    <None Include="Source\Shader\Material\WorldLight.hlsli" />
+    <None Include="Source\Shader\worldLightDefine.h" />
     <None Include="Source\Shader\PostGraph\Nodes\Blend.hlsli" />
     <None Include="Source\Shader\PostGraph\Nodes\Color.hlsli" />
     <None Include="Source\Shader\PostGraph\Nodes\ColorAdjust.hlsli" />
@@ -3611,6 +3634,8 @@
     <FxCompile Include="Source\Shader\GBufferPS.hlsl" />
     <FxCompile Include="Source\Shader\Compute\SkinningCS.hlsl" />
     <FxCompile Include="Source\Shader\Compute\ClusteredLightCullingCS.hlsl" />
+    <FxCompile Include="Source\Shader\WorldLight\WorldLightTraceCS.hlsl" />
+    <FxCompile Include="Source\Shader\WorldLight\WorldLightVoxelPS.hlsl" />
     <FxCompile Include="Source\Shader\ClusteredLightHeatmapPS.hlsl" />
     <FxCompile Include="Source\Shader\Compute\StaticBatchCullCS.hlsl" />
     <FxCompile Include="Source\Shader\Compute\HZBBuildCS.hlsl" />

@@ -64,6 +64,14 @@ Verification:
     Arguments: [--player-view-realtime, 1280x720, --taa, off]
     PerfFrames: 0
     PixelTolerance: 2
+  # 場面全体の間接光。画面に映らない赤い壁の光が前の白い壁へ届き、戸棚の中は暗い。
+  - Name: world-light
+    Scene: Asset/Scene/WorldLight.scene
+    CaptureView: player
+    CaptureFrame: 90
+    Arguments: [--player-view-realtime, 1280x720, --taa, off]
+    PerfFrames: 0
+    PixelTolerance: 2
   # 画面内の間接光と接触影。赤と緑の壁の色が、日の当たらない天井・箱・床へ移る。
   - Name: indirect-light
     Scene: Asset/Scene/IndirectLight.scene

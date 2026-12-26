@@ -65,6 +65,8 @@ struct LodGlobalParams {
 	float bias = 1.0f;
 	// 0 以上なら全 Group をこの Level に固定。
 	int forcedLevel = -1;
+	// 自動で減らした形 (MeshLod.h) に許すずれ。画面の高さに対する割合。0 なら使わない (--mesh-lod、値は高さ 1080 での画素数)。
+	float meshError = 0.5f / 1080.0f;
 };
 
 struct LodSelection {

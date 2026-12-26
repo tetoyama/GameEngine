@@ -18,8 +18,8 @@ namespace sequence {
 using Value = std::array<float, 4>;
 
 // Key から次の Key までの変わり方。
-enum class Ease : uint8_t { Linear, Hold, EaseIn, EaseOut, EaseInOut, Overshoot, Bounce, Smooth };
-inline constexpr const char* kEaseNames[] = { "Linear", "Hold", "EaseIn", "EaseOut", "EaseInOut", "Overshoot", "Bounce", "Smooth" };
+enum class Ease : uint8_t { Linear, Hold, EaseIn, EaseOut, EaseInOut, Overshoot, Bounce, Smooth, Curve };
+inline constexpr const char* kEaseNames[] = { "Linear", "Hold", "EaseIn", "EaseOut", "EaseInOut", "Overshoot", "Bounce", "Smooth", "Curve" };
 
 enum class Wrap : uint8_t { Once, Loop, PingPong };
 inline constexpr const char* kWrapNames[] = { "Once", "Loop", "PingPong" };
@@ -28,6 +28,7 @@ struct Key {
 	float time = 0.0f;
 	Value value{};
 	Ease ease = Ease::EaseInOut;
+	Value in{}, out{};        // この Key に入る時と出る時の傾き (毎秒)。Curve の区間だけが使う
 };
 
 inline float ApplyEase(Ease ease, float t){
@@ -49,6 +50,23 @@ inline float ApplyEase(Ease ease, float t){
 	}
 }
 
+// 両端の値と傾き (span あたり) を通る曲線。
+inline float Hermite(float a, float slopeA, float b, float slopeB, float t){
+	const float t2 = t * t, t3 = t2 * t;
+	return (2 * t3 - 3 * t2 + 1) * a + (t3 - 2 * t2 + t) * slopeA + (3 * t2 - 2 * t3) * b + (t3 - t2) * slopeB;
+}
+inline float HermiteSlope(float a, float slopeA, float b, float slopeB, float t){
+	return (6 * t * t - 6 * t) * (a - b) + (3 * t * t - 4 * t + 1) * slopeA + (3 * t * t - 2 * t) * slopeB;
+}
+
+// 前後の Key から決まる、折れない傾き (毎秒)。間隔の違う Key でも速さが急に変わらないよう、時間で割る。
+inline float SmoothSlope(const std::vector<Key>& keys, size_t index, size_t channel){
+	const Key& before = keys[index > 0 ? index - 1 : index];
+	const Key& after = keys[index + 1 < keys.size() ? index + 1 : index];
+	const float span = after.time - before.time;
+	return span > 0.0f ? (after.value[channel] - before.value[channel]) / span : 0.0f;
+}
+
 // keys は time の昇順。最初の Key より前と最後の Key より後は、その Key の値のまま。
 inline Value Evaluate(const std::vector<Key>& keys, float time){
 	if(keys.empty()) return {};
@@ -62,21 +80,76 @@ inline Value Evaluate(const std::vector<Key>& keys, float time){
 	const float t = span > 0.0f ? (time - a.time) / span : 1.0f;
 	Value result;
 	if(a.ease == Ease::Smooth){
-		// 通る点で折れない曲線 (カメラの道など)。間隔の違う Key でも速さが急に変わらないよう、時間で割った傾きを使う。
-		const Key& before = next >= 2 ? keys[next - 2] : a;
-		const Key& after = next + 1 < keys.size() ? keys[next + 1] : b;
-		const float t2 = t * t, t3 = t2 * t;
-		const float spanA = b.time - before.time, spanB = after.time - a.time;
-		for(size_t i = 0; i < result.size(); ++i){
-			const float slopeA = spanA > 0.0f ? (b.value[i] - before.value[i]) / spanA * span : 0.0f;
-			const float slopeB = spanB > 0.0f ? (after.value[i] - a.value[i]) / spanB * span : 0.0f;
-			result[i] = (2 * t3 - 3 * t2 + 1) * a.value[i] + (t3 - 2 * t2 + t) * slopeA + (3 * t2 - 2 * t3) * b.value[i] + (t3 - t2) * slopeB;
-		}
+		// 通る点で折れない曲線 (カメラの道など)。
+		for(size_t i = 0; i < result.size(); ++i)
+			result[i] = Hermite(a.value[i], SmoothSlope(keys, next - 1, i) * span, b.value[i], SmoothSlope(keys, next, i) * span, t);
+		return result;
+	}
+	if(a.ease == Ease::Curve){
+		for(size_t i = 0; i < result.size(); ++i) result[i] = Hermite(a.value[i], a.out[i] * span, b.value[i], b.in[i] * span, t);
 		return result;
 	}
 	const float weight = ApplyEase(a.ease, t);
 	for(size_t i = 0; i < result.size(); ++i) result[i] = a.value[i] + (b.value[i] - a.value[i]) * weight;
 	return result;
+}
+
+// ---- 曲線の編集 ----
+
+// index から次の Key までを、今の形のまま (Bounce などは端の傾きだけ似せて) 手で曲げられる Curve にする。
+inline void MakeCurve(std::vector<Key>& keys, size_t index){
+	if(index >= keys.size() || keys[index].ease == Ease::Curve) return;
+	const Ease ease = keys[index].ease;
+	if(index + 1 < keys.size()){
+		Key& a = keys[index];
+		Key& b = keys[index + 1];
+		const float span = b.time - a.time;
+		for(size_t i = 0; i < a.value.size(); ++i){
+			const float line = span > 0.0f ? (b.value[i] - a.value[i]) / span : 0.0f;
+			switch(ease){
+			case Ease::Smooth: a.out[i] = SmoothSlope(keys, index, i); b.in[i] = SmoothSlope(keys, index + 1, i); break;
+			case Ease::EaseIn: a.out[i] = 0.0f; b.in[i] = line * 3.0f; break;
+			case Ease::EaseOut: a.out[i] = line * 3.0f; b.in[i] = 0.0f; break;
+			case Ease::Overshoot: a.out[i] = line * 4.70158f; b.in[i] = 0.0f; break;
+			case Ease::Linear: a.out[i] = b.in[i] = line; break;
+			default: a.out[i] = b.in[i] = 0.0f; break;
+			}
+		}
+	}
+	keys[index].ease = Ease::Curve;
+}
+
+// time に Key を足し、その番号を返す。Curve の区間は形が変わらない。既に Key があればそれを返す。
+inline size_t InsertKey(std::vector<Key>& keys, float time){
+	const size_t next = static_cast<size_t>(std::lower_bound(keys.begin(), keys.end(), time,
+		[](const Key& key, float t){ return key.time < t; }) - keys.begin());
+	if(next < keys.size() && keys[next].time - time < 0.005f) return next;
+	if(next > 0 && time - keys[next - 1].time < 0.005f) return next - 1;
+	Key key;
+	key.time = time;
+	key.value = Evaluate(keys, time);
+	if(!keys.empty()) key.ease = keys[next > 0 ? next - 1 : 0].ease;
+	if(next > 0 && next < keys.size() && key.ease == Ease::Curve){
+		const Key& a = keys[next - 1];
+		const Key& b = keys[next];
+		const float span = b.time - a.time;
+		for(size_t i = 0; i < key.value.size(); ++i)
+			key.in[i] = key.out[i] = HermiteSlope(a.value[i], a.out[i] * span, b.value[i], b.in[i] * span, (time - a.time) / span) / span;
+	}
+	keys.insert(keys.begin() + static_cast<std::ptrdiff_t>(next), key);
+	return next;
+}
+
+// chosen の Key をまとめて動かせる時間のうち、wanted に最も近いもの。順番は入れ替わらず、0 秒より前へも出ない。
+inline float ClampMove(const std::vector<Key>& keys, const std::vector<bool>& chosen, float wanted){
+	constexpr float kGap = 0.01f;
+	for(size_t i = 0; i < keys.size() && i < chosen.size(); ++i){
+		if(!chosen[i]) continue;
+		if(i == 0) wanted = (std::max)(wanted, -keys[i].time);
+		else if(!chosen[i - 1]) wanted = (std::max)(wanted, (std::min)(keys[i - 1].time + kGap - keys[i].time, 0.0f));
+		if(i + 1 < keys.size() && !chosen[i + 1]) wanted = (std::min)(wanted, (std::max)(keys[i + 1].time - kGap - keys[i].time, 0.0f));
+	}
+	return wanted;
 }
 
 struct Clock {

@@ -11,6 +11,19 @@ void ReadName(const YAML::Node& node, const char* const (&names)[N], Enum& value
 	for(size_t i = 0; i < N; ++i) if(text == names[i]) value = static_cast<Enum>(i);
 }
 
+YAML::Node EncodeValue(const sequence::Value& value, int count){
+	YAML::Node node(YAML::NodeType::Sequence);
+	node.SetStyle(YAML::EmitterStyle::Flow);
+	for(int i = 0; i < count; ++i) node.push_back(value[i]);
+	return node;
+}
+
+void DecodeValue(const YAML::Node& node, sequence::Value& value){
+	if(!node) return;
+	if(node.IsSequence()) for(size_t i = 0; i < node.size() && i < value.size(); ++i) value[i] = node[i].as<float>();
+	else if(node.IsScalar()) value[0] = node.as<float>();
+}
+
 } // namespace
 
 YAML::Node SequenceComponent::encode(){
@@ -28,13 +41,15 @@ YAML::Node SequenceComponent::encode(){
 		item["Target"] = track.target;
 		item["Property"] = std::string(sequence::kPropertyNames[static_cast<int>(track.property)]);
 		item["Relative"] = track.relative;
-		for(const sequence::Key& key : track.keys){
-			YAML::Node keyNode, value(YAML::NodeType::Sequence);
-			value.SetStyle(YAML::EmitterStyle::Flow);
-			for(int i = 0; i < sequence::Components(track.property); ++i) value.push_back(key.value[i]);
+		const int count = sequence::Components(track.property);
+		for(size_t k = 0; k < track.keys.size(); ++k){
+			const sequence::Key& key = track.keys[k];
+			YAML::Node keyNode;
 			keyNode["Time"] = key.time;
-			keyNode["Value"] = value;
+			keyNode["Value"] = EncodeValue(key.value, count);
 			keyNode["Ease"] = std::string(sequence::kEaseNames[static_cast<int>(key.ease)]);
+			if(k > 0 && track.keys[k - 1].ease == sequence::Ease::Curve) keyNode["In"] = EncodeValue(key.in, count);
+			if(key.ease == sequence::Ease::Curve) keyNode["Out"] = EncodeValue(key.out, count);
 			keyList.push_back(keyNode);
 		}
 		item["Keys"] = keyList;
@@ -71,10 +86,10 @@ bool SequenceComponent::decode(SceneContext*, const YAML::Node& node){
 			for(const YAML::Node& keyNode : item["Keys"]){
 				sequence::Key key;
 				key.time = keyNode["Time"] ? (std::max)(keyNode["Time"].as<float>(), 0.0f) : 0.0f;
-				const YAML::Node value = keyNode["Value"];
-				if(value && value.IsSequence()) for(size_t i = 0; i < value.size() && i < key.value.size(); ++i) key.value[i] = value[i].as<float>();
-				else if(value && value.IsScalar()) key.value[0] = value.as<float>();
+				DecodeValue(keyNode["Value"], key.value);
 				ReadName(keyNode["Ease"], sequence::kEaseNames, key.ease);
+				DecodeValue(keyNode["In"], key.in);
+				DecodeValue(keyNode["Out"], key.out);
 				track.keys.push_back(key);
 			}
 			std::stable_sort(track.keys.begin(), track.keys.end(), [](const sequence::Key& a, const sequence::Key& b){ return a.time < b.time; });

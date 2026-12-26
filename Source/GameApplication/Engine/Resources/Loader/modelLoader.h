@@ -12,6 +12,7 @@
 
 #include "Resources/Data/modelData.h"
 #include "Resources/Data/modelImportCache.h"
+#include "Resources/Data/modelLods.h"
 #include "Graphics/graphicsContext.h"
 
 #include "Resources/Loader/textureImage.h"
@@ -332,6 +333,7 @@ inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, boo
 	}
 
 
+	BuildModelLods(model->MeshGeometry);
 	LoadModelTextures(*model, path, context);
 	// 動きが別ファイルにある (Mixamo の "Without Skin" など) モデルも変形するので、骨があれば必ず用意する。
 	if (hasBones) {

@@ -40,6 +40,7 @@ struct CameraLook {
 	float contactLength = 0.2f;     // m
 	float giIntensity = 1.5f;       // 画面内の間接光 (1 が 1 回の跳ね返り分。既定は残りの跳ね返りも補う)。0 で無効
 	float giRadius = 8.0f;          // m
+	float worldGI = 1.0f;           // 場面全体の間接光 (画面の外からも届く)。0 で無効
 
 	float vignette = 0.2f;
 	float filmGrain = 0.0f;
@@ -62,6 +63,7 @@ inline YAML::Node Encode(const CameraLook& look){
 	node["ContactLength"] = look.contactLength;
 	node["GIIntensity"] = look.giIntensity;
 	node["GIRadius"] = look.giRadius;
+	node["WorldGI"] = look.worldGI;
 	return node;
 }
 
@@ -91,6 +93,7 @@ inline void Decode(CameraLook& look, const YAML::Node& node){
 	number("ContactLength", look.contactLength, 0.01f, 5.0f);
 	number("GIIntensity", look.giIntensity, 0.0f, 8.0f);
 	number("GIRadius", look.giRadius, 0.1f, 50.0f);
+	number("WorldGI", look.worldGI, 0.0f, 4.0f);
 	number("Vignette", look.vignette, 0.0f, 1.0f);
 	number("FilmGrain", look.filmGrain, 0.0f, 1.0f);
 	if(node["AntiAliasing"]) look.antiAliasing = node["AntiAliasing"].as<bool>(look.antiAliasing);
@@ -115,6 +118,7 @@ inline schema::FieldDesc Schema(){
 		sc::Float("ContactLength", "Length of the contact shadows in metres.").Range(0.01, 5),
 		sc::Float("GIIntensity", "Light bounced between surfaces on screen (one bounce, PBR materials). 0 = off.").Range(0, 8),
 		sc::Float("GIRadius", "How far bounced light reaches, in metres.").Range(0.1, 50),
+		sc::Float("WorldGI", "Light bounced around the whole scene within about 60 m, also from surfaces off screen, and sky light blocked by walls and roofs. Fine detail comes from GIIntensity. 0 = off.").Range(0, 4),
 		sc::Float("Vignette").Range(0, 1).Legacy(),
 		sc::Float("FilmGrain").Range(0, 1).Legacy(),
 		sc::Bool("AntiAliasing", "FXAA. Not used while temporal anti-aliasing runs.").Legacy(),
@@ -138,6 +142,8 @@ inline void Inspect(CameraLook& look){
 	ImGui::UndoDragFloat("Intensity##GI", &look.giIntensity, 0.01f, 0.0f, 8.0f);
 	ImGui::UndoDragFloat("Radius (m)##GI", &look.giRadius, 0.05f, 0.1f, 50.0f);
 	ImGui::SetItemTooltip("Light bounced between surfaces on the screen");
+	ImGui::UndoDragFloat("Whole scene##GI", &look.worldGI, 0.01f, 0.0f, 4.0f);
+	ImGui::SetItemTooltip("Bounced light from surfaces off screen too, and sky light blocked by walls and roofs");
 	ImGui::EndDisabled();
 	ImGui::PopItemWidth();
 	ImGui::PopID();

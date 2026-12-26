@@ -18,6 +18,7 @@
 #include "assimp/postprocess.h"
 #include "assimp/matrix4x4.h"
 
+#include "Scene/System/Render/Lod/MeshLod.h"
 #include "modelMaterialTypes.h"
 #include "modelAssimpMaterialPropertyNormalization.h"
 
@@ -113,6 +114,14 @@ struct AnimationData {
 struct ModelMeshGeometryCpuData {
 	std::vector<VERTEX_3D> vertices;
 	std::vector<std::uint32_t> indices;
+
+	// 三角形を減らした段 (BuildModelLods)。bufferIndices は indices の後ろに各段を続けたもの。段が無ければ空。
+	MeshLodTable lods;
+	std::vector<std::uint32_t> bufferIndices;
+
+	const std::vector<std::uint32_t>& BufferIndices() const noexcept {
+		return bufferIndices.empty() ? indices : bufferIndices;
+	}
 
 	bool IsValid() const noexcept {
 		return !vertices.empty() && !indices.empty();

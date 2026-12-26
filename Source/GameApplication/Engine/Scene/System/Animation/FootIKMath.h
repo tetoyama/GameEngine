@@ -59,7 +59,8 @@ struct LegResult {
 };
 // 足首を target へ。膝は今曲がっている向きのまま。届かない時は伸び切る少し手前で止める。
 // bend を渡すと、膝を bendWeight の割合でその向きへ出す。
-inline LegResult SolveLeg(const Leg& leg, V3 target, V3 forward, V3 bend = {}, float bendWeight = 0.0f){
+// kneeForward: ほとんど伸びた脚が動きの混ぜ合わせで逆へ反っていたら、膝を forward (つま先) の側へ直す。そのまま縮めると逆に折れる。
+inline LegResult SolveLeg(const Leg& leg, V3 target, V3 forward, V3 bend = {}, float bendWeight = 0.0f, bool kneeForward = false){
 	const V3 thigh = leg.knee - leg.hip, shin = leg.ankle - leg.knee;
 	const float a = Length(thigh), b = Length(shin);
 	LegResult out;
@@ -73,6 +74,13 @@ inline LegResult SolveLeg(const Leg& leg, V3 target, V3 forward, V3 bend = {}, f
 	const float d = std::clamp(Length(target - leg.hip), std::fabs(a - b) * 1.001f + 1.0e-5f, reach);
 	V3 pole = thigh - before * Dot(thigh, before);
 	if(Length(pole) < a * 0.02f) pole = forward - before * Dot(forward, before);
+	else if(kneeForward && Length(pole) < a * 0.35f){
+		const V3 front = forward - before * Dot(forward, before);
+		if(const float size = Length(front); size > 0.3f){
+			const V3 toes = front * (1.0f / size);
+			if(const float back = Dot(pole, toes); back < 0.0f) pole = pole - toes * (2.0f * back);
+		}
+	}
 	pole = Rotate(Arc(before, after), pole);
 	pole = Unit(pole - after * Dot(pole, after), { 0, 0, 1 });
 	if(bendWeight > 0.0f && Length(bend) > 1.0e-4f){

@@ -184,6 +184,32 @@ Scene IndirectLight(){
 	return scene;
 }
 
+// ---- PostEffects/WorldLight: 閉じた部屋。日は背中側の窓から入り、画面に映らない赤い壁に当たる。前の白い壁はその赤みを受け、奥の戸棚の中は暗い ----
+Scene WorldLight(){
+	Scene scene;
+	scene.Add("Camera", {{0, 1.6, -0.8}}, {Camera({0, 1.45, 4}, {.fov = 1.1, .look = {{"Exposure", "2.5"}, {"BloomIntensity", "0"}, {"Vignette", "0"}}})});
+	Sun(scene, "Sun (CSM)", {-0.62, -0.5, -0.6}, kDaySun, kDayAmbient, 4, 60);
+	Sky(scene);
+	const Paint white = Plain({0.85, 0.85, 0.85}, 0.9);
+	Box(scene, "Ground", {0, -0.7, 0}, {60, 1, 60}, Plain({0.5, 0.5, 0.45}, 1));
+	Box(scene, "Floor", {0, -0.1, 0}, {8.4, 0.2, 8.4}, white);
+	Box(scene, "Ceiling", {0, 3.3, 0}, {8.4, 0.2, 8.4}, white);
+	Box(scene, "Front Wall", {0, 1.6, 4.1}, {8.4, 3.2, 0.2}, white);
+	Box(scene, "Red Wall", {0, 1.6, -4.1}, {8.4, 3.2, 0.2}, Plain({0.85, 0.05, 0.03}, 0.9));
+	Box(scene, "Left Wall", {-4.1, 1.6, 0}, {0.2, 3.2, 8}, white);
+	Box(scene, "Right Wall", {4.1, 1.6, 1.4}, {0.2, 3.2, 5.2}, white);
+	Box(scene, "Right Wall End", {4.1, 1.6, -3.9}, {0.2, 3.2, 0.2}, white);
+	Box(scene, "Window Sill", {4.1, 0.3, -2.5}, {0.2, 0.6, 2.6}, white);
+	// 前の開いた戸棚
+	Box(scene, "Closet Left", {1.2, 1.1, 3.1}, {0.2, 2.2, 1.8}, white);
+	Box(scene, "Closet Right", {3.2, 1.1, 3.1}, {0.2, 2.2, 1.8}, white);
+	Box(scene, "Closet Top", {2.2, 2.3, 3.1}, {2.2, 0.2, 1.8}, white);
+	Box(scene, "Block", {-1.6, 0.6, 2.2}, {1.2, 1.2, 1.2}, white, Yaw(0.4));
+	Sphere(scene, "Mirror Ball", {0, 0.5, 1.6}, 0.5, {.color = {0.95, 0.95, 0.95}, .metallic = 1, .roughness = 0.15});
+	Sphere(scene, "Lamp", {-3.4, 0.3, 3.4}, 0.3, {.color = {0.2, 0.5, 1}, .roughness = 0.5, .emissive = {0.2, 0.5, 1}, .emissivePower = 6});
+	return scene;
+}
+
 // ---- PostEffects/Decals: 床・壁・斜面・球・重なり・入れ子の親・カメラを含む箱 ----
 Scene Decals(){
 	Scene scene;
@@ -805,6 +831,7 @@ std::vector<Output> TestScenes(){
 		{"PostEffects/Asset/Scene/NoPost.scene", []{ return PostEffects({}); }},
 		{"PostEffects/Asset/Scene/Decals.scene", Decals},
 		{"PostEffects/Asset/Scene/IndirectLight.scene", IndirectLight},
+		{"PostEffects/Asset/Scene/WorldLight.scene", WorldLight},
 	};
 	for(const std::string name : {"SSAO", "SSR", "Bloom", "Fog", "DOF"}){
 		outputs.push_back({"PostEffects/Asset/Scene/" + name + ".scene", [name]{ return PostEffects({name}); }});

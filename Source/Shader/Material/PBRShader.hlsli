@@ -75,7 +75,7 @@ float4 ShadePhysical(MaterialInput materialInput, LightingResult lighting)
         // 「Environment Map」を切った材質は、輪郭の無いぼけた空だけを映す。
         const float reflectionRoughness =
             (materialInput.materialFlags & MATERIAL_FLAG_USE_ENVIRONMENT_MAP) != 0u ? roughness : 1.0f;
-        reflection = SampleSkySpecular(EnvSampler, R, reflectionRoughness) * SceneLookReflection;
+        reflection = SampleSkySpecular(EnvSampler, R, reflectionRoughness) * SceneLookReflection * gSkyVisible + gBouncedReflection;
     }
     if (environmentEnabled && ReflectionProbeCount > 0)
     {

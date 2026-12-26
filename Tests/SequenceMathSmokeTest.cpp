@@ -25,7 +25,7 @@ int main(){
 	assert(Near(Evaluate(keys, 3.9f)[0], 4) && Near(Evaluate(keys, 4.0f)[0], 8) && Near(Evaluate(keys, 99.0f)[0], 8));
 	assert(Evaluate({}, 1.0f)[0] == 0.0f);
 
-	for(int ease = 0; ease < 8; ++ease){
+	for(int ease = 0; ease < 9; ++ease){
 		assert(Near(ApplyEase(static_cast<Ease>(ease), 0.0f), 0) && Near(ApplyEase(static_cast<Ease>(ease), 1.0f), 1));
 	}
 	// Smooth は Key を必ず通り、前後で速さがつながる。間隔が違っても同じ。直線上の点なら直線のまま。
@@ -35,6 +35,26 @@ int main(){
 	assert(std::fabs(before - after) < 0.1f);
 	const std::vector<Key> line = { { 0, { 0 }, Ease::Smooth }, { 1, { 1 }, Ease::Smooth }, { 4, { 4 }, Ease::Smooth }, { 5, { 5 }, Ease::Smooth } };
 	for(float t = 0; t < 5; t += 0.1f) assert(Near(Evaluate(line, t)[0], t));
+
+	// Curve: 傾きのとおりに出入りする。Smooth から作れば形は同じで、間に Key を足しても変わらない。
+	const std::vector<Key> bend = { { 0, { 0 }, Ease::Curve, {}, { 3 } }, { 2, { 1 }, Ease::Linear, { -1 } }, { 3, { 1 } } };
+	assert(std::fabs(Evaluate(bend, 0.001f)[0] - 0.003f) < 1.0e-4f && std::fabs(Evaluate(bend, 1.999f)[0] - 1.001f) < 1.0e-4f);
+	std::vector<Key> curve = path;
+	for(size_t i = curve.size(); i-- > 0;) MakeCurve(curve, i);
+	for(float t = 0; t < 5; t += 0.05f) assert(Near(Evaluate(curve, t)[0], Evaluate(path, t)[0]) && Near(Evaluate(curve, t)[1], Evaluate(path, t)[1]));
+	assert(InsertKey(curve, 2.3f) == 2 && curve.size() == 5 && InsertKey(curve, 2.301f) == 2 && curve.size() == 5);
+	for(float t = 0; t < 5; t += 0.05f) assert(Near(Evaluate(curve, t)[0], Evaluate(path, t)[0]));
+	for(const Ease ease : { Ease::Linear, Ease::EaseIn, Ease::EaseOut, Ease::EaseInOut, Ease::Overshoot }){
+		std::vector<Key> keys = { { 1, { 2 }, ease }, { 4, { -3 } } };
+		const std::vector<Key> original = keys;
+		MakeCurve(keys, 0);
+		for(float t = 1; t < 4; t += 0.1f) assert(Near(Evaluate(keys, t)[0], Evaluate(original, t)[0]));
+	}
+	std::vector<Key> none;
+	assert(InsertKey(none, 1.0f) == 0 && none.size() == 1);
+	// まとめて動かしても順番は変わらない。
+	assert(Near(ClampMove(path, { false, true, true, false }, 9.0f), 0.99f) && Near(ClampMove(path, { false, true, true, false }, -9.0f), -0.99f));
+	assert(Near(ClampMove(path, { true, true, true, true }, -9.0f), 0.0f) && Near(ClampMove(path, { true, true, true, true }, 9.0f), 9.0f));
 
 	// Once: 端で止まり、時刻 0 と終わりの合図も 1 度ずつ出る。
 	Player once;

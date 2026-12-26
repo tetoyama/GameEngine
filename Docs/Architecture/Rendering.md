@@ -273,12 +273,17 @@ CPU参照実装と全3456 Clusterで一致（不一致0、最大107 Light / Clus
   （Smoke Test が .cpp なしでリンクできる）。
 - **StaticBatch**: CPU 経路は CullingView 経由で同じ判定。GPU 経路は `InstanceCullData` を 64 Byte にして
   （lodCenter / lodSize / min・max 高さ / mask | count<<8）、`StaticBatchCullCS.hlsl` の `IsLodVisible` を `inFrustum` に畳む。
-  `CullConstants` は 224 Byte（`lodCamera[4]` = 位置 + 投影 Scale、`lodParams[4]` = bias / ortho / forced / valid）。
+  `CullConstants` は 240 Byte（`lodCamera[4]` = 位置 + 投影 Scale、`lodParams[4]` = bias / ortho / forced / valid、`meshLod[4]`）。
   `LodRuntime::Revision()` が変われば Bounds を再 Upload する。
 - **Editor**: Inspector の Level 一覧・`_LOD<n>` 子からの自動設定・Preview Level スライダ。選択中 Group は View に Bounds と
   現在 Level を色付きで描く。Lighting 診断 Window「Baked Lighting / LOD」に Global On/Off・Bias・Forced Level と Counter。
 - **起動引数**: `--lod on|off|force=N`、`--lod-bias X`。Counter（`--perf-report`）: `render.gbuffer.regularDraws`、
   `render.lod.groups` / `fadingDraws` / `culledDraws`、`render.staticBatch.gbufferInstances`。
+- **三角形の自動削減**（`Lod/MeshLod.h`、`Lod/MeshSimplifier.h`、`Resources/Data/modelLods.cpp`）: モデルを読む時に、200 三角形以上の
+  Mesh へ約 50 % / 20 % / 8 % の 3 段を作り、Index Buffer の後ろに続けて置く（頂点は共有）。結果は `Library/ImportCache/MeshLods/` に残る。
+  描く時に、元の形とのずれが画面の 0.5 画素（高さ 1080 の時）に収まる最も軽い段を選ぶ。LODGroup が無くても効き、あれば選ばれた Level の中で効く。
+  骨で動くモデル・影・World Light・StaticBatch（CPU / GPU）すべてで使う。設定は要らない。
+  `--mesh-lod off|<画素>` で切る・変える。`--lod off` でも切れる。
 - **Portable Player**（`Source/Player/PlayerScene.cpp`）は LOD 選択を持たず Level 0 だけ描く。
 
 ## Decals
@@ -347,17 +352,27 @@ CPU参照実装と全3456 Clusterで一致（不一致0、最大107 Light / Clus
 カメラの `Look` (`Scene/Component/cameraLook.h`) が HDR、AO、接触影、間接光を決める。露出・Bloom・トーンマップなどはポストエフェクトのノードが持つ (後述)。
 描画は `Features/SceneLook`、CPU と GPU の契約は `Shader/sceneLookDefine.h`。
 
-- AO と接触影 → ライティング → 間接光 → 空と霧 → ポストエフェクトのグラフ (既定は 露出 → Bloom → 色 → 周辺減光 → トーンマップ → AA)。
+- AO と接触影 → 場面全体の間接光 → ライティング → 画面内の間接光 → 空と霧 → ポストエフェクトのグラフ (既定は 露出 → Bloom → 色 → 周辺減光 → トーンマップ → AA)。
 - `Enabled: false` で、導入前と同じ描き方 (トーンマップなし) に戻る。
 
 **接触影** (`ContactShadow` 濃さ、`ContactLength` 長さ m) は、深度を太陽の方へ短くたどり、影の画像では粗くて出ない物の根元の影を足す。
 AO と同じ画像の G に入り、最初の平行光が影を落とす時だけ掛かる。
 
+**場面全体の間接光** (`WorldGI`) は、画面に映らない面からの光も運び、壁や屋根で空の光を遮る。閉じた部屋は暗くなり、窓の近くだけが明るい。
+
+- 場面をカメラの周りの升目 (0.5 m 刻みで 48 m 角、2 m 刻みで 192 m 角) に塗り、1 m / 4 m おきの点から光線を飛ばす。契約は `Shader/worldLightDefine.h`、処理は `Features/WorldLight`。
+- 点が持つのは、跳ね返った光と「空の見える割合」。開けた場所では空の光がそのまま残る。PBR と MToon の材質に掛かる (半透明も)。
+- 仕事は Frame に分ける。灯りや扉の変化は 1 秒ほどで行き渡る。何度も跳ねた光まで計算する。
+- 升目より薄い所や細かい所は出ない。その分は `GIIntensity` (画面内) と AO が補う。`WorldGI` が動く間、画面内の分は 4 割にして二重に足さない。
+- 骨で動くモデル、草、材質グラフで決まる色は、光を跳ね返す側には入らない (受ける側には入る)。
+- `VoxelWorldComponent` のある Scene では使わない (ブロックの世界は空の光を自分で計算する)。画質 High 以上で動く。
+- 室内は屋外よりずっと暗いので、両方を行き来するゲームではポストエフェクトの Auto Exposure ノードを足す。
+
 **間接光** (`GIIntensity`、`GIRadius` m) は、照らし終えた画面を光源とみなし、日の当たった面の色を周りの面へ移す。
 
 - 半解像度で集め、4×4 の平均を 2 回掛け、面の色を掛けて足す。前のフレームは使わないので、尾を引かず、同じ場面なら同じ絵になる。
 - 計算するのは 1 回の跳ね返り。`GIIntensity` は 1 がその分で、既定の 1.5 は残りの跳ね返りも補う。
-- 画面に写っていない面からの光は来ない。暗い部屋の空の光も遮らない。そこは Light Probe を焼いて補う。
+- 画面に写っていない面からの光は来ない。そこは上の `WorldGI` か、焼いた Light Probe が受け持つ。
 - 掛かるのは不透明の PBR だけ (Toon、Unlit、半透明、金属には掛からない)。
 - 画質 Low と Medium では計算しない。1280×720 の RTX 3050 Laptop で約 1.4 ms、接触影は約 0.2 ms。
 - 見本は `Templates/PostEffects` の `IndirectLight.scene`。

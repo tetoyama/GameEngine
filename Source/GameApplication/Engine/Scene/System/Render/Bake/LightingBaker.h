@@ -67,7 +67,7 @@ bool WriteBakedAsset(
 // 要求を処理する (RenderSystem::Draw の先頭)。要求が無ければ何もしない。
 void ProcessPending(PlayerPass* pass, SceneManagerContext& context, const bool* renderLayers);
 
-// --bake-lighting / --lod / --lod-bias / --probes の起動引数を 1 回だけ読む。
+// --bake-lighting / --lod / --lod-bias / --mesh-lod / --probes の起動引数を 1 回だけ読む。
 void ApplyCommandLineOnce();
 
 } // namespace LightingBaker

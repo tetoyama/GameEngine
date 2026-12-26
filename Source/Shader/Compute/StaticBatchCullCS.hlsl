@@ -33,6 +33,7 @@ cbuffer StaticBatchCullConstants : register(b0)
     // ISSUE-064 LOD (LodSelection.h と同じ式、Hard switch)
     float4 LodCamera;               // xyz: camera position, w: projectionScale (|P11| / 2)
     float4 LodParams;               // x: bias, y: orthographic, z: forced level (-1 = none), w: view valid
+    float4 MeshLod;                 // x: allowed error of a simplified mesh as a fraction of the screen height (0 = off)
 };
 
 struct InstanceCullData
@@ -47,6 +48,8 @@ struct InstanceCullData
     float lodMaxHeight;
     uint lodInfo;                   // levelMask | levelCount << 8 (0 = not in a LOD group)
     uint lodPad;
+    float3 meshErrors;              // world-space error of each simplified level (MeshLod.h), negative = none
+    uint meshPad;
 };
 
 StructuredBuffer<InstanceCullData> CullData : register(t0);
@@ -54,12 +57,13 @@ ByteAddressBuffer SourceInstances : register(t1);
 Texture2D<float> Hzb : register(t2);
 
 RWByteAddressBuffer OutputInstances : register(u0);
-RWByteAddressBuffer DrawArgs : register(u1);      // 5 uints per group
+RWByteAddressBuffer DrawArgs : register(u1);      // 5 uints per mesh LOD (DrawLevels) per group
 RWByteAddressBuffer Visibility : register(u2);    // 1 uint per instance (history)
 RWByteAddressBuffer Counters : register(u3);
 
 static const uint InstanceStride = 80;
 static const uint ArgsStride = 20;
+static const uint DrawLevels = 4;   // full mesh + MeshLodLevels
 static const uint FlagAlwaysVisible = 1;
 
 static const uint CounterTested = 0;
@@ -205,9 +209,31 @@ bool IsLodVisible(InstanceCullData data)
     return h >= data.lodMinHeight && h < data.lodMaxHeight;
 }
 
-void AppendInstance(uint argsGroup, uint sourceIndex)
+// Lightest mesh whose error stays below MeshLod.x of the screen height (MeshLodMath::Select, with the AABB as the distance).
+uint SelectMeshLevel(InstanceCullData data)
 {
-    uint argsAddress = argsGroup * ArgsStride;
+    if (MeshLod.x <= 0.0f || data.meshErrors.x < 0.0f || (data.flags & FlagAlwaysVisible) != 0)
+    {
+        return 0;
+    }
+    float3 nearest = clamp(LodCamera.xyz, data.boundsMin, data.boundsMax);
+    float distance = LodParams.y > 0.5f ? 1.0f : length(nearest - LodCamera.xyz);
+    float allowed = MeshLod.x * distance / (LodCamera.w * LodParams.x);
+    uint level = 0;
+    [unroll]
+    for (uint index = 0; index < 3; ++index)
+    {
+        if (data.meshErrors[index] >= 0.0f && data.meshErrors[index] <= allowed)
+        {
+            level = index + 1;
+        }
+    }
+    return level;
+}
+
+void AppendInstance(uint argsGroup, uint meshLevel, uint sourceIndex)
+{
+    uint argsAddress = (argsGroup * DrawLevels + meshLevel) * ArgsStride;
     uint slot;
     DrawArgs.InterlockedAdd(argsAddress + 4, 1, slot);
     uint start = DrawArgs.Load(argsAddress + 16);
@@ -242,7 +268,7 @@ void main(uint3 dispatchId : SV_DispatchThreadID, uint groupThread : SV_GroupInd
             InterlockedAdd(g_counters[CounterTested], 1);
             if (inFrustum)
             {
-                AppendInstance(data.groupIndex + ArgsGroupOffset, index);
+                AppendInstance(data.groupIndex + ArgsGroupOffset, SelectMeshLevel(data), index);
                 InterlockedAdd(g_counters[CounterDrawnPhase1], 1);
             }
             else
@@ -260,7 +286,7 @@ void main(uint3 dispatchId : SV_DispatchThreadID, uint groupThread : SV_GroupInd
             }
             else if (Visibility.Load(index * 4) != 0)
             {
-                AppendInstance(data.groupIndex + ArgsGroupOffset, index);
+                AppendInstance(data.groupIndex + ArgsGroupOffset, SelectMeshLevel(data), index);
                 InterlockedAdd(g_counters[CounterDrawnPhase1], 1);
             }
         }
@@ -278,7 +304,7 @@ void main(uint3 dispatchId : SV_DispatchThreadID, uint groupThread : SV_GroupInd
                 }
                 else
                 {
-                    AppendInstance(data.groupIndex + ArgsGroupOffset, index);
+                    AppendInstance(data.groupIndex + ArgsGroupOffset, SelectMeshLevel(data), index);
                     InterlockedAdd(g_counters[CounterDrawnPhase2], 1);
                 }
             }

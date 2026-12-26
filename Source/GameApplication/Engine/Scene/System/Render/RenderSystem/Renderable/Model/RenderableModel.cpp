@@ -21,6 +21,7 @@
 #include "Scene/Component/textureComponent.h"
 #include "System/Render/Model/ModelMaterialLegacyD3D11Bridge.h"
 #include "System/Render/Model/ModelMaterialPassRouting.h"
+#include "System/Render/Lod/LodRuntime.h"
 #include "System/Render/RenderSystem/renderSystem.h"
 #include "Service/Graphics/RHI/RHIService.h"
 #include "Service/Graphics/RHI/D3D11/D3D11RHIDevice.h"
@@ -191,6 +192,8 @@ void RenderableModel::Execute(
 				TextureSlot_HeightMap,
 				resolvedBinding.height.texture
 			);
+		}
+		if(ctx.passPhase != RenderPhase::PHASE_SHADOW || ctx.surfaceColor){
 			BindTexture(
 				*deviceContext,
 				TextureSlot_EmissiveMap,
@@ -200,7 +203,7 @@ void RenderableModel::Execute(
 	}
 
 	// 色以外のマップと重ね貼りは、モデル付属の画像の上からも足せる。
-	if(textureComponent && ctx.passPhase != RenderPhase::PHASE_SHADOW){
+	if(textureComponent && (ctx.passPhase != RenderPhase::PHASE_SHADOW || ctx.surfaceColor)){
 		surfacemap::Resolve(*textureComponent, material).Apply(*graphicsContext);
 	}
 
@@ -296,12 +299,30 @@ void RenderableModel::Execute(
 			DXGI_FORMAT_R32_UINT,
 			0
 		);
-		const UINT indexCount = sharedGeometry && sharedIndexBuffer
+		UINT indexCount = sharedGeometry && sharedIndexBuffer
 			? sharedGeometry->indexCount
 			: model->AiScene->mMeshes[meshIndex]->mNumFaces * 3;
+		UINT firstIndex = 0;
+		if(sharedGeometry && sharedIndexBuffer && sharedGeometry->lods.count > 0){
+			// 影は、それを見る主 Camera の大きさで選ぶ (本体と同じ形になる)。
+			const float* place = packet.transform.worldMatrix.values;
+			std::uint32_t level = 0;
+			if(ctx.meshLodError >= 0.0f){
+				level = MeshLodMath::LevelWithin(sharedGeometry->lods, MeshLodMath::MaxScale(place), ctx.meshLodError);
+			}else{
+				const LodViewParams view = ctx.passPhase == RenderPhase::PHASE_SHADOW
+					? LodRuntime::MainView()
+					: LodRuntime::MakeView(ctx.CameraPosition, ctx.projectionMatrix);
+				level = MeshLodMath::Select(sharedGeometry->lods, place, view, LodRuntime::Settings(), hasDynamicVertexBuffer ? 2.0f : 1.0f);
+			}
+			if(level > 0){
+				firstIndex = sharedGeometry->lods.levels[level - 1].firstIndex;
+				indexCount = sharedGeometry->lods.levels[level - 1].indexCount;
+			}
+		}
 		deviceContext->DrawIndexed(
 			indexCount,
-			0,
+			firstIndex,
 			0
 		);
 	}

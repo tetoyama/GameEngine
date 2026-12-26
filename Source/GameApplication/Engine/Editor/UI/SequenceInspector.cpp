@@ -7,6 +7,7 @@
 //   目盛りをドラッグ : その時刻の姿を画面に出す (下見)。保存や再生には残らない
 //   ひし形をドラッグ : Key の時刻を動かす
 //   Record           : 下見の時刻に、対象の今の姿を Key として記録する
+//   Curves           : 選んだ Track を、値の曲線として編集する画面を開く (SequenceCurveEditor)
 //
 // Track と Key は増減するので、値ごとの Undo (ポインタを持つ) は使わず、部品全体の YAML を 1 つの操作として積む。
 //
@@ -17,6 +18,7 @@
 #include <typeindex>
 
 #include "Backends/ImGuiFunc.h"
+#include "SequenceCurveEditor.h"
 #include "Editor/Command/CommandManager.h"
 #include "Editor/Command/ComponentYamlChangeCommand.h"
 #include "Scene/scene.h"
@@ -38,6 +40,20 @@ struct EditState {
 	int track = -1, key = -1;
 };
 EditState g_edit;
+SequenceCurveEditor g_curves;
+int g_curveTrack = -1;
+SequenceProperty g_curveProperty = SequenceProperty::Position;
+
+const char* const* ChannelNames(SequenceProperty property){
+	static constexpr const char* kAxes[] = { "X", "Y", "Z" };
+	static constexpr const char* kColor[] = { "R", "G", "B", "A" };
+	static constexpr const char* kValue[] = { "Value" };
+	switch(property){
+	case SequenceProperty::LightColor: case SequenceProperty::MaterialColor: case SequenceProperty::UIColor: return kColor;
+	case SequenceProperty::Position: case SequenceProperty::Rotation: case SequenceProperty::Scale: case SequenceProperty::UIPosition: return kAxes;
+	default: return kValue;
+	}
+}
 
 constexpr float kRowHeight = 20.0f;
 
@@ -226,6 +242,9 @@ bool DrawTrack(SequenceComponent& sequence, SceneContext* context, Entity owner,
 	ImGui::EndDisabled();
 	if(ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenDisabled)) ImGui::SetTooltip("Store how the target looks now as a key at %.2f s.", g_edit.time);
 	ImGui::SameLine();
+	if(ImGui::Button("Curves")) g_curves.open = true;
+	if(ImGui::IsItemHovered()) ImGui::SetTooltip("Edit this track as curves in a separate window.");
+	ImGui::SameLine();
 	if(ImGui::Button("Remove Track")){
 		sequence.tracks.erase(sequence.tracks.begin() + g_edit.track);
 		g_edit.track = g_edit.key = -1;
@@ -243,7 +262,18 @@ bool DrawTrack(SequenceComponent& sequence, SceneContext* context, Entity owner,
 	const float speed = track.property == SequenceProperty::Rotation || track.property == SequenceProperty::UIPosition ? 1.0f : 0.02f;
 	changed |= color ? ImGui::ColorEdit4("Value", key.value.data(), ImGuiColorEditFlags_Float | ImGuiColorEditFlags_HDR)
 		: ImGui::DragScalarN("Value", ImGuiDataType_Float, key.value.data(), count, speed, nullptr, nullptr, "%.3f");
-	changed |= EnumCombo("Ease to next", key.ease, sequence::kEaseNames, 160.0f);
+	sequence::Ease ease = key.ease;
+	if(EnumCombo("Ease to next", ease, sequence::kEaseNames, 160.0f)){
+		if(ease == sequence::Ease::Curve) sequence::MakeCurve(track.keys, g_edit.key);
+		else key.ease = ease;
+		changed = true;
+	}
+	const auto slope = [&](const char* label, sequence::Value& value){
+		ImGui::SetNextItemWidth(220.0f);
+		changed |= ImGui::DragScalarN(label, ImGuiDataType_Float, value.data(), count, speed, nullptr, nullptr, "%.3f /s");
+	};
+	if(g_edit.key > 0 && track.keys[g_edit.key - 1].ease == sequence::Ease::Curve) slope("Slope in", key.in);
+	if(key.ease == sequence::Ease::Curve) slope("Slope out", key.out);
 	if(ImGui::Button("Remove Key")){
 		track.keys.erase(track.keys.begin() + g_edit.key);
 		g_edit.key = -1;
@@ -270,6 +300,7 @@ void SequenceComponent::inspector(SceneContext* context){
 		g_edit = {};
 		g_edit.component = this;
 		g_edit.owner = owner;
+		g_curveTrack = -1;
 	}
 	if(g_edit.track >= static_cast<int>(tracks.size())) g_edit.track = g_edit.key = -1;
 	if(!g_edit.changed) g_edit.before = encode();
@@ -326,6 +357,23 @@ void SequenceComponent::inspector(SceneContext* context){
 	if(g_edit.track >= 0){
 		ImGui::SeparatorText("Track");
 		changed |= DrawTrack(*this, context, owner, stopped);
+	}
+	if(g_edit.track >= 0 && owner){
+		SequenceTrack& track = tracks[g_edit.track];
+		if(g_curveTrack != g_edit.track || g_curveProperty != track.property){
+			g_curveTrack = g_edit.track;
+			g_curveProperty = track.property;
+			g_curves.Reset();
+		}
+		const std::string title = TrackLabel(track);
+		const SequenceCurveEditor::Target target{ title.c_str(), ChannelNames(track.property), sequence::Components(track.property), &track.keys, Length(), stopped };
+		float shown = stopped ? g_edit.time : clock.time;
+		bool scrubbed = false;
+		changed |= g_curves.Draw(target, g_edit.key, shown, scrubbed);
+		if(scrubbed){
+			g_edit.time = shown;
+			g_edit.preview = true;
+		}
 	}
 	if(!events.empty()) ImGui::SeparatorText("Events");
 	int removed = -1;

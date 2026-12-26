@@ -176,6 +176,7 @@ private:
 		std::uint32_t vertexStride = 0;
 		std::uint32_t vertexCount = 0;
 		std::uint32_t indexCount = 0;
+		MeshLodTable lods;
 		RHI::IndexFormat indexFormat = RHI::IndexFormat::UInt32;
 
 		bool Initialize(
@@ -219,6 +220,7 @@ private:
 			vertexStride = source.vertexStride;
 			vertexCount = source.vertexCount;
 			indexCount = source.indexCount;
+			lods = source.lods;
 			indexFormat = source.indexFormat;
 			return true;
 		}
@@ -243,6 +245,7 @@ private:
 			result.source.vertexStride = vertexStride;
 			result.source.vertexCount = vertexCount;
 			result.source.indexCount = indexCount;
+			result.source.lods = lods;
 			result.source.indexFormat = indexFormat;
 			result.source.geometryResourceKey = geometryResourceKey;
 			result.source.sourceRevision = geometryRevision;

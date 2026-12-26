@@ -2062,6 +2062,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\CompositeCommand.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\Command\ComponentYamlChangeCommand.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\SceneViewTools.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\SequenceCurveEditor.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\CommandPalette.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\AssetThumbnails.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\ScenePlacement.h" />
@@ -2126,6 +2127,8 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\Voxel\VoxelRenderer.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\voxelWorldComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodSelection.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\MeshLod.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\MeshSimplifier.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodRuntime.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Bake\SphericalHarmonics.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Bake\BakedProbeFormat.h" />
@@ -2284,6 +2287,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\effectData.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\modelData.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\modelImportCache.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Resources\Data\modelLods.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\pixelShaderData.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\prefabData.h" />
     <ClInclude Include="Source\GameApplication\Engine\Resources\Data\shaderData.h" />
@@ -2979,6 +2983,7 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Bake\ProbeLightingRuntime.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Bake\LightingBaker.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\ProbeLighting\ProbeLightingFeature.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\WorldLight\WorldLightFeature.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\LightingPass\LightingPass.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\Forward\ForwardPass.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\OverlayUI\OverlayUIPass.cpp" />
@@ -3000,6 +3005,7 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\SpringBone.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Tilemap\TilemapSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Physic\PhysicsScriptAPI.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\SequenceCurveEditor.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\SequenceInspector.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Decal\DecalFeature.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\Grass\GrassFeature.cpp" />
@@ -3106,6 +3112,7 @@
     <ClCompile Include="Source\GameApplication\Service\Platform\WindowSystem\windowSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Resources\Data\modelData.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Resources\Data\modelImportCache.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Resources\Data\modelLods.cpp" />
     <ClCompile Include="Source\GameApplication\Service\Runtime\TimeService\timeService.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\Registry\componentRegistry.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\scene.cpp" />
@@ -3312,6 +3319,8 @@
     <None Include="Source\Shader\Material\MaterialFunc.hlsli" />
     <None Include="Source\Shader\probeLightingDefine.h" />
     <None Include="Source\Shader\Material\ProbeLighting.hlsli" />
+    <None Include="Source\Shader\Material\WorldLight.hlsli" />
+    <None Include="Source\Shader\worldLightDefine.h" />
     <None Include="Source\Shader\Material\PBRShader.hlsli" />
     <None Include="Source\Shader\Material\PBRToonShader.hlsli" />
     <None Include="Source\Shader\Material\MToonShader.hlsli" />
@@ -3340,6 +3349,18 @@
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Compute</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\WorldLight\WorldLightTraceCS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\WorldLight\WorldLightVoxelPS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Pixel</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Pixel</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="Source\Shader\ClusteredLightHeatmapPS.hlsl">

@@ -14,7 +14,10 @@
 #include <shellapi.h>
 #include <queue>
 #include <thread>
+#include <fstream>
+#include <functional>
 #include <future>
+#include <set>
 #include <unordered_map>
 
 #include <DirectXMath.h>
@@ -1221,6 +1224,7 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(ShaderRe
 	// コミット済みキャッシュが常に外れて起動のたびに全Shaderを再コンパイルしていた。
 	// ISSUE-096: 共通 Header は Permutation ごとに同じファイルを読むので 1 回の呼び出しの中で覚えておく。
 	std::unordered_map<std::wstring, long long> stampMemo;
+	std::unordered_map<std::wstring, std::vector<fs::path>> includeMemo;
 	auto hashFile = [](const fs::path& p) -> long long{
 		std::ifstream file(p, std::ios::binary);
 		if(!file){
@@ -1261,15 +1265,27 @@ RenderSystem::ShaderRecompileReport RenderSystem::ReCompilePixelShaders(ShaderRe
 
 	auto makeDeps = [&](const fs::path& materialPath, bool forward, bool includeMaterialCount){
 		Deps deps;
-		auto addFile = [&](const fs::path& p){ deps.emplace_back(cacheKey(p), getStamp(p)); };
-		addFile(shaderRoot / "commonDefine.h");
+		// #include をたどって、読み込むファイルをすべて数える (条件付きの物も含む)。
+		std::set<std::wstring> seen;
+		std::function<void(const fs::path&)> addFile = [&](const fs::path& file){
+			const fs::path p = file.lexically_normal();
+			if(!seen.insert(p.wstring()).second) return;
+			deps.emplace_back(cacheKey(p), getStamp(p));
+			auto found = includeMemo.find(p.wstring());
+			if(found == includeMemo.end()){
+				std::vector<fs::path> children;
+				std::ifstream text(p);
+				for(std::string line; std::getline(text, line);){
+					const std::size_t start = line.find_first_not_of(" \t");
+					if(start == std::string::npos || line.compare(start, 8, "#include") != 0) continue;
+					const std::size_t open = line.find('"', start), close = open == std::string::npos ? open : line.find('"', open + 1);
+					if(close != std::string::npos) children.push_back(p.parent_path() / line.substr(open + 1, close - open - 1));
+				}
+				found = includeMemo.emplace(p.wstring(), std::move(children)).first;
+			}
+			for(const fs::path& child : found->second) addFile(child);
+		};
 		addFile(shaderRoot / "common.hlsl");
-		addFile(shaderRoot / "clusteredLightingDefine.h");
-		addFile(shaderRoot / "probeLightingDefine.h");
-		addFile(shaderRoot / "Material/ProbeLighting.hlsli");
-		addFile(shaderRoot / "sceneLookDefine.h");
-		addFile(shaderRoot / "Material/SceneLook.hlsli");
-		addFile(shaderRoot / "Material/SurfaceMaps.hlsli");
 		addFile(shaderRoot / "Material/MaterialDefine.hlsli");
 		addFile(shaderRoot / "Material/MaterialFunc.hlsli");
 		addFile(shaderRoot / "Material" / (forward ? "FowardFunc.hlsli" : "DeferredFunc.hlsli"));
