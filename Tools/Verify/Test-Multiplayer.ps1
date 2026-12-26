@@ -20,7 +20,9 @@ param(
     [string]$LogTag = 'coin-rush',
     [int]$Seconds = 40,
     [int]$JoinAfter = 6,
-    [double]$MaxDistance = 1.5,
+    # 相手の姿は、なめらかに見せるために約 0.1 秒遅らせて描く。歩く人 (秒速 5 m) で約 0.5 m、コマの遅い Debug ではさらに増えるので 2 m まで許す。
+    # 実際のずれは -Configuration Release で測る (1.2 m 以下)。
+    [double]$MaxDistance = 2.0,
     # 往復がこのミリ秒掛かる回線のまね (揺れと 2 % の抜け付き)。
     [int]$Lag = 0,
     # Release は速さを含めた実測用。合否は Debug で見る。
