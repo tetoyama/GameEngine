@@ -124,7 +124,9 @@ private:
 			draws->items.push_back(draw);
 			wet |= draw.constants.waterColor.w > 0.0f;
 		}
-		if(draws->items.empty()) return;
+		auto rains = std::make_shared<VoxelDraws>();
+		for(const VoxelDraw& draw : found->items) if(draw.constants.look.w > 0.0f && draw.constants.waterColor.w <= 0.0f) rains->items.push_back(draw);
+		if(draws->items.empty() && rains->items.empty()) return;
 		const FrameResourceHandle color = view.Get(FrameResource::SceneColor), depth = view.Get(FrameResource::SceneDepth), position = view.Get(FrameResource::GBufferPosition);
 		const FrameResourceHandle copy = graph.CreateTexture("Voxel.Color", RHI::FrameResourceDesc::Texture(view.width, view.height, RHI::Format::RGBA16_Float));
 		graph.AddCopyPass("Voxel.ColorCopy", color, copy);
@@ -140,7 +142,7 @@ private:
 			dc->PSSetShaderResources(SceneLookSlot_Irradiance, 1, &sky[0]);
 			dc->PSSetShaderResources(SceneLookSlot_Specular, 1, &sky[2]);
 		};
-		graph.AddPass("Voxel.Water",
+		if(!draws->items.empty()) graph.AddPass("Voxel.Water",
 			[&](RenderFramePassBuilder& builder){
 				builder.ReadTexture(copy);
 				builder.ReadTexture(position);
@@ -151,6 +153,16 @@ private:
 				const SavedState saved(pass.Context());
 				begin(pass, color, depth);
 				for(const VoxelDraw& draw : draws->items) draw.renderer->DrawWater(pass.Context(), draw.constants, pass.SRV(copy), pass.SRV(position));
+			});
+		if(!rains->items.empty()) graph.AddPass("Voxel.Rain",
+			[&](RenderFramePassBuilder& builder){
+				builder.WriteRenderTarget(color);
+				builder.WriteDepth(depth);
+			},
+			[rains, begin, color, depth](RenderFramePassContext& pass){
+				const SavedState saved(pass.Context());
+				begin(pass, color, depth);
+				for(const VoxelDraw& draw : rains->items) draw.renderer->DrawRain(pass.Context(), draw.constants);
 			});
 		if(!wet) return;
 		graph.AddPass("Voxel.Underwater",

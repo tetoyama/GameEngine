@@ -24,6 +24,10 @@ worlds:
   seed_empty: (leave empty for a random one)
   random: Random
   create: Create this world
+  survival: "Survival"
+  creative: "Creative"
+  mode_survival: "Mode: Survival (gather, craft, stay alive)"
+  mode_creative: "Mode: Creative (place anything, fly)"
 settings:
   bgm: Music
   se: Sound
@@ -57,9 +61,30 @@ action:
     NextShape: Change shape
     Fly: Fly / stop flying
     Fast: Fly fast
+    Bag: Inventory
+    Drop: Drop
+    Vein: Dig a whole vein
+    Layer: Layer placing
+    Undo: Undo layer
+    Stow: Store matching
+    Lock: Lock slot
+    Zoom: Zoom
+    Overlay: Show dark floor
+    HideHud: Hide display
+    Hot1: Slot 1
+    Hot2: Slot 2
+    Hot3: Slot 3
+    Hot4: Slot 4
+    Hot5: Slot 5
+    Hot6: Slot 6
+    Hot7: Slot 7
+    Hot8: Slot 8
+    Hot9: Slot 9
 hud:
   help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   {Player/Fly} fly   Mouse Look   Esc Pause"
   help_pad: "Left stick Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   {Player/Fly} fly   Right stick Look   Menu Pause"
+  survival: "{Player/Dig} dig / hit   {Player/Place} place / use   {Player/Bag} inventory   {Player/Vein} dig a vein   {Player/Layer} layer   {Player/Stow} store   {Player/Zoom} zoom   Esc pause"
+  survival_pad: "{Player/Dig} dig / hit   {Player/Place} place / use   {Player/Bag} inventory   {Player/Vein} dig a vein   {Player/Layer} layer   {Player/Stow} store   {Player/Zoom} zoom   Esc pause"
   fly: "{Player/Jump} Up   {Player/Walk} Down   {Player/Fast} Fast   {Player/Fly} land   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   Esc Pause"
   fly_pad: "{Player/Jump} Up   {Player/Walk} Down   {Player/Fast} Fast   {Player/Fly} land   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   Menu Pause"
 block:
@@ -104,3 +129,167 @@ biome:
   snowy_peaks: Snowy peaks
   beach: Beach
   cold_shore: Cold shore
+survival:
+  bag: "Inventory"
+  recipes: "Recipes"
+  possible: "Craftable now"
+  all_recipes: "All"
+  missing: "Missing:"
+  sort: "Sort"
+  stow: "Store matching"
+  uses: "Uses"
+  speed: "Speed"
+  damage: "Damage"
+  food: "Food"
+  fuel: "Burns"
+  from: "Found in:"
+  locked: "Locked"
+  home: "Home"
+  pack: "Pack"
+  day: "Day {0}"
+  died: "You Died"
+  bed_set: "You will wake up here"
+  not_safe: "Shades are near"
+  morning: "Good morning"
+  layer: "Layer"
+  layer_on: "Placing whole layers"
+  layer_off: "Placing one at a time"
+  nothing_to_undo: "Nothing to undo"
+  stowed: "Stored in chests nearby"
+  nothing_to_stow: "Nothing to store"
+  pack_back: "You got your things back"
+  unbreakable: "Unbreakable"
+  idle: "Idle"
+  empty: "Empty"
+  ripe: "Ripe"
+  tool_pickaxe: "Pickaxe"
+  tool_axe: "Axe"
+  tool_shovel: "Shovel"
+  tool_hoe: "Hoe"
+  tier_2: "stone or better"
+  tier_3: "iron or better"
+  tier_4: "crystal"
+  bag_help: "Shift + click: move all / craft many    Drag: spread    Double click: collect    Wheel: one by one    R: sort    L: lock    1-9: swap"
+item:
+  stone: Stone
+  deepslate: Deep Rock
+  bedrock: Bedrock
+  granite: Granite
+  basalt: Basalt
+  limestone: Limestone
+  gravel: Gravel
+  dirt: Dirt
+  mud: Mud
+  clay: Clay
+  grass: Grass
+  podzol: Podzol
+  moss: Moss
+  sand: Sand
+  red_sand: Red Sand
+  sandstone: Sandstone
+  red_sandstone: Red Sandstone
+  ochre_clay: Ochre Clay
+  white_clay: White Clay
+  brown_clay: Brown Clay
+  snow: Snow
+  ice: Ice
+  packed_ice: Packed Ice
+  mossy_stone: Mossy Stone
+  cobble: Cobblestone
+  brick: Bricks
+  planks: Planks
+  framed_brick: Framed Bricks
+  coal_ore: Coal Ore
+  iron_ore: Iron Ore
+  gold_ore: Gold Ore
+  crystal_ore: Crystal Ore
+  water: Water
+  lava: Lava
+  oak_log: Oak Log
+  birch_log: Birch Log
+  spruce_log: Spruce Log
+  palm_log: Palm Log
+  oak_leaves: Oak Leaves
+  autumn_leaves: Autumn Leaves
+  blossom_leaves: Blossom
+  birch_leaves: Birch Leaves
+  spruce_leaves: Spruce Leaves
+  snowy_leaves: Snowy Leaves
+  palm_leaves: Palm Leaves
+  cactus: Cactus
+  short_grass: Short Grass
+  tall_grass: Tall Grass
+  fern: Fern
+  dry_grass: Dry Grass
+  dead_bush: Dead Bush
+  reed: Reed
+  poppy: Poppy
+  daisy: Daisy
+  blue_bell: Bluebell
+  lavender: Lavender
+  seaweed: Seaweed
+  coral: Coral
+  coral_blue: Blue Coral
+  dripstone: Dripstone
+  cave_moss: Cave Moss
+  glow_moss: Glow Moss
+  glow_mushroom: Glow Mushroom
+  vine: Vine
+  glow_vine: Glow Vine
+  crystal: Crystal
+  crystal_bud: Crystal Bud
+  lamp: Lamp
+  workbench: Workbench
+  furnace: Furnace
+  furnace_lit: Furnace
+  chest: Chest
+  bed: Bed
+  glass: Glass
+  torch: Torch
+  farmland: Farmland
+  sapling: Sapling
+  wheat_0: Wheat Sprout
+  wheat_1: Young Wheat
+  wheat_2: Green Wheat
+  wheat_3: Ripe Wheat
+  wool: Wool
+  iron_block: Iron Block
+  gold_block: Gold Block
+  crystal_block: Crystal Block
+  stick: Stick
+  coal: Coal
+  charcoal: Charcoal
+  raw_iron: Raw Iron
+  raw_gold: Raw Gold
+  iron: Iron
+  gold: Gold
+  crystal_shard: Crystal Shard
+  apple: Apple
+  bread: Bread
+  meat: Raw Meat
+  cooked_meat: Cooked Meat
+  wheat: Wheat
+  seeds: Seeds
+  bucket: Bucket
+  water_bucket: Water Bucket
+  lava_bucket: Lava Bucket
+  wood_pickaxe: Wooden Pickaxe
+  wood_axe: Wooden Axe
+  wood_shovel: Wooden Shovel
+  wood_hoe: Wooden Hoe
+  wood_sword: Wooden Sword
+  stone_pickaxe: Stone Pickaxe
+  stone_axe: Stone Axe
+  stone_shovel: Stone Shovel
+  stone_hoe: Stone Hoe
+  stone_sword: Stone Sword
+  iron_pickaxe: Iron Pickaxe
+  iron_axe: Iron Axe
+  iron_shovel: Iron Shovel
+  iron_hoe: Iron Hoe
+  iron_sword: Iron Sword
+  crystal_pickaxe: Crystal Pickaxe
+  crystal_axe: Crystal Axe
+  crystal_shovel: Crystal Shovel
+  crystal_hoe: Crystal Hoe
+  crystal_sword: Crystal Sword

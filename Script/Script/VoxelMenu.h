@@ -22,6 +22,7 @@
 
 class ThirdPersonCharacter;
 class VoxelBuilder;
+class VoxelSurvival;
 
 class VoxelMenu : public GameMenu {
 
@@ -30,7 +31,7 @@ class VoxelMenu : public GameMenu {
 	BEGIN_SCRIPT_REFLECT(VoxelMenu)
 		SCRIPT_REFLECT_FIELD(std::string, playerName, "Player")
 		SCRIPT_REFLECT_FIELD(float, seaLevel, 112.0f, ScriptTooltip("terrain.seaLevel of the rules. New worlds are placed so that the sea is at height 0"))
-		SCRIPT_REFLECT_FIELD(std::string, check, "", ScriptHeader("Check"), ScriptTooltip("worlds: creates, saves and reopens worlds by itself. list, new: only shows that screen with sample worlds"))
+		SCRIPT_REFLECT_FIELD(std::string, check, "", ScriptHeader("Check"), ScriptTooltip("survival, evening, night, bag ...: opens a sample world for the check of VoxelSurvival. worlds: creates, saves and reopens worlds by itself. list, new: only shows that screen with sample worlds"))
 
 public:
 	VoxelMenu(){ SCRIPT_INSPECTOR_FIELDS(); }
@@ -45,6 +46,7 @@ protected:
 	void OnGameUpdate(float dt) override;
 	void OnMenuUpdate(float dt) override;
 	bool LocksCursor() const override { return check.empty(); }
+	bool PausesOnKey() const override;         // 持ち物の画面が開いている間は、Esc はそれを閉じる
 	const char* LogName() const override { return "voxel-worlds"; }
 
 private:
@@ -55,6 +57,8 @@ private:
 		Vector3 origin, position;
 		float yaw = 0.0f, pitch = 0.0f, played = 0.0f;
 		bool flying = false;
+		bool survival = false;             // false = クリエイティブ。前の版で作った世界も
+		std::string state;                 // VoxelSurvival::State (YAML)
 		int64_t modified = 0;
 	};
 
@@ -77,11 +81,12 @@ private:
 
 	ThirdPersonCharacter* Player() const;
 	VoxelBuilder* Builder() const;
+	VoxelSurvival* Survival() const;
 
 	std::vector<World> m_worlds;               // 新しい順
 	std::optional<World> m_open;               // 今開いている世界
 	int m_page = 0, m_removing = -1;           // m_removing: もう 1 度押すと消える行
-	bool m_new = false;
+	bool m_new = false, m_newSurvival = true;
 	std::string m_seed, m_help;
 	float m_erase = 0.0f, m_unsaved = -1.0f, m_sinceSave = 0.0f;
 	uint32_t m_edits = 0;

@@ -19,6 +19,28 @@
 | 飛んでいる間: 速く | Ctrl | 左スティックを押し込む |
 | ポーズ | Esc | Menu |
 
+## 遊び方: 暮らす / 自由に作る
+
+「新しい世界」で選ぶ。**暮らす** は、採って、作って、生きのびる。**自由に作る** は、上の表のとおり何でも置けて飛べる。前の版で作った世界は、自由に作る世界として開く。
+
+暮らす世界では、木を切って板にし、作業台を作り、ツルハシで石と鉱石を掘り、かまどで焼く。体力とおなかがあり、夜と暗い洞窟には影が出る。
+
+| 操作 (暮らす) | キーボード / マウス |
+|---|---|
+| 掘る・たたく (押し続ける) / 置く・使う・食べる | 左クリック / 右クリック |
+| 持ち物を開く | E |
+| 手に持つ物を選ぶ | 1〜9、ホイール |
+| つながった同じ物をまとめて掘る | Ctrl を押しながら掘る |
+| 面に沿ってまとめて置く / 戻す | G で切り替え / Z |
+| 近くのチェストへ、同じ物をしまう | X |
+| チェスト・かまどを中身ごと持つ | 空の手で Shift + 右クリック |
+| 捨てる | Q (Shift で全部) |
+| 遠くを見る | C |
+| 影が出る床を見る / 表示を消す | F7 / F1 |
+
+持ち物の画面: Shift + 押すと反対側へ、引きずると配る、2 回押すと集める、ホイールで 1 つずつ、R で並べ替え、L でマスを固定。
+レシピを押すと材料が並ぶ。近くのチェストの中身も材料になる。力尽きた所には荷物が残り、触れると元のマスへ戻る。
+
 ## 中身
 
 - "World": `VoxelWorldComponent`。位置を動かすと、世界の別の場所から始められる。`Seed` を変えると別の世界になる。
@@ -26,9 +48,10 @@
   種、変えたブロック、居場所と向き、飛んでいるか、選んだブロックと形、遊んだ時間が入る。
 - "Player": `ThirdPersonCharacter` (`flySpeed` を 0 にすると飛べなくなる) と `VoxelBuilder` (`Script/Script/VoxelBuilder.cpp`)。置けるブロックは `VoxelBuilder` の `blocks`。
   スラブはねらった高さで上下が決まり、2 枚で丸ごとになる。階段は見ている向きへ上る。水の中へ置くと、水に浸かったブロックになる。
+- `VoxelSurvival` ("Player" の中): 暮らす遊び。持ち物・道具・レシピ・精錬・燃料・落とす物は `Asset/Voxel/Default/Items.yaml`。`dayLength`、`monsters`、`keepItems` などで難しさを変えられる。
 - 地形・バイオーム・ブロック・構造物の決まりは `Asset/Voxel/Default` の YAML。書き方は `Docs/Voxel_World.md`。
 
 保存は自動。ブロックを変えて手が止まった時、30 秒ごと、ポーズした時、一覧へ戻る時に書く。
 一覧の要らないゲームにするなら、"Menu" を `PauseMenu` に替え、`VoxelBuilder` の `saveSlot` に名前を入れる (ブロックの変更だけが残る)。
 
-`Autopilot.scene`、`Worlds.scene`、`View.scene`、`FarView.scene` は検証用。シーンは `Tools/TemplateScenes/voxel_scene.cpp` が書き出す。
+`Autopilot.scene`、`Worlds.scene`、`Survival.scene`、`View.scene`、`FarView.scene` は検証用。シーンは `Tools/TemplateScenes/voxel_scene.cpp` が書き出す。

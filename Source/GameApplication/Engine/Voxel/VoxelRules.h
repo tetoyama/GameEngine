@@ -66,9 +66,12 @@ struct Block {
 	std::array<float, 3> color{1.0f, 1.0f, 1.0f};
 	float tile = 3.0f, sideTile = 3.0f;     // 画像 1 枚を何ブロックに広げるか (上下 / 横)
 	float light = 0.0f;                     // 光る強さ
+	bool fringe = true;                     // leaves: 面からはみ出す葉の房を付けるか (ガラスでは切る)
 	bool turn = true;                       // 向きを変えた絵を混ぜて繰り返しを隠す。レンガや板のように向きのある絵では切る
 	std::array<float, 3> mapColor{0.5f, 0.5f, 0.5f};   // 遠景と地図の色
 	Connection connect;
+	// はみ出し: 隣り合う面の、rank の低い方の上へ、不ぞろいな縁で少しかぶさる。0 = しない。
+	struct Spill { int rank = 0; float width = 0.25f; bool sides = false; } spill;   // width: かぶさる幅 (m)、sides: 横の面でも
 	bool Opaque() const noexcept { return shape == BlockShape::Cube; }
 	bool Solid() const noexcept { return shape == BlockShape::Cube || shape == BlockShape::Leaves; }
 };
@@ -196,6 +199,7 @@ struct Rules {
 	SlabSettings slabs;
 	CaveSettings caves;
 	std::unordered_map<std::string, std::string> textures;   // 画像の名前 → Asset のパス
+	int texels = 512;                                        // 画像の 1 辺の画素数。64 以下なら、ドットの角を立てて描く (World.yaml の pixels)
 	std::vector<Block> blocks;
 	std::unordered_map<std::string, BlockId> blockIds;
 	std::vector<Pattern> patterns;                       // 構造物・植物・装飾の全部
@@ -274,6 +278,7 @@ private:
 	std::vector<Source> m_sources;
 	std::string m_where;
 	std::unordered_map<std::string, std::uint8_t> m_groups;      // 接続の仲間
+	bool m_oneBlock = false;                                     // どの画像も 1 ブロックに 1 枚
 
 	void Error(const std::string& message){ if(m_rules.errors.size() < 64) m_rules.errors.push_back(m_where + ": " + message); }
 
@@ -360,6 +365,15 @@ private:
 		for(const Source& source : m_sources) if(const YAML::Node textures = source.node["textures"]; textures && textures.IsMap()){
 			for(const auto& item : textures) m_rules.textures[item.first.as<std::string>()] = item.second.as<std::string>(std::string{});
 		}
+		for(const Source& source : m_sources) if(const YAML::Node pixels = source.node["pixels"]){
+			// 同じ名前の小さな画像に替える。1 枚 = 1 ブロック。
+			m_where = source.file + " pixels";
+			m_rules.texels = pixels["size"].as<int>(16);
+			const std::string folder = pixels["folder"].as<std::string>(std::string{});
+			if(m_rules.texels < 4 || m_rules.texels > 1024 || (m_rules.texels & (m_rules.texels - 1))){ Error("size must be a power of two (4 .. 1024)"); m_rules.texels = 16; }
+			if(!folder.empty()) for(auto& [name, path] : m_rules.textures) path = folder + "/" + name + ".png";
+			m_oneBlock = true;
+		}
 		Each("blocks", [&](const std::string& name, const YAML::Node& node){ ReadBlock(name, node); });
 		const auto known = [&](const char* name){
 			const BlockId id = m_rules.Find(name);
@@ -400,11 +414,18 @@ private:
 		if(block.shape == BlockShape::Cube && shape != "cube") Error("unknown shape '" + shape + "'");
 		block.tint = tint == "grass" ? BlockTint::Grass : tint == "foliage" ? BlockTint::Foliage : BlockTint::None;
 		block.top = block.side = block.bottom = node["texture"].as<std::string>(std::string{});
-		Get(node, "top", block.top); Get(node, "side", block.side); Get(node, "bottom", block.bottom); Get(node, "light", block.light); Get(node, "turn", block.turn);
+		Get(node, "top", block.top); Get(node, "side", block.side); Get(node, "bottom", block.bottom); Get(node, "light", block.light); Get(node, "turn", block.turn); Get(node, "fringe", block.fringe);
 		Get(node, "tile", block.tile); Get(node, "sideTile", block.sideTile);
 		block.tile = (std::max)(block.tile, 0.25f);
 		block.sideTile = (std::max)(block.sideTile, 0.25f);
+		if(m_oneBlock) block.tile = block.sideTile = 1.0f;
 		if(const YAML::Node connect = node["connect"]) ReadConnection(connect, block);
+		if(const YAML::Node spill = node["spill"]){
+			if(spill.IsScalar()) block.spill.rank = spill.as<int>();
+			else{ Get(spill, "rank", block.spill.rank); Get(spill, "width", block.spill.width); Get(spill, "sides", block.spill.sides); }
+			block.spill.width = (std::clamp)(block.spill.width, 0.0625f, 0.5f);
+			if(block.shape != BlockShape::Cube){ Error("spill needs a cube"); block.spill = {}; }
+		}
 		for(const std::string* image : {&block.top, &block.side, &block.bottom, &block.connect.top, &block.connect.middle, &block.connect.bottom}) if(!image->empty() && !m_rules.textures.contains(*image)) Error("unknown texture '" + *image + "'");
 		const auto color = [&](const char* key, std::array<float, 3>& value){
 			if(node[key] && node[key].IsSequence() && node[key].size() == 3) for(int i = 0; i < 3; ++i) value[static_cast<std::size_t>(i)] = node[key][i].as<float>();
@@ -431,7 +452,7 @@ private:
 		}
 		else if(type == "slope") c.type = Connection::Type::Slope;
 		else{ Error("unknown connect type '" + type + "'"); return; }
-		const bool fits = block.shape == BlockShape::Cube || (block.shape == BlockShape::Cross && c.type == Connection::Type::Column);
+		const bool fits = block.shape == BlockShape::Cube || (block.shape == BlockShape::Cross && c.type == Connection::Type::Column) || (block.shape == BlockShape::Leaves && c.type == Connection::Type::Frame);
 		if(!fits){ Error("connect: " + type + " does not work with this shape"); c = {}; return; }
 		Get(node, "width", c.width); Get(node, "hang", c.hang); Get(node, "group", c.groupName);
 		c.width = (std::clamp)(c.width, 0.01f, 0.5f);

@@ -24,6 +24,10 @@ worlds:
   seed_empty: (空のままなら、おまかせ)
   random: おまかせ
   create: この世界を作る
+  survival: "暮らす"
+  creative: "自由に作る"
+  mode_survival: "遊び方: 暮らす (採って、作って、生きのびる)"
+  mode_creative: "遊び方: 自由に作る (何でも置けて、飛べる)"
 settings:
   bgm: 音楽
   se: 効果音
@@ -57,9 +61,30 @@ action:
     NextShape: 形を変える
     Fly: 飛ぶ / やめる
     Fast: 速く飛ぶ
+    Bag: 持ち物
+    Drop: 捨てる
+    Vein: まとめて掘る
+    Layer: 面に置く
+    Undo: 置いた面を戻す
+    Stow: しまう
+    Lock: マスを固定
+    Zoom: 遠くを見る
+    Overlay: 影の出る床
+    HideHud: 表示を消す
+    Hot1: 持ち物 1
+    Hot2: 持ち物 2
+    Hot3: 持ち物 3
+    Hot4: 持ち物 4
+    Hot5: 持ち物 5
+    Hot6: 持ち物 6
+    Hot7: 持ち物 7
+    Hot8: 持ち物 8
+    Hot9: 持ち物 9
 hud:
   help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   {Player/Fly} 飛ぶ   マウス 見回す   Esc ポーズ"
   help_pad: "左スティック 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   {Player/Fly} 飛ぶ   右スティック 見回す   Menu ポーズ"
+  survival: "{Player/Dig} 掘る / たたく   {Player/Place} 置く / 使う   {Player/Bag} 持ち物   {Player/Vein} まとめて掘る   {Player/Layer} 面に置く   {Player/Stow} しまう   {Player/Zoom} 遠くを見る   Esc ポーズ"
+  survival_pad: "{Player/Dig} 掘る / たたく   {Player/Place} 置く / 使う   {Player/Bag} 持ち物   {Player/Vein} まとめて掘る   {Player/Layer} 面に置く   {Player/Stow} しまう   {Player/Zoom} 遠くを見る   Esc ポーズ"
   fly: "{Player/Jump} 上へ   {Player/Walk} 下へ   {Player/Fast} 速く   {Player/Fly} 降りる   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   Esc ポーズ"
   fly_pad: "{Player/Jump} 上へ   {Player/Walk} 下へ   {Player/Fast} 速く   {Player/Fly} 降りる   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   Menu ポーズ"
 block:
@@ -104,3 +129,167 @@ biome:
   snowy_peaks: 雪の峰
   beach: 砂浜
   cold_shore: 寒い岸
+survival:
+  bag: "持ち物"
+  recipes: "レシピ"
+  possible: "今作れる物"
+  all_recipes: "すべて"
+  missing: "足りない:"
+  sort: "並べ替え"
+  stow: "同じ物をしまう"
+  uses: "残り"
+  speed: "速さ"
+  damage: "強さ"
+  food: "おなか"
+  fuel: "燃える"
+  from: "採れる所:"
+  locked: "固定"
+  home: "家"
+  pack: "荷物"
+  day: "{0} 日目"
+  died: "力尽きた"
+  bed_set: "ここで目を覚ますようになった"
+  not_safe: "近くに影がいる"
+  morning: "朝になった"
+  layer: "面に置く"
+  layer_on: "面に沿ってまとめて置く"
+  layer_off: "1 つずつ置く"
+  nothing_to_undo: "戻す物がない"
+  stowed: "近くのチェストへしまった"
+  nothing_to_stow: "しまえる物がない"
+  pack_back: "荷物を取り戻した"
+  unbreakable: "壊せない"
+  idle: "休んでいる"
+  empty: "空"
+  ripe: "収穫できる"
+  tool_pickaxe: "ツルハシ"
+  tool_axe: "オノ"
+  tool_shovel: "シャベル"
+  tool_hoe: "クワ"
+  tier_2: "石以上"
+  tier_3: "鉄以上"
+  tier_4: "結晶"
+  bag_help: "Shift + 押す: まとめて移す / たくさん作る    引きずる: 配る    2 回押す: 集める    ホイール: 1 つずつ    R: 並べ替え    L: 固定    1〜9: 入れ替え"
+item:
+  stone: 石
+  deepslate: 深い岩
+  bedrock: 岩盤
+  granite: 花こう岩
+  basalt: 玄武岩
+  limestone: 石灰岩
+  gravel: 砂利
+  dirt: 土
+  mud: 泥
+  clay: 粘土
+  grass: 草の土
+  podzol: 落ち葉の土
+  moss: こけ
+  sand: 砂
+  red_sand: 赤い砂
+  sandstone: 砂岩
+  red_sandstone: 赤い砂岩
+  ochre_clay: 黄土の岩
+  white_clay: 白い粘土岩
+  brown_clay: 茶色の粘土岩
+  snow: 雪
+  ice: 氷
+  packed_ice: 固い氷
+  mossy_stone: こけむした石
+  cobble: 丸石
+  brick: レンガ
+  planks: 板
+  framed_brick: 縁付きレンガ
+  coal_ore: 石炭の鉱石
+  iron_ore: 鉄の鉱石
+  gold_ore: 金の鉱石
+  crystal_ore: 結晶の鉱石
+  water: 水
+  lava: 溶岩
+  oak_log: 丸太
+  birch_log: 白樺の丸太
+  spruce_log: トウヒの丸太
+  palm_log: ヤシの丸太
+  oak_leaves: 葉
+  autumn_leaves: 紅葉
+  blossom_leaves: 花の枝
+  birch_leaves: 白樺の葉
+  spruce_leaves: トウヒの葉
+  snowy_leaves: 雪の葉
+  palm_leaves: ヤシの葉
+  cactus: サボテン
+  short_grass: 草
+  tall_grass: 背の高い草
+  fern: シダ
+  dry_grass: 枯れ草
+  dead_bush: 枯れ木
+  reed: アシ
+  poppy: ポピー
+  daisy: デイジー
+  blue_bell: ブルーベル
+  lavender: ラベンダー
+  seaweed: 海草
+  coral: 赤いさんご
+  coral_blue: 青いさんご
+  dripstone: 鍾乳石
+  cave_moss: 洞窟のこけ
+  glow_moss: 光るこけ
+  glow_mushroom: 光るきのこ
+  vine: つた
+  glow_vine: 光るつた
+  crystal: 水晶
+  crystal_bud: 水晶の芽
+  lamp: 明かり
+  workbench: 作業台
+  furnace: かまど
+  furnace_lit: かまど
+  chest: チェスト
+  bed: ベッド
+  glass: ガラス
+  torch: たいまつ
+  farmland: 畑
+  sapling: 苗木
+  wheat_0: 小麦の芽
+  wheat_1: 小麦の苗
+  wheat_2: 青い小麦
+  wheat_3: 実った小麦
+  wool: 羊毛
+  iron_block: 鉄のかたまり
+  gold_block: 金のかたまり
+  crystal_block: 結晶のかたまり
+  stick: 棒
+  coal: 石炭
+  charcoal: 木炭
+  raw_iron: 鉄の原石
+  raw_gold: 金の原石
+  iron: 鉄
+  gold: 金
+  crystal_shard: 結晶のかけら
+  apple: リンゴ
+  bread: パン
+  meat: 生の肉
+  cooked_meat: 焼いた肉
+  wheat: 小麦
+  seeds: 種
+  bucket: バケツ
+  water_bucket: 水の入ったバケツ
+  lava_bucket: 溶岩の入ったバケツ
+  wood_pickaxe: 木のツルハシ
+  wood_axe: 木のオノ
+  wood_shovel: 木のシャベル
+  wood_hoe: 木のクワ
+  wood_sword: 木の剣
+  stone_pickaxe: 石のツルハシ
+  stone_axe: 石のオノ
+  stone_shovel: 石のシャベル
+  stone_hoe: 石のクワ
+  stone_sword: 石の剣
+  iron_pickaxe: 鉄のツルハシ
+  iron_axe: 鉄のオノ
+  iron_shovel: 鉄のシャベル
+  iron_hoe: 鉄のクワ
+  iron_sword: 鉄の剣
+  crystal_pickaxe: 結晶のツルハシ
+  crystal_axe: 結晶のオノ
+  crystal_shovel: 結晶のシャベル
+  crystal_hoe: 結晶のクワ
+  crystal_sword: 結晶の剣

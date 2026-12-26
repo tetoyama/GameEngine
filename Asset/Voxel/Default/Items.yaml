@@ -1,0 +1,222 @@
+# 遊ぶための決まり: 持ち物、掘る速さと落とす物、レシピ。読むのは Script/Script/VoxelGame/Items.h (VoxelSurvival)。
+# ブロックは、書かなくても同じ名前の持ち物になる。#名前 は tags に書いた仲間のどれでも。
+#
+# items   : icon (textures の名前) stack block (置くとなるブロック) tool (種類) tier uses (壊れるまで) speed damage food saturation plant
+# mining  : hardness (秒の目安。-1 = 壊せない) tool (速く掘れる道具) tier (これ未満では何も落とさない) drops falls (下が空くと落ちる) needs (下に要るブロック)
+# recipes : shape + key (並べ方のある物) か from (並べ方を問わない物)
+# smelting: かまど。fuel: 燃える秒数
+textures:
+  ItemStick: Asset/Voxel/Pixel/ItemStick.png
+  ItemCoal: Asset/Voxel/Pixel/ItemCoal.png
+  ItemCharcoal: Asset/Voxel/Pixel/ItemCharcoal.png
+  ItemRawIron: Asset/Voxel/Pixel/ItemRawIron.png
+  ItemRawGold: Asset/Voxel/Pixel/ItemRawGold.png
+  ItemIron: Asset/Voxel/Pixel/ItemIron.png
+  ItemGold: Asset/Voxel/Pixel/ItemGold.png
+  ItemCrystal: Asset/Voxel/Pixel/ItemCrystal.png
+  ItemApple: Asset/Voxel/Pixel/ItemApple.png
+  ItemBread: Asset/Voxel/Pixel/ItemBread.png
+  ItemWheat: Asset/Voxel/Pixel/ItemWheat.png
+  ItemSeeds: Asset/Voxel/Pixel/ItemSeeds.png
+  ItemMeat: Asset/Voxel/Pixel/ItemMeat.png
+  ItemCookedMeat: Asset/Voxel/Pixel/ItemCookedMeat.png
+  ItemBucket: Asset/Voxel/Pixel/ItemBucket.png
+  ItemWaterBucket: Asset/Voxel/Pixel/ItemWaterBucket.png
+  ItemLavaBucket: Asset/Voxel/Pixel/ItemLavaBucket.png
+  ItemWoodPickaxe: Asset/Voxel/Pixel/ItemWoodPickaxe.png
+  ItemWoodAxe: Asset/Voxel/Pixel/ItemWoodAxe.png
+  ItemWoodShovel: Asset/Voxel/Pixel/ItemWoodShovel.png
+  ItemWoodHoe: Asset/Voxel/Pixel/ItemWoodHoe.png
+  ItemWoodSword: Asset/Voxel/Pixel/ItemWoodSword.png
+  ItemStonePickaxe: Asset/Voxel/Pixel/ItemStonePickaxe.png
+  ItemStoneAxe: Asset/Voxel/Pixel/ItemStoneAxe.png
+  ItemStoneShovel: Asset/Voxel/Pixel/ItemStoneShovel.png
+  ItemStoneHoe: Asset/Voxel/Pixel/ItemStoneHoe.png
+  ItemStoneSword: Asset/Voxel/Pixel/ItemStoneSword.png
+  ItemIronPickaxe: Asset/Voxel/Pixel/ItemIronPickaxe.png
+  ItemIronAxe: Asset/Voxel/Pixel/ItemIronAxe.png
+  ItemIronShovel: Asset/Voxel/Pixel/ItemIronShovel.png
+  ItemIronHoe: Asset/Voxel/Pixel/ItemIronHoe.png
+  ItemIronSword: Asset/Voxel/Pixel/ItemIronSword.png
+  ItemCrystalPickaxe: Asset/Voxel/Pixel/ItemCrystalPickaxe.png
+  ItemCrystalAxe: Asset/Voxel/Pixel/ItemCrystalAxe.png
+  ItemCrystalShovel: Asset/Voxel/Pixel/ItemCrystalShovel.png
+  ItemCrystalHoe: Asset/Voxel/Pixel/ItemCrystalHoe.png
+  ItemCrystalSword: Asset/Voxel/Pixel/ItemCrystalSword.png
+  # 掘った時のひび、選んだブロックの枠、箱の体
+  ItemCrack: Asset/Voxel/Pixel/ItemCrack.png
+  ItemOutline: Asset/Voxel/Pixel/ItemOutline.png
+  ItemWhite: Asset/Voxel/Pixel/ItemWhite.png
+  ItemFur: Asset/Voxel/Pixel/ItemFur.png
+
+tags:
+  logs: [oak_log, birch_log, spruce_log, palm_log]
+  leaves: [oak_leaves, autumn_leaves, blossom_leaves, birch_leaves, spruce_leaves, snowy_leaves, palm_leaves]
+  stones: [stone, deepslate, granite, basalt, limestone, sandstone, red_sandstone, ochre_clay, white_clay, brown_clay, mossy_stone, dripstone]
+  rough_stone: [cobble, basalt, granite, deepslate, limestone]
+  soil: [dirt, mud, podzol, grass, moss, cave_moss, glow_moss, farmland]
+  loose: [sand, red_sand, gravel, snow, clay]
+  ground: ["#soil", "#loose", "#stones"]
+  flowers: [poppy, daisy, blue_bell, lavender]
+  weeds: [short_grass, tall_grass, fern, dry_grass, dead_bush, reed, seaweed, vine, glow_vine]
+  coals: [coal, charcoal]
+  ores: [coal_ore, iron_ore, gold_ore, crystal_ore]
+
+items:
+  stick: {icon: ItemStick}
+  coal: {icon: ItemCoal}
+  charcoal: {icon: ItemCharcoal}
+  raw_iron: {icon: ItemRawIron}
+  raw_gold: {icon: ItemRawGold}
+  iron: {icon: ItemIron}
+  gold: {icon: ItemGold}
+  crystal_shard: {icon: ItemCrystal}
+  apple: {icon: ItemApple, food: 4, saturation: 2.4}
+  bread: {icon: ItemBread, food: 5, saturation: 6}
+  meat: {icon: ItemMeat, food: 3, saturation: 1.8}
+  cooked_meat: {icon: ItemCookedMeat, food: 8, saturation: 12.8}
+  wheat: {icon: ItemWheat}
+  seeds: {icon: ItemSeeds, plant: wheat_0}
+  bucket: {icon: ItemBucket, stack: 16}
+  water_bucket: {icon: ItemWaterBucket, stack: 1}
+  lava_bucket: {icon: ItemLavaBucket, stack: 1}
+  wood_pickaxe: {icon: ItemWoodPickaxe, tool: pickaxe, tier: 1, uses: 60, speed: 2, damage: 2}
+  wood_axe: {icon: ItemWoodAxe, tool: axe, tier: 1, uses: 60, speed: 2, damage: 3}
+  wood_shovel: {icon: ItemWoodShovel, tool: shovel, tier: 1, uses: 60, speed: 2, damage: 1.5}
+  wood_hoe: {icon: ItemWoodHoe, tool: hoe, tier: 1, uses: 60, speed: 2}
+  wood_sword: {icon: ItemWoodSword, tool: sword, tier: 1, uses: 60, damage: 4}
+  stone_pickaxe: {icon: ItemStonePickaxe, tool: pickaxe, tier: 2, uses: 132, speed: 4, damage: 3}
+  stone_axe: {icon: ItemStoneAxe, tool: axe, tier: 2, uses: 132, speed: 4, damage: 4}
+  stone_shovel: {icon: ItemStoneShovel, tool: shovel, tier: 2, uses: 132, speed: 4, damage: 2}
+  stone_hoe: {icon: ItemStoneHoe, tool: hoe, tier: 2, uses: 132, speed: 4}
+  stone_sword: {icon: ItemStoneSword, tool: sword, tier: 2, uses: 132, damage: 5}
+  iron_pickaxe: {icon: ItemIronPickaxe, tool: pickaxe, tier: 3, uses: 250, speed: 6, damage: 4}
+  iron_axe: {icon: ItemIronAxe, tool: axe, tier: 3, uses: 250, speed: 6, damage: 5}
+  iron_shovel: {icon: ItemIronShovel, tool: shovel, tier: 3, uses: 250, speed: 6, damage: 2.5}
+  iron_hoe: {icon: ItemIronHoe, tool: hoe, tier: 3, uses: 250, speed: 6}
+  iron_sword: {icon: ItemIronSword, tool: sword, tier: 3, uses: 250, damage: 6}
+  crystal_pickaxe: {icon: ItemCrystalPickaxe, tool: pickaxe, tier: 4, uses: 1560, speed: 8, damage: 5}
+  crystal_axe: {icon: ItemCrystalAxe, tool: axe, tier: 4, uses: 1560, speed: 8, damage: 6}
+  crystal_shovel: {icon: ItemCrystalShovel, tool: shovel, tier: 4, uses: 1560, speed: 8, damage: 3}
+  crystal_hoe: {icon: ItemCrystalHoe, tool: hoe, tier: 4, uses: 1560, speed: 8}
+  crystal_sword: {icon: ItemCrystalSword, tool: sword, tier: 4, uses: 1560, damage: 7}
+
+mining:
+  "#stones": {hardness: 1.5, tool: pickaxe, tier: 1}
+  "#soil": {hardness: 0.5, tool: shovel}
+  "#loose": {hardness: 0.5, tool: shovel}
+  "#logs": {hardness: 2, tool: axe}
+  "#leaves": {hardness: 0.2, drops: [{item: sapling, chance: 0.06}, {item: stick, count: [1, 2], chance: 0.05}, {item: apple, chance: 0.03}]}
+  "#flowers": {hardness: 0, needs: "#soil"}
+  "#weeds": {hardness: 0, drops: []}
+  short_grass: {needs: "#soil", drops: [{item: seeds, chance: 0.14}]}
+  tall_grass: {needs: "#soil", drops: [{item: seeds, chance: 0.2}]}
+  fern: {needs: "#soil", drops: [{item: seeds, chance: 0.14}]}
+  dry_grass: {drops: [{item: seeds, chance: 0.1}]}
+  dead_bush: {drops: [{item: stick, count: [0, 2]}]}
+  stone: {drops: [cobble]}
+  deepslate: {hardness: 3}
+  bedrock: {hardness: -1}
+  water: {hardness: -1}
+  lava: {hardness: -1}
+  grass: {hardness: 0.6, drops: [dirt]}
+  podzol: {drops: [dirt]}
+  farmland: {hardness: 0.6, drops: [dirt]}
+  sand: {falls: true}
+  red_sand: {falls: true}
+  gravel: {hardness: 0.6, falls: true}
+  snow: {hardness: 0.2}
+  ice: {hardness: 0.5, tool: pickaxe, drops: []}
+  packed_ice: {hardness: 0.5, tool: pickaxe}
+  cobble: {hardness: 2, tool: pickaxe, tier: 1}
+  brick: {hardness: 2, tool: pickaxe, tier: 1}
+  framed_brick: {hardness: 2, tool: pickaxe, tier: 1}
+  planks: {hardness: 2, tool: axe}
+  coal_ore: {hardness: 3, tool: pickaxe, tier: 1, drops: [coal]}
+  iron_ore: {hardness: 3, tool: pickaxe, tier: 2, drops: [raw_iron]}
+  gold_ore: {hardness: 3, tool: pickaxe, tier: 3, drops: [raw_gold]}
+  crystal_ore: {hardness: 3, tool: pickaxe, tier: 3, drops: [crystal_shard]}
+  cactus: {hardness: 0.4}
+  coral: {hardness: 1, tool: pickaxe}
+  coral_blue: {hardness: 1, tool: pickaxe}
+  crystal: {hardness: 1.5, tool: pickaxe, tier: 2}
+  crystal_bud: {hardness: 0.3, drops: [{item: crystal_shard, chance: 0.25}]}
+  glow_mushroom: {hardness: 0}
+  lamp: {hardness: 0.3}
+  workbench: {hardness: 2.5, tool: axe}
+  chest: {hardness: 2.5, tool: axe}
+  furnace: {hardness: 3.5, tool: pickaxe, tier: 1}
+  furnace_lit: {hardness: 3.5, tool: pickaxe, tier: 1, drops: [furnace]}
+  bed: {hardness: 0.2, tool: axe}
+  glass: {hardness: 0.3, drops: []}
+  torch: {hardness: 0, needs: "#any"}   # #any = 固いブロックなら何でも
+  sapling: {hardness: 0, needs: "#soil"}
+  wheat_0: {hardness: 0, needs: farmland, drops: [seeds]}
+  wheat_1: {hardness: 0, needs: farmland, drops: [seeds]}
+  wheat_2: {hardness: 0, needs: farmland, drops: [seeds]}
+  wheat_3: {hardness: 0, needs: farmland, drops: [wheat, {item: seeds, count: [1, 3]}]}
+  wool: {hardness: 0.8}
+  iron_block: {hardness: 5, tool: pickaxe, tier: 2}
+  gold_block: {hardness: 3, tool: pickaxe, tier: 3}
+  crystal_block: {hardness: 5, tool: pickaxe, tier: 3}
+
+fuel:
+  "#coals": 80
+  "#logs": 15
+  planks: 15
+  stick: 5
+  sapling: 5
+  workbench: 15
+  chest: 15
+  lava_bucket: 1000
+
+recipes:
+  - {result: planks, count: 4, from: ["#logs"]}
+  - {result: stick, count: 4, shape: ["p", "p"], key: {p: planks}}
+  - {result: workbench, shape: ["pp", "pp"], key: {p: planks}}
+  - {result: torch, count: 4, shape: ["c", "s"], key: {c: "#coals", s: stick}}
+  - {result: chest, shape: ["ppp", "p p", "ppp"], key: {p: planks}}
+  - {result: furnace, shape: ["ccc", "c c", "ccc"], key: {c: "#rough_stone"}}
+  - {result: bed, shape: ["www", "ppp"], key: {w: wool, p: planks}}
+  - {result: bread, shape: ["www"], key: {w: wheat}}
+  - {result: bucket, shape: ["i i", " i "], key: {i: iron}}
+  - {result: lamp, shape: ["gtg", "tct", "gtg"], key: {g: glass, t: torch, c: crystal_shard}}
+  - {result: sandstone, count: 2, shape: ["ss", "ss"], key: {s: sand}}
+  - {result: framed_brick, count: 4, shape: ["bb", "bb"], key: {b: brick}}
+  - {result: iron_block, shape: ["iii", "iii", "iii"], key: {i: iron}}
+  - {result: iron, count: 9, from: [iron_block]}
+  - {result: gold_block, shape: ["iii", "iii", "iii"], key: {i: gold}}
+  - {result: gold, count: 9, from: [gold_block]}
+  - {result: crystal_block, shape: ["iii", "iii", "iii"], key: {i: crystal_shard}}
+  - {result: crystal_shard, count: 9, from: [crystal_block]}
+  - {result: wood_pickaxe, shape: ["mmm", " s ", " s "], key: {m: planks, s: stick}}
+  - {result: wood_axe, shape: ["mm", "ms", " s"], key: {m: planks, s: stick}}
+  - {result: wood_shovel, shape: ["m", "s", "s"], key: {m: planks, s: stick}}
+  - {result: wood_hoe, shape: ["mm", " s", " s"], key: {m: planks, s: stick}}
+  - {result: wood_sword, shape: ["m", "m", "s"], key: {m: planks, s: stick}}
+  - {result: stone_pickaxe, shape: ["mmm", " s ", " s "], key: {m: "#rough_stone", s: stick}}
+  - {result: stone_axe, shape: ["mm", "ms", " s"], key: {m: "#rough_stone", s: stick}}
+  - {result: stone_shovel, shape: ["m", "s", "s"], key: {m: "#rough_stone", s: stick}}
+  - {result: stone_hoe, shape: ["mm", " s", " s"], key: {m: "#rough_stone", s: stick}}
+  - {result: stone_sword, shape: ["m", "m", "s"], key: {m: "#rough_stone", s: stick}}
+  - {result: iron_pickaxe, shape: ["mmm", " s ", " s "], key: {m: iron, s: stick}}
+  - {result: iron_axe, shape: ["mm", "ms", " s"], key: {m: iron, s: stick}}
+  - {result: iron_shovel, shape: ["m", "s", "s"], key: {m: iron, s: stick}}
+  - {result: iron_hoe, shape: ["mm", " s", " s"], key: {m: iron, s: stick}}
+  - {result: iron_sword, shape: ["m", "m", "s"], key: {m: iron, s: stick}}
+  - {result: crystal_pickaxe, shape: ["mmm", " s ", " s "], key: {m: crystal_shard, s: stick}}
+  - {result: crystal_axe, shape: ["mm", "ms", " s"], key: {m: crystal_shard, s: stick}}
+  - {result: crystal_shovel, shape: ["m", "s", "s"], key: {m: crystal_shard, s: stick}}
+  - {result: crystal_hoe, shape: ["mm", " s", " s"], key: {m: crystal_shard, s: stick}}
+  - {result: crystal_sword, shape: ["m", "m", "s"], key: {m: crystal_shard, s: stick}}
+
+smelting:
+  - {from: raw_iron, result: iron}
+  - {from: raw_gold, result: gold}
+  - {from: iron_ore, result: iron}
+  - {from: gold_ore, result: gold}
+  - {from: "#logs", result: charcoal}
+  - {from: cobble, result: stone}
+  - {from: sand, result: glass}
+  - {from: clay, result: brick}
+  - {from: meat, result: cooked_meat}

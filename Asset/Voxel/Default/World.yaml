@@ -6,6 +6,12 @@ include:
   - Asset/Voxel/Default/Structures.yaml
   - Asset/Voxel/Default/Biomes.yaml
   - Asset/Voxel/Default/Caves.yaml
+  - Asset/Voxel/Default/Items.yaml
+
+# 画像を 16 x 16 の組に替える。1 枚 = 1 ブロックになり、ドットの角を立てて描く。消すと、もとの 512 x 512 の写実的な画像に戻る。
+pixels:
+  folder: Asset/Voxel/Pixel
+  size: 16
 
 terrain:
   seed: 1

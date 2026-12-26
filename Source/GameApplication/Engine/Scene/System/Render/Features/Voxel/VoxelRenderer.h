@@ -13,6 +13,8 @@
 #include <future>
 #include <map>
 #include <memory>
+#include <string>
+#include <unordered_map>
 #include <vector>
 
 #include <DirectXMath.h>
@@ -34,8 +36,21 @@ public:
 		DirectX::XMFLOAT4X4 viewProjection, inverse;
 		DirectX::XMFLOAT4 camera, wind, screen;
 		DirectX::XMUINT4 object;
-		DirectX::XMFLOAT4 water, waterColor;
+		DirectX::XMFLOAT4 water, waterColor, look;
 	};
+
+	// Script が 1 Frame ごとに並べる箱と札 (VoxelScriptAPI.h の ScriptVoxelProp)。VoxelItemVS.hlsl の VoxelProp と同じ並び。
+	struct Prop {
+		DirectX::XMFLOAT3 position; float yaw;
+		DirectX::XMFLOAT3 size; float pitch;
+		std::uint32_t surface, flags; float light, cut;
+		DirectX::XMFLOAT4 color;
+	};
+	std::vector<Prop> props;
+	// 画像の名前 → 番号。無ければ -1。
+	int LayerOf(const std::string& name) const { const auto found = m_layers.find(name); return found == m_layers.end() ? -1 : found->second; }
+	// 雨の当たる高さを、見る場所の周りから少しずつ調べる。
+	void UpdateRain(const voxel::Streamer& streamer, const DirectX::XMFLOAT4& camera);
 
 	VoxelRenderer(SceneManagerContext* context, const voxel::Rules& rules);
 	~VoxelRenderer();
@@ -54,6 +69,7 @@ public:
 	void DrawShadow(ID3D11DeviceContext* dc, const RenderPassContext& light, const VoxelWorldComponent& settings, bool perspective);
 	// 水面。b7 / t25 / t27 (SceneLook) は呼ぶ側が用意する。
 	void DrawWater(ID3D11DeviceContext* dc, const ViewConstants& constants, ID3D11ShaderResourceView* color, ID3D11ShaderResourceView* position);
+	void DrawRain(ID3D11DeviceContext* dc, const ViewConstants& constants);
 	void DrawUnderwater(ID3D11DeviceContext* dc, const ViewConstants& constants, ID3D11ShaderResourceView* depth);
 
 private:
@@ -79,8 +95,8 @@ private:
 		int step = 0;
 	};
 	struct Pixels;                                       // 読み終えた画像
-	enum Shader { SolidVS, CardVS, FarVS, WaterVS, FarWaterVS, ScreenVS, FarTreeVS, kVertexShaders };
-	enum PixelShader { SolidPS, LeafPS, CardPS, FarPS, WaterPS, UnderwaterPS, ShadowPS, FarTreePS, kPixelShaders };
+	enum Shader { SolidVS, CardVS, FarVS, WaterVS, FarWaterVS, ScreenVS, FarTreeVS, ItemVS, RainVS, kVertexShaders };
+	enum PixelShader { SolidPS, LeafPS, CardPS, FarPS, WaterPS, UnderwaterPS, ShadowPS, FarTreePS, ItemPS, RainPS, kPixelShaders };
 
 	bool CreateTextures(Pixels& pixels);
 	void EnsureIndices(UINT quads);
@@ -93,6 +109,7 @@ private:
 	bool FarReady(const voxel::FarKey& key) const;
 	void Bind(ID3D11DeviceContext* dc, const ViewConstants& constants);
 	void Use(ID3D11DeviceContext* dc, Shader vertex, int pixel) const;
+	void DrawProps(ID3D11DeviceContext* dc, bool shadow);
 	void DrawRange(ID3D11DeviceContext* dc, const Batch& batch, const Range& range, UINT perQuad = 1) const;
 
 	SceneManagerContext* m_context;
@@ -113,9 +130,16 @@ private:
 	ComPtr<ID3D11Texture2D> m_maskTexture;
 	std::vector<std::uint8_t> m_maskPixels;
 	ComPtr<ID3D11Buffer> m_viewBuffer, m_indices, m_farIndices;
+	ComPtr<ID3D11Buffer> m_propBuffer;
+	ComPtr<ID3D11ShaderResourceView> m_propView, m_rainFloor;
+	ComPtr<ID3D11Texture2D> m_rainTexture;
+	std::vector<float> m_rainHeights;
+	int m_rainNext = 0;
+	bool m_rainReady = false;
+	std::unordered_map<std::string, int> m_layers;
 	UINT m_indexQuads = 0, m_farIndexCount = 0;
 	ComPtr<ID3D11SamplerState> m_sampler, m_clamp, m_wrap;
-	ComPtr<ID3D11DepthStencilState> m_depthWrite, m_depthOff;
+	ComPtr<ID3D11DepthStencilState> m_depthWrite, m_depthRead, m_depthOff;
 	ComPtr<ID3D11RasterizerState> m_cull, m_twoSided;
 	ComPtr<ID3D11BlendState> m_overlay;
 };

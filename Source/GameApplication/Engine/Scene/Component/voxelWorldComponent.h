@@ -34,6 +34,10 @@ struct VoxelWorldComponent {
 	float waterColor[3] = {0.02f, 0.10f, 0.12f};    // 水の濁り (リニア)
 	float waterClarity = 9.0f;                      // 底が見える深さの目安 (m)
 
+	bool pixelLight = true;                         // 影と明かりを、画像の画素 (1/16 m) にそろえる
+	float rain = 0.0f;                              // 雨の強さ (0..1)。屋根の下には降らない
+	float wetness = 0.0f;                           // 地面のぬれ具合 (0..1)。雨が降っている間は、少なくともその強さ
+
 	YAML::Node encode(){
 		YAML::Node node;
 		node["Enabled"] = enabled;
@@ -50,6 +54,9 @@ struct VoxelWorldComponent {
 		for(const float channel : waterColor) color.push_back(channel);
 		node["WaterColor"] = color;
 		node["WaterClarity"] = waterClarity;
+		node["PixelLight"] = pixelLight;
+		node["Rain"] = rain;
+		node["Wetness"] = wetness;
 		return node;
 	}
 
@@ -68,6 +75,9 @@ struct VoxelWorldComponent {
 		number("Waves", waves);
 		if(const YAML::Node color = node["WaterColor"]; color && color.IsSequence() && color.size() == 3) for(int i = 0; i < 3; ++i) waterColor[i] = color[i].as<float>();
 		number("WaterClarity", waterClarity);
+		if(node["PixelLight"]) pixelLight = node["PixelLight"].as<bool>();
+		number("Rain", rain);
+		number("Wetness", wetness);
 		return true;
 	}
 
@@ -88,6 +98,10 @@ struct VoxelWorldComponent {
 		ImGui::UndoSliderFloat("Waves", &waves, 0.0f, 3.0f);
 		ImGui::UndoDragFloat3("Water Color", waterColor, 0.005f, 0.0f, 1.0f);
 		ImGui::UndoSliderFloat("Water Clarity", &waterClarity, 0.5f, 60.0f, "%.1f m");
+		ImGui::UndoCheckbox("Pixel Light", &pixelLight);
+		ImGui::SetItemTooltip("Shadows and light in steps of one texture pixel");
+		ImGui::UndoSliderFloat("Rain", &rain, 0.0f, 1.0f);
+		ImGui::UndoSliderFloat("Wetness", &wetness, 0.0f, 1.0f);
 		ImGui::TextDisabled("The entity position is the origin of the world. Move it to start somewhere else.");
 	}
 };
@@ -112,5 +126,8 @@ inline void DescribeComponentSchema(schema::Tag<VoxelWorldComponent>, schema::Co
 		sc::Float("Waves", "Height of the ripples on water.").Min(0),
 		sc::Color("WaterColor", 3, "Colour of deep water (linear).").Seq(),
 		sc::Float("WaterClarity", "Roughly how deep the bottom stays visible.").Min(0).Units("m"),
+		sc::Bool("PixelLight", "Snap light and shadows to the texture pixels (1/16 m)."),
+		sc::Float("Rain", "0 = dry, 1 = heavy. None falls under a roof.").Min(0).Max(1),
+		sc::Float("Wetness", "How wet the ground is (0-1); at least Rain while it rains.").Min(0).Max(1),
 	});
 }

@@ -30,6 +30,7 @@ private:
 	void UpdateHelp();
 
 	std::string m_help;
+	int m_helpIn = 0;
 	float m_time = 0.0f;
 };
 REGISTER_SCRIPT("PauseMenu", PauseMenu)

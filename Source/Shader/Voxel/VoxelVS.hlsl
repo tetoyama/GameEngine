@@ -39,7 +39,8 @@ VoxelVertex main(uint vertexId : SV_VertexID)
     if (stacked) tall = 1.0f;
     float height = stacked ? min(step - 1.0f + (hang ? 1.0f - v : v), 14.0f) : v;
     local = cell + float3(0.5f, !leaf && (quad.b & QUAD_MARK) ? -0.5f : 0.0f, 0.5f);      // スラブの上に立つ草は、その上面から
-    float2 shift = leaf ? 0.0f : (float2(h0, h1) - 0.5f) * 0.42f;
+    bool still = !leaf && Surfaces[block * SURFACES].turn < 0.5f;      // たいまつのように、真ん中に立って揺れない物
+    float2 shift = leaf || still ? 0.0f : (float2(h0, h1) - 0.5f) * 0.42f;
     local.xz += along * (u - 0.5f) * size + shift;
     local.y += leaf ? 0.5f + (v - 0.5f) * size : v * tall;
     float3 swayAt = local + ChunkOrigin.xyz;
@@ -47,7 +48,7 @@ VoxelVertex main(uint vertexId : SV_VertexID)
     float flutter = sin(VoxelCamera.w * 2.6f + h0 * 6.28f + dot(swayAt.xz, VoxelWind.xy) * 1.3f);
     float sway = (gust * gust * 0.34f + flutter * 0.05f * (0.3f + gust)) * VoxelWind.z * (leaf ? 0.35f : stacked ? 0.42f : 1.0f);
     if (leaf) local.xz += VoxelWind.xy * sway;
-    else
+    else if (!still)
     {
         // 水面を越える草は、越えた所までの揺れに、その先の揺れを足す。どの段も同じ式なので、段の境目でずれない。
         float phase = VoxelCamera.w * 0.9f + h0 * 6.28f + dot(swayAt.xz, float2(0.35f, 0.21f)), turn = (quad.b >> 8) & 15;
@@ -71,7 +72,9 @@ VoxelVertex main(uint vertexId : SV_VertexID)
     QuadSpan(quad, start, size);
     // 接続のある面は 1 マスずつで、w と h の所に隣の仲間が入っている。
     uint connect = Surfaces[block * SURFACES].connect, beside = (quad.a >> 23) & 255;
-    bool joined = connect == CONNECT_COLUMN || connect == CONNECT_FRAME;
+    bool spill = ((quad.b >> 24) & 3) == 1;          // 隣のブロックがかぶさる縁
+    bool joined = spill || connect == CONNECT_COLUMN || connect == CONNECT_FRAME;
+    if (spill) connect = 0;
     if (joined) size = 1.0f - float2((quad.b >> 30) & 1, (quad.b >> 31) & 1) * 0.5f;
     uint ao4 = (quad.b >> 8) & 255;
     // 暗い角どうしを結ばない向きに割る。
@@ -90,6 +93,10 @@ VoxelVertex main(uint vertexId : SV_VertexID)
 #endif
     result.world = local + ChunkOrigin.xyz;
     result.position = mul(float4(result.world, 1.0f), VoxelViewProjection);
+#ifndef VOXEL_CARDS
+    // 同じ視線の上で少しだけ手前へ寄せる。見える位置は変わらず、下の面とちらつかない。
+    if (spill) result.position = mul(float4(lerp(result.world, VoxelCamera.xyz, 0.0008f), 1.0f), VoxelViewProjection);
+#endif
     result.light = float4(ao, ((quad.c >> (corner * 4)) & 15) / 15.0f, ((quad.c >> (16 + corner * 4)) & 15) / 15.0f, 0.0f);
     uint tint = Surfaces[surface].tint;
 #ifndef VOXEL_CARDS
@@ -100,6 +107,7 @@ VoxelVertex main(uint vertexId : SV_VertexID)
     result.ids = uint4(face, surface, (quad.b >> 16) & 255, 0);
 #ifndef VOXEL_CARDS
     if (connect == CONNECT_FRAME) result.ids.w = beside | 256;
+    if (spill) result.ids.w = beside | 512;
 #endif
     return result;
 }

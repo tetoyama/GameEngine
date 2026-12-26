@@ -5,7 +5,8 @@
 // 立方体の面を作る。中と周り 26 個の立方体を読み、光を広げ、同じ見た目の面をまとめる。
 //
 //   opaque : 日の届く不透明な面       dark   : 日の届かない面 (近くだけ描く)
-//   leaves : すきまのある葉の面       cards  : 草花と、葉のはみ出し (近くだけ描く)
+//   leaves : すきまのある葉の面と、隣の面へかぶさる縁 (Spills)
+//                                          cards  : 草花と、葉のはみ出し (近くだけ描く)
 //   water  : 水面                     solids : 当たり判定の三角形 (Collision)
 //
 // 光は 2 種類。sky = 空からの明るさ (0..15)、light = 光るブロックからの明るさ (0..15) と、その出どころ。
@@ -27,6 +28,7 @@ namespace voxel {
 struct Quad {
 	std::uint32_t a = 0;   // x:5 y:10 z:5 face:3 (w-1):4 (h-1):4 slope:1
 	                       // 接続 (Column, Frame) のある面は 1 マスずつ出し、w と h の 8 bit に、隣の仲間を入れる (Neighbours8)。
+	                       // かぶさる縁 (leaves の中の kind = Plant) も同じで、8 bit は、かぶさってくる側
 	                       // 草花の w-1 は、つながりの中の根元から数えた段 + 1 (0 = つながらない)、h-1 は 下に仲間 | 上に仲間 << 1 | 垂れる << 2 | 水の中 << 3
 	std::uint32_t b = 0;   // block:8 ao:8 (角ごとに 2 bit) emitter:8 kind:2 (QuadKind) と印:6 (下の kQuad...)
 	                       // 草花の ao は、根元から何段目で水面を越えるか:4 (0 = そこまでに越えない) | 根元が水の中 << 4。揺れをそこで引き継ぐ
@@ -112,7 +114,9 @@ public:
 			m_shape[id] = id < rules.blocks.size() ? block.shape : BlockShape::Air;
 			m_opaque[id] = m_shape[id] == BlockShape::Cube;
 			m_cost[id] = m_shape[id] == BlockShape::Leaves || m_shape[id] == BlockShape::Liquid ? 2 : 1;
-			m_group[id] = m_shape[id] == BlockShape::Cube || m_shape[id] == BlockShape::Cross ? block.connect.group : std::uint8_t{0};
+			m_group[id] = m_shape[id] == BlockShape::Cube || m_shape[id] == BlockShape::Cross || m_shape[id] == BlockShape::Leaves ? block.connect.group : std::uint8_t{0};
+			m_spill[id] = static_cast<std::uint8_t>((std::clamp)(block.spill.rank, 0, 255));
+			m_spills |= m_spill[id] != 0;
 			m_connect[id] = m_group[id] ? block.connect.type : Connection::Type::None;
 			m_emit[id] = static_cast<std::uint8_t>(id < rules.blocks.size() ? (std::clamp)(static_cast<int>(std::lround(block.light * 3.0f)), 0, 14) : 0);
 		}
@@ -217,7 +221,8 @@ private:
 	std::array<Connection::Type, 256> m_connect{};
 	std::vector<BlockId> m_blocks;
 	std::vector<Cell> m_cells;              // 印のあるマスだけが正しい。印の無い時は触らない
-	bool m_shaped = false;
+	bool m_shaped = false, m_spills = false;       // m_spills: かぶさるブロックが 1 つでもあるか
+	std::array<std::uint8_t, 256> m_spill{};        // かぶさる順。0 = しない
 	std::vector<std::uint8_t> m_sky, m_light, m_emitter;
 	std::vector<std::uint32_t> m_queue;
 
@@ -409,6 +414,43 @@ private:
 		for(int n = 0; n < 8; ++n) if(joined(steps[n])) found |= static_cast<std::uint8_t>(1 << n);
 		return found;
 	}
+	// 面の高さが分かる形: 1 = 丸ごと、2 = 下半分の段の上面。それ以外と、前がふさがっている面は 0。
+	int Level(std::size_t at, std::ptrdiff_t out, int face) const {
+		if(at >= m_blocks.size()) return 0;
+		const BlockId block = m_blocks[at];
+		if(block == kShaped) return face == 2 && FormOf(m_cells[at].state) == kSlab ? 2 : 0;
+		if(!m_opaque[block]) return 0;
+		const auto front = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + out);
+		return front < m_blocks.size() && !m_opaque[m_blocks[front]] ? 1 : 0;
+	}
+	// 同じ平面の隣から、順の高いブロックがかぶさる縁。ブロックの種類ごとに 1 枚を、葉と同じ「抜ける面」として足す。
+	void Spills(ChunkMesh& mesh, int face, int slice, int i, int j, std::size_t at, std::ptrdiff_t out, std::ptrdiff_t su, std::ptrdiff_t sv, std::uint64_t value) const {
+		const int level = Level(at, out, face);
+		if(!level) return;
+		const std::uint8_t own = m_spill[static_cast<std::size_t>(value >> 48 & 255)];
+		const std::ptrdiff_t steps[8] = {-su, su, -sv, sv, -su - sv, su - sv, -su + sv, su + sv};
+		std::array<BlockId, 8> over{};
+		bool any = false;
+		for(int n = 0; n < 8; ++n){
+			const auto to = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + steps[n]);
+			if(to >= m_blocks.size()) continue;
+			const BlockId block = Real(to).block;
+			if(m_spill[block] <= own || (face / 2 != 1 && !m_rules.Of(block).spill.sides) || face == 3 || Level(to, out, face) != level) continue;
+			over[static_cast<std::size_t>(n)] = block;
+			any = true;
+		}
+		if(!any) return;
+		for(int n = 0; n < 8; ++n) if(const BlockId block = over[static_cast<std::size_t>(n)]){
+			std::uint8_t beside = 0;
+			for(int k = n; k < 8; ++k) if(over[static_cast<std::size_t>(k)] == block){ beside |= static_cast<std::uint8_t>(1 << k); over[static_cast<std::size_t>(k)] = kAir; }
+			const int axis = face / 2, u = axis == 0 ? 2 : 0, v = axis == 1 ? 2 : 1;
+			int p[3];
+			p[axis] = slice; p[u] = i; p[v] = j;
+			mesh.leaves.push_back({Pack(p[0], p[1], p[2], face, 1, 1) | static_cast<std::uint32_t>(beside) << 23,
+				block | static_cast<std::uint32_t>(value & 255) << 8 | static_cast<std::uint32_t>(value >> 56) << 16 | static_cast<std::uint32_t>(QuadKind::Plant) << 24 | (level == 2 ? kQuadMiddle : 0u),
+				static_cast<std::uint32_t>(value >> 8 & 0xffff) | static_cast<std::uint32_t>(value >> 24 & 0xffff) << 16});
+		}
+	}
 	std::uint8_t Group(std::size_t at) const { return at < m_blocks.size() ? m_group[Real(at).block] : std::uint8_t{0}; }
 
 	template<bool Shaped>
@@ -423,6 +465,12 @@ private:
 				std::size_t used = 0;
 				const auto put = [&](std::size_t layer, std::size_t index, std::uint64_t value){
 					const auto block = static_cast<std::size_t>(value >> 48 & 255);
+					if(m_spills && m_shape[block] == BlockShape::Cube && !(value >> kQuarterShift & 15)){
+						int p[3];
+						const int i = static_cast<int>(index % kChunk), j = static_cast<int>(index / kChunk);
+						p[axis] = slice; p[u] = i; p[v] = j;
+						Spills(mesh, face, slice, i, j, At(p[0], p[1], p[2]), out, su, sv, value);
+					}
 					if(m_connect[block] != Connection::Type::None){
 						int p[3];
 						p[axis] = slice; p[u] = static_cast<int>(index % kChunk); p[v] = static_cast<int>(index / kChunk);
@@ -600,6 +648,7 @@ private:
 			const BlockShape shape = m_shape[block];
 			std::size_t open = at;
 			if(shape == BlockShape::Leaves){
+				if(!m_rules.Of(block).fringe) continue;
 				bool found = false;
 				for(const std::ptrdiff_t step : {static_cast<std::ptrdiff_t>(kWide * kWide), std::ptrdiff_t{1}, std::ptrdiff_t{-1}, static_cast<std::ptrdiff_t>(kWide), -static_cast<std::ptrdiff_t>(kWide), -static_cast<std::ptrdiff_t>(kWide * kWide)}){
 					const auto to = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + step);

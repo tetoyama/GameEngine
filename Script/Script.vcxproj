@@ -177,7 +177,15 @@
     <ClInclude Include="Script\ParkourSpot.h" />
     <ClInclude Include="Script\ParkourVaultPath.h" />
     <ClInclude Include="Script\VoxelBuilder.h" />
+    <ClInclude Include="Script\VoxelGame\Area.h" />
+    <ClInclude Include="Script\VoxelGame\Creatures.h" />
+    <ClInclude Include="Script\VoxelGame\Inventory.h" />
+    <ClInclude Include="Script\VoxelGame\Items.h" />
+    <ClInclude Include="Script\VoxelGame\Living.h" />
+    <ClInclude Include="Script\VoxelGame\Screen.h" />
+    <ClInclude Include="Script\VoxelGame\Sky.h" />
     <ClInclude Include="Script\VoxelMenu.h" />
+    <ClInclude Include="Script\VoxelSurvival.h" />
     <ClInclude Include="Script\ReflectionShowcase.h" />
     <ClInclude Include="ScriptRegistry.h" />
   </ItemGroup>
@@ -197,6 +205,9 @@
     <ClCompile Include="Script\ParkourSpot.cpp" />
     <ClCompile Include="Script\VoxelBuilder.cpp" />
     <ClCompile Include="Script\VoxelMenu.cpp" />
+    <ClCompile Include="Script\VoxelSurvival.cpp" />
+    <ClCompile Include="Script\VoxelSurvivalScreen.cpp" />
+    <ClCompile Include="Script\VoxelSurvivalWorld.cpp" />
     <ClCompile Include="Script\ReflectionShowcase.cpp" />
   </ItemGroup>
   <ItemGroup>

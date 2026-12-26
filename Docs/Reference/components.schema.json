@@ -8055,12 +8055,24 @@
           "type": "number",
           "x-units": "m"
         },
+        "PixelLight": {
+          "default": true,
+          "description": "Snap light and shadows to the texture pixels (1/16 m).",
+          "type": "boolean"
+        },
         "PlantDistance": {
           "default": 72.0,
           "description": "Grass, flowers and leaf cards are drawn up to here. [m]",
           "minimum": 0.0,
           "type": "number",
           "x-units": "m"
+        },
+        "Rain": {
+          "default": 0.0,
+          "description": "0 = dry, 1 = heavy. None falls under a roof.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
         },
         "Seed": {
           "default": 0,
@@ -8098,6 +8110,13 @@
         "Waves": {
           "default": 1.0,
           "description": "Height of the ripples on water.",
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Wetness": {
+          "default": 0.0,
+          "description": "How wet the ground is (0-1); at least Rain while it rains.",
+          "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
         },

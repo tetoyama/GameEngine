@@ -2,6 +2,7 @@
 # shape: cube / leaves (すきまのある葉) / cross (草や花) / liquid   tint: grass / foliage = 気候で色が変わる
 # connect: 隣の同じブロックとつながる絵。column (縦) / frame (外側の枠) / slope (草の斜面)
 # tile / sideTile: 画像 1 枚を何ブロックに広げるか (上下 / 横)   light: 光る強さ
+# spill: 隣り合う面の、rank の低い方へ縁がかぶさる。{rank, width: 幅 (m), sides: 横の面でも}。色・法線・粗さ・光る所の全部が替わる
 textures:
   Bark: Asset/Voxel/Texture/Bark.png
   BirchBark: Asset/Voxel/Texture/BirchBark.png
@@ -56,6 +57,28 @@ textures:
   Sandstone: Asset/Voxel/Texture/Sandstone.png
   Snow: Asset/Texture/Surface/Snow.png
   WoodPlanks: Asset/Texture/Surface/WoodPlanks.png
+  WorkbenchTop: Asset/Voxel/Pixel/WorkbenchTop.png
+  WorkbenchSide: Asset/Voxel/Pixel/WorkbenchSide.png
+  FurnaceSide: Asset/Voxel/Pixel/FurnaceSide.png
+  FurnaceFront: Asset/Voxel/Pixel/FurnaceFront.png
+  FurnaceLit: Asset/Voxel/Pixel/FurnaceLit.png
+  ChestTop: Asset/Voxel/Pixel/ChestTop.png
+  ChestSide: Asset/Voxel/Pixel/ChestSide.png
+  Glass: Asset/Voxel/Pixel/Glass.png
+  GlassFrame: Asset/Voxel/Pixel/GlassFrame.png
+  Torch: Asset/Voxel/Pixel/Torch.png
+  Farmland: Asset/Voxel/Pixel/Farmland.png
+  Sapling: Asset/Voxel/Pixel/Sapling.png
+  Wheat0: Asset/Voxel/Pixel/Wheat0.png
+  Wheat1: Asset/Voxel/Pixel/Wheat1.png
+  Wheat2: Asset/Voxel/Pixel/Wheat2.png
+  Wheat3: Asset/Voxel/Pixel/Wheat3.png
+  BedTop: Asset/Voxel/Pixel/BedTop.png
+  BedSide: Asset/Voxel/Pixel/BedSide.png
+  IronBlock: Asset/Voxel/Pixel/IronBlock.png
+  GoldBlock: Asset/Voxel/Pixel/GoldBlock.png
+  CrystalBlock: Asset/Voxel/Pixel/CrystalBlock.png
+  Wool: Asset/Voxel/Pixel/Wool.png
 
 blocks:
   stone: {texture: Rock, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
@@ -64,21 +87,21 @@ blocks:
   granite: {texture: Rock, color: [1.0, 0.78, 0.7], mapColor: [0.42, 0.32, 0.28]}
   basalt: {texture: Rock, color: [0.36, 0.35, 0.37], mapColor: [0.14, 0.13, 0.14]}
   limestone: {texture: Rock, color: [1.25, 1.18, 1.02], mapColor: [0.55, 0.52, 0.45]}
-  gravel: {texture: Gravel, mapColor: [0.36, 0.34, 0.32]}
-  dirt: {texture: Dirt, mapColor: [0.25, 0.17, 0.1]}
-  mud: {texture: Dirt, color: [0.55, 0.52, 0.5], mapColor: [0.13, 0.1, 0.08]}
+  gravel: {spill: {rank: 30, width: 0.2}, texture: Gravel, mapColor: [0.36, 0.34, 0.32]}
+  dirt: {spill: {rank: 10, width: 0.2}, texture: Dirt, mapColor: [0.25, 0.17, 0.1]}
+  mud: {spill: {rank: 12, width: 0.2}, texture: Dirt, color: [0.55, 0.52, 0.5], mapColor: [0.13, 0.1, 0.08]}
   clay: {texture: Sand, color: [0.62, 0.68, 0.76], mapColor: [0.36, 0.4, 0.45]}
-  grass: {sideTile: 1, top: Grass, side: GrassSide, bottom: Dirt, tint: grass, connect: {type: slope}, mapColor: [0.2, 0.3, 0.09]}
-  podzol: {top: ForestFloor, side: Dirt, bottom: Dirt, mapColor: [0.2, 0.14, 0.07]}
-  moss: {texture: Moss, mapColor: [0.14, 0.23, 0.06]}
-  sand: {texture: Sand, mapColor: [0.66, 0.54, 0.35]}
-  red_sand: {texture: Sand, color: [1.05, 0.62, 0.38], mapColor: [0.6, 0.29, 0.13]}
+  grass: {spill: {rank: 60, width: 0.28}, sideTile: 1, top: Grass, side: GrassSide, bottom: Dirt, tint: grass, connect: {type: slope}, mapColor: [0.2, 0.3, 0.09]}
+  podzol: {spill: {rank: 55}, top: ForestFloor, side: Dirt, bottom: Dirt, mapColor: [0.2, 0.14, 0.07]}
+  moss: {spill: {rank: 70, sides: true}, texture: Moss, mapColor: [0.14, 0.23, 0.06]}
+  sand: {spill: {rank: 40}, texture: Sand, mapColor: [0.66, 0.54, 0.35]}
+  red_sand: {spill: {rank: 41}, texture: Sand, color: [1.05, 0.62, 0.38], mapColor: [0.6, 0.29, 0.13]}
   sandstone: {turn: false, texture: Sandstone, mapColor: [0.6, 0.49, 0.32]}
   red_sandstone: {turn: false, texture: Sandstone, color: [1.05, 0.6, 0.4], mapColor: [0.52, 0.24, 0.12]}
   ochre_clay: {turn: false, texture: Sandstone, color: [1.1, 0.72, 0.38], mapColor: [0.56, 0.32, 0.12]}
   white_clay: {turn: false, texture: Sandstone, color: [1.2, 1.12, 1.05], mapColor: [0.62, 0.56, 0.48]}
   brown_clay: {turn: false, texture: Sandstone, color: [0.62, 0.42, 0.33], mapColor: [0.27, 0.15, 0.09]}
-  snow: {texture: Snow, mapColor: [0.86, 0.89, 0.94]}
+  snow: {spill: {rank: 90, width: 0.3, sides: true}, texture: Snow, mapColor: [0.86, 0.89, 0.94]}
   ice: {texture: Ice, tile: 4, sideTile: 4, color: [0.72, 0.8, 0.86], mapColor: [0.5, 0.68, 0.84]}
   packed_ice: {texture: Ice, color: [0.8, 0.9, 1.05], mapColor: [0.42, 0.6, 0.82]}
   mossy_stone: {texture: MossyRock, mapColor: [0.24, 0.29, 0.17]}
@@ -94,10 +117,10 @@ blocks:
   water: {shape: liquid, texture: Sand, mapColor: [0.03, 0.11, 0.18]}
   lava: {texture: Lava, light: 5.0, mapColor: [1.0, 0.3, 0.05]}
 
-  oak_log: {tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, mapColor: [0.2, 0.14, 0.08]}
-  birch_log: {tile: 1, sideTile: 1, side: BirchBark, top: LogTop, bottom: LogTop, mapColor: [0.6, 0.58, 0.52]}
-  spruce_log: {tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, color: [0.7, 0.58, 0.5], mapColor: [0.14, 0.09, 0.06]}
-  palm_log: {tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, color: [1.35, 1.12, 0.85], mapColor: [0.36, 0.27, 0.17]}
+  oak_log: {turn: false, tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, mapColor: [0.2, 0.14, 0.08]}
+  birch_log: {turn: false, tile: 1, sideTile: 1, side: BirchBark, top: LogTop, bottom: LogTop, mapColor: [0.6, 0.58, 0.52]}
+  spruce_log: {turn: false, tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, color: [0.7, 0.58, 0.5], mapColor: [0.14, 0.09, 0.06]}
+  palm_log: {turn: false, tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, color: [1.35, 1.12, 0.85], mapColor: [0.36, 0.27, 0.17]}
   oak_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, tint: foliage, mapColor: [0.1, 0.19, 0.05]}
   autumn_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, color: [2.3, 0.95, 0.32], mapColor: [0.42, 0.16, 0.04]}
   blossom_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, color: [3.2, 1.7, 2.3], mapColor: [0.62, 0.34, 0.42]}
@@ -105,7 +128,7 @@ blocks:
   spruce_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Needles, mapColor: [0.05, 0.12, 0.06]}
   snowy_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: NeedlesSnow, mapColor: [0.55, 0.62, 0.64]}
   palm_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, color: [1.1, 1.25, 0.65], mapColor: [0.15, 0.27, 0.06]}
-  cactus: {tile: 1, sideTile: 1, side: Cactus, top: Cactus, bottom: Cactus, mapColor: [0.12, 0.27, 0.09]}
+  cactus: {turn: false, tile: 1, sideTile: 1, side: Cactus, top: Cactus, bottom: Cactus, mapColor: [0.12, 0.27, 0.09]}
 
   short_grass: {shape: cross, texture: PlantGrass, tint: grass}
   tall_grass: {shape: cross, texture: PlantTallGrass, tint: grass}
@@ -122,11 +145,30 @@ blocks:
   coral_blue: {tile: 2, sideTile: 2, texture: Coral, color: [0.35, 0.6, 1.1], mapColor: [0.15, 0.3, 0.6]}
 
   dripstone: {tile: 2, sideTile: 2, texture: Dripstone, mapColor: [0.42, 0.33, 0.25]}
-  cave_moss: {texture: Moss, color: [0.8, 1.1, 0.8], mapColor: [0.12, 0.23, 0.07]}
-  glow_moss: {texture: GlowMoss, light: 1.6}
+  cave_moss: {spill: {rank: 71, sides: true}, texture: Moss, color: [0.8, 1.1, 0.8], mapColor: [0.12, 0.23, 0.07]}
+  glow_moss: {spill: {rank: 72, sides: true}, texture: GlowMoss, light: 1.6}
   glow_mushroom: {shape: cross, texture: PlantGlowMushroom, light: 3.5}
   vine: {shape: cross, texture: PlantVine, connect: {type: column, group: vine, hang: true, bottom: PlantVineEnd}}
   glow_vine: {shape: cross, texture: PlantGlowVine, light: 3.0, connect: {type: column, group: vine, hang: true, bottom: PlantGlowVineEnd}}
   crystal: {tile: 2, sideTile: 2, texture: Crystal, light: 1.2, mapColor: [0.5, 0.25, 0.8]}
   crystal_bud: {shape: cross, texture: PlantCrystal, light: 2.5}
   lamp: {tile: 1, sideTile: 1, texture: Sandstone, color: [1.9, 1.5, 0.8], light: 4.5, mapColor: [1.0, 0.75, 0.3]}   # 置くための明かり
+
+  # 遊ぶためのブロック。落とす物や掘る速さは Items.yaml
+  workbench: {turn: false, tile: 1, sideTile: 1, top: WorkbenchTop, side: WorkbenchSide, bottom: WoodPlanks}
+  furnace: {turn: false, tile: 1, sideTile: 1, top: FurnaceSide, side: FurnaceFront, bottom: FurnaceSide}
+  furnace_lit: {turn: false, tile: 1, sideTile: 1, top: FurnaceSide, side: FurnaceLit, bottom: FurnaceSide, light: 2.4}
+  chest: {turn: false, tile: 1, sideTile: 1, top: ChestTop, side: ChestSide, bottom: ChestTop}
+  bed: {turn: false, tile: 1, sideTile: 1, top: BedTop, side: BedSide, bottom: WoodPlanks}
+  glass: {turn: false, shape: leaves, fringe: false, tile: 1, sideTile: 1, texture: Glass, connect: {type: frame, texture: GlassFrame, width: 0.0625}}   # 並べると、枠は外側だけ
+  torch: {turn: false, shape: cross, texture: Torch, light: 4.0}
+  farmland: {turn: false, tile: 1, sideTile: 1, top: Farmland, side: Dirt, bottom: Dirt}
+  sapling: {shape: cross, texture: Sapling}
+  wheat_0: {shape: cross, texture: Wheat0}
+  wheat_1: {shape: cross, texture: Wheat1}
+  wheat_2: {shape: cross, texture: Wheat2}
+  wheat_3: {shape: cross, texture: Wheat3}
+  wool: {tile: 1, sideTile: 1, texture: Wool}
+  iron_block: {turn: false, tile: 1, sideTile: 1, texture: IronBlock}
+  gold_block: {turn: false, tile: 1, sideTile: 1, texture: GoldBlock}
+  crystal_block: {turn: false, tile: 1, sideTile: 1, texture: CrystalBlock, light: 0.6}

@@ -1,13 +1,13 @@
 SceneSettings:
   Storage:
-    ExpectedEntities: 380
-    ExpectedTransforms: 380
-    ExpectedRenderables: 380
-    ExpectedCullingComponents: 380
-    ExpectedStaticEntities: 380
-    RenderPacketReserve: 380
-    VisibleEntityReserve: 380
-    StaticBatchReserve: 380
+    ExpectedEntities: 384
+    ExpectedTransforms: 384
+    ExpectedRenderables: 384
+    ExpectedCullingComponents: 384
+    ExpectedStaticEntities: 384
+    RenderPacketReserve: 384
+    VisibleEntityReserve: 384
+    StaticBatchReserve: 384
     PreallocatedTransformPages: 0
     PreallocatedTagPages: 0
     AllowRuntimeGrowth: true
@@ -2946,6 +2946,70 @@ Entities:
     Components:
       - Component: NameComponent
         Name: Place Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Landing.wav
+        Loop: false
+        Volume: 0.45
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 124
+    Components:
+      - Component: NameComponent
+        Name: Pick Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Click.wav
+        Loop: false
+        Volume: 0.45
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 125
+    Components:
+      - Component: NameComponent
+        Name: Tap Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/StepLeft.wav
+        Loop: false
+        Volume: 0.45
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 126
+    Components:
+      - Component: NameComponent
+        Name: Hit Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Break.wav
+        Loop: false
+        Volume: 0.45
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 127
+    Components:
+      - Component: NameComponent
+        Name: Hurt Sound
       - Component: TransformComponent
         Position: {x: 0, y: 0, z: 0}
         Rotation: [0, 0, 0, 1]

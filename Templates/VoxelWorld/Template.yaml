@@ -1,6 +1,6 @@
 FormatVersion: 1
 DisplayName: Voxel World
-Description: ブロックでできた、どこまでも続く世界。大陸・山脈・川・洞窟・24 のバイオームを歩き、飛び、掘って、スラブや階段も積める。シード値から世界を作り、いくつでも残せる。決まりは YAML で変えられる。
+Description: ブロックでできた、どこまでも続く世界。大陸・山脈・川・洞窟・24 のバイオームを歩き、飛び、掘って、スラブや階段も積める。シード値から世界を作り、いくつでも残せる。採って、作って、生きのびる遊び方もある。決まりは YAML で変えられる。
 Category: Starter
 Tags: [3d, starter, voxel, open world, procedural, script]
 Thumbnail: thumbnail.png
@@ -35,6 +35,16 @@ Verification:
     PixelTolerance: 2
     ExpectLog: ['.voxel-builder. check: dug [1-9][0-9]* placed 81 pit -[6-9] tower 9', '.voxel-builder. check: shapes 15 right 0 wrong', '.third-person. point 3 at height 1[2-9]', '.third-person. point 5 at height 1[1-9]', '.third-person. fly', '.third-person. point 6 at height 3[34]', '.third-person. point 7 at height 3[34]', '.third-person. point 8 at height [89][.]', '.third-person. arrived']
     RejectLog: ['.third-person. fell', '.Voxel. ', 'no such block']
+  # Grows a tree, cuts it, crafts, smelts, digs a vein, saves and loads, dies and gets the pack back.
+  - Name: survival
+    Scene: Asset/Scene/Survival.scene
+    CaptureView: player
+    CaptureFrame: 400
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    ExpectLog: ['.voxel-survival. check: survival 21 right 0 wrong']
+    RejectLog: ['check: wrong', 'items: ', '.Voxel. ']
   - Name: worlds
     Scene: Asset/Scene/Worlds.scene
     CaptureView: player

@@ -1,6 +1,18 @@
 #include "../commonDefine.h"
 #include "Voxel.hlsli"
 
+// 拡大しても画素の境目がくっきり残り、斜めから見てもちらつかない位置。
+float2 PixelUv(float2 uv, float size, float2 dx, float2 dy)
+{
+    float2 texel = uv * size, seam = floor(texel + 0.5f), width = max((abs(dx) + abs(dy)) * size, 1.0e-5f);
+    return (seam + clamp((texel - seam) / width, -0.5f, 0.5f)) / size;
+}
+
+float4 VoxelSample(Texture2DArray image, float2 uv, float layer, float2 dx, float2 dy)
+{
+    return image.SampleGrad(BlockSampler, float3(VoxelLook.x > 0.0f ? PixelUv(uv, VoxelLook.x, dx, dy) : uv, layer), dx, dy);
+}
+
 VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
 {
     VoxelSurface surface = Surfaces[input.ids.y];
@@ -15,12 +27,51 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
     if (axis == 0) { uv = float2(input.world.z, -input.world.y - input.light.w); tangent = float3(0, 0, 1); up = float3(0, 1, 0); }
     else if (axis == 1) { uv = input.world.xz; tangent = float3(1, 0, 0); up = float3(0, 0, -1); }
     else { uv = float2(input.world.x, -input.world.y - input.light.w); tangent = float3(1, 0, 0); up = float3(0, 1, 0); }
+    float2 plane = uv;
     uv /= surface.tile;
     float groove = 1.0f;
-    if (input.ids.w)
+    if (VoxelLook.y > 0.0f)
+    {
+        // 影も明かりも、画像の 1 画素ごとに同じ値にする。画素より小さく見える遠くでは、もとの位置へ戻す。
+        float2 dx = ddx(plane), dy = ddy(plane), shift = (floor(plane * VoxelLook.y) + 0.5f) / VoxelLook.y - plane;
+        shift *= saturate(2.0f - 1.5f * VoxelLook.y * max(length(dx), length(dy)));
+        float area = dx.x * dy.y - dx.y * dy.x;
+        float2 move = abs(area) > 1.0e-12f ? float2(shift.x * dy.y - shift.y * dy.x, dx.x * shift.y - dx.y * shift.x) / area : 0.0f;
+        move = clamp(move, -64.0f, 64.0f);
+        input.light.xyz = saturate(input.light.xyz + ddx(input.light.xyz) * move.x + ddy(input.light.xyz) * move.y);
+        input.world += axis == 0 ? float3(0.0f, -shift.y, shift.x) : axis == 1 ? float3(shift.x, 0.0f, shift.y) : float3(shift.x, -shift.y, 0.0f);
+    }
+    float relief = 0.0f;                             // かぶさる縁の厚み
+    if (input.ids.w & 512)
+    {
+        // いくつもの縁のうち、一番奥まで届いている物を残す。縁の出入りは画素ごとに決める。
+        float grid = VoxelLook.x > 0.0f ? VoxelLook.x : 32.0f, reach = -1.0f;
+        float2 at = frac(axis == 0 ? input.world.zy : axis == 1 ? input.world.xz : input.world.xy);
+        at = (floor(at * grid) + 0.5f) / grid;
+        float2 cell = floor(axis == 0 ? input.world.zy : axis == 1 ? input.world.xz : input.world.xy) + dot(floor(input.world + input.normal * 0.5f), abs(input.normal)) * 17.0f;
+        float2 along = floor((cell + at) * grid);
+        [unroll] for (uint side = 0; side < 4; ++side)
+        {
+            if (!(input.ids.w & (1u << side))) continue;
+            bool across = side < 2;
+            float inside = across ? (side & 1 ? 1.0f - at.x : at.x) : (side & 1 ? 1.0f - at.y : at.y), run = across ? along.y : along.x;
+            float jag = VoxelHash(float2(run, side + cell.x * 3.0f + cell.y * 7.0f)) * 0.45f + VoxelNoise(float2(run * 0.37f, side * 9.0f + dot(cell, 1.7f))) * 0.75f;
+            reach = max(reach, surface.spill * (0.35f + jag) - inside);
+        }
+        [unroll] for (uint corner = 0; corner < 4; ++corner)
+        {
+            if (!(input.ids.w & (16u << corner))) continue;
+            float2 inside = float2(corner & 1 ? 1.0f - at.x : at.x, corner & 2 ? 1.0f - at.y : at.y);
+            reach = max(reach, surface.spill * (0.45f + 0.5f * VoxelHash(along)) - length(inside));
+        }
+        if (reach <= 0.0f) discard;
+        relief = saturate(1.0f - reach * grid);
+    }
+    else if (input.ids.w)
     {
         // 仲間のいない側の縁だけを、枠の絵にする。両隣はいて斜めだけいない角にも、四角く付ける。
         float2 at = frac(axis == 0 ? input.world.zy : axis == 1 ? input.world.xz : input.world.xy);
+        if (VoxelLook.x > 0.0f) at = (floor(at * VoxelLook.x) + 0.5f) / VoxelLook.x;
         uint2 upper = at >= 0.5f ? 1u : 0u;
         float2 inside = min(at, 1.0f - at);
         bool2 open = bool2(!(input.ids.w & (1u << upper.x)), !(input.ids.w & (4u << upper.y)));
@@ -30,13 +81,31 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
         groove = 1.0f - 0.45f * saturate(1.0f - abs(distance - surface.edge) * 28.0f);
     }
 #endif
-    float4 color = BlockColor.Sample(BlockSampler, float3(uv, surface.layer));
-    float4 detail = BlockDetail.Sample(BlockSampler, float3(uv, surface.layer));
+    float2 dx = ddx(uv), dy = ddy(uv);
+    int turned = 0;
+#ifndef VOXEL_CARDS
+    if (VoxelLook.x > 0.0f && surface.turn > 0.5f && surface.tint != 3)
+    {
+        // ドット絵は混ぜずに、ブロックごとに 90 度ずつ向きを変える。
+        float3 block = floor(input.world - normal * 0.25f);
+        turned = (int)(VoxelHash(block.xz + block.y * 13.7f) * 4.0f) & 3;
+        uv = frac(uv);
+        if (turned & 1) { uv = float2(1.0f - uv.y, uv.x); dx = float2(-dx.y, dx.x); dy = float2(-dy.y, dy.x); }
+        if (turned & 2) { uv = 1.0f - uv; dx = -dx; dy = -dy; }
+    }
+#endif
+    float4 color = VoxelSample(BlockColor, uv, surface.layer, dx, dy);
+    float4 detail = VoxelSample(BlockDetail, uv, surface.layer, dx, dy);
+    if (turned & 2) detail.xy = 1.0f - detail.xy;
+    if (turned & 1) detail.xy = float2(1.0f - detail.y, detail.x);
 #ifdef VOXEL_CUTOUT
+    if (!(input.ids.w & 512))
+    {
     // 遠くで葉が消えないように、ぼけた分だけ しきい値を下げる。
-    float2 step = max(abs(ddx(uv)), abs(ddy(uv))) * 512.0f;
+    float2 step = max(abs(ddx(uv)), abs(ddy(uv))) * (VoxelLook.x > 0.0f ? VoxelLook.x : 512.0f);
     float mip = max(0.0f, log2(max(step.x, step.y)));
     if (color.a < 0.5f / (1.0f + mip * 0.22f)) discard;
+    }
 #else
     // 広げて使う画像は、向きと大きさを変えたもう 1 枚と混ぜて、繰り返しを目立たなくする。
     if (surface.tile > 1.5f && surface.turn > 0.5f)
@@ -52,6 +121,8 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
     float3 albedo = VoxelToLinear(color.rgb) * surface.color;
 #ifndef VOXEL_CARDS
     albedo *= groove;
+    // 縁の 1 画素は、外へ傾いて少し暗い。
+    if (relief > 0.0f) { albedo *= 1.0f - 0.28f * relief; detail.z = lerp(detail.z, 1.0f, 0.3f * relief); }
 #endif
     if (surface.tint == 3) albedo *= lerp(input.tint, 1.0f, color.a);
     else albedo *= input.tint;
@@ -59,6 +130,27 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
     float macro = VoxelNoise(input.world.xz * 0.045f) * 0.6f + VoxelNoise(input.world.xz * 0.21f + input.world.y * 0.13f) * 0.4f;
     albedo *= lerp(0.80f, 1.18f, macro);
 
+    if (VoxelLook.z > 0.0f)
+    {
+        // 空の見える所ほどぬれる。上を向いた面のくぼみには水がたまる。
+        float wet = VoxelLook.z * smoothstep(0.72f, 0.95f, input.light.y) * saturate(0.45f + 0.55f * normal.y);
+        float2 pool = VoxelLook.y > 0.0f ? (floor(input.world.xz * VoxelLook.y) + 0.5f) / VoxelLook.y : input.world.xz;
+        float puddle = normal.y > 0.9f ? smoothstep(0.56f, 0.64f, VoxelNoise(pool * 0.31f) * 0.7f + VoxelNoise(pool * 1.3f + 5.0f) * 0.3f) * saturate(VoxelLook.z * 1.6f - 0.5f) * smoothstep(0.85f, 0.97f, input.light.y) : 0.0f;
+#ifdef VOXEL_CUTOUT
+        puddle = 0.0f;
+#endif
+        albedo *= lerp(1.0f, 0.62f, wet * detail.z);
+        detail.z = lerp(detail.z, detail.z * 0.55f, wet);
+        detail.z = lerp(detail.z, 0.05f, puddle);
+        detail.xy = lerp(detail.xy, 0.5f, puddle);
+        // 雨粒の波紋。1 マスを 4 つに分けて、場所ごとに時刻をずらす。
+        if (puddle > 0.3f && VoxelLook.w > 0.0f)
+        {
+            float2 cell = floor(pool * 2.0f), inside = frac(pool * 2.0f) - 0.5f;
+            float age = frac(VoxelCamera.w * 1.1f + VoxelHash(cell) * 7.0f), ring = length(inside) - age * 0.5f;
+            detail.xy += normalize(inside + 1.0e-4f) * exp(-ring * ring * 220.0f) * (1.0f - age) * 0.22f * VoxelLook.w;
+        }
+    }
     float3 bump = float3(detail.xy * 2.0f - 1.0f, 0.0f);
     bump.z = sqrt(saturate(1.0f - dot(bump.xy, bump.xy)));
 #ifdef VOXEL_CARDS
@@ -75,7 +167,7 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
     float3 glow = 0.0f;
     if (input.light.z > 0.0f)
     {
-        float3 source = Surfaces[input.ids.z * SURFACES].color * VoxelToLinear(BlockColor.SampleLevel(BlockSampler, float3(0.5f, 0.5f, Surfaces[input.ids.z * SURFACES].layer), 9).rgb);
+        float3 source = Surfaces[input.ids.z * SURFACES].color * VoxelToLinear(BlockColor.SampleLevel(BlockSampler, float3(0.5f, 0.5f, Surfaces[input.ids.z * SURFACES].layer), 9.0f).rgb);
         source /= max(max(source.r, source.g), max(source.b, 1.0e-3f));
         glow = albedo * lerp(source, 1.0f, 0.25f) * pow(saturate(input.light.z), 2.2f) * 1.6f * lerp(0.5f, 1.0f, input.light.x);
     }

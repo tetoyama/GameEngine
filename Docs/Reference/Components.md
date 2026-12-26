@@ -5,7 +5,7 @@
 Scene / Prefab YAML stores each component as an item of an entity's `Components` list: `- Component: <Name>` followed by the fields below at the same level. Machine-readable form: [components.schema.json](components.schema.json), [scene.schema.json](scene.schema.json). Validate a file with `GameEngine.exe --validate-scene <file>`.
 
 - Components: 113 (113 fully described; 31 use REFLECT_FIELD, 78 have a schema descriptor)
-- Fields: 783
+- Fields: 786
 - Types: `vector3 {x, y, z}` is a map, `[3 numbers]` is a flow sequence, `assetRef` is a path string or `{guid, path}` (FormatVersion 2), `entityRef` is the `Entity` ID of another entity in the same file (0 = none).
 - Flags: *optional* = only written in some states (not in the default encode); *runtime state* = saved but overwritten at runtime; *editor-only* = editor state with no runtime effect; *legacy* = read by decode, never written.
 
@@ -41,7 +41,7 @@ Scene / Prefab YAML stores each component as an item of an entity's `Components`
 | [ReflectionProbeComponent](#reflectionprobecomponent) | Rendering | 7 | declared |
 | [DecalComponent](#decalcomponent) | Rendering | 12 | declared |
 | [GrassComponent](#grasscomponent) | Rendering | 14 | declared |
-| [VoxelWorldComponent](#voxelworldcomponent) | Rendering | 12 | declared |
+| [VoxelWorldComponent](#voxelworldcomponent) | Rendering | 15 | declared |
 | [TilemapComponent](#tilemapcomponent) | Rendering | 8 | declared |
 | [LightComponent](#lightcomponent) | Lighting | 12 | declared |
 | [EnvironmentMapComponent](#environmentmapcomponent) | Lighting | 25 | declared |
@@ -506,6 +506,9 @@ An endless block world (1 block = 1 m) generated from a rules file: continents, 
 | `Waves` | float | `1.0` | >= 0 |  | Height of the ripples on water. |
 | `WaterColor` | color (rgb) [3 numbers] | `[0.0199999996,0.100000001,0.119999997]` |  |  | Colour of deep water (linear). |
 | `WaterClarity` | float | `9.0` | >= 0 m |  | Roughly how deep the bottom stays visible. |
+| `PixelLight` | bool | `true` |  |  | Snap light and shadows to the texture pixels (1/16 m). |
+| `Rain` | float | `0.0` | 0 .. 1 |  | 0 = dry, 1 = heavy. None falls under a roof. |
+| `Wetness` | float | `0.0` | 0 .. 1 |  | How wet the ground is (0-1); at least Rain while it rains. |
 
 ### TilemapComponent
 

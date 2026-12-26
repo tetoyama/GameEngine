@@ -83,7 +83,7 @@ void GameMenu::OnUpdate(float dt){
 	const float real = Game().UnscaledDeltaTime();   // メニューは、ゲームの時間を止めている間も動く
 	const bool focused = Game().IsFocused(), lost = m_focused && !focused;
 	m_focused = focused;
-	if(m_screen == Screen::Playing && (lost || (WasPressed("UI/Pause") && m_updates - m_changedAt >= 2))) Show(Screen::Paused);
+	if(m_screen == Screen::Playing && (lost || (PausesOnKey() && WasPressed("UI/Pause") && m_updates - m_changedAt >= 2))) Show(Screen::Paused);
 	else if(m_screen == Screen::Paused && WasPressed("UI/Pause") && m_updates - m_changedAt >= 2) Show(Screen::Playing);
 
 	if(m_screen == Screen::Playing) OnGameUpdate(dt);
@@ -283,9 +283,12 @@ std::string GameMenu::Text(const char* key, const std::vector<std::string>& argu
 
 std::string GameMenu::ControlsText(const char* key) const {
 	std::string text = Game().Text(key);
+	// ControlText は呼ぶたびに割り当ての一覧を作り直すので、一覧は 1 回だけ作る。
+	if(text.find('{') == std::string::npos) return text;
+	const bool pad = Game().Table() && Game().Table()->usingGamepad();
 	for(const auto& control : Game().Controls()){
-		const std::string mark = "{" + control.id + "}";
-		if(const size_t at = text.find(mark); at != std::string::npos) text.replace(at, mark.size(), Game().ControlText(control.id));
+		const std::string mark = "{" + control.id + "}", & first = pad ? control.gamepad : control.keyboard;
+		if(const size_t at = text.find(mark); at != std::string::npos) text.replace(at, mark.size(), first.empty() ? (pad ? control.keyboard : control.gamepad) : first);
 	}
 	return text;
 }

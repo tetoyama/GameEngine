@@ -20,6 +20,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Backends/myVector3.h"
 #include "Scene/Entity/Entity.h"
@@ -41,6 +42,19 @@ struct ScriptVoxelHit {
 struct ScriptVoxelCell {
 	Vector3 position;               // マスの中心 (SetCell では、中の点ならどこでもよい)
 	uint32_t id = 0, form = 0, liquid = 0;
+};
+// 1 Frame だけ描く箱か札。落ちている物、手に持った物、落ちる砂、ひび、動く生き物など。
+struct ScriptVoxelProp {
+	Vector3 position;               // 中心
+	float yaw = 0.0f;
+	Vector3 size{1.0f, 1.0f, 1.0f};
+	float pitch = 0.0f;
+	uint32_t picture = 0;           // ブロックの番号。kImage を付けた時は ImageOf の番号
+	uint32_t flags = 0;
+	float light = 1.0f;             // 空の明るさ (0..1)
+	float cut = 0.0f;               // 画像の不透明度がこれより低い所を抜く。0 = 抜かない
+	float color[4]{1.0f, 1.0f, 1.0f, 0.0f};     // 掛ける色と、光る強さ
+	static constexpr uint32_t kCard = 1, kImage = 2, kNoShadow = 4;     // kCard: 厚みの無い札
 };
 enum class VoxelBuild : uint32_t { Block, Slab, Stairs };
 
@@ -69,8 +83,17 @@ struct ScriptVoxelAPI {
 	uint8_t (*findStart)(SceneContext* scene, float x, float z, Vector3* place);
 	int32_t (*seedOf)(const char* text, size_t size);
 
+	// ---- 版 4 ----
+	void (*draw)(SceneContext* scene, const ScriptVoxelProp* props, uint32_t count);
+	int32_t (*image)(SceneContext* scene, const char* name);
+	uint32_t (*shape)(SceneContext* scene, uint32_t id);
+	uint8_t (*light)(SceneContext* scene, const Vector3* position, float* sky);
+	float (*glow)(SceneContext* scene, uint32_t id);
+	size_t (*text)(SceneContext* scene, const char* path, char* buffer, size_t capacity);
+	uint8_t (*picture)(SceneContext* scene, const Entity* entity, const char* path); // UIImageComponent の画像。文字列の置き場所は Engine の側に取る (DLL とは heap が別)
+
 	static constexpr const char* kTableId = "engine.voxel";
-	static constexpr uint32_t kTableVersion = 3;
+	static constexpr uint32_t kTableVersion = 4;
 
 	static const ScriptVoxelAPI* Table(); // Engine 側だけ
 };
@@ -121,6 +144,23 @@ public:
 	float SurfaceHeight(float x, float z, float fallback = 0.0f) const { if(m) m->surface(m_scene, x, z, &fallback); return fallback; }
 	uint32_t Find(const char* name) const { return m ? m->find(m_scene, name) : 0; }
 	const char* Name(uint32_t id) const { return m ? m->name(m_scene, id) : ""; }
+	// 次に呼ぶまで描き続ける。空なら消す。
+	void Draw(const std::vector<ScriptVoxelProp>& props) const { if(m) m->draw(m_scene, props.data(), static_cast<uint32_t>(props.size())); }
+	// 規則の textures の名前 → 画像の番号。無ければ -1。ブロックが使わない画像は、名前が "Item" で始まる物だけを読む。
+	int ImageOf(const char* name) const { return m ? m->image(m_scene, name) : -1; }
+	enum class Shape : uint32_t { Air, Cube, Leaves, Cross, Liquid };
+	Shape ShapeOf(uint32_t id) const { return m ? static_cast<Shape>(m->shape(m_scene, id)) : Shape::Air; }
+	// 真上の空までに物があるか、で決めるおおよその明るさ。
+	float SkyAt(const Vector3& position) const { float sky = 1.0f; if(m) m->light(m_scene, &position, &sky); return sky; }
+	// ブロックの明かりの強さ (Blocks.yaml の light)。
+	bool SetPicture(Entity entity, const char* path) const { return m && m->picture(m_scene, &entity, path) != 0; }
+	float GlowOf(uint32_t id) const { return m ? m->glow(m_scene, id) : 0.0f; }
+	// 規則の文章 (Asset/... の YAML) を読む。無ければ空。
+	std::string ReadText(const char* path) const {
+		std::string text(m ? m->text(m_scene, path, nullptr, 0) : 0, '\0');
+		if(!text.empty()) m->text(m_scene, path, text.data(), text.size());
+		return text;
+	}
 	const char* Biome(float x, float z) const { return m ? m->biome(m_scene, x, z) : ""; }
 
 private:

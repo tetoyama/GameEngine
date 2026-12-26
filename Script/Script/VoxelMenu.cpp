@@ -2,6 +2,7 @@
 
 #include "ThirdPersonCharacter.h"
 #include "VoxelBuilder.h"
+#include "VoxelSurvival.h"
 
 #include "Scene/Component/scriptComponent.h"
 #include "Scene/System/Voxel/VoxelScriptAPI.h"
@@ -33,6 +34,8 @@ Vector3 ReadVector(const YAML::Node& node){ return Vector3(node[0].as<float>(), 
 
 ThirdPersonCharacter* VoxelMenu::Player() const { return ScriptOf<ThirdPersonCharacter>(GetComponent<ScriptComponent>(FindEntity(playerName.c_str())), "ThirdPersonCharacter"); }
 VoxelBuilder* VoxelMenu::Builder() const { return ScriptOf<VoxelBuilder>(GetComponent<ScriptComponent>(FindEntity(playerName.c_str())), "VoxelBuilder"); }
+VoxelSurvival* VoxelMenu::Survival() const { return ScriptOf<VoxelSurvival>(GetComponent<ScriptComponent>(FindEntity(playerName.c_str())), "VoxelSurvival"); }
+bool VoxelMenu::PausesOnKey() const { const VoxelSurvival* survival = Survival(); return !survival || !survival->ScreenOpen(); }
 
 // ---------------------------------------------------------------- 画面
 
@@ -59,6 +62,7 @@ void VoxelMenu::OnStart(){
 	click("Worlds Next", [this]{ ++m_page; ShowWorlds(); });
 	click("Title New", [this]{ ShowNew(true); });
 	click("New World Random", [this]{ m_seed = RandomSeed(); ShowSeed(); });
+	click("New World Mode", [this]{ m_newSurvival = !m_newSurvival; ShowSeed(); });
 	click("New World Back", [this]{ ShowNew(false); });
 	click("New World Create", [this]{
 		Later("@worlds.making", [this]{
@@ -79,12 +83,15 @@ void VoxelMenu::OnUpdate(float dt){
 	GameMenu::OnUpdate(dt);
 	if(const Screen screen = CurrentScreen(); screen != m_last){
 		if(m_last == Screen::Playing) Save();
+		m_help.clear();                            // 割り当てを変えたかもしれない
 		if(screen == Screen::Title){ ShowNew(false); ListWorlds(); ShowWorlds(); }
 		m_last = screen;
 	}
 	const bool still = CurrentScreen() != Screen::Playing;                 // 一覧の間は、後ろで立っている
-	if(ThirdPersonCharacter* player = Player()) player->Hold(still);
-	if(VoxelBuilder* builder = Builder()) builder->Hold(still);
+	if(ThirdPersonCharacter* player = Player()) player->Hold(still || !PausesOnKey());
+	const VoxelSurvival* mode = Survival();
+	if(VoxelBuilder* builder = Builder()) builder->Hold(still || (mode && mode->Survives()));
+	if(VoxelSurvival* survival = Survival()) survival->Pause(still);
 	if(m_work && --m_workIn <= 0) std::exchange(m_work, nullptr)();
 	if(!check.empty()) Check(Game().UnscaledDeltaTime());
 }
@@ -133,6 +140,8 @@ void VoxelMenu::ListWorlds(){
 			world.block = node["Block"].as<std::string>("");
 			world.shape = node["Shape"].as<int>(0);
 			world.played = node["Played"].as<float>(0.0f);
+			world.survival = node["Survival"].as<bool>(false);
+			if(node["State"]) world.state = YAML::Dump(node["State"]);
 			m_worlds.push_back(std::move(world));
 		}
 		catch(const std::exception& error){ Log(std::string("cannot read ") + slot + ": " + error.what()); }
@@ -155,7 +164,7 @@ void VoxelMenu::ShowWorlds(){
 		std::tm local{};
 		if(localtime_s(&local, &time) == 0) std::strftime(date, sizeof(date), "%Y-%m-%d %H:%M", &local);
 		const int minutes = static_cast<int>(world.played / 60.0f);
-		UISetText((name + " Name").c_str(), world.name.c_str());
+		UISetText((name + " Name").c_str(), (world.name + "   " + Text(world.survival ? "worlds.survival" : "worlds.creative")).c_str());
 		UISetText((name + " Detail").c_str(), Text("worlds.detail", { date, std::to_string(minutes / 60), (minutes % 60 < 10 ? "0" : "") + std::to_string(minutes % 60) }).c_str());
 		UISetText((name + " Delete Label").c_str(), "@worlds.delete");
 	}
@@ -199,6 +208,7 @@ void VoxelMenu::ShowNew(bool show){
 
 void VoxelMenu::ShowSeed(){
 	UISetText("New World Seed", m_seed.empty() ? "@worlds.seed_empty" : (m_seed + "_").c_str());
+	UISetText("New World Mode Label", m_newSurvival ? "@worlds.mode_survival" : "@worlds.mode_creative");
 	UISelect("New World Create");              // WASD を打っても、選んでいるボタンが動かないように
 }
 
@@ -229,6 +239,7 @@ bool VoxelMenu::Create(const std::string& name){
 	if(!voxel) return false;
 	const auto began = std::chrono::steady_clock::now();
 	World world;
+	world.survival = m_newSurvival && check != "worlds" && Survival();
 	world.name = name;
 	while(!world.name.empty() && world.name.back() == ' ') world.name.pop_back();
 	world.seed = voxel.SeedOf(world.name);
@@ -276,6 +287,12 @@ bool VoxelMenu::Open(const World& world){
 		builder->Choose(world.block, world.shape);
 		m_edits = builder->Edits();
 	}
+	if(VoxelSurvival* survival = Survival()){
+		YAML::Node state;
+		try{ if(!world.state.empty()) state = YAML::Load(world.state); } catch(const std::exception& error){ Log(std::string("cannot read the state: ") + error.what()); }
+		survival->Begin(state, world.survival, world.position);
+		m_edits += survival->Edits();
+	}
 	m_open = world;
 	m_unsaved = -1.0f;
 	m_sinceSave = 0.0f;
@@ -311,6 +328,8 @@ void VoxelMenu::Save(){
 	node["Block"] = world.block;
 	node["Shape"] = world.shape;
 	node["Played"] = world.played;
+	node["Survival"] = world.survival;
+	if(const VoxelSurvival* survival = Survival()){ const YAML::Node state = survival->State(); world.state = YAML::Dump(state); node["State"] = state; }
 	YAML::Emitter out;
 	out << node;
 	const bool saved = Game().Save(world.slot.c_str(), kMark + std::string(out.c_str()) + kEnd + voxel.Save());
@@ -324,8 +343,10 @@ void VoxelMenu::OnGameUpdate(float dt){
 	if(!m_open) return;
 	m_open->played += dt;
 	m_sinceSave += dt;
-	if(const VoxelBuilder* builder = Builder(); builder && builder->Edits() != m_edits){
-		m_edits = builder->Edits();
+	const VoxelBuilder* builder = Builder();
+	const VoxelSurvival* survival = Survival();
+	if(const uint32_t edits = (builder ? builder->Edits() : 0) + (survival ? survival->Edits() : 0); edits != m_edits){
+		m_edits = edits;
 		m_unsaved = 0.0f;
 	}
 	else if(m_unsaved >= 0.0f) m_unsaved += dt;
@@ -335,11 +356,10 @@ void VoxelMenu::OnGameUpdate(float dt){
 void VoxelMenu::UpdateHelp(){
 	const ScriptGameAPI* table = Game().Table();
 	const ThirdPersonCharacter* player = Player();
-	const std::string key = std::string(player && player->IsFlying() ? "hud.fly" : "hud.help") + (table && table->usingGamepad() ? "_pad" : "");
-	const std::string help = ControlsText(key.c_str());
-	if(help == m_help) return;
-	m_help = help;
-	UISetText("Help", help.c_str());
+	const std::string key = std::string(player && player->IsFlying() ? "hud.fly" : Survival() && Survival()->Survives() ? "hud.survival" : "hud.help") + (table && table->usingGamepad() ? "_pad" : "");
+	if(key == m_help) return;                      // 割り当ての一覧を作るのは重いので、変わる時だけ
+	m_help = key;
+	UISetText("Help", ControlsText(key.c_str()).c_str());
 }
 
 // ---------------------------------------------------------------- 自動の確認
@@ -354,6 +374,10 @@ void VoxelMenu::Check(float dt){
 	const auto next = [&]{ ++m_step; m_checkTime = 0.0f; };
 	ThirdPersonCharacter* player = Player();
 	if(!player || m_work || m_checkTime < 0.5f) return;
+	if(check != "worlds" && check != "list" && check != "new"){       // 暮らしの確認: 世界を 1 つ作って始めるだけ
+		if(m_step == 0){ count(Create("hello"), "a world to live in"); StartGame(); next(); }
+		return;
+	}
 	if(check != "worlds"){                     // 画面の写し用
 		if(m_step == 0){
 			for(const char* name : {"hello", "20261225", "sky islands"}) Create(name);

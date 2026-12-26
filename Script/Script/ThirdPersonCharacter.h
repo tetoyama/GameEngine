@@ -50,6 +50,13 @@ public:
 	bool IsFlying() const { return m_flying; }
 	// その場に立ったままにする。操作を受けず、落ちもしない (世界を選んでいる間など)。
 	void Hold(bool held);
+	// 飛べるようにする / 飛べなくする (flySpeed が 0 なら、もともと飛べない)。
+	void AllowFlight(bool allowed){ m_mayFly = allowed; if(!allowed) SetFlying(false); }
+	// 水の中にいる間 true。ゆっくり沈み、Player/Jump で浮かぶ。
+	void Swim(bool swimming){ m_swimming = swimming; }
+	bool IsGrounded() const { return m_grounded; }
+	// 押される (たたかれた時など)。m/s
+	void Push(const Vector3& velocity){ m_velocity = Vector3(m_velocity.x + velocity.x, m_velocity.y + velocity.y, m_velocity.z + velocity.z); if(velocity.y > 0.0f) m_grounded = false; }
 
 protected:
 	void OnStart() override;
@@ -72,6 +79,6 @@ private:
 	float m_sinceGround = 1.0f, m_sinceJump = 1.0f, m_sinceTap = 1.0f;
 	uint64_t m_eventCursor = 0;
 	size_t m_next = 0;
-	bool m_grounded = false, m_landed = false, m_flying = false, m_placed = false, m_held = false;
+	bool m_grounded = false, m_landed = false, m_flying = false, m_placed = false, m_held = false, m_mayFly = true, m_swimming = false;
 };
 REGISTER_SCRIPT("ThirdPersonCharacter", ThirdPersonCharacter)

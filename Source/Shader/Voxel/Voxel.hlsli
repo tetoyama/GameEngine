@@ -12,6 +12,7 @@ cbuffer CbVoxelView : register(b8)
     uint4 VoxelObject;       // Scene, Object, Shader, MaterialFlags
     float4 VoxelWater;       // xyz: 水に吸われる光 (1/m), w: 波の高さ
     float4 VoxelWaterColor;  // rgb: 水の濁りの色, w: 1 = カメラが水の中
+    float4 VoxelLook;        // x: 画像の 1 辺の画素数 (ドット絵の時だけ。0 = なめらか), y: 光と影をドットにそろえる, z: 地面のぬれ具合, w: 雨の強さ
 };
 
 cbuffer CbVoxelChunk : register(b9)
@@ -36,6 +37,7 @@ struct VoxelSurface
     float3 color; float layer;
     float tile; float light; uint tint; float turn;   // tint: 0 = なし, 1 = 草, 2 = 葉, 3 = 画像の A が 0 の所だけ草
     uint connect; float edge;                         // 接続: 0 = なし, 1 = 縦, 2 = 枠 (edge = 太さ), 3 = 斜面。VoxelRules.h の Connection
+    float spill;                                      // 隣へかぶさる幅 (m)
 };
 #define SURFACES 6                                   // 1 ブロックの数: 横, 上, 下, 接続の下, 途中 (枠), 上
 #define CONNECT_COLUMN 1
@@ -57,7 +59,7 @@ struct VoxelVertex
     float3 tint : COLOR0;
     float2 uv : TEXCOORD2;                           // 草花だけ
     float3 normal : NORMAL0;                         // 草花だけ
-    nointerpolation uint4 ids : TEXCOORD3;           // 面の向き, 画像の番号 (Surfaces), 光の元のブロック, 枠 (0 = なし、隣の仲間 | 256)
+    nointerpolation uint4 ids : TEXCOORD3;           // 面の向き, 画像の番号 (Surfaces), 光の元のブロック, 枠 (0 = なし、隣の仲間 | 256)。かぶさる縁は、かぶさってくる側 | 512
 };
 
 struct VoxelOutput

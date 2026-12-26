@@ -65,6 +65,7 @@ void VoxelSystem::Stop(){
 	for(auto& [key, world] : m_worlds){
 		ReleaseBodies(*world);
 		world->streamer->ClearChanges();
+		if(world->renderer) world->renderer->props.clear();
 	}
 }
 
@@ -202,6 +203,7 @@ std::vector<VoxelSystem::Visible> VoxelSystem::Prepare(const RenderPassContext& 
 				voxel::FloorDiv(static_cast<int>(std::floor(stream.z)), voxel::kChunk));
 			if(wait) world->streamer->Wait(false, capture ? 0.0 : 1.0);
 			world->renderer->Upload(*world->streamer, world->originX, world->originY, world->originZ, wait);
+			if(settings->rain > 0.0f && viewId == 0) world->renderer->UpdateRain(*world->streamer, {view.CameraPosition.x, view.CameraPosition.y, view.CameraPosition.z, 0.0f});
 			visible.push_back({world, settings, context->contextID});
 		}
 	}

@@ -1,12 +1,20 @@
 #include "VoxelScriptAPI.h"
 
+#include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <iterator>
+#include <string_view>
 
 #include "DebugTools/debugSystem.h"
+#include "Project/ProjectAssetPaths.h"
+#include "Scene/Component/UIComponents.h"
+#include "Scene/Registry/componentRegistry.h"
 #include "Scene/Registry/systemRegistry.h"
 #include "Scene/sceneManager.h"
 #include "Voxel/VoxelSave.h"
 #include "Voxel/VoxelStart.h"
+#include "System/Render/Features/Voxel/VoxelRenderer.h"
 #include "voxelSystem.h"
 
 namespace {
@@ -181,11 +189,57 @@ uint8_t FindStart(SceneContext* scene, float x, float z, Vector3* place){
 
 int32_t SeedOf(const char* text, size_t size){ return text ? voxel::SeedOf({text, size}) : 1; }
 
+void Draw(SceneContext* scene, const ScriptVoxelProp* props, uint32_t count){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !world->renderer) return;
+	auto& out = world->renderer->props;
+	out.clear();
+	for(uint32_t n = 0; n < count; ++n){
+		const ScriptVoxelProp& from = props[n];
+		const bool image = (from.flags & ScriptVoxelProp::kImage) != 0;
+		out.push_back({{from.position.x, from.position.y, from.position.z}, from.yaw, {from.size.x, from.size.y, from.size.z}, from.pitch,
+			image ? from.picture : (std::min)(from.picture, 255u) * 6u, from.flags, from.light, from.cut, {from.color[0], from.color[1], from.color[2], from.color[3]}});
+	}
+}
+int32_t ImageNumber(SceneContext* scene, const char* name){ const VoxelWorldInstance* world = World(scene); return world && world->renderer && name ? world->renderer->LayerOf(name) : -1; }
+uint32_t ShapeNumber(SceneContext* scene, uint32_t id){
+	const VoxelWorldInstance* world = World(scene);
+	return world && id < 256 ? static_cast<uint32_t>(world->streamer->GetWorld().GetRules().Of(static_cast<voxel::BlockId>(id)).shape) : 0u;
+}
+uint8_t Light(SceneContext* scene, const Vector3* position, float* sky){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !position || !sky) return 0;
+	const float top = world->streamer->SurfaceHeight(static_cast<int>(std::floor(position->x)) - world->originX, static_cast<int>(std::floor(position->z)) - world->originZ) + static_cast<float>(world->originY);
+	*sky = std::clamp(1.0f - (top - position->y - 0.6f) * 0.12f, 0.12f, 1.0f);
+	return 1;
+}
+
+float Glow(SceneContext* scene, uint32_t id){
+	const VoxelWorldInstance* world = World(scene);
+	return world && id < 256 ? world->streamer->GetWorld().GetRules().Of(static_cast<voxel::BlockId>(id)).light : 0.0f;
+}
+size_t ReadRules(SceneContext*, const char* path, char* buffer, size_t capacity){
+	if(!path || std::string_view(path).rfind("Asset/", 0) != 0 || std::string_view(path).find("..") != std::string_view::npos) return 0;
+	std::ifstream file(project::ResolveAssetFsPath(path), std::ios::binary);
+	if(!file) return 0;
+	const std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+	if(buffer) std::copy_n(text.data(), (std::min)(capacity, text.size()), buffer);
+	return text.size();
+}
+
+uint8_t Picture(SceneContext* scene, const Entity* entity, const char* path){
+	auto* image = scene && scene->component && entity && path ? scene->component->GetComponent<UIImageComponent>(*entity) : nullptr;
+	if(!image) return 0;
+	image->image = path;
+	return 1;
+}
+
 } // namespace
 
 const ScriptVoxelAPI* ScriptVoxelAPI::Table(){
 	static const ScriptVoxelAPI table{sizeof(ScriptVoxelAPI), &GetBlock, &SetBlock, &Raycast, &Surface, &Find, &Name, &Biome,
 		&GetCell, &SetCell, &Aim, &Break, &Liquid, &Save, &Load,
-		&Open, &Current, &FindStart, &SeedOf};
+		&Open, &Current, &FindStart, &SeedOf,
+		&Draw, &ImageNumber, &ShapeNumber, &Light, &Glow, &ReadRules, &Picture};
 	return &table;
 }

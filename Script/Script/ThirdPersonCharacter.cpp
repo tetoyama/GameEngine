@@ -79,13 +79,17 @@ void ThirdPersonCharacter::ReadInput(float dt){
 	m_wish = Vector3((c * move.x + s * move.y) * speed, 0.0f, (c * move.y - s * move.x) * speed);
 	const bool jump = WasPressed("Player/Jump");
 	m_sinceTap += dt;
-	if(flySpeed > 0.0f && (WasPressed("Player/Fly") || (jump && m_sinceTap < kDoubleTap))){
+	if(flySpeed > 0.0f && m_mayFly && (WasPressed("Player/Fly") || (jump && m_sinceTap < kDoubleTap))){
 		SetFlying(!m_flying);
 		m_sinceTap = 1.0f;
 	}
 	else if(jump){
 		m_sinceTap = 0.0f;
 		if(!m_flying) m_sinceJump = 0.0f;
+	}
+	if(m_swimming && !m_flying){
+		m_wish = Vector3(m_wish.x * 0.6f, IsHeld("Player/Jump") ? 2.6f : IsHeld("Player/Walk") ? -2.6f : -0.7f, m_wish.z * 0.6f);
+		m_sinceJump = 1.0f;
 	}
 	if(m_flying) m_wish.y = ((IsHeld("Player/Jump") ? 1.0f : 0.0f) - (IsHeld("Player/Walk") ? 1.0f : 0.0f)) * speed * 0.7f;
 	if(WasPressed("Player/Wave")) SetAnimatorTrigger("Wave");
@@ -132,7 +136,7 @@ ThirdPersonCharacter::Pose ThirdPersonCharacter::GetPose() const {
 }
 
 void ThirdPersonCharacter::SetPose(const Pose& pose){
-	SetFlying(pose.flying && flySpeed > 0.0f);
+	SetFlying(pose.flying && flySpeed > 0.0f && m_mayFly);
 	m_home = m_pivot = pose.position;
 	m_yaw = pose.yaw;
 	m_pitch = pose.pitch;
@@ -182,8 +186,9 @@ void ThirdPersonCharacter::OnFixedUpdate(float dt){
 		SetAnimatorTrigger("Jump");
 		AudioPlay("Jump Sound");
 	}
-	m_velocity.y = (std::max)(m_velocity.y - gravity * dt, -30.0f);
-	if(m_grounded) m_velocity.y = (std::min)(m_velocity.y, -3.0f);   // 下り坂や階段で浮かないように押し付ける
+	if(m_swimming) m_velocity.y = Approach(m_velocity.y, m_wish.y, 14.0f * dt);
+	else m_velocity.y = (std::max)(m_velocity.y - gravity * dt, -30.0f);
+	if(m_grounded && !m_swimming) m_velocity.y = (std::min)(m_velocity.y, -3.0f);   // 下り坂や階段で浮かないように押し付ける
 
 	const Vector3 before = transform->position;
 	const CharacterMoveResult move = physics.MoveCharacter(Vector3(m_velocity.x * dt, m_velocity.y * dt, m_velocity.z * dt), dt);

@@ -239,6 +239,21 @@ void TestForms(const Rules& rules){
 		Check(up == std::map<int, std::uint32_t>{{5, 16}, {6, 16}, {7, 16}, {8, 16 | 3}, {9, 16 | 3}, {10, 16 | 3}}, "plants that leave the water carry their sway on from the surface");
 		Check(down == std::map<int, std::uint32_t>{{10, 0}, {9, 0}, {8, 0}, {7, 3}, {6, 3}, {5, 3}}, "plants that hang into the water carry their sway on from the surface");
 	}
+	// 隣へはみ出す縁: 順の高い方から低い方へだけ、同じ高さの隣へ。
+	{
+		const BlockId grass = rules.Find("grass"), stone_ = rules.Find("stone"), dirt = rules.Find("dirt");
+		const auto spills = [&](std::initializer_list<std::pair<std::array<int, 3>, BlockId>> cells){
+			Yard yard;
+			for(const auto& [at, id] : cells) yard.Set(at[0], at[1], at[2], id);
+			int count = 0;
+			for(const Quad& quad : yard.Mesh(rules).leaves) count += (quad.b >> 24 & 3) == static_cast<std::uint32_t>(QuadKind::Plant) && (quad.a >> 20 & 7) == 2;
+			return count;
+		};
+		Check(rules.Of(grass).spill.rank > rules.Of(dirt).spill.rank, "grass spills over dirt");
+		Check(spills({{{5, 5, 5}, grass}, {{6, 5, 5}, stone_}}) == 1 && spills({{{5, 5, 5}, grass}, {{6, 5, 5}, dirt}}) == 1, "a higher block spills onto its neighbour once");
+		Check(spills({{{5, 5, 5}, grass}, {{6, 5, 5}, grass}}) == 0 && spills({{{5, 5, 5}, stone_}, {{6, 5, 5}, stone_}}) == 0, "equal blocks do not spill");
+		Check(spills({{{5, 6, 5}, grass}, {{6, 5, 5}, stone_}}) == 0, "blocks on another height do not spill");
+	}
 	// 接続: 3 × 3 の枠付きレンガの上面。真ん中は周り全部、角は 2 辺と 1 つの角。
 	{
 		Yard yard;

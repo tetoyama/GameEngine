@@ -38,7 +38,14 @@ float4 main(WaterVertex input) : SV_Target
     float3 N = input.normal;
     if (N.y > 0.5f)
     {
-        float2 slope = WaveSlope(input.world.xz, VoxelCamera.w, distance);
+        float2 slope = WaveSlope(VoxelLook.y > 0.0f && distance < 40.0f ? (floor(input.world.xz * VoxelLook.y) + 0.5f) / VoxelLook.y : input.world.xz, VoxelCamera.w, distance);
+        if (VoxelLook.w > 0.0f)
+        {
+            // 水面の雨粒の波紋。
+            float2 drop = floor(input.world.xz * 1.5f), inside = frac(input.world.xz * 1.5f) - 0.5f;
+            float age = frac(VoxelCamera.w * 1.3f + VoxelHash(drop) * 7.0f), ring = length(inside) - age * 0.5f;
+            slope += normalize(inside + 1.0e-4f) * exp(-ring * ring * 260.0f) * (1.0f - age) * 0.3f * VoxelLook.w * input.sky * saturate(1.5f - distance * 0.03f);
+        }
         N = normalize(float3(-slope.x, 1.0f, -slope.y));
     }
     else

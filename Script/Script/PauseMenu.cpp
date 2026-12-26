@@ -17,6 +17,8 @@ void PauseMenu::OnGameUpdate(float dt){
 
 // "Help" という Text があれば、操作の説明を出す (文字列表の hud.help と、パッドを触っている間は hud.help_pad)。
 void PauseMenu::UpdateHelp(){
+	if(m_helpIn-- > 0) return;                      // 割り当ての一覧を作るのは重いので、時々だけ
+	m_helpIn = 20;
 	const ScriptGameAPI* table = Game().Table();
 	const std::string help = ControlsText(table && table->usingGamepad() ? "hud.help_pad" : "hud.help");
 	if(help == m_help || help.starts_with("hud.help")) return;

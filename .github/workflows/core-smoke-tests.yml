@@ -27,6 +27,7 @@ on:
       - "Tests/RuntimeUISmokeTest.cpp"
       - "Tests/AnimatorStateMachineSmokeTest.cpp"
       - "Tests/MeshSimplifierSmokeTest.cpp"
+      - "Tests/VoxelGameSmokeTest.cpp"
       - "Tests/SequenceMathSmokeTest.cpp"
       - "Tests/FootIKMathSmokeTest.cpp"
       - "Tests/TilemapMathSmokeTest.cpp"
@@ -83,6 +84,7 @@ on:
       - "Tests/RuntimeUISmokeTest.cpp"
       - "Tests/AnimatorStateMachineSmokeTest.cpp"
       - "Tests/MeshSimplifierSmokeTest.cpp"
+      - "Tests/VoxelGameSmokeTest.cpp"
       - "Tests/SequenceMathSmokeTest.cpp"
       - "Tests/FootIKMathSmokeTest.cpp"
       - "Tests/TilemapMathSmokeTest.cpp"
@@ -160,6 +162,7 @@ jobs:
             "RuntimeUISmokeTest",
             "AnimatorStateMachineSmokeTest",
             "MeshSimplifierSmokeTest",
+            "VoxelGameSmokeTest",
             "SequenceMathSmokeTest",
             "FootIKMathSmokeTest",
             "TilemapMathSmokeTest",
@@ -190,7 +193,8 @@ jobs:
             "MaterialGraphSmokeTest",
             "GameRuntimeSmokeTest",
             "PrefabSmokeTest",
-            "SceneSchemaValidationSmokeTest"
+            "SceneSchemaValidationSmokeTest",
+            "VoxelGameSmokeTest"
           )
 
           foreach ($name in $tests) {

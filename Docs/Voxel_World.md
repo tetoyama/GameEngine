@@ -167,6 +167,35 @@ grass: {top: Grass, side: GrassSide, bottom: Dirt, tint: grass, connect: {type: 
 - `column` の絵は、上下の縁で茎の場所と太さをそろえておく (`Tools/SurfaceTextures/voxel_blocks.inl` の `DrawStrand`)。1 マスだけの時は `texture` の絵になる。
 - `column` と `frame` のブロックは面を 1 マスずつ出すので、地形の大部分を占めるブロックには使わない。
 
+### 隣へはみ出す縁 (spill)
+
+草が土へ、雪が草へ、砂が砂利へとかぶさる。`rank` の大きいブロックが、小さいブロックや `spill` の無いブロックの上へ `width` (m、0.0625〜0.5) だけ広がる。
+
+```yaml
+grass: {top: Grass, side: GrassSide, bottom: Dirt, spill: {rank: 60, width: 0.28}}
+moss: {texture: Moss, spill: {rank: 70, sides: true}}      # sides: 横の面でもかぶさる
+```
+
+- 色だけでなく、法線・粗さ・くぼみ・光 (`_normal` / `_orm` / `_emissive`) も一緒にかぶさる。縁はわずかに盛り上がり、下に影が付く。
+- 縁の形は場所から決めたぎざぎざで、画像の画素にそろう。専用の画像は要らない。立方体の継ぎ目でも切れない。
+- 使えるのは丸ごとのブロック (`cube`) だけ。
+
+### 画素の細かさと光 (pixels)
+
+`World.yaml` の `pixels: {folder: Asset/Voxel/Pixel, size: 16}` は、同じ名前の絵をこの Folder の 16 × 16 の物に替える。消すと、元の細かい絵に戻る。
+絵は `Tools/VoxelWorld/generate_pixels.cpp` が作る (色・`_normal`・`_orm`・`_emissive`・画面用の `Asset/Voxel/Icon`)。
+`VoxelWorldComponent` の `Pixel Light` は、影・太陽の光・映り込みを 1 画素ごとに区切る。影の縁が絵のマス目にそろい、日が動いても細かくちらつかない。`Rain` は雨、`Wetness` は地面のぬれ具合 (水たまり)。
+
+### 遊ぶための決まり (Items.yaml)
+
+持ち物、掘る速さ・道具・落とす物、レシピ、精錬、燃料。書き方はファイルの初めにある。読むのは `Script/Script/VoxelGame/Items.h`。
+遊びの決まりは Engine に頼らないヘッダに分けてある: `Items.h`、`Inventory.h`、`Screen.h` (持ち物の画面の操作)、`Living.h` (体力・一日・かまど)、
+`Area.h` (まとめて掘る・置く、明かり)、`Sky.h` (時刻と天気 → 光・空・霧)、`Creatures.h`。`VoxelSurvival` がこれらを世界と画面へつなぐ。
+どの便利機能をどこから学んだかは [Voxel_QoL_Research.md](Design/Voxel_QoL_Research.md)。
+
+スクリプトから使える物 (`VoxelAPI`、table 4): `Draw` (落ちている物などの箱と札)、`ImageOf`、`ShapeOf`、`SkyAt`、`GlowOf`、`ReadText`、`SetPicture`。
+
+### biomes
 ### biomes
 
 条件に合う中で、`temperature` (−1 氷 〜 1 砂漠) と `humidity` (0 〜 1) が一番近い物になる。
@@ -257,15 +286,18 @@ C++ で `voxel::Algorithms::Instance()` の表へ、名前と関数を足す (`V
 
 - `Tests/VoxelWorldSmokeTest.cpp`: 決まりの読み込み、作る順番、継ぎ目、設置と掘削、高空、奈落、当たり判定。形の面の過不足、
   水面、視線と設置、保存 (古い版も)、テクスチャの接続、水面を越える草の揺れ、自然のスラブと岸辺、シード値と始める場所、
-  構造物と地形の合わせ方 (6 種類)。
+  構造物と地形の合わせ方 (6 種類)、隣へはみ出す縁。
+- `Tests/VoxelGameSmokeTest.cpp`: 持ち物・レシピ・かまど・体力・まとめて掘る・葉・明かり・空・生き物の決まり。
 - `Tools/VoxelWorld/world_preview.cpp`: 地図 (`top` / `biomes`) と断面 (`section`) を画像にする。
 - `Tools/VoxelWorld/bench.cpp`: 列・立方体・面・当たり判定を作る時間。
 - `Templates/VoxelWorld`: 歩いて、掘って、塔を建て、階段とスラブを上り、飛んで降りる自動の確認 (`Autopilot.scene`)。
+  木を育てて切り、作って、焼いて、死んで荷物を取り戻す自動の確認 (`Survival.scene`)。
   種から世界を 2 つ作り、保存して開き直し、1 つを消す自動の確認 (`Worlds.scene`)。
 
 ## 5. まだ無い物
 
-- 泳ぐ動き。`LiquidAt` で水の中かは分かるが、`ThirdPersonCharacter` はまだ使っていない。
+- 自由に作る世界での泳ぐ動き (暮らす世界では泳げる)。
 - 遠景はスラブも、構造物のためにならした敷地も描かない (高さは自然の地面のまま)。
-- 水と溶岩は流れず、砂は落ちない。
-- 光る空・夜との連動は太陽の明るさだけ。経路探索 (`NavAgent`) は、この世界の地面をまだ歩けない。
+- 水と溶岩は流れない。砂が落ちるのは、暮らす世界で手を加えた所だけ。
+- 防具、経験値、付与、村人、地図、石碑での移動。
+- 経路探索 (`NavAgent`) は、この世界の地面をまだ歩けない。

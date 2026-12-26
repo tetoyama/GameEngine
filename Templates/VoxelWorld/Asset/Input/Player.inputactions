@@ -33,7 +33,7 @@ Maps:
       - Name: Wave
         Type: Button
         Bindings:
-          - Path: <Keyboard>/e
+          - Path: <Keyboard>/v
           - Path: <Gamepad>/buttonNorth
       - Name: Dig
         Type: Button
@@ -70,6 +70,86 @@ Maps:
         Bindings:
           - Path: <Keyboard>/ctrl
           - Path: <Gamepad>/leftStickPress
+      - Name: Bag
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/e
+          - Path: <Gamepad>/buttonWest
+      - Name: Drop
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/q
+          - Path: <Gamepad>/buttonEast
+      - Name: Vein
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/ctrl
+          - Path: <Gamepad>/rightShoulder
+      - Name: Layer
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/g
+      - Name: Undo
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/z
+      - Name: Stow
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/x
+      - Name: Lock
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/l
+      - Name: Zoom
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/c
+          - Path: <Gamepad>/rightStickPress
+      - Name: Overlay
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/f7
+      - Name: HideHud
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/f1
+      - Name: Hot1
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/1
+      - Name: Hot2
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/2
+      - Name: Hot3
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/3
+      - Name: Hot4
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/4
+      - Name: Hot5
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/5
+      - Name: Hot6
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/6
+      - Name: Hot7
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/7
+      - Name: Hot8
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/8
+      - Name: Hot9
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/9
   # シード値を打つ間だけ、VoxelMenu が有効にする
   - Name: Type
     Enabled: false
