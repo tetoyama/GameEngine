@@ -495,11 +495,34 @@ void NormalizeTicks(const aiScene* scene){
 		}
 	}
 }
+
+// 法線の無いファイルでは、この版の Assimp は左手系へ直した後に法線を作るので、面の裏を向く。
+// 三角形の表とほぼ全部が逆を向いている Mesh は、法線を裏返す。
+void FixGeneratedNormals(const aiScene* scene){
+	for(unsigned int m = 0; scene && m < scene->mNumMeshes; ++m){
+		aiMesh* mesh = scene->mMeshes[m];
+		if(!mesh || !mesh->mNormals || !mesh->mVertices) continue;
+		std::size_t same = 0, opposite = 0;
+		for(unsigned int f = 0; f < mesh->mNumFaces; ++f){
+			const aiFace& face = mesh->mFaces[f];
+			if(face.mNumIndices != 3) continue;
+			const aiVector3D& a = mesh->mVertices[face.mIndices[0]];
+			const aiVector3D u = mesh->mVertices[face.mIndices[1]] - a, v = mesh->mVertices[face.mIndices[2]] - a;
+			const aiVector3D n = mesh->mNormals[face.mIndices[0]] + mesh->mNormals[face.mIndices[1]] + mesh->mNormals[face.mIndices[2]];
+			const float facing = (u.y * v.z - u.z * v.y) * n.x + (u.z * v.x - u.x * v.z) * n.y + (u.x * v.y - u.y * v.x) * n.z;
+			same += facing > 0.0f;
+			opposite += facing < 0.0f;
+		}
+		if(opposite == 0 || same * 20 > opposite) continue;
+		for(unsigned int v = 0; v < mesh->mNumVertices; ++v) mesh->mNormals[v] *= -1.0f;
+	}
+}
 } // namespace
 
 const aiScene* ImportScene(const std::string& path, unsigned int flags, float scale){
 	const aiScene* scene = ImportAny(path, flags, scale);
 	NormalizeTicks(scene);
+	FixGeneratedNormals(scene);
 	return scene;
 }
 

@@ -284,6 +284,16 @@ CPU参照実装と全3456 Clusterで一致（不一致0、最大107 Light / Clus
   描く時に、元の形とのずれが画面の 0.5 画素（高さ 1080 の時）に収まる最も軽い段を選ぶ。LODGroup が無くても効き、あれば選ばれた Level の中で効く。
   骨で動くモデル・影・World Light・StaticBatch（CPU / GPU）すべてで使う。設定は要らない。
   `--mesh-lod off|<画素>` で切る・変える。`--lod off` でも切れる。
+- **塊に分けた Mesh**（`Lod/MeshClusters.h`、`StaticBatch/StaticBatchClusters.{h,cpp}`、`StaticBatchClusterCullCS.hlsl`、`StaticBatchClusterVS.hlsl`）:
+  8192 三角形以上の動かない Mesh は、128 三角形の塊の階層も作る。段ごとに 16 個の塊を組にし、組の縁を固定したまま半分に減らして切り直すので、
+  隣の塊と細かさが違っても穴は開かない。GPU が塊ごとに「自分のずれは許せるが、1 段粗い塊のずれは許せない」物だけを選び、画面外と
+  物の陰（前の Frame の HZB → 今の HZB の 2 段）を除いて `DrawInstancedIndirect` で描く。Pixel Shader はそのまま使う。
+  - ずれには法線の外れも数える（`kBend`）。形が平らでも、うろこのような陰影の模様がある所は細かく残る。
+  - 影も同じ塊を使い、平行光では影の地図の画素の半分より細かい形を省く。
+  - 使えるのは GPU 経路の StaticBatch（`StaticEntityComponent` + `CullingComponent`）。骨で動く物、動く物、跳ね返り光は 3 段（25 % / 5 % / 0.5 %）を使う。
+  - 塊は `Library/ImportCache/MeshLods/` に残る。書き出したゲームでは、最初に読む時に作る（87 万三角形で約 1 秒）。
+  - `--mesh-clusters off` か、StaticBatch Telemetry の「Fine meshes as clusters」で切る。`--static-batch-stats` が描いた塊と三角形の数を出す。
+  - 計測（Release、RTX 3050 Laptop、1920x1080、87 万三角形 × 400 体、p50）: GPU の 1 コマは、減らさない 344 ms、段だけ 54 ms、塊 21.5 ms（GBuffer 121 → 18 → 5.7 ms、影 217 → 29 → 7.9 ms）。
 - **Portable Player**（`Source/Player/PlayerScene.cpp`）は LOD 選択を持たず Level 0 だけ描く。
 
 ## Decals

@@ -31,6 +31,7 @@ constexpr std::uint32_t DrawLevels = MeshLodLevels + 1;     // 組ごとの描�
 constexpr std::uint32_t CullThreadGroupSize = 64;
 constexpr std::uint32_t HzbThreadGroupSize = 8;
 constexpr std::uint32_t FlagAlwaysVisible = 1;
+constexpr std::uint32_t FlagClustered = 2;                  // 塊で描くので、StaticBatchCullCS は飛ばす
 
 constexpr const char* CullShaderPath = "Asset\\Shader\\StaticBatchCullCS.cso";
 constexpr const char* HzbBuildShaderPath = "Asset\\Shader\\HZBBuildCS.cso";
@@ -49,7 +50,7 @@ struct CullConstants {
 	float lodCamera[4];
 	// x = bias, y = orthographic, z = forcedLevel (-1 = なし), w = valid
 	float lodParams[4];
-	// x = 減らした形に許すずれ (画面の高さに対する割合、0 = 使わない)
+	// x = 減らした形に許すずれ (画面の高さに対する割合、0 = 使わない)、y = どこでも許すずれ (World の長さ、塊だけ)
 	float meshLod[4];
 };
 static_assert(sizeof(CullConstants) % 16 == 0);
@@ -150,6 +151,7 @@ std::uint32_t DivideRoundUp(std::uint32_t value, std::uint32_t divisor){
 struct CommandLineFlags {
 	std::wstring cullingMode;   // --static-batch-culling cpu|gpu|gpu-frustum
 	bool statsLogging = false;  // --static-batch-stats
+	bool clusters = true;       // --mesh-clusters off
 };
 
 const CommandLineFlags& ParseCommandLineFlags(){
@@ -164,6 +166,8 @@ const CommandLineFlags& ParseCommandLineFlags(){
 		const std::wstring_view argument(argv[index]);
 		if(argument == L"--static-batch-culling" && index + 1 < argc){
 			flags.cullingMode = argv[++index];
+		}else if(argument == L"--mesh-clusters" && index + 1 < argc){
+			flags.clusters = std::wstring_view(argv[++index]) != L"off";
 		}else if(argument == L"--static-batch-stats"){
 			flags.statsLogging = true;
 		}
@@ -194,6 +198,7 @@ void EnsureInitialized(const ConfigService* config){
 		settings.gpuCulling = config->engineConfig.graphics.staticBatchGpuCulling;
 		settings.occlusionCulling = config->engineConfig.graphics.staticBatchOcclusionCulling;
 	}
+	settings.clusters = ParseCommandLineFlags().clusters;
 	const std::wstring& mode = ParseCommandLineFlags().cullingMode;
 	if(!mode.empty()){
 		if(mode == L"cpu"){
@@ -564,6 +569,8 @@ bool StaticBatchGpuCullingResources::RefreshBounds(
 			for(std::uint32_t level = 0; level < MeshLodLevels; ++level){
 				data.meshErrors[level] = level < lods.count ? lods.levels[level].error * scale : -1.0f;
 			}
+			const std::uint32_t clustered = m_clusters.HasGroup(groupIndex) ? FlagClustered : 0u;
+			data.flags |= clustered;
 
 			if(!cachedContext || cachedContextID != instance.sceneContextID){
 				cachedContext = sceneManager.GetContextFromID(instance.sceneContextID);
@@ -586,7 +593,7 @@ bool StaticBatchGpuCullingResources::RefreshBounds(
 				if(culling && culling->boundsValid && culling->worldBounds.IsValid()){
 					data.boundsMin = {culling->worldBounds.min.x, culling->worldBounds.min.y, culling->worldBounds.min.z};
 					data.boundsMax = {culling->worldBounds.max.x, culling->worldBounds.max.y, culling->worldBounds.max.z};
-					data.flags = 0;
+					data.flags = clustered;
 				}else if(culling){
 					// CullingComponent without bounds yet: retry next frame.
 					++unbounded;
@@ -685,7 +692,15 @@ bool StaticBatchGpuCullingResources::Synchronize(
 			argsDirty = true;
 		}
 	}
-	if(argsDirty) UploadArgsTemplate(context);
+	if(argsDirty){
+		UploadArgsTemplate(context);
+		std::vector<StaticBatchClusterResources::GroupInput> groups(m_groupCount);
+		for(std::size_t group = 0; group < m_groupCount; ++group){
+			if(!StaticBatchGpuCullingConfig::Settings().clusters || m_groupIndexCounts[group] == 0) continue;
+			groups[group] = { m_groupLods[group].clusters, static_cast<std::uint32_t>(source.Groups()[group].instanceCount) };
+		}
+		if(m_clusters.Synchronize(device, groups)) m_boundsPending = true;     // FlagClustered を付け直す (次の Frame)
+	}
 
 	m_telemetry.sourceRevision = m_sourceRevision;
 	m_telemetry.instanceCount = m_instanceCount;
@@ -734,6 +749,7 @@ void StaticBatchGpuCullingResources::Dispatch(
 		lodSettings.forcedLevel >= 0 ? lodSettings.forcedLevel : (lodSettings.enabled ? -1 : 0));
 	constants.lodParams[3] = desc.lod.valid ? 1.0f : 0.0f;
 	constants.meshLod[0] = desc.lod.valid && lodSettings.enabled ? lodSettings.meshError : 0.0f;
+	constants.meshLod[1] = desc.leastError;
 	WriteConstants(context, m_cullConstants.Get(), constants);
 
 	// The output stream may still be bound as an instance VB from a draw.
@@ -763,6 +779,35 @@ void StaticBatchGpuCullingResources::Dispatch(
 	context->CSSetUnorderedAccessViews(0, 4, nullUavs, nullptr);
 	context->CSSetShader(nullptr, nullptr, 0);
 	++m_telemetry.dispatchCount;
+	if(!m_clusters.Active()) return;
+
+	const bool second = desc.mode == StaticBatchGpuCullMode::OcclusionPhase2;
+	const StaticBatchHzb* hzb = desc.mode == StaticBatchGpuCullMode::FrustumOnly ? nullptr : second ? desc.hzb : desc.previousHzb;
+	if(hzb && !hzb->IsValid()) hzb = nullptr;
+	if(second && !hzb) return;
+	if(hzb && !second){
+		const DirectX::XMFLOAT4X4& m = desc.previousViewProjection;
+		constants.viewProjectionRows[0] = {m._11, m._12, m._13, m._14};
+		constants.viewProjectionRows[1] = {m._21, m._22, m._23, m._24};
+		constants.viewProjectionRows[2] = {m._31, m._32, m._33, m._34};
+		constants.viewProjectionRows[3] = {m._41, m._42, m._43, m._44};
+		constants.hzbMipCount = hzb->MipCount();
+		constants.viewportSize[0] = static_cast<float>(hzb->ViewportWidth());
+		constants.viewportSize[1] = static_cast<float>(hzb->ViewportHeight());
+		constants.hzbMip0Size[0] = hzb->Mip0Width();
+		constants.hzbMip0Size[1] = hzb->Mip0Height();
+		WriteConstants(context, m_cullConstants.Get(), constants);
+	}
+	StaticBatchClusterCullDesc clusters;
+	clusters.occlusion = hzb != nullptr;
+	clusters.secondPhase = second;
+	clusters.region = desc.argsRegion;
+	clusters.instanceCount = static_cast<std::uint32_t>(m_instanceCount);
+	clusters.viewConstants = m_cullConstants.Get();
+	clusters.cullData = m_cullDataSrv.Get();
+	clusters.sourceInstances = m_sourceInstancesSrv.Get();
+	clusters.hzb = hzb ? hzb->Srv() : nullptr;
+	m_clusters.Cull(context, clusters);
 }
 
 void StaticBatchGpuCullingResources::BuildHzb(
@@ -834,6 +879,11 @@ void StaticBatchGpuCullingResources::DrawGroupIndirect(
 	std::uint32_t argsRegion
 ){
 	if(!m_args || groupIndex >= m_groupCount) return;
+	if(m_clusters.HasGroup(groupIndex)){
+		m_clusters.Draw(context, groupIndex, argsRegion, m_sourceInstancesSrv.Get());
+		++m_telemetry.indirectDrawCount;
+		return;
+	}
 	ID3D11Buffer* stream = m_outputInstances.Get();
 	const UINT stride = InstanceStride;
 	const UINT offset = 0;
@@ -888,6 +938,7 @@ void StaticBatchGpuDrivenViewState::Release() noexcept {
 	m_visibilityRevision = 0;
 	m_visibilityCount = 0;
 	m_hzb.Release();
+	hzbHistory = false;
 	m_counters.Release();
 }
 

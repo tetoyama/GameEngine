@@ -129,7 +129,7 @@ void StaticBatchGpuDrivenView::Begin(const RenderPassContext& passContext){
 	m_frame.draws.reserve(groups.size());
 	for(std::size_t groupIndex = 0; groupIndex < groups.size(); ++groupIndex){
 		const StaticBatchInstanceGroup& group = groups[groupIndex];
-		if(group.instanceCount < 2) continue;
+		if(group.instanceCount < 2 && !gpu.IsGroupClustered(groupIndex)) continue;
 		if(!IsPacketRangeValid(group, packetIndices, packetBuffer.Packets().size())) continue;
 		const int layerIndex = static_cast<int>(group.key.layer);
 		if(static_cast<unsigned>(layerIndex) >= static_cast<unsigned>(RenderLayer::MaxRenderLayer) ||
@@ -180,6 +180,11 @@ void StaticBatchGpuDrivenView::Begin(const RenderPassContext& passContext){
 	m_frame.dispatch.argsRegion = 0;
 	m_frame.dispatch.visibilityUav = m_frame.occlusion ? m_state.VisibilityUav() : nullptr;
 	m_frame.dispatch.countersUav = m_state.Counters().Uav();
+	if(m_frame.occlusion && m_state.hzbHistory){
+		m_frame.dispatch.previousHzb = &m_state.Hzb();
+		m_frame.dispatch.previousViewProjection = m_state.hzbViewProjection;
+	}
+	m_state.hzbHistory = false;                                  // この Frame の HZB ができたら立てる
 	gpu.Dispatch(deviceContext, m_frame.dispatch);
 
 	m_frame.uploadSystem = uploadSystem;
@@ -305,6 +310,8 @@ void StaticBatchGpuDrivenView::BuildHzb(
 	if(hzb.Attach(device, hzbTexture, viewWidth, viewHeight)){
 		m_frame.uploadSystem->GetGpuCullingResources().BuildHzb(deviceContext, depthSrv, hzb);
 		m_frame.hzbBuilt = true;
+		m_state.hzbHistory = true;
+		m_state.hzbViewProjection = m_frame.dispatch.viewProjection;
 	}
 	m_frame.cpuMilliseconds += ElapsedMilliseconds(cpuStart);
 	if(!m_frame.occlusion){
@@ -370,6 +377,7 @@ void StaticBatchGpuDrivenView::Finish(){
 		);
 	}
 	m_state.Counters().Resolve(deviceContext, m_frame.generation);
+	gpu.Clusters().ReadCounters(deviceContext);
 	m_state.lastFrameUsedGpuPath = true;
 	m_state.lastIndirectDrawCount = gpu.Telemetry().indirectDrawCount;
 	m_state.lastCpuSubmitMilliseconds = m_frame.cpuMilliseconds;
@@ -398,6 +406,10 @@ void StaticBatchGpuDrivenView::LogStats(){
 		counters.occlusionCulled,
 		counters.Drawn()
 	);
+	if(const StaticBatchClusterCounters& c = m_frame.uploadSystem->GetGpuCullingResources().Clusters().Counters(); c.clusters > 0){
+		std::fprintf(stderr, "[MeshClusters] view=%s pages=%u clusters=%u triangles=%u hiddenFirst=%u%s\n",
+			m_name.c_str(), c.pages, c.clusters, c.triangles, c.hiddenClusters, c.overflowed ? " OVERFLOW" : "");
+	}
 	std::fflush(stderr);
 	m_statsCpuAccumulator = 0.0;
 }

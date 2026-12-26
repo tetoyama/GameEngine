@@ -32,6 +32,7 @@
 #include <wrl/client.h>
 
 #include "System/Render/Lod/MeshLod.h"
+#include "System/Render/StaticBatch/StaticBatchClusters.h"
 
 class ConfigService;
 class SceneManager;
@@ -48,6 +49,8 @@ struct StaticBatchGpuCullingSettings {
 	bool occlusionCulling = true;
 	// Shadow views: GPU frustum culling per light view (never HZB).
 	bool shadowGpuCulling = true;
+	// 細かい Mesh を塊ごとに選んで描く (StaticBatchClusters.h)。`--mesh-clusters off` で切る。
+	bool clusters = true;
 	// Debug: HZB mip visualization in the StaticBatch telemetry window.
 	bool visualizeHzb = false;
 	int visualizeHzbMip = 0;
@@ -189,8 +192,13 @@ struct StaticBatchGpuCullDispatchDesc {
 	ID3D11UnorderedAccessView* visibilityUav = nullptr;
 	ID3D11UnorderedAccessView* countersUav = nullptr;
 	const StaticBatchHzb* hzb = nullptr;
+	// 塊の 1 回目の判定に使う、前の Frame の深度と、それを描いた時の行列。
+	const StaticBatchHzb* previousHzb = nullptr;
+	DirectX::XMFLOAT4X4 previousViewProjection{};
 	// ISSUE-064: LOD 判定の視点 (Hard switch)。valid=false なら Level 0 / Preview Level。
 	LodViewParams lod{};
+	// これより小さいずれは、どこでも許す (World の長さ)。影の地図の画素より細かい形は要らない。
+	float leastError = 0.0f;
 };
 
 struct StaticBatchGpuCullingTelemetry {
@@ -225,6 +233,7 @@ public:
 		m_args.Reset();
 		m_argsUav.Reset();
 		m_argsTemplate.Reset();
+		m_clusters.Release();
 		m_shadowCounters.Release();
 		m_shadowFrameGeneration = 0;
 		m_shadowArmedGeneration = 0;
@@ -276,6 +285,9 @@ public:
 	bool IsGroupDrawable(std::size_t groupIndex) const noexcept {
 		return groupIndex < m_groupIndexCounts.size() && m_groupIndexCounts[groupIndex] != 0;
 	}
+	// 塊で描く Group。Instance が 1 つでも GPU の経路で描く。
+	bool IsGroupClustered(std::size_t groupIndex) const noexcept { return m_clusters.HasGroup(groupIndex); }
+	StaticBatchClusterResources& Clusters() noexcept { return m_clusters; }
 	const StaticBatchGpuCullingTelemetry& Telemetry() const noexcept { return m_telemetry; }
 	void ResetFrameTelemetry() noexcept {
 		m_telemetry.dispatchCount = 0;
@@ -350,6 +362,7 @@ private:
 	std::size_t m_groupCount = 0;
 	std::size_t m_instanceCapacity = 0;
 	std::size_t m_groupCapacity = 0;
+	StaticBatchClusterResources m_clusters;
 	StaticBatchGpuCullCounterReadback m_shadowCounters;
 	std::uint64_t m_shadowFrameGeneration = 0;
 	std::uint64_t m_shadowArmedGeneration = 0;
@@ -379,6 +392,9 @@ public:
 
 	// CPU submit cost of the last GPU-driven execution (dispatch + draws).
 	double lastCpuSubmitMilliseconds = 0.0;
+	// Hzb() の中身を描いた時の行列。次の Frame の 1 回目の判定で使う。
+	DirectX::XMFLOAT4X4 hzbViewProjection{};
+	bool hzbHistory = false;
 	bool lastFrameUsedGpuPath = false;
 	bool lastFrameUsedOcclusion = false;
 	std::size_t lastIndirectDrawCount = 0;

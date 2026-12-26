@@ -198,6 +198,7 @@ inline void DrawGpuCulling(SceneManager* sceneManager, const StaticBatchUploadSy
 	ImGui::BeginDisabled(!settings.gpuCulling);
 	changed |= ImGui::Checkbox("HZB occlusion (two-phase, main view)", &settings.occlusionCulling);
 	ImGui::Checkbox("Shadow GPU frustum culling", &settings.shadowGpuCulling);
+	ImGui::Checkbox("Fine meshes as clusters", &settings.clusters);
 	ImGui::Checkbox("Visualize HZB", &settings.visualizeHzb);
 	if(settings.visualizeHzb){
 		ImGui::SliderInt("HZB mip", &settings.visualizeHzbMip, 0, 12);

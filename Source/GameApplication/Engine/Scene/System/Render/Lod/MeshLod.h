@@ -17,8 +17,11 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 
 #include "LodSelection.h"
+
+struct MeshClusterGeometry;
 
 inline constexpr std::uint32_t MeshLodLevels = 3;                // 元の形を除く
 inline constexpr std::uint32_t MeshLodMinTriangles = 200;        // これより少ない Mesh は減らさない
@@ -34,6 +37,7 @@ struct MeshLodTable {
 	std::uint32_t count = 0;
 	std::array<float, 3> center{};                               // 頂点を囲む球
 	float radius = 0.0f;
+	std::shared_ptr<const MeshClusterGeometry> clusters;         // 細かい Mesh だけ。StaticBatch の GPU 経路が使う (MeshClusterGeometry.h)
 };
 
 namespace MeshLodMath {

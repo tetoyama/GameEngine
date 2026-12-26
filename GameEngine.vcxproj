@@ -2138,6 +2138,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\voxelWorldComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodSelection.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\MeshLod.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\MeshClusters.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\MeshClusterGeometry.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchClusters.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\MeshSimplifier.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Lod\LodRuntime.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Bake\SphericalHarmonics.h" />
@@ -3164,6 +3167,7 @@
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\EditorView\EditorPass.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\RenderSystem\RenderPass\GBuffer\GBufferPass.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchGpuCulling.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchClusters.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\ChangeTracking\ChangeTrackingSettings.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\StaticBatch\StaticBatchGpuDrivenView.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\GpuCulling\GpuCullingFeature.cpp" />
@@ -3393,6 +3397,16 @@
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
     </FxCompile>
     <FxCompile Include="Source\Shader\Compute\HZBBuildCS.hlsl">
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">4.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">4.0</ShaderModel>
+      <ShaderType Condition="'$(Configuration)|$(Platform)'=='Release|x64'">Compute</ShaderType>
+      <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Release|x64'">5.0</ShaderModel>
+    </FxCompile>
+    <FxCompile Include="Source\Shader\Compute\StaticBatchClusterCullCS.hlsl">
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Compute</ShaderType>
       <ShaderModel Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">5.0</ShaderModel>
       <ShaderType Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Compute</ShaderType>

@@ -128,6 +128,7 @@ struct AnimationData {
 struct ModelMeshGeometryCpuData {
 	std::vector<VERTEX_3D> vertices;
 	std::vector<std::uint32_t> indices;
+	bool skinned = false;                      // 骨で変形する (塊に分けない)
 
 	// 三角形を減らした段 (BuildModelLods)。bufferIndices は indices の後ろに各段を続けたもの。段が無ければ空。
 	MeshLodTable lods;

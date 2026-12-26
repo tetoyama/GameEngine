@@ -21,13 +21,15 @@ namespace StaticBatchShadowGroupEligibility {
 inline StaticBatchShadowGroupEligibilityResult Resolve(
 	const StaticBatchPacketCacheEntry& group,
 	std::span<const std::size_t> packetIndices,
-	std::span<const RenderPacket> packets
+	std::span<const RenderPacket> packets,
+	std::size_t minimumInstances = 2
 ){
 	StaticBatchShadowGroupEligibilityResult result;
 	result.rejectReason = StaticBatchShadowGroupPacketEligibility::Validate(
 		group,
 		packetIndices,
-		packets
+		packets,
+		minimumInstances
 	);
 	if(result.rejectReason != StaticBatchShadowGroupRejectReason::None){
 		return result;

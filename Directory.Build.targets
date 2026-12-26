@@ -201,6 +201,12 @@
       <EntryPointName>main</EntryPointName>
       <ObjectFileOutput>Asset\Shader\StaticBatchVS.cso</ObjectFileOutput>
     </FxCompile>
+    <FxCompile Include="Source\Shader\StaticBatchClusterVS.hlsl">
+      <ShaderType>Vertex</ShaderType>
+      <ShaderModel>5.0</ShaderModel>
+      <EntryPointName>main</EntryPointName>
+      <ObjectFileOutput>Asset\Shader\StaticBatchClusterVS.cso</ObjectFileOutput>
+    </FxCompile>
     <FxCompile Include="Source\Shader\StaticBatchGBufferPS.hlsl">
       <ShaderType>Pixel</ShaderType>
       <ShaderModel>5.0</ShaderModel>

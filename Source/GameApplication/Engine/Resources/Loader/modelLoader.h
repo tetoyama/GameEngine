@@ -254,6 +254,7 @@ inline std::shared_ptr<ModelData> LoadModelFromFile(const std::string& path, boo
 
 		// Backend非依存CPU Indexを生成し、既存D3D11 Bufferと将来のRHI Runtimeで共有する。
 		{
+			geometry.skinned = mesh->HasBones();
 			geometry.indices.resize(static_cast<std::size_t>(mesh->mNumFaces) * 3u);
 			std::uint32_t* index = geometry.indices.data();
 

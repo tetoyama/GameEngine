@@ -64,6 +64,42 @@ struct Quadric {
 	}
 };
 
+// 三角形の上で法線が直線で変わるとして、その頂点の法線がどれだけ外れるか (差の二乗の、面積の重み付き平均)。
+struct NormalQuadric {
+	double a[6]{}, b[3]{}, c = 0.0, gradient[3][3]{}, offset[3]{}, weight = 0.0;
+
+	void Triangle(const std::array<Vec, 3>& p, const std::array<const Vertex*, 3>& v){
+		const Vec u = Sub(p[1], p[0]), w = Sub(p[2], p[0]);
+		const double uu = Dot(u, u), uw = Dot(u, w), ww = Dot(w, w), square = uu * ww - uw * uw;
+		if(square <= 1e-6 * uu * ww || square <= 0.0) return;
+		const double area = std::sqrt(square);
+		weight += area;
+		for(int k = 0; k < 3; ++k){
+			const double s0 = v[0]->normal[k], su = v[1]->normal[k] - s0, sw = v[2]->normal[k] - s0;
+			const double x = (su * ww - sw * uw) / square, y = (sw * uu - su * uw) / square;
+			const Vec g = { x * u[0] + y * w[0], x * u[1] + y * w[1], x * u[2] + y * w[2] };
+			const double d = s0 - Dot(g, p[0]);
+			a[0] += area * g[0] * g[0]; a[1] += area * g[1] * g[1]; a[2] += area * g[2] * g[2];
+			a[3] += area * g[0] * g[1]; a[4] += area * g[0] * g[2]; a[5] += area * g[1] * g[2];
+			for(int i = 0; i < 3; ++i){ b[i] += area * d * g[i]; gradient[k][i] += area * g[i]; }
+			c += area * d * d;
+			offset[k] += area * d;
+		}
+	}
+	void Add(const NormalQuadric& q){
+		for(int i = 0; i < 6; ++i) a[i] += q.a[i];
+		for(int i = 0; i < 3; ++i){ b[i] += q.b[i]; offset[i] += q.offset[i]; for(int k = 0; k < 3; ++k) gradient[k][i] += q.gradient[k][i]; }
+		c += q.c;
+		weight += q.weight;
+	}
+	double Sum(const Vec& p, const std::array<float, 3>& n) const {
+		double value = a[0] * p[0] * p[0] + a[1] * p[1] * p[1] + a[2] * p[2] * p[2]
+			+ 2.0 * (a[3] * p[0] * p[1] + a[4] * p[0] * p[2] + a[5] * p[1] * p[2]) + 2.0 * (b[0] * p[0] + b[1] * p[1] + b[2] * p[2]) + c;
+		for(int k = 0; k < 3; ++k) value += n[k] * (n[k] * weight - 2.0 * (gradient[k][0] * p[0] + gradient[k][1] * p[1] + gradient[k][2] * p[2] + offset[k]));
+		return (std::max)(value, 0.0);
+	}
+};
+
 struct Collapse {
 	double cost;
 	std::uint32_t from, to, fromVersion, toVersion;
@@ -76,8 +112,12 @@ struct Collapse {
 
 class Work {
 public:
-	Work(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) : m_vertices(vertices){
+	// locked: 頂点ごとに、動かしてはいけない物 (空なら無し)。
+	// bend: 0 より大きければ、面の上での法線のずれを、その倍率で形のずれとして数える。0 なら頂点どうしの違いだけを軽く見る。
+	Work(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices, const std::vector<bool>& locked = {}, double bend = 0.0) : m_vertices(vertices), m_bend(bend){
 		Weld();
+		m_locked.assign(m_points.size(), false);
+		for(std::size_t v = 0; v < locked.size(); ++v) if(locked[v]) m_locked[m_group[v]] = true;
 		for(std::size_t i = 0; i + 2 < indices.size(); i += 3){
 			const std::array<std::uint32_t, 3> t = { indices[i], indices[i + 1], indices[i + 2] };
 			if(t[0] >= vertices.size() || t[1] >= vertices.size() || t[2] >= vertices.size()) continue;
@@ -138,6 +178,16 @@ private:
 	}
 
 	void BuildQuadrics(){
+		if(m_bend > 0.0){
+			// 原点から遠い小さな面でも桁が落ちないよう、真ん中を原点にして数える。
+			for(const Vec& p : m_points) for(int i = 0; i < 3; ++i) m_middle[i] += p[i] / static_cast<double>(m_points.size());
+			m_normals.resize(m_vertices.size());
+			for(const auto& t : m_triangles){
+				NormalQuadric q;
+				q.Triangle({ Sub(m_points[m_group[t[0]]], m_middle), Sub(m_points[m_group[t[1]]], m_middle), Sub(m_points[m_group[t[2]]], m_middle) }, { &m_vertices[t[0]], &m_vertices[t[1]], &m_vertices[t[2]] });
+				for(const std::uint32_t v : t) m_normals[v].Add(q);
+			}
+		}
 		for(const auto& t : m_triangles){
 			const Vec& p = m_points[m_group[t[0]]];
 			Vec n = Cross(Sub(m_points[m_group[t[1]]], p), Sub(m_points[m_group[t[2]]], p));
@@ -192,6 +242,23 @@ private:
 	double Cost(std::uint32_t from, std::uint32_t to) const {
 		Quadric sum = m_quadrics[from];
 		sum.Add(m_quadrics[to]);
+		if(m_bend > 0.0){
+			double off = 0.0, weight = 0.0;
+			std::array<std::uint32_t, 4> done;
+			std::size_t count = 0;
+			for(const std::uint32_t t : m_around[from]){
+				if(!m_alive[t]) continue;
+				const std::uint32_t a = Corner(t, from), b = Corner(t, to);
+				if(b == kNone || std::find(done.begin(), done.begin() + count, a) != done.begin() + count) continue;
+				if(count < done.size()) done[count++] = a;
+				NormalQuadric q = m_normals[a];
+				q.Add(m_normals[b]);
+				off += q.Sum(Sub(m_points[to], m_middle), m_vertices[b].normal);
+				weight += q.weight;
+			}
+			const Vec edge = Sub(m_points[from], m_points[to]);
+			return sum.Error(m_points[to]) + (weight > 0.0 ? off / weight : 0.0) * Dot(edge, edge) * m_bend;
+		}
 		// 法線の違いは、その傾きで辺の長さだけずれたのと同じくらいに見る。
 		double bend = 0.0;
 		for(const std::uint32_t t : m_around[from]){
@@ -211,9 +278,8 @@ private:
 		Neighbours(group, around);
 		for(const std::uint32_t other : around){
 			if(onlyLarger && other < group) continue;
-			const double there = Cost(group, other), back = Cost(other, group);
-			m_queue.push({ there, group, other, m_version[group], m_version[other] });
-			m_queue.push({ back, other, group, m_version[other], m_version[group] });
+			if(!m_locked[group]) m_queue.push({ Cost(group, other), group, other, m_version[group], m_version[other] });
+			if(!m_locked[other]) m_queue.push({ Cost(other, group), other, group, m_version[other], m_version[group] });
 		}
 	}
 
@@ -273,6 +339,10 @@ private:
 		m_around[from].clear();
 		std::erase_if(m_around[to], [&](std::uint32_t t){ return !m_alive[t]; });
 		m_quadrics[to].Add(m_quadrics[from]);
+		if(m_bend > 0.0) for(const auto& m : moves){
+			const NormalQuadric moved = m_normals[m[0]];
+			m_normals[m[1]].Add(moved);
+		}
 		++m_version[from];
 		++m_version[to];
 		PushEdges(to);
@@ -284,12 +354,14 @@ private:
 	std::vector<Vec> m_points;
 	std::vector<std::vector<std::uint32_t>> m_around;
 	std::vector<std::array<std::uint32_t, 3>> m_triangles;
-	std::vector<bool> m_alive;
+	std::vector<bool> m_alive, m_locked;
 	std::vector<std::uint32_t> m_version;
 	std::vector<Quadric> m_quadrics;
 	std::priority_queue<Collapse> m_queue;
 	std::size_t m_left = 0;
-	double m_error = 0.0;
+	double m_error = 0.0, m_bend;
+	std::vector<NormalQuadric> m_normals;                        // 頂点 (継ぎ目の両側は別) ごと。m_bend > 0 の時だけ
+	Vec m_middle{};
 };
 
 } // namespace detail

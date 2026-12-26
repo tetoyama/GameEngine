@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -58,6 +59,16 @@ private:
 	StaticBatchShadowSubmissionTelemetry& m_telemetry;
 };
 
+// 平行光の影の地図で、画素の半分にあたる World の長さ。奥行きで変わる光 (透視) では 0。
+inline float HalfTexel(ID3D11DeviceContext* context, const DirectX::XMFLOAT4X4& m){
+	if(std::fabs(m._14) + std::fabs(m._24) + std::fabs(m._34) > 1.0e-6f) return 0.0f;
+	D3D11_VIEWPORT viewport{};
+	UINT count = 1;
+	context->RSGetViewports(&count, &viewport);
+	const float scale = std::sqrt(m._11 * m._11 + m._21 * m._21 + m._31 * m._31);      // World 1 m あたりの NDC
+	return count > 0 && viewport.Width > 0.0f && scale > 0.0f ? 1.0f / (scale * viewport.Width) : 0.0f;
+}
+
 // GPU-driven shadow path: per light view GPU frustum culling (no HZB) into
 // the shared compacted instance buffer + one indirect draw per group.
 // Returns false (with no side effects on replacements) when the GPU path is
@@ -111,12 +122,13 @@ inline bool SubmitGpuCulled(
 			++telemetry.mappingFallbackCount;
 			continue;
 		}
-		if(group.instanceCount < 2){
+		const std::size_t minimumInstances = gpu.IsGroupClustered(groupIndex) ? 1 : 2;
+		if(group.instanceCount < minimumInstances){
 			++telemetry.singleInstanceFallbackCount;
 			continue;
 		}
 		const StaticBatchShadowGroupEligibilityResult eligibility =
-			StaticBatchShadowGroupEligibility::Resolve(group, packetIndices, packets);
+			StaticBatchShadowGroupEligibility::Resolve(group, packetIndices, packets, minimumInstances);
 		if(!eligibility.IsEligible()){
 			++telemetry.eligibilityFallbackCount;
 			continue;
@@ -174,6 +186,7 @@ inline bool SubmitGpuCulled(
 	dispatch.countersUav = gpu.ShadowCounters().Uav();
 	// ISSUE-064: Shadow は主 View の LOD 選択に合わせる (cullingView.lod は主 View 由来)。
 	dispatch.lod = cullingView.lod;
+	dispatch.leastError = HalfTexel(context, dispatch.viewProjection);
 	gpu.ResetArgs(context);
 	gpu.Dispatch(context, dispatch);
 

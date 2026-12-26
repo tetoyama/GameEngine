@@ -28,9 +28,10 @@ namespace StaticBatchShadowGroupPacketEligibility {
 inline StaticBatchShadowGroupRejectReason Validate(
 	const StaticBatchPacketCacheEntry& group,
 	std::span<const std::size_t> packetIndices,
-	std::span<const RenderPacket> packets
+	std::span<const RenderPacket> packets,
+	std::size_t minimumInstances = 2
 ) noexcept {
-	if(group.instanceCount < 2){
+	if(group.instanceCount < minimumInstances){
 		return StaticBatchShadowGroupRejectReason::SingleInstance;
 	}
 	if(group.firstInstance > packetIndices.size() ||
