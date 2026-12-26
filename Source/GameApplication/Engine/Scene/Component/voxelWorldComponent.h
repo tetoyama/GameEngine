@@ -35,8 +35,16 @@ struct VoxelWorldComponent {
 	float waterClarity = 9.0f;                      // 底が見える深さの目安 (m)
 
 	bool pixelLight = true;                         // 影と明かりを、画像の画素 (1/16 m) にそろえる
-	float rain = 0.0f;                              // 雨の強さ (0..1)。屋根の下には降らない
+	float rain = 0.0f;                              // 荒れ具合 (0..1)。上がるほど広い範囲で降る。どこで降るかは雲と一緒に流れる (Voxel/VoxelWeather.h)。寒い所では雪
+	float season = 0.25f;                           // 季節 (0..1)。0 = 春の初め, 0.25 = 夏, 0.5 = 秋, 0.75 = 冬
+	float clouds = 0.0f;                            // 四角い雲の量 (0..1)。0 = 描かない
+	float cloudHeight = 210.0f;                     // 雲の底の高さ (m)
+	float bladeDistance = 30.0f;                    // 草のブロックに 1 本ずつ葉を生やす距離 (m)。0 = 生やさない
+	float bladeDensity = 1.0f;                      // その本数の倍率 (0..1)
 	float wetness = 0.0f;                           // 地面のぬれ具合 (0..1)。雨が降っている間は、少なくともその強さ
+
+	// 保存しない。風と雲の流れた距離 (m) は VoxelSystem が進める。press は草を踏む物の足元と、その広さ (Script が決める)。
+	float drift[2]{}, cloudDrift[2]{}, press[4]{};
 
 	YAML::Node encode(){
 		YAML::Node node;
@@ -56,6 +64,11 @@ struct VoxelWorldComponent {
 		node["WaterClarity"] = waterClarity;
 		node["PixelLight"] = pixelLight;
 		node["Rain"] = rain;
+		node["Season"] = season;
+		node["Clouds"] = clouds;
+		node["CloudHeight"] = cloudHeight;
+		node["BladeDistance"] = bladeDistance;
+		node["BladeDensity"] = bladeDensity;
 		node["Wetness"] = wetness;
 		return node;
 	}
@@ -77,6 +90,11 @@ struct VoxelWorldComponent {
 		number("WaterClarity", waterClarity);
 		if(node["PixelLight"]) pixelLight = node["PixelLight"].as<bool>();
 		number("Rain", rain);
+		number("Season", season);
+		number("Clouds", clouds);
+		number("CloudHeight", cloudHeight);
+		number("BladeDistance", bladeDistance);
+		number("BladeDensity", bladeDensity);
 		number("Wetness", wetness);
 		return true;
 	}
@@ -101,7 +119,15 @@ struct VoxelWorldComponent {
 		ImGui::UndoCheckbox("Pixel Light", &pixelLight);
 		ImGui::SetItemTooltip("Shadows and light in steps of one texture pixel");
 		ImGui::UndoSliderFloat("Rain", &rain, 0.0f, 1.0f);
+		ImGui::SetItemTooltip("How stormy it is. Rain falls in patches that travel with the clouds; it snows where it is cold");
 		ImGui::UndoSliderFloat("Wetness", &wetness, 0.0f, 1.0f);
+		ImGui::UndoSliderFloat("Season", &season, 0.0f, 1.0f);
+		ImGui::SetItemTooltip("0 spring, 0.25 summer, 0.5 autumn, 0.75 winter");
+		ImGui::UndoSliderFloat("Clouds", &clouds, 0.0f, 1.0f);
+		ImGui::UndoSliderFloat("Cloud Height", &cloudHeight, 60.0f, 500.0f, "%.0f m");
+		ImGui::UndoSliderFloat("Blade Distance", &bladeDistance, 0.0f, 48.0f, "%.0f m");
+		ImGui::SetItemTooltip("Blades of grass grow on grass blocks this near the camera");
+		ImGui::UndoSliderFloat("Blade Density", &bladeDensity, 0.0f, 1.0f);
 		ImGui::TextDisabled("The entity position is the origin of the world. Move it to start somewhere else.");
 	}
 };
@@ -126,8 +152,13 @@ inline void DescribeComponentSchema(schema::Tag<VoxelWorldComponent>, schema::Co
 		sc::Float("Waves", "Height of the ripples on water.").Min(0),
 		sc::Color("WaterColor", 3, "Colour of deep water (linear).").Seq(),
 		sc::Float("WaterClarity", "Roughly how deep the bottom stays visible.").Min(0).Units("m"),
-		sc::Bool("PixelLight", "Snap light and shadows to the texture pixels (1/16 m)."),
-		sc::Float("Rain", "0 = dry, 1 = heavy. None falls under a roof.").Min(0).Max(1),
-		sc::Float("Wetness", "How wet the ground is (0-1); at least Rain while it rains.").Min(0).Max(1),
+		sc::Bool("PixelLight", "Shadows and light in steps of one texture pixel."),
+		sc::Float("Rain", "How stormy it is, 0 to 1. Rain falls in patches that travel with the clouds, and as snow where it is cold.").Min(0).Max(1),
+		sc::Float("Wetness", "How wet the ground is, 0 to 1.").Min(0).Max(1),
+		sc::Float("Season", "0 = spring, 0.25 = summer, 0.5 = autumn, 0.75 = winter. Hot lands do not change.").Min(0).Max(1),
+		sc::Float("Clouds", "Amount of blocky clouds. 0 = none.").Min(0).Max(1),
+		sc::Float("CloudHeight", "Height of the bottom of the clouds.").Units("m"),
+		sc::Float("BladeDistance", "Blades of grass grow on grass blocks up to here. 0 = none.").Min(0).Units("m"),
+		sc::Float("BladeDensity", "How many of the blades, 0 to 1.").Min(0).Max(1),
 	});
 }

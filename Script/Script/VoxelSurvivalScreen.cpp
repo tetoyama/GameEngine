@@ -3,7 +3,11 @@
 
 #include "ThirdPersonCharacter.h"
 
+#include "VoxelGame/Typing.h"
+
 #include "GameRuntime/GameScriptAPI.h"
+#include "Scene/Component/cameraComponent.h"
+#include "Engine/Voxel/VoxelWeather.h"
 #include "Scene/Component/transformComponent.h"
 #include "Scene/Component/UIComponents.h"
 
@@ -40,7 +44,16 @@ void VoxelSurvival::SetPicture(const std::string& name, const std::string& path)
 std::string VoxelSurvival::Icon(ItemId item) const { return item ? "Asset/Voxel/Icon/" + m_rules.Of(item).name + ".png" : std::string(); }
 std::string VoxelSurvival::NameOf(ItemId item) const {
 	const std::string& name = m_rules.Of(item).name, key = "item." + name, text = Text(key);
-	return text == key ? name : text;
+	if(text != key) return text;
+	// 自動でできた石: 岩の名前と細工の名前 ({0} が岩) をつなぐ。
+	for(size_t at = name.find('_'); at != std::string::npos; at = name.find('_', at + 1)){
+		const std::string stone = "item." + name.substr(0, at), work = "work." + name.substr(at + 1);
+		std::string of = Text(work);
+		const std::string rock = Text(stone);
+		const size_t mark = of.find("{0}");
+		if(of != work && rock != stone && mark != std::string::npos) return of.replace(mark, 3, rock);
+	}
+	return name;
 }
 std::string VoxelSurvival::SourceOf(ItemId item) const {
 	// 決まりから逆に引く: どのブロックが、その物を落とすか。自分を落とすだけの物は書かない。
@@ -54,8 +67,8 @@ std::string VoxelSurvival::SourceOf(ItemId item) const {
 	return sources;
 }
 
-void VoxelSurvival::ShowStack(const std::string& name, const Stack& stack){
-	SetPicture(name + " Icon", stack.Empty() ? std::string() : Icon(stack.item));
+void VoxelSurvival::ShowStack(const std::string& name, const Stack& stack, bool picture){
+	SetPicture(name + " Icon", stack.Empty() || !picture ? std::string() : Icon(stack.item));
 	SetText(name + " Count", stack.Empty() || stack.count < 2 ? "" : std::to_string(stack.count));
 	const int uses = m_rules.Of(stack.item).uses;
 	const bool worn = !stack.Empty() && uses > 0 && stack.wear > 0;
@@ -70,8 +83,19 @@ void VoxelSurvival::ShowStack(const std::string& name, const Stack& stack){
 
 void VoxelSurvival::ScreenInput(float dt){
 	m_sinceClick += dt;
-	if(WasPressed("Player/Bag") || WasPressed("UI/Pause")){ CloseScreen(); return; }
 	Screen& screen = *m_screen;
+	// 言葉を打っている間は、キーを操作として読まない。
+	if(m_searching){
+		const std::string before = m_query;
+		craft::Type(m_query, 20, m_erase, dt, [this](const std::string& action){ return WasPressed(action.c_str()); }, [this](const std::string& action){ return IsHeld(action.c_str()); });
+		if(m_query != before) m_page = 0;
+		if(WasPressed("UI/Pause")){ m_query.clear(); Search(false); return; }
+		if(WasPressed("UI/Submit") || ((WasPressed("Player/Dig") || WasPressed("Player/Place")) && (m_hover >= 0 || m_recipe >= 0))) Search(false);
+		else return;
+	}
+	if(WasPressed("Player/Bag") || WasPressed("UI/Pause")){ CloseScreen(); return; }
+	if(InStation()){ const Vector2 move = ReadVector2("Player/Move"); if(std::hypot(move.x, move.y) > 0.5f || WasPressed("Player/Jump")){ CloseScreen(); return; } }     // 歩き出せば離れる
+	if(WasPressed("Player/Pack")){ const bool pack = screen.Open() == Screen::Kind::Pack; CloseScreen(); if(!pack) OpenPack(); return; }
 	const bool all = WasPressed("Player/Dig"), half = WasPressed("Player/Place"), shift = IsHeld("Player/Walk"), held = IsHeld("Player/Dig") || IsHeld("Player/Place");
 	const Press press = IsHeld("Player/Place") || half ? Press::Half : Press::All;
 	if(m_hover >= 0 && m_hover < kBag) m_fresh[static_cast<size_t>(m_hover)] = false;
@@ -79,6 +103,8 @@ void VoxelSurvival::ScreenInput(float dt){
 		if(screen.Fill(*m_listed[static_cast<size_t>(m_recipe)], shift)) AudioPlay("UI Sound");
 		return;
 	}
+	// 背中の荷物は、右で開く。
+	if(half && m_hover >= kWorn && m_hover - kWorn == screen.PackSlot() && screen.cursor.Empty()){ CloseScreen(); OpenPack(); return; }
 	if(m_hover >= 0){
 		for(int n = 0; n < kHotbar; ++n) if(WasPressed(("Player/Hot" + std::to_string(n + 1)).c_str())) screen.Swap(m_hover, n);
 		if(WasPressed("Player/NextBlock")) screen.Wheel(m_hover, true);
@@ -89,12 +115,17 @@ void VoxelSurvival::ScreenInput(float dt){
 			if(!at.Empty()){ Stack one = at; if(!shift) one.count = 1; if((at.count -= one.count) <= 0) at = {}; Drop(one, {m_feet.x, m_feet.y + 1.3f, m_feet.z}, true); }
 		}
 	}
-	if(WasPressed("Player/NextShape")) screen.Sort(m_hover >= kChest);
+	if(WasPressed("Player/NextShape")) screen.Sort(m_hover >= kChest && m_hover < kWorn);
 	if(WasPressed("Player/Stow") && screen.Stow() > 0) AudioPlay("UI Sound");
 
 	// 押して、離すまでに通ったマスを覚える。1 マスだけなら普通に押した事にし、幾つもなら配る。
 	if((all || half) && m_hover >= 0){
-		if(shift){ screen.Shift(m_hover); m_drag = {-1, m_hover}; }
+		if(shift){
+			// 続けて 2 回なら、同じ種類を全部。
+			if(all && m_hover == m_lastClick && m_sinceClick < 0.35f && m_lastItem) screen.ShiftAll(m_hover, m_lastItem);
+			else{ m_lastItem = screen.At(m_hover).item; m_lastClick = m_hover; m_sinceClick = 0.0f; screen.Shift(m_hover); }
+			m_drag = {-1, m_hover};
+		}
 		else if(screen.cursor.Empty()){ screen.Click(m_hover, press); m_lastClick = m_hover; m_sinceClick = 0.0f; m_drag.clear(); }
 		else m_drag = {m_hover};
 		return;
@@ -113,24 +144,45 @@ void VoxelSurvival::ScreenInput(float dt){
 	m_lastClick = -1;
 }
 
+void VoxelSurvival::Search(bool on){
+	m_searching = on;
+	EnableActionMap("Type", on);
+}
+// アイテムの名前 (今の言語) と、決まりの中の英語の名前の、どちらかに含まれていれば合う。日本語の画面でも iron で鉄が見つかる。
+bool VoxelSurvival::Matches(ItemId item) const {
+	if(m_query.empty()) return true;
+	const auto flat = [](std::string text){ for(char& c : text) c = c == '_' ? ' ' : static_cast<char>(c >= 'A' && c <= 'Z' ? c + 32 : c); return text; };
+	const std::string query = flat(m_query);
+	return flat(m_rules.Of(item).name).find(query) != std::string::npos || flat(NameOf(item)).find(query) != std::string::npos;
+}
+
 void VoxelSurvival::ShowScreen(){
 	const Screen::Kind kind = m_screen->Open();
 	const bool crafts = kind == Screen::Kind::Bag || kind == Screen::Kind::Workbench;
 	SetVisible("Craft Part", crafts);
 	SetVisible("Furnace Part", kind == Screen::Kind::Furnace);
-	SetVisible("Chest Part", kind == Screen::Kind::Chest);
+	SetVisible("Chest Part", m_screen->Boxed());
+	SetVisible("Back Part", !m_screen->Boxed() && !InStation());
+	SetVisible("Bag View", stationView && (kind == Screen::Kind::Workbench || kind == Screen::Kind::Furnace));
+	SetText("Bag View Label", Text(InStation() ? "survival.view_screen" : "survival.view_station"));
+	if(!m_screen->Boxed()) for(size_t n = 0; n < kWear; ++n) SetText("Place " + std::to_string(n + 1), n < m_rules.places.size() && m_screen->worn[n].Empty() ? Text("wear." + m_rules.places[n]) : "");
+	SetText("Bag Search Label", m_searching ? m_query + "_" : m_query.empty() ? Text("survival.search") : m_query);
 	SetVisible("Recipe Part", crafts);
-	SetText("Bag Heading", Text(kind == Screen::Kind::Workbench ? "item.workbench" : kind == Screen::Kind::Furnace ? "item.furnace" : kind == Screen::Kind::Chest ? "item.chest" : "survival.bag"));
+	SetText("Bag Heading", Text(kind == Screen::Kind::Workbench ? "item.workbench" : kind == Screen::Kind::Furnace ? "item.furnace" : kind == Screen::Kind::Chest ? "item.chest" : kind == Screen::Kind::Pack ? "item." + m_rules.Of(m_screen->worn[static_cast<size_t>((std::max)(m_screen->PackSlot(), 0))].item).name : "survival.bag"));
 	for(int slot = 0; slot < kSlots; ++slot){
 		const std::string name = "Slot " + std::to_string(slot);
 		const bool has = m_screen->Has(slot);
 		if(slot >= kBag) SetVisible(name, has);
 		if(!has) continue;
-		ShowStack(name, m_screen->At(slot));
+		const Stack stack = m_screen->At(slot);
+		const bool inWorld = InStation() && slot >= kGrid && slot < kChest;
+		ShowStack(name, stack, !inWorld);
+		if(auto* icon = stack.Empty() ? nullptr : GetComponent<UIImageComponent>(Find(name + " Icon"))) icon->color.a = Matches(stack.item) ? 1.0f : 0.15f;
 		if(slot >= kBag) continue;
 		SetVisible(name + " New", m_fresh[static_cast<size_t>(slot)]);
 		SetVisible(name + " Lock", m_screen->lock[static_cast<size_t>(slot)]);
 	}
+	if(InStation()) ShowStation();
 	// 持った物は、指しているマスの上に浮かせる。
 	ShowStack("Cursor", m_screen->cursor);
 	SetVisible("Cursor", !m_screen->cursor.Empty());
@@ -150,7 +202,8 @@ void VoxelSurvival::ShowScreen(){
 }
 
 void VoxelSurvival::ShowRecipes(){
-	const auto recipes = m_screen->Recipes(m_onlyPossible);
+	auto recipes = m_screen->Recipes(m_onlyPossible);
+	std::erase_if(recipes, [this](const Screen::Craftable& one){ return !Matches(one.recipe->result.item); });
 	const int pages = (std::max)((static_cast<int>(recipes.size()) + 23) / 24, 1);
 	m_page = std::clamp(m_page, 0, pages - 1);
 	m_listed.clear();
@@ -192,14 +245,135 @@ void VoxelSurvival::ShowTip(){
 		if(item.damage > 1.0f){ std::snprintf(number, sizeof(number), " %.1f", item.damage * 0.5f); add(Text("survival.damage") + number); }
 		if(item.food > 0.0f){ std::snprintf(number, sizeof(number), " %.1f", item.food * 0.5f); add(Text("survival.food") + number); }
 		if(item.fuel > 0.0f){ std::snprintf(number, sizeof(number), " %.0f s", item.fuel); add(Text("survival.fuel") + number); }
+		if(item.pack > 0){
+			std::string inside;
+			int kinds = 0;
+			if(stack.inside) for(const Stack& one : *stack.inside) if(!one.Empty() && ++kinds <= 5) inside += (inside.empty() ? "" : ", ") + NameOf(one.item) + " " + std::to_string(one.count);
+			add(Text("survival.pack_size") + " " + std::to_string(kinds) + " / " + std::to_string(item.pack));
+			add(kinds > 5 ? inside + " ..." : inside);
+			if(m_hover >= kWorn) add(Text("survival.pack_open"));
+		}
+		// 身に着ける物: 着ける所と、効き目。
+		if(!item.wear.empty()) add(Text("wear." + item.wear));
+		std::map<std::string, float> gives(item.gives.begin(), item.gives.end());
+		for(const auto& [name, value] : gives){
+			const bool metres = name == "reach" || name == "magnet", count = name == "air", plain = name == "glide" || name == "smelt";
+			std::snprintf(number, sizeof(number), plain ? "" : metres ? " +%.1f m" : count ? " +%.0f" : name == "fall" || name == "guard" ? " -%.0f%%" : " +%.0f%%", metres || count ? value : value * 100.0f);
+			add(Text("gift." + name) + number);
+		}
+		int total = 0;
+		for(int slot = 0; slot < kSlots; ++slot) if(slot != kResult && m_screen->Has(slot)) if(const Stack one = m_screen->At(slot); !one.Empty() && one.item == stack.item) total += one.count;
+		if(total > stack.count) add(Text("survival.total") + " " + std::to_string(total));
 		if(const std::string from = SourceOf(stack.item); !from.empty()) add(Text("survival.from") + " " + from);
 		if(m_hover < kBag && m_screen->lock[static_cast<size_t>(m_hover)]) add(Text("survival.locked"));
 	}
+	else if(m_hover >= kWorn && m_screen->Has(m_hover)){ title = Text("wear." + m_rules.places[static_cast<size_t>(m_hover - kWorn)]); add(Text("survival.wear_here")); }
 	SetText("Bag Tip", title);
 	SetText("Bag Tip Detail", detail);
 }
 
 // ---------------------------------------------------------------- 遊んでいる間
+
+// 見ている物を調べる: 近い順に、生き物、落ちている物、ブロック、液体。
+VoxelSurvival::Seen VoxelSurvival::See() const {
+	Seen seen;
+	char text[96];
+	const auto* lens = GetComponent<CameraComponent>(FindEntity(cameraName.c_str()));
+	if(!lens) return seen;
+	const Point eye = Eye();
+	Point to{lens->Target.x - eye[0], lens->Target.y - eye[1], lens->Target.z - eye[2]};
+	const float back = (std::max)(std::hypot(to[0], to[1], to[2]), 1.0e-4f);
+	for(float& one : to) one /= back;
+	const float wall = m_target.hit ? m_target.hit.distance : 1.0e9f;
+	// 視線に沿った距離。外れていれば負。
+	const auto along = [&](const Point& middle, float wide, float high){
+		const Point off{middle[0] - eye[0], middle[1] - eye[1], middle[2] - eye[2]};
+		const float t = off[0] * to[0] + off[1] * to[1] + off[2] * to[2];
+		return t > 0.0f && std::hypot(off[0] - to[0] * t, off[2] - to[2] * t) < wide && std::abs(off[1] - to[1] * t) < high ? t : -1.0f;
+	};
+	const Creature* beast = nullptr;
+	float nearest = (std::min)(wall, back + 14.0f);
+	for(const Creature& one : m_beasts) if(const float t = along({one.at[0], one.at[1] + one.Height() * 0.5f, one.at[2]}, one.Width() + 0.25f, one.Height() * 0.5f + 0.2f); t > 0.0f && t < nearest){ nearest = t; beast = &one; }
+	if(beast){
+		static const char* const names[] = {"sheep", "boar", "shade"};
+		const float full = Born(beast->kind, {}).health;
+		seen.name = Text(std::string("beast.") + names[static_cast<int>(beast->kind)]);
+		std::snprintf(text, sizeof(text), "%.0f / %.0f", std::ceil(beast->health), full);
+		seen.detail = Text("survival.health") + " " + text + "   " + Text(beast->Hostile() ? "survival.hostile" : "survival.gentle");
+		seen.bar = std::clamp(beast->health / full, 0.0f, 1.0f);
+		seen.color = beast->Hostile() ? std::array{0.8f, 0.2f, 0.75f} : std::array{0.9f, 0.2f, 0.15f};
+		if(!beast->Hostile()) seen.icon = Icon(m_rules.Find(beast->kind == Beast::Sheep ? "wool" : "meat"));
+		return seen;
+	}
+	const Dropped* drop = nullptr;
+	nearest = (std::min)(wall, back + 8.0f);
+	for(const Dropped& one : m_drops) if(const float t = along(one.at, 0.3f, 0.3f); t > 0.0f && t < nearest){ nearest = t; drop = &one; }
+	if(drop){
+		seen.name = NameOf(drop->stack.item) + (drop->stack.count > 1 ? " x" + std::to_string(drop->stack.count) : "");
+		seen.icon = Icon(drop->stack.item);
+		seen.detail = Text("survival.dropped");
+		return seen;
+	}
+	if(!m_target.found){
+		// 水や溶岩の面。
+		const float end = (std::min)(wall, back + Reach());
+		for(float t = back; t < end; t += 0.15f) if(const uint32_t liquid = m_voxel->LiquidAt({eye[0] + to[0] * t, eye[1] + to[1] * t, eye[2] + to[2] * t})){
+			const std::string& name = m_blockNames[liquid];
+			const ItemId bucket = m_rules.Find(name == "lava" ? "lava_bucket" : "water_bucket");
+			seen.name = NameOf(m_rules.Find(name));
+			seen.icon = Icon(bucket);
+			seen.detail = Text("survival.scoop");
+			break;
+		}
+		return seen;
+	}
+	const std::string& block = m_target.block;
+	seen.name = NameOf(m_rules.Find(block));
+	seen.icon = Icon(m_rules.Find(block == "furnace_lit" ? "furnace" : block));
+	const auto add = [&](const std::string& more){ if(!more.empty()) seen.detail += (seen.detail.empty() ? "" : "   ") + more; };
+	// 掘るのに要る物と、今の手での秒数。
+	const Mining& mining = m_rules.MiningOf(block);
+	if(!mining.tool.empty()){
+		static const char* const tiers[] = {"wood_", "wood_", "stone_", "iron_", "crystal_"};
+		seen.tool = m_rules.Find(tiers[std::clamp(mining.tier, 0, 4)] + mining.tool);
+		seen.right = mining.tier > 0 ? m_rules.Harvests(block, Held()) : m_rules.Of(Held().item).tool == mining.tool;
+	}
+	if(mining.hardness < 0.0f) add(Text("survival.unbreakable"));
+	else if(const float seconds = DigSeconds(block); seconds > 0.0f){ std::snprintf(text, sizeof(text), " %.1f", seconds); add(Text("survival.seconds") + text); if(mining.tier > 0 && !seen.right) add(Text("survival.no_drop")); }
+	const auto gather = [&](const Slots& slots){
+		std::map<ItemId, int> inside;
+		size_t used = 0;
+		for(const Stack& stack : slots) if(!stack.Empty()){ inside[stack.item] += stack.count; ++used; }
+		std::vector<Stack> most;
+		for(const auto& [item, count] : inside) most.push_back({item, count});
+		std::stable_sort(most.begin(), most.end(), [](const Stack& a, const Stack& b){ return a.count > b.count; });
+		seen.detail = std::to_string(used) + " / " + std::to_string(slots.size()) + (most.size() > 9 ? "   +" + std::to_string(most.size() - 9) : "");
+		if(most.empty()) seen.detail = Text("survival.empty");
+		if(most.size() > 9) most.resize(9);
+		seen.items = std::move(most);
+	};
+	if(const auto found = m_chests.find(m_target.at); found != m_chests.end()) gather(found->second);
+	if(const auto found = m_tables.find(m_target.at); found != m_tables.end()) gather(found->second);
+	if(const auto found = m_furnaces.find(m_target.at); found != m_furnaces.end()){
+		const Furnace& furnace = found->second;
+		const float seconds = furnace.Seconds(m_rules);
+		seen.detail = furnace.Burning() && seconds > 0.0f ? NameOf(furnace.input.item) + " " + std::to_string(static_cast<int>(furnace.progress / seconds * 100.0f)) + "%" : Text("survival.idle");
+		if(furnace.Burning()){
+			std::snprintf(text, sizeof(text), " %.0f", furnace.burn);
+			add(Text("survival.fuel_left") + text);
+			if(seconds > 0.0f){ seen.bar = std::clamp(furnace.progress / seconds, 0.0f, 1.0f); seen.color = {1.0f, 0.5f, 0.15f}; }
+		}
+		for(const Stack& stack : {furnace.input, furnace.fuel, furnace.output}) if(!stack.Empty()) seen.items.push_back(stack);
+	}
+	if(block.rfind("wheat_", 0) == 0){
+		seen.detail = block == "wheat_3" ? Text("survival.ripe") : Text("survival.growing") + " " + std::to_string((block.back() - '0') * 33) + "%";
+		if(block != "wheat_3"){ seen.bar = static_cast<float>(block.back() - '0') / 3.0f; seen.color = {0.4f, 0.85f, 0.3f}; }
+	}
+	if(block == "sapling" || block.rfind("wheat_", 0) == 0){ if(m_warmth < -0.05f && block != "wheat_3") add(Text("survival.too_cold")); }
+	if(block == "bed") add(Text(m_bed && *m_bed == m_target.at ? "survival.my_bed" : "survival.use_bed"));
+	if(const float glow = m_voxel->GlowOf(BlockId(block)); glow > 0.0f) add(Text("survival.light") + " " + std::to_string(std::clamp(static_cast<int>(std::lround(glow * 3.0f)), 0, 14)));
+	return seen;
+}
 
 void VoxelSurvival::ShowCompass(){
 	const ThirdPersonCharacter* player = Player();
@@ -256,37 +430,27 @@ void VoxelSurvival::ShowHud(float dt){
 	const bool under = m_life.air < Life::kAir - 0.05f;
 	for(int n = 0; n < 10; ++n) SetVisible("Air " + std::to_string(n + 1), under && m_life.air / Life::kAir * 10.0f > static_cast<float>(n));
 
-	// 見ている物。
-	std::string name, detail;
-	if(m_target.found && !ScreenOpen()){
-		const std::string& block = m_target.block;
-		name = NameOf(m_rules.Find(block));
-		const Mining& mining = m_rules.MiningOf(block);
-		if(mining.hardness < 0.0f) detail = Text("survival.unbreakable");
-		else if(!mining.tool.empty() && mining.tier > 0) detail = (m_rules.Harvests(block, Held()) ? "\xE2\x97\x8B " : "\xC3\x97 ") + Text("survival.tool_" + mining.tool) + (mining.tier > 1 ? " (" + Text("survival.tier_" + std::to_string(mining.tier)) + ")" : "");
-		else if(!mining.tool.empty()) detail = Text("survival.tool_" + mining.tool);
-		if(const auto found = m_furnaces.find(m_target.at); found != m_furnaces.end()){
-			const Furnace& furnace = found->second;
-			const float seconds = furnace.Seconds(m_rules);
-			detail = furnace.Burning() && seconds > 0.0f ? NameOf(furnace.input.item) + " " + std::to_string(static_cast<int>(furnace.progress / seconds * 100.0f)) + "%" : furnace.output.Empty() ? Text("survival.idle") : NameOf(furnace.output.item) + " " + std::to_string(furnace.output.count);
+	// 見ている物。中身を調べ直すのは、少し間を置く。
+	if((m_seenAge += dt) > 0.1f){ m_seenAge = 0.0f; m_seen = ScreenOpen() ? Seen{} : See(); }
+	if(m_mining && m_needed > 0.0f && m_progress > 0.0f){ m_seen.bar = std::clamp(m_progress / m_needed, 0.0f, 1.0f); m_seen.color = {0.95f, 0.75f, 0.25f}; }
+	SetVisible("Look", !m_seen.name.empty() && hud);
+	if(!m_seen.name.empty()){
+		SetText("Look Name", m_seen.name);
+		SetText("Look Detail", m_seen.detail);
+		SetPicture("Look Icon", m_seen.icon);
+		SetPicture("Look Tool", Icon(m_seen.tool));
+		SetText("Look Tool Mark", !m_seen.tool ? "" : m_seen.right ? "\xE2\x97\x8B" : "\xC3\x97");
+		if(auto* mark = GetComponent<UITextComponent>(Find("Look Tool Mark"))) mark->color = m_seen.right ? decltype(mark->color){0.45f, 0.95f, 0.4f, 1.0f} : decltype(mark->color){1.0f, 0.35f, 0.25f, 1.0f};
+		SetVisible("Look Bar", m_seen.bar >= 0.0f);
+		if(auto* rect = GetComponent<UIRectComponent>(Find("Look Bar"))) rect->rect.sizeDelta.x = 360.0f * (std::max)(m_seen.bar, 0.0f);
+		if(auto* image = GetComponent<UIImageComponent>(Find("Look Bar"))) image->color = {m_seen.color[0], m_seen.color[1], m_seen.color[2], 1.0f};
+		for(size_t n = 0; n < 9; ++n){
+			const std::string cell = "Look Item " + std::to_string(n + 1);
+			SetVisible(cell, n < m_seen.items.size());
+			if(n < m_seen.items.size()) ShowStack(cell, m_seen.items[n]);
 		}
-		if(const auto found = m_chests.find(m_target.at); found != m_chests.end()){
-			std::map<ItemId, int> inside;
-			for(const Stack& stack : found->second) if(!stack.Empty()) inside[stack.item] += stack.count;
-			std::vector<std::pair<int, ItemId>> most;
-			for(const auto& [item, count] : inside) most.push_back({count, item});
-			std::sort(most.rbegin(), most.rend());
-			detail.clear();
-			for(size_t n = 0; n < most.size() && n < 4; ++n) detail += (n ? ", " : "") + NameOf(most[n].second) + " " + std::to_string(most[n].first);
-			if(most.size() > 4) detail += " ...";
-			if(most.empty()) detail = Text("survival.empty");
-		}
-		if(block.rfind("wheat_", 0) == 0) detail = block == "wheat_3" ? Text("survival.ripe") : std::to_string((block.back() - '0') * 33) + "%";
+		if(auto* rect = GetComponent<UIRectComponent>(Find("Look"))) rect->rect.sizeDelta.y = m_seen.items.empty() ? 56.0f : 98.0f;
 	}
-	SetVisible("Look", !name.empty() && !m_hideHud);
-	SetText("Look Name", name);
-	SetText("Look Detail", detail);
-	SetPicture("Look Icon", name.empty() ? std::string() : Icon(m_rules.Find(m_target.block == "furnace_lit" ? "furnace" : m_target.block)));
 
 	// 拾った物。
 	for(size_t n = 0; n < m_notes.size();){ if((m_notes[n].left -= dt) <= 0.0f) m_notes.erase(m_notes.begin() + static_cast<std::ptrdiff_t>(n)); else ++n; }
@@ -308,6 +472,12 @@ void VoxelSurvival::ShowHud(float dt){
 	const Place at = PlaceOf(m_feet);
 	std::snprintf(text, sizeof(text), "%d, %d, %d", at[0], at[1], at[2]);
 	SetText("Place Text", text);
+	// 季節と、今いる所の天気と気温。
+	static const char* const seasons[] = {"spring", "summer", "autumn", "winter"};
+	const float year = Year();
+	const char* const sky = m_rain.here > 0.15f ? (m_rain.snow ? "snow" : m_rain.here > 0.7f ? "heavy_rain" : "rain") : m_rain.cloud > 0.55f ? "cloudy" : "clear";
+	std::snprintf(text, sizeof(text), "   %d\xC2\xB0", static_cast<int>(std::lround((m_warmth - voxel::weather::kSnowBelow) * 28.0f)));
+	SetText("Air Text", Text(std::string("season.") + seasons[static_cast<int>(year * 4.0f) & 3]) + "   " + Text(std::string("sky.") + sky) + text);
 	ShowCompass();
 
 	// 土地の名前。最近通った 5 つは出さず、続けても出さない。

@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <unordered_map>
@@ -25,6 +26,7 @@ namespace craft {
 
 using ItemId = std::uint16_t;               // 0 = 無し
 
+inline constexpr std::size_t kWear = 8;      // 身に着ける所の数の上限
 struct Item {
 	std::string name, icon;                 // icon: 画像の Asset のパス。空なら Asset/Voxel/Icon/<name>.png
 	int stack = 64;
@@ -35,11 +37,15 @@ struct Item {
 	float food = 0.0f, saturation = 0.0f;   // 戻る空腹と、その後しばらく減らない分
 	float fuel = 0.0f;                      // 燃える秒数
 	std::string plant;                      // 耕した土に植えると、このブロックになる
+	int pack = 0;                           // 背負って物を入れられるマスの数 (0 = 入れ物ではない)
+	std::string wear;                       // 身に着ける所 (決まりの wear の名前)
+	std::unordered_map<std::string, float> gives;     // 着けている間の効き目。名前の意味は Gifts
 };
 
 struct Drop { ItemId item = 0; int low = 1, high = 1; float chance = 1.0f; };
 
 struct Mining {
+	std::string root;                       // 同じ鉱脈として扱う元のブロック (like)。空なら自分だけ
 	float hardness = 1.0f;                  // 素手で合う道具の要らない物なら、この 1.5 倍の秒数。負 = 壊せない
 	std::string tool;                       // 速く掘れる道具
 	int tier = 0;                           // これ未満の道具では、壊せても何も落とさない。0 = 素手でよい
@@ -52,9 +58,12 @@ struct Mining {
 struct Stack {
 	ItemId item = 0;
 	int count = 0, wear = 0;                // wear: 道具を使った回数
+	std::shared_ptr<std::vector<Stack>> inside;     // 背負う荷物の中身。物が動いても、同じ中身を指し続ける
 	bool Empty() const noexcept { return item == 0 || count <= 0; }
-	bool Same(const Stack& other) const noexcept { return item == other.item && wear == other.wear; }
-	bool operator==(const Stack&) const = default;
+	bool Same(const Stack& other) const noexcept { return item == other.item && wear == other.wear && !inside && !other.inside; }
+	bool Loaded() const { return inside && std::any_of(inside->begin(), inside->end(), [](const Stack& one){ return !one.Empty(); }); }
+	bool operator==(const Stack& other) const { return item == other.item && count == other.count && wear == other.wear && (inside == other.inside || (inside && other.inside && *inside == *other.inside)); }
+	Stack Part(int amount) const { Stack some = *this; some.count = amount; return some; }
 };
 
 struct Ingredient { std::vector<ItemId> any; bool Accepts(ItemId item) const { return any.empty() ? item == 0 : std::find(any.begin(), any.end(), item) != any.end(); } };
@@ -69,6 +78,9 @@ struct Smelting { Ingredient from; Stack result; float seconds = 10.0f; };
 
 class ItemRules {
 public:
+	std::vector<std::string> places;          // 身に着ける所。同じ名前を並べると、その数だけ着けられる
+	std::vector<ItemId> finds;                // 影がまれに落とす物
+	float findChance = 0.0f;
 	std::vector<Item> items{1};
 	std::unordered_map<std::string, ItemId> ids;
 	std::unordered_map<std::string, std::vector<std::string>> tags;
@@ -81,8 +93,10 @@ public:
 	ItemId Find(const std::string& name) const { const auto found = ids.find(name); return found == ids.end() ? ItemId{0} : found->second; }
 	int StackSize(const Stack& stack) const { return (std::max)(Of(stack.item).stack, 1); }
 	const Mining& MiningOf(const std::string& block) const { static const Mining plain; const auto found = mining.find(block); return found == mining.end() ? plain : found->second; }
+	// *_名前 は、終わりが _名前 の物の全部。
+	static bool Ends(const std::string& name, const std::string& pattern){ return !pattern.empty() && pattern[0] == '*' && name.size() >= pattern.size() && name.ends_with(pattern.substr(1)); }
 	bool Is(const std::string& name, const std::string& pattern) const {
-		if(pattern.empty() || pattern[0] != '#') return name == pattern;
+		if(pattern.empty() || pattern[0] != '#') return name == pattern || Ends(name, pattern);
 		const auto found = tags.find(pattern.substr(1));
 		return found != tags.end() && std::any_of(found->second.begin(), found->second.end(), [&](const std::string& one){ return Is(name, one); });
 	}
@@ -101,20 +115,34 @@ public:
 				catch(const YAML::Exception& exception){ rules.errors.push_back(where + ": " + exception.what()); }
 			}
 		};
+		if(const YAML::Node places = root["wear"]) rules.places = places.as<std::vector<std::string>>();
+		if(rules.places.size() > kWear) rules.places.resize(kWear);
 		each("tags", [&](const std::string&, const std::string& name, const YAML::Node& node){ rules.tags[name] = node.as<std::vector<std::string>>(); });
 		each("items", [&](const std::string&, const std::string& name, const YAML::Node& node){
 			Item& item = rules.items[rules.Add(name)];
 			Get(node, "icon", item.icon); Get(node, "stack", item.stack); Get(node, "block", item.block); Get(node, "tool", item.tool); Get(node, "tier", item.tier);
 			Get(node, "uses", item.uses); Get(node, "speed", item.speed); Get(node, "damage", item.damage); Get(node, "food", item.food);
-			Get(node, "saturation", item.saturation); Get(node, "fuel", item.fuel); Get(node, "plant", item.plant);
-			if(item.uses > 0) item.stack = 1;
+			Get(node, "saturation", item.saturation); Get(node, "fuel", item.fuel); Get(node, "plant", item.plant); Get(node, "pack", item.pack); Get(node, "wear", item.wear);
+			if(const YAML::Node gives = node["gives"]) for(const auto& one : gives) item.gives[one.first.as<std::string>()] = one.second.as<float>();
+			if(item.uses > 0 || item.pack > 0 || !item.wear.empty()) item.stack = 1;
 		});
+		if(const YAML::Node finds = root["finds"]){
+			Get(finds, "chance", rules.findChance);
+			for(const std::string& name : rules.Expand(finds["from"].as<std::string>(std::string{}))) if(const ItemId item = rules.Find(name)) rules.finds.push_back(item);
+		}
 		// 落とす物を書いていないブロックは、自分を落とす。
 		for(const std::string& name : blocks) rules.mining[name].drops = {{rules.Find(name)}};
 		each("mining", [&](const std::string& where, const std::string& name, const YAML::Node& node){
-			for(const std::string& block : name[0] == '#' ? rules.Expand(name) : std::vector<std::string>{name}){
+			for(const std::string& block : rules.Expand(name)){
 				if(!rules.mining.contains(block)){ rules.errors.push_back(where + ": unknown block '" + block + "'"); continue; }
 				Mining& mine = rules.mining[block];
+				// like: 同じ決まりと、同じ鉱脈の仲間。
+				if(const YAML::Node like = node["like"]){
+					const std::string root = like.as<std::string>();
+					if(!rules.mining.contains(root)){ rules.errors.push_back(where + ": unknown block '" + root + "'"); continue; }
+					mine = rules.mining[root];
+					mine.root = root;
+				}
 				Get(node, "hardness", mine.hardness); Get(node, "tool", mine.tool); Get(node, "tier", mine.tier); Get(node, "falls", mine.falls); Get(node, "needs", mine.needs);
 				if(const YAML::Node drops = node["drops"]){
 					mine.drops.clear();
@@ -136,26 +164,38 @@ public:
 		each("fuel", [&](const std::string& where, const std::string& name, const YAML::Node& node){
 			for(const ItemId id : rules.Ingredients(where, name).any) rules.items[id].fuel = node.as<float>();
 		});
-		each("recipes", [&](const std::string& where, const std::string&, const YAML::Node& node){
+		const auto recipe = [&](const std::string& where, const YAML::Node& node, const std::string& each){
+			// each の仲間 1 つごとのレシピでは、{} がその名前になる。
+			const auto named = [&](std::string name){ if(const std::size_t at = name.find("{}"); at != std::string::npos) name.replace(at, 2, each); return name; };
 			Recipe recipe;
-			recipe.result = {rules.Known(where, node["result"].as<std::string>()), node["count"].as<int>(1)};
+			recipe.result = {rules.Known(where, named(node["result"].as<std::string>())), node["count"].as<int>(1)};
 			if(const YAML::Node rows = node["shape"]){
 				recipe.height = static_cast<int>(rows.size());
 				for(const YAML::Node& row : rows) recipe.width = (std::max)(recipe.width, static_cast<int>(row.as<std::string>().size()));
 				for(const YAML::Node& row : rows){
 					std::string line = row.as<std::string>();
 					line.resize(static_cast<std::size_t>(recipe.width), ' ');
-					for(const char mark : line) recipe.cells.push_back(mark == ' ' ? Ingredient{} : rules.Ingredients(where, node["key"][std::string(1, mark)].as<std::string>()));
+					for(const char mark : line) recipe.cells.push_back(mark == ' ' ? Ingredient{} : rules.Ingredients(where, named(node["key"][std::string(1, mark)].as<std::string>())));
 				}
 			}
-			else for(const YAML::Node& from : node["from"]) recipe.cells.push_back(rules.Ingredients(where, from.as<std::string>()));
+			else for(const YAML::Node& from : node["from"]) recipe.cells.push_back(rules.Ingredients(where, named(from.as<std::string>())));
 			if(recipe.result.item && !recipe.cells.empty()) rules.recipes.push_back(std::move(recipe));
+		};
+		each("recipes", [&](const std::string& where, const std::string&, const YAML::Node& node){
+			if(!node["each"]){ recipe(where, node, {}); return; }
+			for(const std::string& one : rules.Expand(node["each"].as<std::string>())) recipe(where, node, one);
 		});
 		each("smelting", [&](const std::string& where, const std::string&, const YAML::Node& node){
 			Smelting smelt{rules.Ingredients(where, node["from"].as<std::string>()), {rules.Known(where, node["result"].as<std::string>()), node["count"].as<int>(1)}, node["seconds"].as<float>(10.0f)};
 			if(smelt.result.item) rules.smelting.push_back(std::move(smelt));
 		});
 		return rules;
+	}
+
+	// 一緒に掘る仲間か。岩が違っても、同じ鉱石なら仲間。
+	bool Kin(const std::string& a, const std::string& b) const {
+		const std::string& ra = MiningOf(a).root, & rb = MiningOf(b).root;
+		return a == b || (ra.empty() ? a : ra) == (rb.empty() ? b : rb);
 	}
 
 	// 掘り終わるまでの秒数。負 = 壊せない。
@@ -222,8 +262,9 @@ private:
 		return id;
 	}
 	std::vector<std::string> Expand(const std::string& name, int depth = 0) const {
-		if(name.empty() || name[0] != '#') return {name};
 		std::vector<std::string> out;
+		if(!name.empty() && name[0] == '*'){ for(const Item& item : items) if(Ends(item.name, name)) out.push_back(item.name); return out; }
+		if(name.empty() || name[0] != '#') return {name};
 		if(const auto found = tags.find(name.substr(1)); found != tags.end() && depth < 4) for(const std::string& one : found->second) for(std::string& each : Expand(one, depth + 1)) out.push_back(std::move(each));
 		return out;
 	}

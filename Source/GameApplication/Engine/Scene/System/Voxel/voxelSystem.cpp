@@ -22,6 +22,7 @@
 #include "Scene/scene.h"
 #include "Scene/sceneManager.h"
 #include "System/Render/Features/Voxel/VoxelRenderer.h"
+#include "System/Render/PostGraph/PostGraphRenderer.h"
 #include "System/Render/RenderSystem/RenderPass/RenderPassContext.h"
 #include "System/Render/RenderSystem/RenderQuality.h"
 
@@ -182,6 +183,18 @@ std::vector<VoxelSystem::Visible> VoxelSystem::Prepare(const RenderPassContext& 
 			if(!settings || !settings->enabled || components.HasComponent<DisabledComponent>(entity) || components.HasComponent<HiddenComponent>(entity)) continue;
 			VoxelWorldInstance* world = Resolve(context, entity, *settings);
 			if(!world || !world->renderer->EnsureResources()) continue;
+			if(world->driftFrame != frame){
+				// 風は向きも強さも変わるので、流れた距離を足していく。雲は、上空の風で少し速い。
+				const float now = PostGraphRenderer::Instance().Time(), dt = std::clamp(now - world->driftTime, 0.0f, 0.1f), direction = settings->windDirection * 0.01745329f;
+				world->driftFrame = frame;
+				world->driftTime = now;
+				VoxelWorldComponent* moving = components.GetComponent<VoxelWorldComponent>(entity);
+				const float toward[2]{std::sin(direction), std::cos(direction)};
+				for(int n = 0; n < 2; ++n){
+					moving->drift[n] += toward[n] * settings->wind * 6.0f * dt;
+					moving->cloudDrift[n] += toward[n] * (2.0f + settings->wind * 4.0f) * dt;
+				}
+			}
 			const float scale = render::CurrentQuality().ambientOcclusion ? 1.0f : 0.7f;    // 低い画質では近くだけ
 			voxel::StreamView stream;
 			stream.x = static_cast<double>(view.CameraPosition.x) - world->originX;
@@ -203,7 +216,7 @@ std::vector<VoxelSystem::Visible> VoxelSystem::Prepare(const RenderPassContext& 
 				voxel::FloorDiv(static_cast<int>(std::floor(stream.z)), voxel::kChunk));
 			if(wait) world->streamer->Wait(false, capture ? 0.0 : 1.0);
 			world->renderer->Upload(*world->streamer, world->originX, world->originY, world->originZ, wait);
-			if(settings->rain > 0.0f && viewId == 0) world->renderer->UpdateRain(*world->streamer, {view.CameraPosition.x, view.CameraPosition.y, view.CameraPosition.z, 0.0f});
+			if(viewId == 0) world->renderer->UpdateRain(*world->streamer, {view.CameraPosition.x, view.CameraPosition.y, view.CameraPosition.z, 0.0f});
 			visible.push_back({world, settings, context->contextID});
 		}
 	}

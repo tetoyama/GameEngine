@@ -2,6 +2,7 @@
 # shape: cube / leaves (すきまのある葉) / cross (草や花) / liquid   tint: grass / foliage = 気候で色が変わる
 # connect: 隣の同じブロックとつながる絵。column (縦) / frame (外側の枠) / slope (草の斜面)
 # tile / sideTile: 画像 1 枚を何ブロックに広げるか (上下 / 横)   light: 光る強さ
+# vein: 岩 (in、既定は stone) の画像の上に重ねる鉱脈の画像。下の stones のどの岩にも、<岩>_<この名前> が自動でできる。light は鉱脈だけが光る
 # spill: 隣り合う面の、rank の低い方へ縁がかぶさる。{rank, width: 幅 (m), sides: 横の面でも}。色・法線・粗さ・光る所の全部が替わる
 textures:
   Bark: Asset/Voxel/Texture/Bark.png
@@ -26,10 +27,23 @@ textures:
   MossyRock: Asset/Voxel/Texture/MossyRock.png
   Needles: Asset/Voxel/Texture/Needles.png
   NeedlesSnow: Asset/Voxel/Texture/NeedlesSnow.png
-  OreCoal: Asset/Voxel/Texture/OreCoal.png
-  OreCrystal: Asset/Voxel/Texture/OreCrystal.png
-  OreGold: Asset/Voxel/Texture/OreGold.png
-  OreIron: Asset/Voxel/Texture/OreIron.png
+  Granite: Asset/Texture/Surface/Rock.png
+  Andesite: Asset/Texture/Surface/Rock.png
+  Basalt: Asset/Texture/Surface/Rock.png
+  Limestone: Asset/Texture/Surface/Rock.png
+  Marble: Asset/Texture/Surface/Rock.png
+  Slate: Asset/Texture/Surface/Rock.png
+  Deepslate: Asset/Texture/Surface/Rock.png
+  VeinCoal: Asset/Voxel/Pixel/VeinCoal.png
+  VeinCrystal: Asset/Voxel/Pixel/VeinCrystal.png
+  VeinGold: Asset/Voxel/Pixel/VeinGold.png
+  VeinIron: Asset/Voxel/Pixel/VeinIron.png
+  WorkCobble: Asset/Voxel/Pixel/WorkCobble.png
+  WorkPolished: Asset/Voxel/Pixel/WorkPolished.png
+  WorkBricks: Asset/Voxel/Pixel/WorkBricks.png
+  WorkTiles: Asset/Voxel/Pixel/WorkTiles.png
+  WorkPillar: Asset/Voxel/Pixel/WorkPillar.png
+  WorkPillarTop: Asset/Voxel/Pixel/WorkPillarTop.png
   PlantBlueBell: Asset/Voxel/Texture/PlantBlueBell.png
   PlantCrystal: Asset/Voxel/Texture/PlantCrystal.png
   PlantDaisy: Asset/Voxel/Texture/PlantDaisy.png
@@ -82,18 +96,21 @@ textures:
 
 blocks:
   stone: {texture: Rock, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
-  deepslate: {texture: Rock, color: [0.42, 0.43, 0.48], mapColor: [0.16, 0.16, 0.18]}
+  deepslate: {texture: Deepslate, color: [0.42, 0.43, 0.48], mapColor: [0.16, 0.16, 0.18]}
   bedrock: {texture: Rock, color: [0.2, 0.19, 0.2]}
-  granite: {texture: Rock, color: [1.0, 0.78, 0.7], mapColor: [0.42, 0.32, 0.28]}
-  basalt: {texture: Rock, color: [0.36, 0.35, 0.37], mapColor: [0.14, 0.13, 0.14]}
-  limestone: {texture: Rock, color: [1.25, 1.18, 1.02], mapColor: [0.55, 0.52, 0.45]}
+  granite: {texture: Granite, color: [1.0, 0.78, 0.7], mapColor: [0.42, 0.32, 0.28]}
+  basalt: {texture: Basalt, color: [0.36, 0.35, 0.37], mapColor: [0.14, 0.13, 0.14]}
+  limestone: {texture: Limestone, color: [1.25, 1.18, 1.02], mapColor: [0.55, 0.52, 0.45]}
+  andesite: {texture: Andesite, color: [0.66, 0.68, 0.66], mapColor: [0.27, 0.28, 0.27]}
+  marble: {texture: Marble, color: [1.62, 1.6, 1.58], mapColor: [0.68, 0.67, 0.65]}
+  slate: {turn: false, texture: Slate, color: [0.5, 0.58, 0.7], mapColor: [0.2, 0.23, 0.28]}
   gravel: {spill: {rank: 30, width: 0.2}, texture: Gravel, mapColor: [0.36, 0.34, 0.32]}
   dirt: {spill: {rank: 10, width: 0.2}, texture: Dirt, mapColor: [0.25, 0.17, 0.1]}
   mud: {spill: {rank: 12, width: 0.2}, texture: Dirt, color: [0.55, 0.52, 0.5], mapColor: [0.13, 0.1, 0.08]}
   clay: {texture: Sand, color: [0.62, 0.68, 0.76], mapColor: [0.36, 0.4, 0.45]}
-  grass: {spill: {rank: 60, width: 0.28}, sideTile: 1, top: Grass, side: GrassSide, bottom: Dirt, tint: grass, connect: {type: slope}, mapColor: [0.2, 0.3, 0.09]}
+  grass: {blades: 0.13, spill: {rank: 60, width: 0.28}, sideTile: 1, top: Grass, side: GrassSide, bottom: Dirt, tint: grass, connect: {type: slope}, mapColor: [0.2, 0.3, 0.09]}
   podzol: {spill: {rank: 55}, top: ForestFloor, side: Dirt, bottom: Dirt, mapColor: [0.2, 0.14, 0.07]}
-  moss: {spill: {rank: 70, sides: true}, texture: Moss, mapColor: [0.14, 0.23, 0.06]}
+  moss: {blades: 0.07, spill: {rank: 70, sides: true}, texture: Moss, mapColor: [0.14, 0.23, 0.06]}
   sand: {spill: {rank: 40}, texture: Sand, mapColor: [0.66, 0.54, 0.35]}
   red_sand: {spill: {rank: 41}, texture: Sand, color: [1.05, 0.62, 0.38], mapColor: [0.6, 0.29, 0.13]}
   sandstone: {turn: false, texture: Sandstone, mapColor: [0.6, 0.49, 0.32]}
@@ -109,10 +126,10 @@ blocks:
   brick: {turn: false, tile: 2, sideTile: 2, texture: Bricks, mapColor: [0.4, 0.18, 0.12]}
   planks: {turn: false, tile: 2, sideTile: 2, texture: WoodPlanks, mapColor: [0.36, 0.23, 0.12]}
   framed_brick: {turn: false, tile: 2, sideTile: 2, texture: Bricks, connect: {type: frame, texture: Sandstone, width: 0.14}, mapColor: [0.4, 0.18, 0.12]}   # 並べると、外側にだけ縁が付く
-  coal_ore: {texture: OreCoal, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
-  iron_ore: {texture: OreIron, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
-  gold_ore: {texture: OreGold, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
-  crystal_ore: {texture: OreCrystal, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34], light: 0.4}
+  coal_ore: {texture: Rock, vein: VeinCoal, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
+  iron_ore: {texture: Rock, vein: VeinIron, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
+  gold_ore: {texture: Rock, vein: VeinGold, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
+  crystal_ore: {texture: Rock, vein: VeinCrystal, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34], light: 0.4}
 
   water: {shape: liquid, texture: Sand, mapColor: [0.03, 0.11, 0.18]}
   lava: {texture: Lava, light: 5.0, mapColor: [1.0, 0.3, 0.05]}
@@ -145,7 +162,7 @@ blocks:
   coral_blue: {tile: 2, sideTile: 2, texture: Coral, color: [0.35, 0.6, 1.1], mapColor: [0.15, 0.3, 0.6]}
 
   dripstone: {tile: 2, sideTile: 2, texture: Dripstone, mapColor: [0.42, 0.33, 0.25]}
-  cave_moss: {spill: {rank: 71, sides: true}, texture: Moss, color: [0.8, 1.1, 0.8], mapColor: [0.12, 0.23, 0.07]}
+  cave_moss: {blades: 0.08, spill: {rank: 71, sides: true}, texture: Moss, color: [0.8, 1.1, 0.8], mapColor: [0.12, 0.23, 0.07]}
   glow_moss: {spill: {rank: 72, sides: true}, texture: GlowMoss, light: 1.6}
   glow_mushroom: {shape: cross, texture: PlantGlowMushroom, light: 3.5}
   vine: {shape: cross, texture: PlantVine, connect: {type: column, group: vine, hang: true, bottom: PlantVineEnd}}
@@ -172,3 +189,23 @@ blocks:
   iron_block: {turn: false, tile: 1, sideTile: 1, texture: IronBlock}
   gold_block: {turn: false, tile: 1, sideTile: 1, texture: GoldBlock}
   crystal_block: {turn: false, tile: 1, sideTile: 1, texture: CrystalBlock, light: 0.6}
+
+# 岩の仲間。1 つ足すと、works の細工 (<岩>_<細工>) と、その岩の中の鉱石 (<岩>_<鉱石>) もできる。どの高さに出るかは Caves.yaml の strata。
+# color: 細工の色 (省くと、岩の mapColor から決まる)   names: 別の名前で既にある細工
+stones:
+  stone: {names: {cobble: cobble}}
+  deepslate: {}
+  granite: {}
+  andesite: {}
+  limestone: {}
+  marble: {}
+  slate: {}
+  basalt: {}
+
+# 岩の細工。絵は明るさ 0.4 の灰色で描き、岩の色を掛ける。階段とスラブの形は、どのブロックにもある。
+works:
+  cobble: {texture: WorkCobble, turn: true}
+  polished: {texture: WorkPolished}
+  bricks: {texture: WorkBricks}
+  tiles: {texture: WorkTiles}
+  pillar: {side: WorkPillar, top: WorkPillarTop}

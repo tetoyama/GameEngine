@@ -1,4 +1,5 @@
 #include "VoxelFar.hlsli"
+#include "VoxelWeather.hlsli"
 
 FarVertexOut main(uint vertexId : SV_VertexID)
 {
@@ -18,10 +19,12 @@ FarVertexOut main(uint vertexId : SV_VertexID)
     result.world = float3(ChunkOrigin.x + (inside.x - 1) * step, y, ChunkOrigin.z + (inside.y - 1) * step);
     result.position = mul(float4(result.world, 1.0f), VoxelViewProjection);
     result.normal = normalize(float3(west - east, step * 2.0f, south - north));
-    float3 grass = FarTint(at.ground), foliage = FarTint(at.foliage);
+    float temperature = (at.ids >> 24) / 127.5f - 1.0f;
+    float3 grass = FarTint(at.ground) * SeasonTint(1, result.world.xz, temperature), foliage = FarTint(at.foliage) * SeasonTint(2, result.world.xz, temperature);
     float cover = ((at.ids >> 16) & 255) / 255.0f;
     result.color = FarBlockColor((at.ids & 255) * SURFACES + 1, grass, foliage);
     if (cover > 0.0f) result.color = lerp(result.color, FarBlockColor(((at.ids >> 8) & 255) * SURFACES + 1, grass, foliage) * 0.72f, cover);   // 葉の間の影の分だけ暗い
+    result.color = lerp(result.color, float3(0.64f, 0.68f, 0.74f), WeatherSnow(WeatherTemperature(temperature)) * smoothstep(0.55f, 0.8f, result.normal.y) * (1.0f - 0.5f * cover));
     result.depth = at.water - at.height;
     return result;
 }

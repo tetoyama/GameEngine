@@ -1,13 +1,13 @@
 SceneSettings:
   Storage:
-    ExpectedEntities: 384
-    ExpectedTransforms: 384
-    ExpectedRenderables: 384
-    ExpectedCullingComponents: 384
-    ExpectedStaticEntities: 384
-    RenderPacketReserve: 384
-    VisibleEntityReserve: 384
-    StaticBatchReserve: 384
+    ExpectedEntities: 387
+    ExpectedTransforms: 387
+    ExpectedRenderables: 387
+    ExpectedCullingComponents: 387
+    ExpectedStaticEntities: 387
+    RenderPacketReserve: 387
+    VisibleEntityReserve: 387
+    StaticBatchReserve: 387
     PreallocatedTransformPages: 0
     PreallocatedTagPages: 0
     AllowRuntimeGrowth: true
@@ -63,7 +63,7 @@ Entities:
         Sky: Procedural
         Intensity: 1
         Haze: 0.35
-        CloudAmount: 0.45
+        CloudAmount: 0.14
         Fog: true
         FogDensity: 0.0006
         FogHeightFalloff: 0.004
@@ -81,6 +81,7 @@ Entities:
         Enabled: true
         World: Asset/Voxel/Default/World.yaml
         Seed: 0
+        Clouds: 0.5
   - Entity: 5
     Components:
       - Component: NameComponent
@@ -126,6 +127,7 @@ Entities:
         ThirdPersonCharacter:
           cameraDistance: 4.5
           cameraHeight: 2.05
+          eyeHeight: 1.62
           fallHeight: -400
           flySpeed: 11
           autopilot:
@@ -1472,7 +1474,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-510, -128]
+        AnchoredPosition: [-510, -138]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -1496,7 +1498,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-314, -128]
+        AnchoredPosition: [-314, -138]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -1546,7 +1548,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-510, -58]
+        AnchoredPosition: [-510, -78]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -1570,7 +1572,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-314, -58]
+        AnchoredPosition: [-314, -78]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -1620,7 +1622,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-510, 12]
+        AnchoredPosition: [-510, -18]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -1644,7 +1646,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-314, 12]
+        AnchoredPosition: [-314, -18]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -1694,7 +1696,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-510, 82]
+        AnchoredPosition: [-510, 42]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -1718,7 +1720,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-314, 82]
+        AnchoredPosition: [-314, 42]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -1768,7 +1770,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-510, 152]
+        AnchoredPosition: [-510, 102]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -1792,7 +1794,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-314, 152]
+        AnchoredPosition: [-314, 102]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -1842,7 +1844,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-98, -198]
+        AnchoredPosition: [-510, 162]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -1866,7 +1868,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [98, -198]
+        AnchoredPosition: [-314, 162]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -1916,7 +1918,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-98, -128]
+        AnchoredPosition: [-98, -198]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -1940,7 +1942,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [98, -128]
+        AnchoredPosition: [98, -198]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -1990,7 +1992,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-98, -58]
+        AnchoredPosition: [-98, -138]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -2014,7 +2016,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [98, -58]
+        AnchoredPosition: [98, -138]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -2064,7 +2066,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-98, 12]
+        AnchoredPosition: [-98, -78]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -2088,7 +2090,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [98, 12]
+        AnchoredPosition: [98, -78]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -2138,7 +2140,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-98, 82]
+        AnchoredPosition: [-98, -18]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -2162,7 +2164,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [98, 82]
+        AnchoredPosition: [98, -18]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -2212,7 +2214,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [-98, 152]
+        AnchoredPosition: [-98, 42]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -2236,7 +2238,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [98, 152]
+        AnchoredPosition: [98, 42]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -2286,7 +2288,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [314, -198]
+        AnchoredPosition: [-98, 102]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -2310,7 +2312,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [510, -198]
+        AnchoredPosition: [98, 102]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -2360,7 +2362,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [314, -128]
+        AnchoredPosition: [-98, 162]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -2384,7 +2386,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [510, -128]
+        AnchoredPosition: [98, 162]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -2434,7 +2436,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [314, -58]
+        AnchoredPosition: [314, -198]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -2458,7 +2460,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [510, -58]
+        AnchoredPosition: [510, -198]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -2508,7 +2510,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [314, 12]
+        AnchoredPosition: [314, -138]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -2532,7 +2534,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [510, 12]
+        AnchoredPosition: [510, -138]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -2582,7 +2584,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [314, 82]
+        AnchoredPosition: [314, -78]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -2606,7 +2608,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [510, 82]
+        AnchoredPosition: [510, -78]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -2656,7 +2658,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [314, 152]
+        AnchoredPosition: [314, -18]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: false
@@ -2680,7 +2682,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [510, 152]
+        AnchoredPosition: [510, -18]
         SizeDelta: [196, 32]
         Visible: true
         RaycastTarget: true
@@ -2720,6 +2722,80 @@ Entities:
   - Entity: 111
     Components:
       - Component: NameComponent
+        Name: Control 19 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 54
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [314, 42]
+        SizeDelta: [196, 32]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 17
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 112
+    Components:
+      - Component: NameComponent
+        Name: Control 19
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 54
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [510, 42]
+        SizeDelta: [196, 32]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 113
+    Components:
+      - Component: NameComponent
+        Name: Control 19 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 112
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 17
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 114
+    Components:
+      - Component: NameComponent
         Name: Controls Reset
       - Component: TransformComponent
         Position: {x: 0, y: 0, z: 0}
@@ -2743,7 +2819,7 @@ Entities:
         PressedColor: [0.8, 0.8, 0.8, 1]
         DefaultSelected: false
         HighlightColor: [1, 0.78, 0.42, 1]
-  - Entity: 112
+  - Entity: 115
     Components:
       - Component: NameComponent
         Name: Controls Reset Label
@@ -2751,7 +2827,7 @@ Entities:
         Position: {x: 0, y: 0, z: 0}
         Rotation: [0, 0, 0, 1]
         Scale: {x: 1, y: 1, z: 1}
-        Parent: 111
+        Parent: 114
       - Component: UIRectComponent
         AnchorMin: [0, 0]
         AnchorMax: [1, 1]
@@ -2767,7 +2843,7 @@ Entities:
         AlignH: 1
         AlignV: 1
         Shadow: true
-  - Entity: 113
+  - Entity: 116
     Components:
       - Component: NameComponent
         Name: Controls Back
@@ -2793,7 +2869,7 @@ Entities:
         PressedColor: [0.8, 0.8, 0.8, 1]
         DefaultSelected: false
         HighlightColor: [1, 0.78, 0.42, 1]
-  - Entity: 114
+  - Entity: 117
     Components:
       - Component: NameComponent
         Name: Controls Back Label
@@ -2801,7 +2877,7 @@ Entities:
         Position: {x: 0, y: 0, z: 0}
         Rotation: [0, 0, 0, 1]
         Scale: {x: 1, y: 1, z: 1}
-        Parent: 113
+        Parent: 116
       - Component: UIRectComponent
         AnchorMin: [0, 0]
         AnchorMax: [1, 1]
@@ -2817,7 +2893,7 @@ Entities:
         AlignH: 1
         AlignV: 1
         Shadow: true
-  - Entity: 115
+  - Entity: 118
     Components:
       - Component: NameComponent
         Name: Menu
@@ -2830,7 +2906,7 @@ Entities:
         PauseMenu:
           lockCursor: false
           openAtStart: ""
-  - Entity: 116
+  - Entity: 119
     Components:
       - Component: NameComponent
         Name: UI Sound
@@ -2846,7 +2922,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: UI
-  - Entity: 117
+  - Entity: 120
     Components:
       - Component: NameComponent
         Name: BGM
@@ -2862,7 +2938,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: BGM
-  - Entity: 118
+  - Entity: 121
     Components:
       - Component: NameComponent
         Name: Jump Sound
@@ -2878,7 +2954,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 119
+  - Entity: 122
     Components:
       - Component: NameComponent
         Name: Landing Sound
@@ -2894,7 +2970,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 120
+  - Entity: 123
     Components:
       - Component: NameComponent
         Name: Step Left Sound
@@ -2910,7 +2986,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 121
+  - Entity: 124
     Components:
       - Component: NameComponent
         Name: Step Right Sound
@@ -2926,7 +3002,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 122
+  - Entity: 125
     Components:
       - Component: NameComponent
         Name: Dig Sound
@@ -2942,7 +3018,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 123
+  - Entity: 126
     Components:
       - Component: NameComponent
         Name: Place Sound
@@ -2958,7 +3034,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 124
+  - Entity: 127
     Components:
       - Component: NameComponent
         Name: Pick Sound
@@ -2974,7 +3050,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 125
+  - Entity: 128
     Components:
       - Component: NameComponent
         Name: Tap Sound
@@ -2990,7 +3066,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 126
+  - Entity: 129
     Components:
       - Component: NameComponent
         Name: Hit Sound
@@ -3006,7 +3082,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 127
+  - Entity: 130
     Components:
       - Component: NameComponent
         Name: Hurt Sound

@@ -38,10 +38,25 @@ caveBiomes:
     conditions: {temperature: 0.1, humidity: 0.5, minDepth: 0, maxDepth: 1000}
     rarity: {weight: 2.2}
 
+# 地層。土地 (region) ごとに、厚み thickness の段がどの岩かを weight のくじで決める。段は bend だけうねる。崖にもそのまま見える。
+strata:
+  thickness: 18
+  region: 420
+  bend: 30
+  rocks:
+    - {block: stone, weight: 5, minY: 40}
+    - {block: andesite, weight: 1.4, minY: 0, maxY: 260}
+    - {block: granite, weight: 1.6, minY: 0}
+    - {block: limestone, weight: 1.5, minY: 60, maxY: 190}
+    - {block: slate, weight: 1.1, minY: 20, maxY: 400}
+    - {block: marble, weight: 0.7, minY: -120, maxY: 330}
+    - {block: deepslate, weight: 5, maxY: 40}
+    - {block: basalt, weight: 2, maxY: 20}
+    - {block: granite, weight: 1, maxY: 0}
+
+# 鉱石は、stones のどの岩の中にも出る (その岩の模様の上に鉱脈が乗る)。
 ores:
   - {block: gravel, perChunk: 2.5, size: 60, minY: -60, maxY: 300}
-  - {block: granite, perChunk: 2.5, size: 260, minY: -256, maxY: 400}
-  - {block: limestone, perChunk: 1.0, size: 300, minY: 40, maxY: 300}
   - {block: coal_ore, perChunk: 14, size: 14, minY: 40, maxY: 380}
   - {block: iron_ore, perChunk: 14, size: 8, minY: -120, maxY: 220}
   - {block: gold_ore, perChunk: 7, size: 7, minY: -230, maxY: 40}

@@ -2,8 +2,9 @@
 #define VOXEL_FAR_TREES
 #include "VoxelFar.hlsli"
 #include "VoxelFarTree.hlsli"
+#include "VoxelWeather.hlsli"
 
-struct FarTree { float3 at; uint foliage; };
+struct FarTree { float3 at; uint foliage; uint climate; };
 struct FarTreeShape { float base, top; float width0, width1, width2; float trunk; uint leaf, wood; };
 StructuredBuffer<FarTree> Trees : register(t0);
 StructuredBuffer<FarTreeShape> Shapes : register(t5);
@@ -35,8 +36,12 @@ FarTreeVertex main(uint vertexId : SV_VertexID, uint instance : SV_InstanceID)
     result.position = FarCovered(root.xz) || (shape.width0 <= 0.0f && !trunk) ? float4(0, 0, -1, 1) : mul(float4(result.world, 1.0f), VoxelViewProjection);
     result.normal = normal;
     result.surface = uint2((trunk ? shape.wood : shape.leaf) * SURFACES + (side == 2 ? 1 : 0), trunk ? 0 : 1);
-    float3 tint = FarTint(tree.foliage);
+    float temperature = tree.climate / 127.5f - 1.0f;
+    float3 tint = FarTint(tree.foliage) * SeasonTint(2, root.xz, temperature);
     result.color = FarBlockColor(result.surface.x, tint, tint) * (0.85f + 0.3f * random);
+    bool sheds = !trunk && Surfaces[result.surface.x].tint == 2;
+    result.bare = sheds ? WeatherBare() * WeatherSeasonal(temperature) * 0.72f : 0.0f;
+    result.color = lerp(result.color, float3(0.64f, 0.68f, 0.74f), WeatherSnow(WeatherTemperature(temperature)) * (side == 2 ? 0.85f : trunk ? 0.0f : 0.3f));
     result.height = saturate((at.y / scale - shape.base) / max(shape.top - shape.base, 1.0f));
     return result;
 }

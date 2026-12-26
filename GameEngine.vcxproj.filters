@@ -2507,6 +2507,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelMesh.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelWeather.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelStreamer.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>

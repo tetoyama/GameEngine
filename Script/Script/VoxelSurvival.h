@@ -4,9 +4,9 @@
 //
 //   ・決まり (アイテム、掘る速さ、落とす物、レシピ) は itemsPath の YAML。読み書きは Script/VoxelGame の、Engine に依存しない部品。
 //   ・VoxelMenu が Begin で始め、State をセーブに入れる。クリエイティブの世界では動かず、VoxelBuilder が代わりに働く。
-//   ・画面は名前で探す (配置は Tools/TemplateScenes/voxel_scene.cpp): Slot 0 〜 75、Hot 1 〜 9、Recipe 1 〜 24、Look Name など。
+//   ・画面は名前で探す (配置は Tools/TemplateScenes/voxel_scene.cpp): Slot 0 〜 83、Hot 1 〜 9、Recipe 1 〜 24、Look Name など。
 //
-// 実装は 3 つに分けてある: VoxelSurvival.cpp (操作と時間)、VoxelSurvivalWorld.cpp (ブロックと生き物)、VoxelSurvivalScreen.cpp (画面)。
+// 実装は 4 つに分けてある: VoxelSurvival.cpp (操作と時間)、VoxelSurvivalWorld.cpp (ブロックと生き物)、VoxelSurvivalScreen.cpp (画面)、VoxelSurvivalStation.cpp (台の上の作業と、手)。
 
 #include "Scene/Interface/IScriptComponent.h"
 #include "ScriptRegistry.h"
@@ -39,11 +39,13 @@ class VoxelSurvival : public IScriptComponent {
 		SCRIPT_REFLECT_FIELD(std::string, worldName, "World")
 		SCRIPT_REFLECT_FIELD(float, reach, 5.0f, ScriptRange(1.0f, 20.0f), ScriptTooltip("How far from the character blocks can be reached (m)"))
 		SCRIPT_REFLECT_FIELD(float, dayLength, 1200.0f, ScriptRange(30.0f, 36000.0f), ScriptTooltip("Seconds in one day"))
+		SCRIPT_REFLECT_FIELD(float, yearLength, 32.0f, ScriptRange(1.0f, 1000.0f), ScriptTooltip("Days in one year (four seasons)"))
 		SCRIPT_REFLECT_FIELD(bool, monsters, true)
 		SCRIPT_REFLECT_FIELD(bool, keepItems, false, ScriptTooltip("Keep everything after dying. Off = the things stay in a pack where you fell"))
+		SCRIPT_REFLECT_FIELD(bool, stationView, true, ScriptTooltip("Workbenches and furnaces are used in place: the camera moves close and the things lie in the world. The player can turn it off on the screen"))
 		SCRIPT_REFLECT_FIELD(int, veinLimit, 64, ScriptRange(1, 512), ScriptTooltip("How many joined blocks are dug at once while Player/Vein is held"))
 		SCRIPT_REFLECT_FIELD(int, layerLimit, 32, ScriptRange(1, 256), ScriptTooltip("How many blocks are placed at once in the layer mode"))
-		SCRIPT_REFLECT_FIELD(std::string, check, "", ScriptHeader("Check"), ScriptTooltip("survival: plays by itself and checks the result. noon, evening, night, rain, bag, craft: only shows it"))
+		SCRIPT_REFLECT_FIELD(std::string, check, "", ScriptHeader("Check"), ScriptTooltip("survival: plays by itself and checks the result. noon, evening, night, rain, storm, bag, craft, pack, chest, look, first, hand, table, stove, wear, spring, summer, autumn, winter: only shows it"))
 
 public:
 	VoxelSurvival(){ SCRIPT_INSPECTOR_FIELDS(); }
@@ -73,6 +75,8 @@ private:
 	struct Undo { std::vector<Place> placed; craft::ItemId item = 0; std::string block; };
 	struct Carried { std::string block; craft::Slots slots; craft::Furnace furnace; };
 	struct Target { Place at; ScriptVoxelHit hit; std::string block; bool found = false, plant = false; };
+	// 見ている物の、画面の上に出す説明。
+	struct Seen { std::string name, icon, detail; craft::ItemId tool = 0; bool right = false; float bar = -1.0f; std::array<float, 3> color{}; std::vector<craft::Stack> items; };
 	struct Note { std::string text; craft::ItemId item = 0; int count = 0; float left = 0.0f; };
 
 	// ---- VoxelSurvivalWorld.cpp
@@ -111,7 +115,20 @@ private:
 	void Body(float dt);
 	void Die();
 	void Sleep(const Place& bed);
+	void OpenPack();
+	// ---- 台の上でじかに作業する見せ方 (VoxelSurvivalStation.cpp)
+	bool StageAt(const Place& at, craft::Screen::Kind kind);      // カメラを寄せる。さえぎられていたら false
+	bool InStation() const { return m_station; }
+	Vector3 StationSpot(int slot) const;                  // そのマスの物が、世界のどこにあるか
+	void ShowStation();                                   // マスを、世界の物の上に重ねる
+	void LeaveStation();
+	void Touch(const Vector3& at);                        // 手を伸ばす
+	void DrawStation(float dt);
+	float Reach() const { return reach + m_gifts["reach"]; }
+	float DigSeconds(const std::string& block) const { const float seconds = m_rules.MiningSeconds(block, Held()); return seconds > 0.0f ? seconds / (1.0f + m_gifts["dig"]) : seconds; }
 	void Weather(float dt);
+	void Air(float dt);                                   // 風・季節・場所ごとの天気
+	float Year() const { const double year = m_clock.days / (std::max)(yearLength, 1.0f) + 0.1; return static_cast<float>(year - std::floor(year)); }     // 春の初めから 0..1
 	void OpenScreen(craft::Screen::Kind kind, const Place& at);
 	std::vector<Place> ChestsNear(const Vector3& position) const;
 	craft::Stack& Held() const { return m_screen->bag[static_cast<size_t>(m_hot)]; }
@@ -130,11 +147,14 @@ private:
 	void ShowHud(float dt);
 	void ShowRecipes();
 	void ShowTip();
+	Seen See() const;
+	bool Matches(craft::ItemId item) const;               // 探している言葉に合うか
+	void Search(bool on);
 	void ShowCompass();
 	void SetText(const std::string& name, const std::string& text);
 	void SetPicture(const std::string& name, const std::string& path);
 	void SetVisible(const std::string& name, bool visible);
-	void ShowStack(const std::string& name, const craft::Stack& stack);
+	void ShowStack(const std::string& name, const craft::Stack& stack, bool picture = true);
 	std::string Icon(craft::ItemId item) const;
 	std::string NameOf(craft::ItemId item) const;
 	std::string SourceOf(craft::ItemId item) const;       // どこで採れるか
@@ -157,6 +177,7 @@ private:
 	Vector3 m_home, m_feet, m_last;
 	std::optional<Place> m_bed;
 	std::map<Place, craft::Slots> m_chests;
+	std::map<Place, craft::Slots> m_tables;               // 作業台の上に置いたままの物
 	std::map<Place, craft::Furnace> m_furnaces;
 	std::map<Place, float> m_growing;                     // 植えた物 → 次に育つまでの秒
 	std::vector<Dropped> m_drops;
@@ -170,9 +191,25 @@ private:
 
 	std::optional<Place> m_mining;
 	float m_progress = 0.0f, m_needed = 0.0f, m_wait = 0.0f, m_swing = 0.0f, m_eating = 0.0f, m_strike = 0.0f;
-	float m_peak = 0.0f, m_walked = 0.0f, m_ran = 0.0f, m_time = 0.0f, m_spawn = 0.0f, m_second = 0.0f, m_lightAge = 0.0f, m_skyAge = 1.0f, m_dead = 0.0f, m_hurtShown = 0.0f, m_hitShown = 0.0f, m_hurtFrom = 0.0f;
+	float m_peak = 0.0f, m_walked = 0.0f, m_ran = 0.0f, m_walkedFor = 0.0f, m_time = 0.0f, m_spawn = 0.0f, m_second = 0.0f, m_lightAge = 0.0f, m_skyAge = 1.0f, m_dead = 0.0f, m_hurtShown = 0.0f, m_hitShown = 0.0f, m_hurtFrom = 0.0f;
 	int m_jumps = 0;
-	bool m_air = false, m_layer = false, m_overlay = false, m_hideHud = false, m_onlyPossible = true, m_dimmed = false;
+	bool m_air = false, m_layer = false, m_overlay = false, m_hideHud = false, m_onlyPossible = true, m_dimmed = false, m_autoTool = false, m_searching = false, m_warned = false;
+	int m_toolBack = -1;                                  // 道具を自動で選ぶ前の番号
+	std::string m_query;
+	float m_erase = 0.0f;
+	craft::ItemId m_lastItem = 0;
+	Seen m_seen;
+	craft::Gifts m_gifts;
+	bool m_station = false;                               // 台の上で作業している
+	Place m_stationAt{};
+	Vector3 m_stationAhead{0.0f, 0.0f, 1.0f}, m_stageEye, m_stageLook, m_touch;
+	float m_touched = 1.0f, m_lid = 0.0f;                 // m_touched: 手を伸ばし始めてから 0..1
+	Place m_lidAt{};
+	Vector3 m_lidAhead{0.0f, 0.0f, 1.0f};
+	std::vector<craft::Stack> m_stationBefore;
+	std::map<std::string, std::array<float, 4>> m_places; // 重ねる前の、マスの位置と大きさ
+	std::vector<ScriptVoxelProp> m_props;
+	float m_seenAge = 1.0f;
 	Target m_target;
 	std::vector<Place> m_preview;
 
@@ -192,7 +229,7 @@ private:
 	std::map<std::string, Entity> m_entities;
 
 	std::array<float, 3> m_daySun{3.4f, 3.1f, 2.65f}, m_dayAmbient{0.2f, 0.22f, 0.26f};
-	float m_dayFog = 0.0006f, m_dayFogStart = 60.0f, m_fov = 0.0f;
+	float m_dayFog = 0.0006f, m_dayFogStart = 60.0f, m_fov = 0.0f, m_windBase = 0.5f, m_warmth = 0.3f;
 
 	std::mt19937 m_random{std::random_device{}()};
 	std::uniform_real_distribution<float> m_chance{0.0f, 1.0f};

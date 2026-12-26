@@ -42,15 +42,29 @@ inline SkyLook LookOf(float time, float rain){
 	return look;
 }
 
-// 雨。晴れと雨が、長さの違う組で交互に来る。
+// 天気。穏やかな日と荒れた日が、長さの違う組で交互に来る。どこで降るかは、流れる雲が決める (Engine の Voxel/VoxelWeather.h)。
 struct Rain {
-	float amount = 0, wet = 0, left = 300;
+	float amount = 0, left = 300;           // amount: 0 = 穏やか, 1 = 荒れている
+	float here = 0, cloud = 0, wet = 0;     // 今いる所の雨、雲、地面のぬれ具合
+	bool snow = false;
+	float Storm() const { return 0.2f + 0.8f * amount; }          // 穏やかな日も、狭い所では降る
+	void Feel(float dt, float rain, float cover, bool snowing){
+		snow = snowing;
+		here += std::clamp(rain - here, -dt * 0.25f, dt * 0.25f);
+		cloud += std::clamp(cover - cloud, -dt * 0.2f, dt * 0.2f);
+		const float water = snow ? 0.0f : here;
+		wet = water > wet ? wet + (water - wet) * (std::min)(dt * 0.12f, 1.0f) : (std::max)(wet - dt * 0.012f, 0.0f);      // 乾くのは遅い
+	}
+	// 風: 向きはゆっくり回り、荒れるほど強い。(ラジアン, 強さ)
+	static std::array<float, 2> Wind(float seconds, float amount){
+		const float turn = std::sin(seconds * 0.0041f) * 1.1f + std::sin(seconds * 0.0173f + 2.0f) * 0.45f, gust = 0.5f + 0.3f * std::sin(seconds * 0.021f) + 0.2f * std::sin(seconds * 0.13f + 1.0f);
+		return {turn, 0.35f + 0.55f * gust + amount * (0.9f + 0.8f * gust)};
+	}
 	bool falling = false;
 	template<typename Random>
 	void Tick(float dt, Random&& random){
 		if((left -= dt) <= 0){ falling = !falling; left = falling ? 90 + random() * 150 : 420 + random() * 900; }
 		amount += std::clamp((falling ? 1.0f : 0.0f) - amount, -dt * 0.06f, dt * 0.06f);
-		wet = amount > wet ? wet + (amount - wet) * (std::min)(dt * 0.12f, 1.0f) : (std::max)(wet - dt * 0.012f, 0.0f);      // 乾くのは遅い
 	}
 };
 

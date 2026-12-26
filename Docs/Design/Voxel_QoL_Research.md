@@ -129,3 +129,15 @@ Minecraft 1.20.1 の Mod のうち、遊びやすくする物を 1 つずつ、�
 | [Configured / Catalogue](https://www.curseforge.com/minecraft/mc-mods/configured) ([ソース](https://github.com/MrCrayfish/Configured)) | Configured は設定ファイルの中身から設定画面を自動で作る。Catalogue は入っている Mod の一覧画面で、検索・更新の有無・設定への入口がある。 | 高 | 後で: 設定の一覧を決まりから作る | Configured は LGPL-3.0、Catalogue は MIT |
 | [Updating World Icon](https://modrinth.com/mod/updating-world-icon) ([ソース](https://github.com/CursedFlames/MCTweaks)) | ワールド一覧の絵を、最初の 1 回だけでなく、ワールドに入るたびに撮り直す。 | 高 | 後で: 世界の一覧に写真 | MIT |
 
+## 身に着ける物と、手の動き (後から調べた物)
+
+配布ページと公開ソースの説明を読んだだけで、コード・文章・絵は使っていない。
+
+| Mod | 何をするか | この Engine では | ライセンス |
+|---|---|---|---|
+| [Curios](https://github.com/TheIllusiveC4/Curios) | 防具とは別の、身に着ける所 (頭・首・背・手・指・腰など) の仕組み。どこに着けるかはデータの印で決まる | **入れた**: 所の並びと、着ける所をデータで決める | 表示を確かめていない |
+| [Trinkets](https://github.com/emilyploszaj/trinkets) | 体の部位ごとにまとめた、同じ種類の仕組み | 入れない: 所が 8 つなので、まとめる必要が無い | MIT |
+| [Artifacts](https://github.com/ochotonida/artifacts) | 作れず、見つけて手に入れる装身具。2 段跳び、吸い寄せ、焼けて出る、など | **入れた**: 効き目の考え方と、見つける楽しみ (影が落とす)。宝箱は後で | MIT |
+| [Sophisticated Backpacks](https://modrinth.com/mod/sophisticated-backpacks) | 背に着けて、体に見える背負い袋。強化もできる | **入れた**: 背に着け、体に見える。強化は入れない | All Rights Reserved |
+| [Hands-On Vanilla](https://github.com/Pocky-l/handson-vanilla) | 画面を開かず台の上で作業する。扉・作物・箱へ手が伸びる | **入れた**: 台に寄るカメラ、台の上の材料、伸びる手、箱のふた | MIT |
+| [Cinematic Interactions](https://github.com/Okrekso/CinematicInteractions) | 台に寄るカメラと、材料を並べる手。離れても台に物が残る | **入れた**: 台に物が残る、いつもの画面との切り替え | MIT と All Rights Reserved の表示が食い違う |

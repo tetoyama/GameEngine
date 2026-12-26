@@ -44,7 +44,7 @@ VoxelVertex main(uint vertexId : SV_VertexID)
     local.xz += along * (u - 0.5f) * size + shift;
     local.y += leaf ? 0.5f + (v - 0.5f) * size : v * tall;
     float3 swayAt = local + ChunkOrigin.xyz;
-    float gust = VoxelNoise(swayAt.xz * 0.11f - VoxelWind.xy * VoxelCamera.w * 0.8f);
+    float gust = VoxelNoise((swayAt.xz - VoxelDrift.xy) * 0.11f);
     float flutter = sin(VoxelCamera.w * 2.6f + h0 * 6.28f + dot(swayAt.xz, VoxelWind.xy) * 1.3f);
     float sway = (gust * gust * 0.34f + flutter * 0.05f * (0.3f + gust)) * VoxelWind.z * (leaf ? 0.35f : stacked ? 0.42f : 1.0f);
     if (leaf) local.xz += VoxelWind.xy * sway;
@@ -103,7 +103,8 @@ VoxelVertex main(uint vertexId : SV_VertexID)
     if (tint == 3 && (quad.b & QUAD_MARK)) result.light.w = 0.5f;      // 上の縁に付く草を、半分の高さの上面へ合わせる
 #endif
     float2 at = saturate(local.xz / 32.0f);          // まとまりの幅 (VoxelStreamer.h の kBatchWide)
-    result.tint = tint == 0 ? float3(1, 1, 1) : tint == 2 ? CornerTint(ChunkFoliage, at) : CornerTint(ChunkGrass, at);
+    float4 climate = CornerTint(ChunkGrass, at);
+    result.tint = float4(tint == 0 ? float3(1, 1, 1) : tint == 2 ? CornerTint(ChunkFoliage, at).rgb : climate.rgb, climate.w);
     result.ids = uint4(face, surface, (quad.b >> 16) & 255, 0);
 #ifndef VOXEL_CARDS
     if (connect == CONNECT_FRAME) result.ids.w = beside | 256;

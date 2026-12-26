@@ -24,6 +24,8 @@
 #include "System/Render/PostGraph/PostGraphRenderer.h"
 #include "System/Render/RenderSystem/RenderPass/GBuffer/GBufferExtension.h"
 #include "System/Render/RenderSystem/RenderPass/RenderPassContext.h"
+#include "System/Render/RenderSystem/RenderQuality.h"
+#include "Voxel/VoxelWeather.h"
 
 using namespace DirectX;
 using voxel::kChunk;
@@ -31,7 +33,8 @@ using voxel::kChunk;
 namespace {
 
 constexpr UINT kViewSlot = 8, kChunkSlot = 9;            // Voxel.hlsli
-constexpr UINT kMaxProps = 512, kRainDrops = 9000, kRainSide = 64;
+constexpr UINT kMaxProps = 512, kRainDrops = 9000, kLeafDrops = 700, kRainSide = 64;     // VoxelRainVS.hlsl と同じ
+constexpr UINT kBladeTiles = 4096, kBlades = 112;        // 1 つの輪に入る草の面の数、1 マスの葉の本数
 constexpr float kDarkDistance = 160.0f;                  // 日の届かない面を描く距離
 constexpr UINT kMaskSize = 256;
 
@@ -40,9 +43,9 @@ constexpr int kWideMetres = voxel::kBatchWide * kChunk, kTallMetres = voxel::kBa
 constexpr std::size_t kBatchesPerFrame = 6, kCubesPerFrame = 256;       // 遊んでいる間に 1 Frame で送る量
 
 voxel::CubeKey BatchOf(const voxel::CubeKey& cube){ return {voxel::FloorDiv(cube.x, voxel::kBatchWide), voxel::FloorDiv(cube.y, voxel::kBatchTall), voxel::FloorDiv(cube.z, voxel::kBatchWide)}; }
-struct Surface { XMFLOAT3 color; float layer, tile, light; std::uint32_t tint; float turn; std::uint32_t connect; float edge, spill; };
+struct Surface { XMFLOAT3 color; float layer, tile, light; std::uint32_t tint; float turn; std::uint32_t connect; float edge, spill, vein, veinLight, blade; };
 constexpr std::size_t kSides = 6;      // 1 ブロックの Surface: 横, 上, 下, 接続の下, 途中 (枠), 上。Voxel.hlsli の SURFACES と同じ
-static_assert(sizeof(VoxelRenderer::Prop) == 64 && sizeof(Surface) == 44 && sizeof(voxel::Quad) == 12 && sizeof(voxel::FarVertex) == 20 && sizeof(voxel::FarTree) == 16 && sizeof(voxel::FarTreeShape) == 32);
+static_assert(sizeof(VoxelRenderer::Prop) == 64 && sizeof(Surface) == 56 && sizeof(voxel::Quad) == 12 && sizeof(voxel::FarVertex) == 20 && sizeof(voxel::FarTree) == 20 && sizeof(VoxelRenderer::BladeTile) == 32 && sizeof(voxel::FarTreeShape) == 32);
 
 template<typename Box>
 bool Outside(const Box& box, FXMMATRIX matrix, bool ignoreNear = false){
@@ -113,7 +116,7 @@ VoxelRenderer::VoxelRenderer(SceneManagerContext* context, const voxel::Rules& r
 	// 使っている画像だけを、並べて読む。
 	auto pixels = std::make_unique<Pixels>();
 	std::vector<std::filesystem::path> paths;
-	for(const voxel::Block& block : rules.blocks) for(const std::string* name : {&block.side, &block.top, &block.bottom, &block.connect.bottom, &block.connect.middle, &block.connect.top}){
+	for(const voxel::Block& block : rules.blocks) for(const std::string* name : {&block.side, &block.top, &block.bottom, &block.connect.bottom, &block.connect.middle, &block.connect.top, &block.vein}){
 		if(name->empty() || pixels->layers.contains(*name)) continue;
 		const auto found = rules.textures.find(*name);
 		pixels->layers.emplace(*name, static_cast<int>(paths.size()));
@@ -216,13 +219,15 @@ bool VoxelRenderer::CreateTextures(Pixels& pixels){
 	for(std::size_t id = 0; id < m_rules.blocks.size(); ++id){
 		const voxel::Block& block = m_rules.blocks[id];
 		const std::string* const names[kSides] = {&block.side, &block.top, &block.bottom, &block.connect.bottom, &block.connect.middle, &block.connect.top};
+		const auto vein = pixels.layers.find(block.vein);
 		for(std::size_t side = 0; side < kSides; ++side){
 			const auto found = pixels.layers.find(*names[side]);
 			std::uint32_t tint = 0;
 			if(block.tint == voxel::BlockTint::Foliage) tint = 2;
 			else if(block.tint == voxel::BlockTint::Grass) tint = block.shape != voxel::BlockShape::Cube || side == 1 ? 1 : side == 0 ? 3 : 0;
 			surfaces[id * kSides + side] = {{block.color[0], block.color[1], block.color[2]}, static_cast<float>(found == pixels.layers.end() ? 0 : found->second),
-				side == 0 || side > 2 ? block.sideTile : block.tile, block.light, tint, block.turn ? 1.0f : 0.0f, static_cast<std::uint32_t>(block.connect.type), block.connect.width, block.spill.width};
+				side == 0 || side > 2 ? block.sideTile : block.tile, block.vein.empty() ? block.light : 0.0f, tint, block.turn ? 1.0f : 0.0f, static_cast<std::uint32_t>(block.connect.type), block.connect.width, block.spill.width,
+				block.vein.empty() || vein == pixels.layers.end() ? -1.0f : static_cast<float>(vein->second), block.light, block.blades};
 		}
 	}
 	ComPtr<ID3D11Buffer> buffer;
@@ -239,11 +244,11 @@ bool VoxelRenderer::EnsureResources(){
 	if(m_failed || !m_context || !m_context->graphics || !m_context->resource) return false;
 	m_failed = true;
 	ID3D11Device* device = m_context->graphics->GetDevice();
-	for(const char* name : {"VoxelVS", "VoxelCardVS", "VoxelFarVS", "VoxelWaterVS", "VoxelFarWaterVS", "VoxelScreenVS", "VoxelFarTreeVS", "VoxelItemVS", "VoxelRainVS"}){
+	for(const char* name : {"VoxelVS", "VoxelCardVS", "VoxelFarVS", "VoxelWaterVS", "VoxelFarWaterVS", "VoxelScreenVS", "VoxelFarTreeVS", "VoxelItemVS", "VoxelRainVS", "VoxelBladeVS"}){
 		m_vertexShaders.push_back(m_context->resource->Load<VertexShaderData>(std::string("Asset\\Shader\\") + name + ".cso"));
 		if(!m_vertexShaders.back() || !m_vertexShaders.back()->m_VertexShader) return false;
 	}
-	for(const char* name : {"VoxelPS", "VoxelLeafPS", "VoxelCardPS", "VoxelFarPS", "VoxelWaterPS", "VoxelUnderwaterPS", "VoxelShadowPS", "VoxelFarTreePS", "VoxelItemPS", "VoxelRainPS"}){
+	for(const char* name : {"VoxelPS", "VoxelLeafPS", "VoxelCardPS", "VoxelFarPS", "VoxelWaterPS", "VoxelUnderwaterPS", "VoxelShadowPS", "VoxelFarTreePS", "VoxelItemPS", "VoxelRainPS", "VoxelBladePS", "VoxelCloudPS", "VoxelCloudMapPS"}){
 		m_pixelShaders.push_back(m_context->resource->Load<PixelShaderData>(std::string("Asset\\Shader\\") + name + ".cso"));
 		if(!m_pixelShaders.back() || !m_pixelShaders.back()->m_PixelShader) return false;
 	}
@@ -253,6 +258,12 @@ bool VoxelRenderer::EnsureResources(){
 
 	D3D11_BUFFER_DESC constants{sizeof(ViewConstants), D3D11_USAGE_DEFAULT, D3D11_BIND_CONSTANT_BUFFER, 0, 0, 0};
 	if(FAILED(device->CreateBuffer(&constants, nullptr, m_viewBuffer.GetAddressOf()))) return false;
+
+	// 雲の地図。大きさは VoxelCloud.hlsli の CLOUD_MAP。
+	const CD3D11_TEXTURE2D_DESC map(DXGI_FORMAT_R8_UNORM, 512, 512, 1, 1, D3D11_BIND_RENDER_TARGET | D3D11_BIND_SHADER_RESOURCE);
+	ComPtr<ID3D11Texture2D> cloud;
+	if(FAILED(device->CreateTexture2D(&map, nullptr, cloud.GetAddressOf())) || FAILED(device->CreateRenderTargetView(cloud.Get(), nullptr, m_cloudTarget.GetAddressOf())) ||
+		FAILED(device->CreateShaderResourceView(cloud.Get(), nullptr, m_cloudMap.GetAddressOf()))) return false;
 
 	D3D11_SAMPLER_DESC sampler{};
 	sampler.Filter = D3D11_FILTER_ANISOTROPIC;
@@ -296,9 +307,13 @@ bool VoxelRenderer::EnsureResources(){
 	const CD3D11_TEXTURE2D_DESC mask(DXGI_FORMAT_R8_UNORM, kMaskSize, kMaskSize, 1, 1);
 	if(FAILED(device->CreateTexture2D(&mask, nullptr, m_maskTexture.GetAddressOf())) || FAILED(device->CreateShaderResourceView(m_maskTexture.Get(), nullptr, m_mask.GetAddressOf()))) return false;
 
-	const CD3D11_TEXTURE2D_DESC rain(DXGI_FORMAT_R32_FLOAT, kRainSide, kRainSide, 1, 1);
+	const CD3D11_TEXTURE2D_DESC rain(DXGI_FORMAT_R32G32_FLOAT, kRainSide, kRainSide, 1, 1);
 	if(FAILED(device->CreateTexture2D(&rain, nullptr, m_rainTexture.GetAddressOf())) || FAILED(device->CreateShaderResourceView(m_rainTexture.Get(), nullptr, m_rainFloor.GetAddressOf()))) return false;
-	m_rainHeights.assign(kRainSide * kRainSide, 1.0e6f);
+	m_rainHeights.assign(kRainSide * kRainSide * 2, 1.0e6f);
+	for(BladeRing& ring : m_blades){
+		const CD3D11_BUFFER_DESC desc(kBladeTiles * sizeof(BladeTile), D3D11_BIND_SHADER_RESOURCE, D3D11_USAGE_DYNAMIC, D3D11_CPU_ACCESS_WRITE, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, sizeof(BladeTile));
+		if(FAILED(device->CreateBuffer(&desc, nullptr, ring.buffer.GetAddressOf())) || FAILED(device->CreateShaderResourceView(ring.buffer.Get(), nullptr, ring.view.GetAddressOf()))) return false;
+	}
 	const CD3D11_BUFFER_DESC propDesc(kMaxProps * sizeof(Prop), D3D11_BIND_SHADER_RESOURCE, D3D11_USAGE_DYNAMIC, D3D11_CPU_ACCESS_WRITE, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, sizeof(Prop));
 	if(FAILED(device->CreateBuffer(&propDesc, nullptr, m_propBuffer.GetAddressOf())) || FAILED(device->CreateShaderResourceView(m_propBuffer.Get(), nullptr, m_propView.GetAddressOf()))) return false;
 
@@ -333,8 +348,8 @@ void VoxelRenderer::WriteBatchConstants(const voxel::CubeKey& key, Batch& batch)
 	ChunkConstants constants{};
 	constants.origin = {static_cast<float>(key.x * kWideMetres + m_originX), static_cast<float>(key.y * kTallMetres + m_originY), static_cast<float>(key.z * kWideMetres + m_originZ), 1.0f};
 	for(std::size_t n = 0; n < 4; ++n){
-		constants.grass[n] = {batch.grass[n][0], batch.grass[n][1], batch.grass[n][2], 0.0f};
-		constants.foliage[n] = {batch.foliage[n][0], batch.foliage[n][1], batch.foliage[n][2], 0.0f};
+		constants.grass[n] = {batch.grass[n][0], batch.grass[n][1], batch.grass[n][2], batch.climate[n][0]};
+		constants.foliage[n] = {batch.foliage[n][0], batch.foliage[n][1], batch.foliage[n][2], batch.climate[n][1]};
 	}
 	CreateConstants(m_context->graphics->GetDevice(), constants, batch.constants);
 	// 葉のはみ出しと風の揺れの分だけ広げる。
@@ -377,6 +392,30 @@ void VoxelRenderer::BuildBatch(const voxel::CubeKey& key, Batch& batch){
 	if(quads.empty() || !CreateStructured(m_context->graphics->GetDevice(), quads.data(), static_cast<UINT>(quads.size()), batch.buffer, batch.view)){
 		batch.opaque = batch.leaves = batch.cards = batch.water = batch.dark = {};
 		return;
+	}
+	// 草の葉を生やす上の面を、1 m ごとに分ける。半分の幅の面 (階段) には生やさない。
+	batch.blades.clear();
+	for(UINT n = 0; n < batch.opaque.count; ++n){
+		const voxel::Quad& quad = quads[batch.opaque.start + n];
+		const voxel::Block& block = m_rules.blocks[quad.b & 255];
+		if(((quad.a >> 20) & 7) != 2 || block.blades <= 0.0f || (quad.b >> 24 & 3) != 0 || (quad.b & (voxel::kQuadThinU | voxel::kQuadThinV | voxel::kQuadHalfU | voxel::kQuadHalfV))) continue;
+		const int wide = static_cast<int>(quad.a >> 23 & 15) + 1, deep = static_cast<int>(quad.a >> 27 & 15) + 1;
+		const auto corner = [&](std::uint32_t shift, float u, float v){
+			const auto at = [&](std::uint32_t k){ return static_cast<float>(quad.c >> (shift + k * 4) & 15); };
+			return static_cast<std::uint32_t>(std::lerp(std::lerp(at(0), at(1), u), std::lerp(at(2), at(3), u), v) + 0.5f);
+		};
+		for(int z = 0; z < deep; ++z) for(int x = 0; x < wide; ++x){
+			const float u = (static_cast<float>(x) + 0.5f) / static_cast<float>(wide), v = (static_cast<float>(z) + 0.5f) / static_cast<float>(deep);
+			BladeTile tile{};
+			tile.at = {static_cast<float>((quad.a & 31) + x), static_cast<float>(quad.a >> 5 & 1023) + (quad.b & voxel::kQuadMiddle ? 0.5f : 1.0f), static_cast<float>((quad.a >> 15 & 31) + z)};
+			tile.info = (quad.b & 255) | corner(0, u, v) << 8 | corner(16, u, v) << 12 | (quad.b >> 16 & 255) << 16;
+			const float s = tile.at.x / static_cast<float>(kWideMetres), t = tile.at.z / static_cast<float>(kWideMetres);
+			std::array<float, 3> tint;
+			for(std::size_t k = 0; k < 3; ++k) tint[k] = std::lerp(std::lerp(batch.grass[0][k], batch.grass[1][k], s), std::lerp(batch.grass[2][k], batch.grass[3][k], s), t);
+			tile.tint = voxel::PackTint(tint);
+			tile.temperature = std::lerp(std::lerp(batch.climate[0][0], batch.climate[1][0], s), std::lerp(batch.climate[2][0], batch.climate[3][0], s), t);
+			batch.blades.push_back(tile);
+		}
 	}
 	EnsureIndices((std::max)(static_cast<UINT>(quads.size()), (batch.cards.start + batch.cards.count) * 2));
 	WriteBatchConstants(key, batch);
@@ -457,6 +496,7 @@ void VoxelRenderer::Upload(voxel::Streamer& streamer, int originX, int originY, 
 		Batch& batch = m_batches[key];
 		batch.grass = result.grass;
 		batch.foliage = result.foliage;
+		batch.climate = result.climate;
 		batch.cubes[result.key] = std::move(result.mesh);
 	}
 	m_waiting.erase(m_waiting.begin(), m_waiting.begin() + static_cast<std::ptrdiff_t>(cubes));
@@ -503,7 +543,26 @@ VoxelRenderer::ViewConstants VoxelRenderer::MakeConstants(const RenderPassContex
 	const bool wet = streamer.LiquidAt({static_cast<int>(ex) - m_originX, static_cast<int>(ey) - m_originY, static_cast<int>(ez) - m_originZ}, c.camera.x - ex, c.camera.y - ey, c.camera.z - ez) != voxel::kAir;
 	c.waterColor = {settings.waterColor[0], settings.waterColor[1], settings.waterColor[2], wet ? 1.0f : 0.0f};
 	const float texels = m_rules.texels <= 64 ? static_cast<float>(m_rules.texels) : 0.0f;
-	c.look = {texels, settings.pixelLight ? (texels > 0.0f ? texels : 16.0f) : 0.0f, std::clamp((std::max)(settings.wetness, settings.rain), 0.0f, 1.0f), std::clamp(settings.rain, 0.0f, 1.0f)};
+	c.drift = {settings.drift[0], settings.drift[1], settings.cloudDrift[0], settings.cloudDrift[1]};
+	c.season = {settings.season - std::floor(settings.season), std::clamp(settings.rain, 0.0f, 1.0f), settings.bladeDistance * (render::CurrentQuality().ambientOcclusion ? 1.0f : 0.6f), std::clamp(settings.bladeDensity, 0.0f, 1.0f)};
+	c.press = {settings.press[0], settings.press[1], settings.press[2], settings.press[3]};
+	c.cloud = {settings.cloudHeight, 52.0f, 16.0f, std::clamp(settings.clouds, 0.0f, 1.0f)};
+	// カメラのいる土地の気候は、一番近いまとまりから。
+	const Batch* here = nullptr;
+	float nearest = 1.0e9f, temperature = 0.3f, humidity = 0.5f;
+	for(const auto& [key, batch] : m_batches){
+		const float dx = (static_cast<float>(key.x) + 0.5f) * kWideMetres + static_cast<float>(m_originX) - c.camera.x, dz = (static_cast<float>(key.z) + 0.5f) * kWideMetres + static_cast<float>(m_originZ) - c.camera.z;
+		if(const float distance = dx * dx + dz * dz; distance < nearest){ nearest = distance; here = &batch; }
+	}
+	if(here){
+		temperature = humidity = 0.0f;
+		for(const auto& corner : here->climate){ temperature += corner[0] * 0.25f; humidity += corner[1] * 0.25f; }
+	}
+	namespace weather = voxel::weather;
+	humidity = weather::Moisture(humidity, temperature, c.season.x);
+	c.here = {humidity, weather::Temperature(temperature, c.season.x), weather::LeafFall(c.season.x) * (0.1f + 0.9f * weather::Seasonal(temperature)), 0.0f};
+	const float local = weather::RainAt(weather::Field(c.camera.x, c.camera.z, {c.drift.z, c.drift.w, c.season.y}), c.season.y, humidity), melted = c.here.y < weather::kSnowBelow ? 0.0f : local;
+	c.look = {texels, settings.pixelLight ? (texels > 0.0f ? texels : 16.0f) : 0.0f, std::clamp((std::max)(settings.wetness, melted), 0.0f, 1.0f), melted};
 	return c;
 }
 
@@ -513,7 +572,11 @@ void VoxelRenderer::UpdateRain(const voxel::Streamer& streamer, const XMFLOAT4& 
 	const int x0 = static_cast<int>(std::floor(camera.x)) - side / 2, z0 = static_cast<int>(std::floor(camera.z)) - side / 2;
 	for(int row = 0; row < rows; ++row, m_rainNext = (m_rainNext + 1) % side) for(int n = 0; n < side; ++n){
 		const int x = x0 + n, z = z0 + m_rainNext;
-		m_rainHeights[static_cast<std::size_t>((z & (side - 1)) * side + (x & (side - 1)))] = streamer.SurfaceHeight(x - m_originX, z - m_originZ) + static_cast<float>(m_originY);
+		const std::size_t at = static_cast<std::size_t>((z & (side - 1)) * side + (x & (side - 1))) * 2;
+		const float top = streamer.SurfaceHeight(x - m_originX, z - m_originZ);
+		const voxel::Block& block = m_rules.blocks[streamer.GetBlock(x - m_originX, static_cast<int>(std::ceil(top)) - 1, z - m_originZ).value_or(voxel::kAir)];
+		m_rainHeights[at] = top + static_cast<float>(m_originY);
+		m_rainHeights[at + 1] = block.shape == voxel::BlockShape::Leaves && block.tint == voxel::BlockTint::Foliage ? 1.0f : 0.0f;
 	}
 	m_rainReady = true;
 }
@@ -540,10 +603,83 @@ void VoxelRenderer::DrawProps(ID3D11DeviceContext* dc, bool shadow){
 	dc->DrawIndexed(count * 36, 0, 0);
 }
 
+bool VoxelRenderer::HasRain(const ViewConstants& c){
+	if(c.season.y <= 0.0f) return false;
+	for(int n = 0; n < 9; ++n) if(voxel::weather::RainAt(voxel::weather::Field(c.camera.x + static_cast<float>(n % 3 - 1) * 18.0f, c.camera.z + static_cast<float>(n / 3 - 1) * 18.0f, {c.drift.z, c.drift.w, c.season.y}), c.season.y, c.here.x) > 0.0f) return true;
+	return false;
+}
+
+// 近くの草の面に、葉を生やす。離れるほど本数を減らし、その分だけ太くする (太さは Shader)。
+void VoxelRenderer::DrawBlades(ID3D11DeviceContext* dc, const ViewConstants& constants, const XMMATRIX& matrix){
+	const float reach = constants.season.z, density = constants.season.w;
+	if(reach <= 1.0f || density <= 0.0f) return;
+	for(BladeRing& ring : m_blades) ring.tiles.clear();
+	for(const auto& [key, batch] : m_batches){
+		if(batch.blades.empty() || Distance(batch.all, constants.camera) > reach || Outside(batch.all, matrix)) continue;
+		const float x = static_cast<float>(key.x * kWideMetres + m_originX), y = static_cast<float>(key.y * kTallMetres + m_originY), z = static_cast<float>(key.z * kWideMetres + m_originZ);
+		for(BladeTile tile : batch.blades){
+			tile.at = {tile.at.x + x, tile.at.y + y, tile.at.z + z};
+			const float dx = tile.at.x + 0.5f - constants.camera.x, dy = tile.at.y - constants.camera.y, dz = tile.at.z + 0.5f - constants.camera.z, distance = std::sqrt(dx * dx + dy * dy + dz * dz);
+			if(distance > reach) continue;
+			const Box box{{tile.at.x - 0.4f, tile.at.y, tile.at.z - 0.4f}, {tile.at.x + 1.4f, tile.at.y + 0.8f, tile.at.z + 1.4f}};
+			if(Outside(box, matrix)) continue;
+			// 6 m までは全部。その先は距離に合わせてなめらかに減り、終わりの 1/4 で消える。
+			const float share = (std::min)(1.0f, 7.0f / (std::max)(distance, 1.0f)), end = std::clamp((reach - distance) / (reach * 0.25f), 0.0f, 1.0f);
+			tile.density = share * end * density;
+			const std::size_t ring = tile.density > 0.5f ? 0 : tile.density > 0.25f ? 1 : 2;
+			tile.segments = ring == 0 ? 3 : 2;
+			if(tile.density > 0.01f && m_blades[ring].tiles.size() < kBladeTiles) m_blades[ring].tiles.push_back(tile);
+		}
+	}
+	EnsureIndices(kBlades * 3);
+	dc->IASetIndexBuffer(m_indices.Get(), DXGI_FORMAT_R32_UINT, 0);
+	dc->RSSetState(m_twoSided.Get());
+	Use(dc, BladeVS, BladePS);
+	for(std::size_t n = 0; n < m_blades.size(); ++n){
+		BladeRing& ring = m_blades[n];
+		D3D11_MAPPED_SUBRESOURCE mapped{};
+		if(ring.tiles.empty() || FAILED(dc->Map(ring.buffer.Get(), 0, D3D11_MAP_WRITE_DISCARD, 0, &mapped))) continue;
+		std::copy(ring.tiles.begin(), ring.tiles.end(), static_cast<BladeTile*>(mapped.pData));
+		dc->Unmap(ring.buffer.Get(), 0);
+		dc->VSSetShaderResources(4, 1, ring.view.GetAddressOf());
+		dc->DrawIndexedInstanced((kBlades >> n) * ring.tiles[0].segments * 6, static_cast<UINT>(ring.tiles.size()), 0, 0, 0);
+	}
+}
+
+void VoxelRenderer::DrawClouds(ID3D11DeviceContext* dc, const ViewConstants& constants, ID3D11ShaderResourceView* depth){
+	Bind(dc, constants);
+	dc->OMSetDepthStencilState(m_depthOff.Get(), 0);
+	dc->RSSetState(m_twoSided.Get());
+	// 先に、カメラの周りの雲の地図を描く。
+	ComPtr<ID3D11RenderTargetView> target;
+	D3D11_VIEWPORT viewport{};
+	UINT viewports = 1;
+	dc->OMGetRenderTargets(1, target.GetAddressOf(), nullptr);
+	dc->RSGetViewports(&viewports, &viewport);
+	const CD3D11_VIEWPORT whole(0.0f, 0.0f, 512.0f, 512.0f);
+	dc->OMSetRenderTargets(1, m_cloudTarget.GetAddressOf(), nullptr);
+	dc->OMSetBlendState(nullptr, nullptr, 0xffffffff);
+	dc->RSSetViewports(1, &whole);
+	Use(dc, ScreenVS, CloudMapPS);
+	dc->Draw(3, 0);
+	dc->OMSetRenderTargets(1, target.GetAddressOf(), nullptr);
+	dc->RSSetViewports(1, &viewport);
+
+	dc->PSSetShaderResources(6, 1, &depth);
+	dc->PSSetShaderResources(8, 1, m_cloudMap.GetAddressOf());
+	dc->PSSetSamplers(1, 1, m_clamp.GetAddressOf());
+	dc->PSSetSamplers(3, 1, m_wrap.GetAddressOf());
+	dc->OMSetBlendState(m_overlay.Get(), nullptr, 0xffffffff);
+	Use(dc, ScreenVS, CloudPS);
+	dc->Draw(3, 0);
+	ID3D11ShaderResourceView* const none = nullptr;
+	dc->PSSetShaderResources(8, 1, &none);
+}
+
 void VoxelRenderer::DrawRain(ID3D11DeviceContext* dc, const ViewConstants& constants){
-	if(constants.look.w <= 0.0f || !m_rainReady) return;
-	dc->UpdateSubresource(m_rainTexture.Get(), 0, nullptr, m_rainHeights.data(), kRainSide * sizeof(float), 0);
-	EnsureIndices(kRainDrops);
+	if(!m_rainReady) return;
+	dc->UpdateSubresource(m_rainTexture.Get(), 0, nullptr, m_rainHeights.data(), kRainSide * sizeof(float) * 2, 0);
+	EnsureIndices(kRainDrops + kLeafDrops);
 	Bind(dc, constants);
 	dc->VSSetShaderResources(4, 1, m_rainFloor.GetAddressOf());
 	dc->PSSetSamplers(3, 1, m_wrap.GetAddressOf());
@@ -552,11 +688,11 @@ void VoxelRenderer::DrawRain(ID3D11DeviceContext* dc, const ViewConstants& const
 	dc->RSSetState(m_twoSided.Get());
 	dc->IASetIndexBuffer(m_indices.Get(), DXGI_FORMAT_R32_UINT, 0);
 	Use(dc, RainVS, RainPS);
-	dc->DrawIndexed(static_cast<UINT>(static_cast<float>(kRainDrops) * constants.look.w) * 6, 0, 0);
+	if(HasRain(constants)) dc->DrawIndexed(kRainDrops * 6, 0, 0);
+	if(HasLeaves(constants)) dc->DrawIndexed(kLeafDrops * 6, kRainDrops * 6, 0);
 }
 
-void VoxelRenderer::Bind(
-ID3D11DeviceContext* dc, const ViewConstants& constants){
+void VoxelRenderer::Bind(ID3D11DeviceContext* dc, const ViewConstants& constants){
 	dc->UpdateSubresource(m_viewBuffer.Get(), 0, nullptr, &constants, 0, 0);
 	dc->VSSetConstantBuffers(kViewSlot, 1, m_viewBuffer.GetAddressOf());
 	dc->PSSetConstantBuffers(kViewSlot, 1, m_viewBuffer.GetAddressOf());
@@ -634,6 +770,7 @@ void VoxelRenderer::DrawGBuffer(ID3D11DeviceContext* dc, const ViewConstants& co
 	Use(dc, CardVS, CardPS);
 	for(const Item& item : items) if(item.batch->cards.count && item.distance < constants.wind.w) DrawRange(dc, *item.batch, item.batch->cards, 2);
 
+	DrawBlades(dc, constants, matrix);
 	DrawProps(dc, false);
 
 	std::vector<const Far*> tiles;
@@ -665,6 +802,8 @@ void VoxelRenderer::DrawShadow(ID3D11DeviceContext* dc, const RenderPassContext&
 	constants.camera = {light.CameraPosition.x, light.CameraPosition.y, light.CameraPosition.z, PostGraphRenderer::Instance().Time()};
 	const float direction = XMConvertToRadians(settings.windDirection);
 	constants.wind = {std::sin(direction), std::cos(direction), settings.wind, settings.plantDistance};
+	constants.drift = {settings.drift[0], settings.drift[1], settings.cloudDrift[0], settings.cloudDrift[1]};
+	constants.season = {settings.season - std::floor(settings.season), settings.rain, 0.0f, 0.0f};
 	std::vector<const Batch*> chunks;
 	for(const auto& [key, chunk] : m_batches) if(chunk.view && !Outside(perspective ? chunk.all : chunk.lit, matrix, !perspective)) chunks.push_back(&chunk);
 	if(chunks.empty()) return;

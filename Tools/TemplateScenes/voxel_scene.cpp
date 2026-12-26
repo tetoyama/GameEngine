@@ -10,14 +10,14 @@ namespace {
 
 // 世界の x, z が Scene の 0 に来るように置く (16 m 単位)。y は海面が 0。
 std::string World(const Fields& overrides = {}){
-	Fields fields = {{"Enabled", "true"}, {"World", "Asset/Voxel/Default/World.yaml"}, {"Seed", "0"}};
+	Fields fields = {{"Enabled", "true"}, {"World", "Asset/Voxel/Default/World.yaml"}, {"Seed", "0"}, {"Clouds", "0.5"}};
 	fields.insert(fields.end(), overrides.begin(), overrides.end());
 	return Component("VoxelWorldComponent", fields);
 }
 
 void Weather(Scene& scene, Vec3 sun, Vec3 color){
 	Sun(scene, "Sun (CSM)", sun, color, kDayAmbient, 4, 300, {{"ShadowDistance", "220"}});
-	Sky(scene, {{"Intensity", "1"}, {"Haze", "0.35"}, {"CloudAmount", "0.45"}, {"Fog", "true"}, {"FogDensity", "0.0006"}, {"FogHeightFalloff", "0.004"}, {"FogStart", "60"}});
+	Sky(scene, {{"Intensity", "1"}, {"Haze", "0.35"}, {"CloudAmount", "0.14"}, {"Fog", "true"}, {"FogDensity", "0.0006"}, {"FogHeightFalloff", "0.004"}, {"FogStart", "60"}});
 }
 
 // 眺めるだけのシーン (検証用)。shift = Scene の原点からどれだけ離して置くか。絵は同じになるはず。
@@ -78,7 +78,7 @@ void WorldScreens(Scene& scene, const std::string& check){
 	Button(scene, pause, "Pause Settings", 14, "@menu.settings");
 	Button(scene, pause, "Pause Title", 74, "@menu.title");
 	Button(scene, pause, "Pause Quit", 134, "@menu.quit");
-	SettingsScreens(scene, {.camera = true, .language = true, .controls = 39});
+	SettingsScreens(scene, {.camera = true, .language = true, .controls = 43});
 	scene.Add("Menu", {}, {Component("ScriptComponent", {}, "        VoxelMenu:\n          playerName: Player\n          seaLevel: 112\n          check: \"" + check + "\"\n")});
 	scene.Add("UI Sound", {}, {Sound("Asset/Audio/Synth/Click.wav", 0.4, "UI")});
 }
@@ -118,17 +118,22 @@ void SurvivalScreens(Scene& scene, int hud){
 	}
 	Words(scene, living, "Held Name", {.anchorY = 1, .y = -124, .width = 400, .height = 26}, "", 18, kPaper);
 	Words(scene, living, "Message", {.anchorY = 1, .y = -156, .width = 900, .height = 30}, "", 20, kGold);
-	const int look = scene.Add("Look", {.parent = living}, {UIRect({.anchorY = 0, .y = 58, .width = 330, .height = 52, .visible = false}), Image(kInk, 0.72)});
-	scene.Add("Look Icon", {.parent = look}, {UIRect({.anchorX = 0, .x = 8, .width = 40, .height = 40}), Picture("")});
-	Words(scene, look, "Look Name", {.anchorX = 0, .anchorY = 0, .x = 58, .y = 3, .width = 264, .height = 24}, "", 18, kPaper, 0);
-	Words(scene, look, "Look Detail", {.anchorX = 0, .anchorY = 1, .x = 58, .y = -4, .width = 264, .height = 20}, "", 14, kGold, 0);
+	const int look = scene.Add("Look", {.parent = living}, {UIRect({.anchorY = 0, .y = 68, .width = 372, .height = 56, .visible = false}), Image(kInk, 0.72)});
+	scene.Add("Look Icon", {.parent = look}, {UIRect({.anchorX = 0, .anchorY = 0, .x = 8, .y = 6, .width = 40, .height = 40}), Picture("")});
+	Words(scene, look, "Look Name", {.anchorX = 0, .anchorY = 0, .x = 58, .y = 3, .width = 256, .height = 24}, "", 18, kPaper, 0);
+	Words(scene, look, "Look Detail", {.anchorX = 0, .anchorY = 0, .x = 58, .y = 28, .width = 306, .height = 20}, "", 14, kGold, 0);
+	scene.Add("Look Tool", {.parent = look}, {UIRect({.anchorX = 1, .anchorY = 0, .x = -24, .y = 4, .width = 24, .height = 24, .visible = false}), Picture("")});
+	Words(scene, look, "Look Tool Mark", {.anchorX = 1, .anchorY = 0, .x = -6, .y = 6, .width = 18, .height = 20}, "", 15, kPaper);
+	scene.Add("Look Bar", {.parent = look}, {UIRect({.anchorX = 0, .anchorY = 0, .x = 6, .y = 51, .width = 10, .height = 3, .visible = false}), Image(kGold, 1)});
+	for(int n = 0; n < 9; ++n) Pocket(scene, look, "Look Item " + Num(n + 1), (n - 4) * 40.0, 58, 38, false, false, 0);
 	const int compass = scene.Add("Compass", {.parent = living}, {UIRect({.anchorY = 0, .y = 14, .width = 420, .height = 50}), Image(kInk, 0.5)});
 	for(const char* side : {"N", "E", "S", "W"}) Words(scene, compass, std::string("Compass ") + side, {.y = -10, .width = 40, .height = 30}, side, 20, side[0] == 'N' ? kGold : kPaper);
 	Words(scene, compass, "Compass Home", {.y = 13, .width = 90, .height = 24, .visible = false}, "@survival.home", 15, Vec3{0.55, 0.85, 1});
 	Words(scene, compass, "Compass Pack", {.y = 13, .width = 150, .height = 24, .visible = false}, "", 15, Vec3{1, 0.55, 0.4});
 	Words(scene, living, "Clock", {.anchorX = 0, .anchorY = 0, .x = 20, .y = 16, .width = 260, .height = 28}, "", 18, kPaper, 0);
 	Words(scene, living, "Place Text", {.anchorX = 0, .anchorY = 0, .x = 20, .y = 42, .width = 260, .height = 24}, "", 15, kPaper, 0);
-	Words(scene, living, "Biome Title", {.y = -190, .width = 900, .height = 70, .visible = false}, "", 46, kPaper);
+	Words(scene, living, "Air Text", {.anchorX = 0, .anchorY = 0, .x = 20, .y = 64, .width = 320, .height = 24}, "", 15, kPaper, 0);
+	Words(scene, living, "Biome Title", {.y = -150, .width = 900, .height = 70, .visible = false}, "", 46, kPaper);
 	Words(scene, living, "Hurt Mark", {.width = 30, .height = 30, .visible = false}, "\\u25CF", 22, Vec3{1, 0.2, 0.12});
 	Words(scene, living, "Hit Mark", {.width = 40, .height = 40, .visible = false}, "\\u00D7", 30, kPaper);
 	for(int n = 0; n < 5; ++n){
@@ -159,6 +164,16 @@ void SurvivalScreens(Scene& scene, int hud){
 	const int chest = part(bag, "Chest Part", false);
 	for(int n = 0; n < 27; ++n) Pocket(scene, chest, "Slot " + Num(49 + n), left + cell * (n % 9), -200 + cell * (n / 9), 48, true, false);
 	Push(scene, chest, "Chest Sort", {.x = 340, .y = -254, .width = 90, .height = 30}, "@survival.sort", 15);
+	Push(scene, chest, "Bag In", {.x = 60, .y = -42, .width = 90, .height = 26}, "@survival.all_in", 14);
+	Push(scene, chest, "Bag Out", {.x = -40, .y = -42, .width = 90, .height = 26}, "@survival.all_out", 14);
+	// 身に着ける物。空いた所には、着ける所の名前が薄く出る。
+	const int back = part(bag, "Back Part", false);
+	for(int n = 0; n < 8; ++n){
+		Pocket(scene, back, "Slot " + Num(76 + n), -78 + cell * (n % 2), -206 + 50.0 * (n / 2), 48, true, false);
+		Words(scene, back, "Place " + Num(n + 1), {.x = -78 + cell * (n % 2), .y = -206 + 50.0 * (n / 2), .width = 48, .height = 20}, "", 14, Vec3{0.5, 0.53, 0.6});
+	}
+	Push(scene, bag, "Bag View", {.x = 215, .y = -42, .width = 150, .height = 26, .visible = false}, "", 14);
+	Push(scene, bag, "Bag Search", {.x = -50, .y = -254, .width = 150, .height = 28}, "@survival.search", 14);
 	Push(scene, bag, "Bag Sort", {.x = 340, .y = -42, .width = 90, .height = 26}, "@survival.sort", 14);
 	Push(scene, chest, "Bag Stow", {.x = 200, .y = -42, .width = 170, .height = 26}, "@survival.stow", 14);
 	Words(scene, bag, "Bag Tip", {.x = 130, .y = 218, .width = 490, .height = 26}, "", 19, kPaper);
@@ -187,7 +202,7 @@ Scene Walk(bool check, const std::optional<std::string>& worlds = std::nullopt){
 	Weather(scene, {0.55, -0.62, 0.56}, kDaySun);
 	scene.Add("World", {{2160, -112, -1344}}, {World()});
 
-	std::string script = "        ThirdPersonCharacter:\n          cameraDistance: 4.5\n          cameraHeight: 2.05\n          fallHeight: -400\n          flySpeed: 11\n          autopilot:";
+	std::string script = "        ThirdPersonCharacter:\n          cameraDistance: 4.5\n          cameraHeight: 2.05\n          eyeHeight: 1.62\n          fallHeight: -400\n          flySpeed: 11\n          autopilot:";
 	script += check ? "\n            - [13, 0, 2.5]\n            - [13.5, 0, 6.5]\n            - [15.5, 0, 8.5]\n            - [17.5, 0, 12.5]\n            - [11.5, 0, 11.5]\n            - [7.6, 0, 11.5]\n            - [7.6, 34, 11.5]\n            - [-20, 34, 16]\n            - [-20, 0, 26]\n" : " []\n";
 	script += std::string("        VoxelBuilder:\n          blocks: [brick, framed_brick, cobble, planks, stone, grass, oak_log, oak_leaves, sandstone, snow, crystal, lamp]\n          checkAt: ") + (check ? "1\n          checkPit: [2, 0, 3]\n          checkTower: [5, 0, 11]" : "0") + "\n";
 	if(worlds) script += "        VoxelSurvival:\n          check: \"" + (*worlds == "worlds" ? std::string() : *worlds) + "\"\n";
@@ -207,7 +222,7 @@ Scene Walk(bool check, const std::optional<std::string>& worlds = std::nullopt){
 	Words(scene, hud, "Biome", {.anchorY = 0, .y = 34, .width = 600, .height = 34}, "", 22, kPaper);
 	Words(scene, hud, "Help", {.anchorY = 1, .y = -22, .width = 1200, .height = 30}, "", 18, kPaper);
 	if(worlds){ SurvivalScreens(scene, hud); WorldScreens(scene, *worlds); }
-	else PauseScreens(scene, {.camera = true, .language = true, .controls = 18}, !check);
+	else PauseScreens(scene, {.camera = true, .language = true, .controls = 19}, !check);
 
 	scene.Add("BGM", {}, {Sound("Asset/Audio/Synth/Meadow.wav", 0.35, "BGM", true)});
 	const std::array<std::array<const char*, 2>, 10> sounds{{{"Jump Sound", "Jump"}, {"Landing Sound", "Landing"}, {"Step Left Sound", "StepLeft"}, {"Step Right Sound", "StepRight"}, {"Dig Sound", "Break"}, {"Place Sound", "Landing"}, {"Pick Sound", "Click"}, {"Tap Sound", "StepLeft"}, {"Hit Sound", "Break"}, {"Hurt Sound", "Landing"}}};

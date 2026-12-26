@@ -70,7 +70,11 @@ action:
     Lock: マスを固定
     Zoom: 遠くを見る
     Overlay: 影の出る床
+    View: 視点を替える (一人称 / 三人称)
     HideHud: 表示を消す
+    Pack: 背中の荷物
+    Pick: 見ている物を持つ
+    AutoTool: 道具を自動で選ぶ
     Hot1: 持ち物 1
     Hot2: 持ち物 2
     Hot3: 持ち物 3
@@ -83,8 +87,8 @@ action:
 hud:
   help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   {Player/Fly} 飛ぶ   マウス 見回す   Esc ポーズ"
   help_pad: "左スティック 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   {Player/Fly} 飛ぶ   右スティック 見回す   Menu ポーズ"
-  survival: "{Player/Dig} 掘る / たたく   {Player/Place} 置く / 使う   {Player/Bag} 持ち物   {Player/Vein} まとめて掘る   {Player/Layer} 面に置く   {Player/Stow} しまう   {Player/Zoom} 遠くを見る   Esc ポーズ"
-  survival_pad: "{Player/Dig} 掘る / たたく   {Player/Place} 置く / 使う   {Player/Bag} 持ち物   {Player/Vein} まとめて掘る   {Player/Layer} 面に置く   {Player/Stow} しまう   {Player/Zoom} 遠くを見る   Esc ポーズ"
+  survival: "{Player/Dig} 掘る / たたく   {Player/Place} 置く / 使う   {Player/Bag} 持ち物   {Player/Vein} まとめて掘る   {Player/Layer} 面に置く   {Player/Stow} しまう   {Player/Pack} 背中の荷物   {Player/View} 視点   Esc ポーズ"
+  survival_pad: "{Player/Dig} 掘る / たたく   {Player/Place} 置く / 使う   {Player/Bag} 持ち物   {Player/Vein} まとめて掘る   {Player/Layer} 面に置く   {Player/Stow} しまう   {Player/Zoom} 遠くを見る   {Player/View} 視点   Esc ポーズ"
   fly: "{Player/Jump} 上へ   {Player/Walk} 下へ   {Player/Fast} 速く   {Player/Fly} 降りる   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   Esc ポーズ"
   fly_pad: "{Player/Jump} 上へ   {Player/Walk} 下へ   {Player/Fast} 速く   {Player/Fly} 降りる   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   Menu ポーズ"
 block:
@@ -129,6 +133,44 @@ biome:
   snowy_peaks: 雪の峰
   beach: 砂浜
   cold_shore: 寒い岸
+season:
+  spring: "春"
+  summer: "夏"
+  autumn: "秋"
+  winter: "冬"
+sky:
+  clear: "晴れ"
+  cloudy: "曇り"
+  rain: "雨"
+  heavy_rain: "強い雨"
+  snow: "雪"
+beast:
+  sheep: "羊"
+  boar: "猪"
+  shade: "影"
+wear:
+  head: "頭"
+  neck: "首"
+  back: "背中"
+  hands: "手"
+  ring: "指"
+  belt: "腰"
+  feet: "足"
+gift:
+  speed: "走る速さ"
+  jump: "跳ぶ高さ"
+  dig: "掘る速さ"
+  damage: "たたく強さ"
+  swim: "泳ぐ速さ"
+  air: "空中で跳べる回数"
+  reach: "手の届く距離"
+  magnet: "吸い寄せる距離"
+  glide: "跳ぶキーを押す間、ゆっくり落ちる"
+  fall: "落ちた痛み"
+  guard: "受ける痛み"
+  breath: "息の長さ"
+  heal: "治る速さ"
+  smelt: "掘った原石が焼けて出る"
 survival:
   bag: "持ち物"
   recipes: "レシピ"
@@ -169,12 +211,68 @@ survival:
   tier_2: "石以上"
   tier_3: "鉄以上"
   tier_4: "結晶"
-  bag_help: "Shift + 押す: まとめて移す / たくさん作る    引きずる: 配る    2 回押す: 集める    ホイール: 1 つずつ    R: 並べ替え    L: 固定    1〜9: 入れ替え"
+  search: "探す"
+  all_in: "全部入れる"
+  all_out: "全部出す"
+  no_pack: "荷物を背負っていない"
+  pack_size: "入れ物"
+  pack_open: "右で開く"
+  total: "全部で"
+  restocked: "手元に補った"
+  nothing_to_restock: "補える物がない"
+  auto_tool_on: "掘る時に道具を自動で選ぶ"
+  auto_tool_off: "道具は自分で選ぶ"
+  almost_broken: "道具が壊れそう"
+  health: "体力"
+  hostile: "襲ってくる"
+  gentle: "おとなしい"
+  dropped: "落ちている"
+  scoop: "バケツでくめる"
+  seconds: "掘る秒数"
+  no_drop: "落とさない"
+  fuel_left: "火の残り秒数"
+  growing: "育っている"
+  too_cold: "寒くて育たない"
+  my_bed: "ここで目を覚ます"
+  use_bed: "使うと、ここで目を覚ます"
+  light: "明るさ"
+  wear_here: "ここに身に着ける"
+  view_screen: "いつもの画面"
+  view_station: "台の上で作る"
+  bag_help: "Shift + 押す: まとめて移す / たくさん作る    引きずる: 配る    2 回押す: 集める    ホイール: 1 つずつ    R: 並べ替え    L: 固定    1〜9: 入れ替え    Shift + 2 回押す: 同じ種類を全部"
+work:
+  cobble: "{0}の丸石"
+  polished: "磨いた{0}"
+  bricks: "{0}れんが"
+  tiles: "{0}タイル"
+  pillar: "{0}の柱"
+  coal_ore: "{0}の石炭の鉱石"
+  iron_ore: "{0}の鉄の鉱石"
+  gold_ore: "{0}の金の鉱石"
+  crystal_ore: "{0}の結晶の鉱石"
 item:
+  diver_mask: 潜り面
+  guard_pendant: 守りの首飾り
+  heart_pendant: 命の首飾り
+  feather_cloak: 羽のマント
+  miner_gloves: 坑夫の手袋
+  ember_gloves: 熾火の手袋
+  magnet_ring: 磁石の指輪
+  heal_ring: 癒しの指輪
+  spring_belt: 跳ね帯
+  long_belt: 長腕の帯
+  runner_boots: 走り靴
+  spring_boots: 跳び靴
+  backpack: 背負い袋
+  iron_backpack: 鉄の背負い袋
+  crystal_backpack: 結晶の背負い袋
   stone: 石
   deepslate: 深い岩
   bedrock: 岩盤
   granite: 花こう岩
+  andesite: 安山岩
+  marble: 大理石
+  slate: 粘板岩
   basalt: 玄武岩
   limestone: 石灰岩
   gravel: 砂利

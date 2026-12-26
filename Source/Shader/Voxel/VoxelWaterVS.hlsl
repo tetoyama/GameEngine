@@ -14,6 +14,7 @@ WaterVertex main(uint vertexId : SV_VertexID)
     QuadSpan(quad, start, size);
     float3 local = cell + kAxis[axis] * QuadPlane(quad, (face & 1) == 0) + kAxis[uAxis] * (start.x + ((corner & 1) ? size.x : 0.0f)) + kAxis[vAxis] * (start.y + ((corner & 2) ? size.y : 0.0f));
     if ((quad.b & QUAD_MARK) && (axis == 1 || (corner & 2))) local.y -= 0.12f;      // 上に水が続く所は下げない
+    if ((quad.a >> 31) && !(corner & 2)) local.y -= 0.12f;                          // 段差の下の、低い水面まで延ばす
     WaterVertex result;
     result.world = local + ChunkOrigin.xyz;
     result.position = mul(float4(result.world, 1.0f), VoxelViewProjection);

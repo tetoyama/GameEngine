@@ -26,7 +26,7 @@ namespace voxel {
 
 // 1 枚の面。Shader の VoxelQuad と同じ並び。
 struct Quad {
-	std::uint32_t a = 0;   // x:5 y:10 z:5 face:3 (w-1):4 (h-1):4 slope:1
+	std::uint32_t a = 0;   // x:5 y:10 z:5 face:3 (w-1):4 (h-1):4 slope:1 (水では、側面の下の縁を低い水面まで延ばす印)
 	                       // 接続 (Column, Frame) のある面は 1 マスずつ出し、w と h の 8 bit に、隣の仲間を入れる (Neighbours8)。
 	                       // かぶさる縁 (leaves の中の kind = Plant) も同じで、8 bit は、かぶさってくる側
 	                       // 草花の w-1 は、つながりの中の根元から数えた段 + 1 (0 = つながらない)、h-1 は 下に仲間 | 上に仲間 << 1 | 垂れる << 2 | 水の中 << 3
@@ -501,12 +501,15 @@ private:
 					if(shape == BlockShape::Leaves && m_shape[next] == BlockShape::Leaves) continue;
 					if(shape == BlockShape::Liquid && (face == 3 || (m_shape[next] != BlockShape::Air && m_shape[next] != BlockShape::Cross))) continue;
 					put(0, index, Corners<Shaped>(open, su, sv, at, face) | static_cast<std::uint64_t>(block) << 48 | static_cast<std::uint64_t>(m_light[open] ? m_emitter[open] : 0) << 56 |
-						(shape == BlockShape::Liquid && !Liquid(at + kWide * kWide) ? kMarkBit : 0));
+						(shape == BlockShape::Liquid ? (Liquid(at + kWide * kWide) ? 0 : kMarkBit) | (WaterFoot(open, face) ? kSlopeBit : 0) : 0));
 				}
 				for(std::size_t layer = 0; layer < used; ++layer) Emit(mesh, masks[layer], face, slice);
 			}
 		}
 	}
+
+	// 段差の水の側面: 手前の 1 段下も水なら、その水面は少し低い。すき間が空かないように、側面の下の縁をそこまで延ばす (水では kSlopeBit をこれに使う)。
+	bool WaterFoot(std::size_t open, int face) const { return face / 2 != 1 && Liquid(open - kWide * kWide) != kAir; }
 
 	// 自分か隣が、丸ごとでないか水に浸かっている時の面。
 	template<typename Put>
@@ -534,7 +537,7 @@ private:
 					}
 				}
 				put(Corners<true>(air, su, sv, at, face, piece, middle) | static_cast<std::uint64_t>(block) << 48 | static_cast<std::uint64_t>(m_light[air] ? m_emitter[air] : 0) << 56 |
-					static_cast<std::uint64_t>(piece == 15 ? 0 : piece) << kQuarterShift | (middle ? kMiddleBit : 0) | (mark ? kMarkBit : 0));
+					static_cast<std::uint64_t>(piece == 15 ? 0 : piece) << kQuarterShift | (middle ? kMiddleBit : 0) | (mark ? kMarkBit : 0) | (water && (piece & 3) && WaterFoot(open, face) ? kSlopeBit : 0));
 			}
 		};
 		std::uint8_t own = 0;
@@ -723,9 +726,9 @@ struct FarVertex {
 	float height = 0.0f;
 	float water = -1000.0f;                 // 水面。無ければ地面より下
 	std::uint32_t ground = 0, foliage = 0;  // 気候で決まる色の倍率 (rgb、2 倍まで)
-	std::uint32_t ids = 0;                  // 地面のブロック | 木の葉のブロック << 8 | 葉の割合 << 16
+	std::uint32_t ids = 0;                  // 地面のブロック | 木の葉のブロック << 8 | 葉の割合 << 16 | 気温 << 24 (PackClimate)
 };
-struct FarTree { float x = 0.0f, y = 0.0f, z = 0.0f; std::uint32_t foliage = 0; };      // x, z はタイルの角から。foliage: 色の倍率 | 木の番号 << 24
+struct FarTree { float x = 0.0f, y = 0.0f, z = 0.0f; std::uint32_t foliage = 0, climate = 0; };      // x, z はタイルの角から。foliage: 色の倍率 | 木の番号 << 24
 struct FarTreeShape { float base = 0.0f, top = 1.0f, width[3]{}, trunk = 0.0f; std::uint32_t leaf = 0, wood = 0; };   // 葉を上下 3 段に分けた幅
 struct FarTile { std::vector<FarVertex> points; std::vector<FarTree> trees; };
 inline constexpr int kFarCells = 64, kFarSide = kFarCells + 3;    // 外側に 1 列ずつ (法線用)
@@ -735,6 +738,9 @@ inline std::uint32_t PackTint(const std::array<float, 3>& color) noexcept {
 	const auto byte = [](float value){ return static_cast<std::uint32_t>(Saturate(value * 0.5f) * 255.0f + 0.5f); };
 	return byte(color[0]) | byte(color[1]) << 8 | byte(color[2]) << 16;
 }
+
+// 気温 -1..1 → 0..255
+inline std::uint32_t PackClimate(float temperature) noexcept { return static_cast<std::uint32_t>(Saturate(temperature * 0.5f + 0.5f) * 255.0f + 0.5f); }
 
 inline FarTreeShape MakeFarTreeShape(const Rules& rules, const Pattern& pattern){
 	FarTreeShape shape;
@@ -777,7 +783,8 @@ inline FarTile BuildFarTile(const World& world, int x0, int z0, int step){
 		const int index = world.BiomeOf(column, x, z);
 		biomes[n] = static_cast<std::uint8_t>(index);
 		const Biome& biome = rules.biomes[static_cast<std::size_t>(index)];
-		const BlockId ground = biome.cliff && column.slope > biome.cliffSlope ? biome.cliff : biome.layers.back().block;
+		BlockId ground = biome.cliff && column.slope > biome.cliffSlope ? biome.cliff : biome.layers.back().block;
+		if(ground == rules.stone) ground = world.StoneFar(x, column.height - 1.0f, z);
 		float cover = 0.0f, lift = 0.0f;
 		BlockId leaf = kAir;
 		if(!biome.trees.empty() && biome.treeDensity > 0.3f && column.slope < 1.1f && !column.HasWater()){
@@ -790,13 +797,13 @@ inline FarTile BuildFarTile(const World& world, int x0, int z0, int step){
 		}
 		if(column.HasWater() && world.Frozen(column, x, z)){
 			const float surface = std::floor(column.water) - 0.3f;
-			made.points[n] = {surface, surface - 5.0f, 0, 0, rules.ice};
+			made.points[n] = {surface, surface - 5.0f, 0, 0, rules.ice | PackClimate(column.temperature) << 24};
 			continue;
 		}
 		// ブロックの上面は高さの切り捨てなので、1 m 下げて、近くのチャンクの下へ隠れるようにする。
 		made.points[n] = {column.height - 1.0f + lift, column.HasWater() ? std::floor(column.water) - 0.12f : column.height - 6.0f,
 			PackTint(GrassTint(column.temperature, column.humidity, false)), PackTint(GrassTint(column.temperature, column.humidity, true)),
-			ground | static_cast<std::uint32_t>(leaf) << 8 | static_cast<std::uint32_t>(cover * 255.0f + 0.5f) << 16};
+			ground | static_cast<std::uint32_t>(leaf) << 8 | static_cast<std::uint32_t>(cover * 255.0f + 0.5f) << 16 | PackClimate(column.temperature) << 24};
 	}
 	if(step > kFarTreeStep) return made;
 
@@ -811,7 +818,7 @@ inline FarTile BuildFarTile(const World& world, int x0, int z0, int step){
 			if(land.HasWater() || land.slope > 1.1f || rules.patterns[static_cast<std::size_t>(pattern)].positionType != "ground") return;
 			const float u = static_cast<float>(x % step) / static_cast<float>(step), v = static_cast<float>(z % step) / static_cast<float>(step);
 			const float height = Lerp(Lerp(land.height, region[corner + 1].height, u), Lerp(region[corner + kFarSide].height, region[corner + kFarSide + 1].height, u), v);
-			made.trees.push_back({static_cast<float>(cx * kChunk + x) + 0.5f, std::floor(height), static_cast<float>(cz * kChunk + z) + 0.5f, made.points[corner].foliage | static_cast<std::uint32_t>(pattern & 255) << 24});
+			made.trees.push_back({static_cast<float>(cx * kChunk + x) + 0.5f, std::floor(height), static_cast<float>(cz * kChunk + z) + 0.5f, made.points[corner].foliage | static_cast<std::uint32_t>(pattern & 255) << 24, PackClimate(land.temperature)});
 		});
 	}
 	return made;

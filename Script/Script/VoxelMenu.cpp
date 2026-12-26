@@ -1,5 +1,6 @@
 #include "VoxelMenu.h"
 
+#include "VoxelGame/Typing.h"
 #include "ThirdPersonCharacter.h"
 #include "VoxelBuilder.h"
 #include "VoxelSurvival.h"
@@ -215,17 +216,7 @@ void VoxelMenu::ShowSeed(){
 // 文字は Player.inputactions の Map "Type" で読む (A 〜 Z、0 〜 9、-、空白)。
 void VoxelMenu::Type(float dt){
 	const std::string before = m_seed;
-	const auto add = [&](const std::string& action, char c){ if(m_seed.size() < kLongest && WasPressed(("Type/" + action).c_str())) m_seed += c; };
-	const bool shift = IsHeld("Type/Shift");
-	for(char c = 'a'; c <= 'z'; ++c) add(std::string(1, static_cast<char>(c - 'a' + 'A')), shift ? static_cast<char>(c - 'a' + 'A') : c);
-	for(char c = '0'; c <= '9'; ++c) add(std::string("Digit") + c, c);
-	add("Minus", '-');
-	if(!m_seed.empty()) add("Space", ' ');
-	// 押し続けると、続けて消える。
-	bool erase = WasPressed("Type/Backspace");
-	if(erase) m_erase = 0.4f;
-	else if(IsHeld("Type/Backspace") && (m_erase -= dt) <= 0.0f){ erase = true; m_erase = 0.05f; }
-	if(erase && !m_seed.empty()) m_seed.pop_back();
+	craft::Type(m_seed, kLongest, m_erase, dt, [this](const std::string& action){ return WasPressed(action.c_str()); }, [this](const std::string& action){ return IsHeld(action.c_str()); });
 	if(m_seed != before) ShowSeed();
 }
 

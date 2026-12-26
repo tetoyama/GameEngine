@@ -12,14 +12,19 @@ cbuffer CbVoxelView : register(b8)
     uint4 VoxelObject;       // Scene, Object, Shader, MaterialFlags
     float4 VoxelWater;       // xyz: 水に吸われる光 (1/m), w: 波の高さ
     float4 VoxelWaterColor;  // rgb: 水の濁りの色, w: 1 = カメラが水の中
-    float4 VoxelLook;        // x: 画像の 1 辺の画素数 (ドット絵の時だけ。0 = なめらか), y: 光と影をドットにそろえる, z: 地面のぬれ具合, w: 雨の強さ
+    float4 VoxelLook;        // x: 画像の 1 辺の画素数 (ドット絵の時だけ。0 = なめらか), y: 光と影をドットにそろえる, z: 地面のぬれ具合, w: カメラの所の雨の強さ
+    float4 VoxelDrift;       // 流れた距離 (m)。xy: 風, zw: 雲
+    float4 VoxelSeason;      // x: 季節 (0 = 春, 0.25 = 夏, 0.5 = 秋, 0.75 = 冬), y: 荒れ具合, z: 草の葉を生やす距離, w: その本数の倍率
+    float4 VoxelPress;       // 草を踏む物の足元と、その広さ (m)
+    float4 VoxelHere;        // カメラのいる土地の x: 湿り気, y: 今の気温, z: 木の葉の舞う割合
+    float4 VoxelCloud;       // x: 底の高さ, y: 厚さ, z: マスの大きさ (m), w: 量 (0 = 無し)
 };
 
 cbuffer CbVoxelChunk : register(b9)
 {
     float4 ChunkOrigin;      // xyz: 角の位置, w: 遠景の格子の幅 (m)
-    float4 ChunkGrass[4];    // 角ごとの、草の色の倍率 (x0z0, x1z0, x0z1, x1z1)
-    float4 ChunkFoliage[4];
+    float4 ChunkGrass[4];    // 角ごとの、草の色の倍率 (x0z0, x1z0, x0z1, x1z1)。w: 気温
+    float4 ChunkFoliage[4];  // 葉の色の倍率。w: 湿り気
 };
 
 struct VoxelQuad { uint a, b, c; };
@@ -38,6 +43,8 @@ struct VoxelSurface
     float tile; float light; uint tint; float turn;   // tint: 0 = なし, 1 = 草, 2 = 葉, 3 = 画像の A が 0 の所だけ草
     uint connect; float edge;                         // 接続: 0 = なし, 1 = 縦, 2 = 枠 (edge = 太さ), 3 = 斜面。VoxelRules.h の Connection
     float spill;                                      // 隣へかぶさる幅 (m)
+    float vein, veinLight;                            // 岩の上に重ねる鉱脈の画像 (-1 = なし) と、その光る強さ
+    float blade;                                      // 上の面に生える草の葉の高さ (m)
 };
 #define SURFACES 6                                   // 1 ブロックの数: 横, 上, 下, 接続の下, 途中 (枠), 上
 #define CONNECT_COLUMN 1
@@ -56,7 +63,7 @@ struct VoxelVertex
     float4 position : SV_Position;
     float3 world : TEXCOORD0;
     float4 light : TEXCOORD1;                        // x: AO, y: 空の明るさ, z: 光るブロックの明るさ, w: 横の面の絵を下げる量 (m)
-    float3 tint : COLOR0;
+    float4 tint : COLOR0;                            // 気候の色と、気温 (季節と雪は画素で決める)
     float2 uv : TEXCOORD2;                           // 草花だけ
     float3 normal : NORMAL0;                         // 草花だけ
     nointerpolation uint4 ids : TEXCOORD3;           // 面の向き, 画像の番号 (Surfaces), 光の元のブロック, 枠 (0 = なし、隣の仲間 | 256)。かぶさる縁は、かぶさってくる側 | 512
@@ -97,9 +104,9 @@ float4 EncodeEmissive(float3 value)
     return float4(VoxelToDisplay(value / strength), strength);
 }
 
-float3 CornerTint(float4 corners[4], float2 at)
+float4 CornerTint(float4 corners[4], float2 at)
 {
-    return lerp(lerp(corners[0].rgb, corners[1].rgb, at.x), lerp(corners[2].rgb, corners[3].rgb, at.x), at.y);
+    return lerp(lerp(corners[0], corners[1], at.x), lerp(corners[2], corners[3], at.x), at.y);
 }
 
 #endif

@@ -23,13 +23,13 @@ struct Life {
 		return passed;
 	}
 	// 落ちた高さ (m)。3 m までは痛くない。
-	float Fall(float metres){ return Hurt(std::floor(metres - 3.0f + 0.01f)); }
+	float Fall(float metres, float share = 1.0f){ return Hurt(std::floor(metres - 3.0f + 0.01f) * share); }
 	bool Hungry() const noexcept { return hunger < kFull; }
 	void Eat(const Item& item){
 		hunger = (std::min)(hunger + item.food, kFull);
 		saturation = (std::min)(saturation + item.saturation, hunger);
 	}
-	struct Doing { float walked = 0.0f, ran = 0.0f; int jumps = 0; bool underWater = false; };     // 前の Tick から
+	struct Doing { float walked = 0.0f, ran = 0.0f; int jumps = 0; bool underWater = false; float breath = 1.0f, heal = 1.0f; };     // 前の Tick から
 	void Tick(float dt, const Doing& doing){
 		if(Dead()) return;
 		sinceHurt += dt;
@@ -40,11 +40,11 @@ struct Life {
 			else hunger = (std::max)(hunger - 1.0f, 0.0f);
 		}
 		// 満腹に近いほど早く治り、その分おなかが減る。
-		heal = health < kFull && hunger >= 18.0f ? heal + dt : 0.0f;
+		heal = health < kFull && hunger >= 18.0f ? heal + dt * doing.heal : 0.0f;
 		if(heal >= (hunger >= kFull && saturation > 0.0f ? 0.5f : 4.0f)){ heal = 0.0f; health = (std::min)(health + 1.0f, kFull); tired += 6.0f; }
 		starve = hunger <= 0.0f && health > 1.0f ? starve + dt : 0.0f;
 		if(starve >= 4.0f){ starve = 0.0f; health = (std::max)(health - 1.0f, 1.0f); }
-		air = doing.underWater ? (std::max)(air - dt, 0.0f) : (std::min)(air + dt * 4.0f, kAir);
+		air = doing.underWater ? (std::max)(air - dt / (std::max)(doing.breath, 0.1f), 0.0f) : (std::min)(air + dt * 4.0f, kAir);
 		drown = air <= 0.0f ? drown + dt : 0.0f;
 		if(drown >= 1.0f){ drown = 0.0f; Hurt(2.0f); }
 	}

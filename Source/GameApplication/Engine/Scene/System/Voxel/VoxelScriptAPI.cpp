@@ -9,11 +9,13 @@
 #include "DebugTools/debugSystem.h"
 #include "Project/ProjectAssetPaths.h"
 #include "Scene/Component/UIComponents.h"
+#include "Scene/Component/voxelWorldComponent.h"
 #include "Scene/Registry/componentRegistry.h"
 #include "Scene/Registry/systemRegistry.h"
 #include "Scene/sceneManager.h"
 #include "Voxel/VoxelSave.h"
 #include "Voxel/VoxelStart.h"
+#include "Voxel/VoxelWeather.h"
 #include "System/Render/Features/Voxel/VoxelRenderer.h"
 #include "voxelSystem.h"
 
@@ -234,12 +236,34 @@ uint8_t Picture(SceneContext* scene, const Entity* entity, const char* path){
 	return 1;
 }
 
+uint8_t WeatherAt(SceneContext* scene, float x, float z, ScriptVoxelWeather* out){
+	const VoxelWorldInstance* world = World(scene);
+	const VoxelWorldComponent* settings = world ? scene->component->GetComponent<VoxelWorldComponent>(world->entity) : nullptr;
+	if(!settings || !out) return 0;
+	const int bx = static_cast<int>(std::floor(x)) - world->originX, bz = static_cast<int>(std::floor(z)) - world->originZ;
+	const voxel::TerrainColumn land = world->streamer->GetWorld().ColumnsAt(voxel::FloorDiv(bx, voxel::kChunk), voxel::FloorDiv(bz, voxel::kChunk))->At(voxel::FloorMod(bx, voxel::kChunk), voxel::FloorMod(bz, voxel::kChunk));
+	const float field = voxel::weather::Field(x, z, {settings->cloudDrift[0], settings->cloudDrift[1], settings->rain});
+	out->climate = land.temperature;
+	out->humidity = land.humidity;
+	out->temperature = voxel::weather::Temperature(land.temperature, settings->season);
+	out->rain = voxel::weather::RainAt(field, settings->rain, voxel::weather::Moisture(land.humidity, land.temperature, settings->season));
+	out->cloud = voxel::weather::CloudAt(field, settings->rain);
+	out->snowing = out->temperature < voxel::weather::kSnowBelow;
+	return 1;
+}
+
+float Aspect(SceneContext* scene){
+	const VoxelWorldInstance* world = World(scene);
+	return world && world->renderer ? world->renderer->Aspect() : 16.0f / 9.0f;
+}
+
 } // namespace
 
 const ScriptVoxelAPI* ScriptVoxelAPI::Table(){
 	static const ScriptVoxelAPI table{sizeof(ScriptVoxelAPI), &GetBlock, &SetBlock, &Raycast, &Surface, &Find, &Name, &Biome,
 		&GetCell, &SetCell, &Aim, &Break, &Liquid, &Save, &Load,
 		&Open, &Current, &FindStart, &SeedOf,
-		&Draw, &ImageNumber, &ShapeNumber, &Light, &Glow, &ReadRules, &Picture};
+		&Draw, &ImageNumber, &ShapeNumber, &Light, &Glow, &ReadRules, &Picture,
+		&WeatherAt, &Aspect};
 	return &table;
 }

@@ -1,5 +1,6 @@
 #include "../commonDefine.h"
 #include "Voxel.hlsli"
+#include "VoxelWeather.hlsli"
 
 // 拡大しても画素の境目がくっきり残り、斜めから見てもちらつかない位置。
 float2 PixelUv(float2 uv, float size, float2 dx, float2 dy)
@@ -96,6 +97,16 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
 #endif
     float4 color = VoxelSample(BlockColor, uv, surface.layer, dx, dy);
     float4 detail = VoxelSample(BlockDetail, uv, surface.layer, dx, dy);
+    float vein = 0.0f;
+#if !defined(VOXEL_CARDS) && !defined(VOXEL_CUTOUT)
+    if (surface.vein >= 0.0f)
+    {
+        float4 ore = VoxelSample(BlockColor, uv, surface.vein, dx, dy);
+        vein = ore.a;
+        color.rgb = lerp(color.rgb, ore.rgb, vein);
+        detail = lerp(detail, VoxelSample(BlockDetail, uv, surface.vein, dx, dy), vein);
+    }
+#endif
     if (turned & 2) detail.xy = 1.0f - detail.xy;
     if (turned & 1) detail.xy = float2(1.0f - detail.y, detail.x);
 #ifdef VOXEL_CUTOUT
@@ -105,6 +116,7 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
     float2 step = max(abs(ddx(uv)), abs(ddy(uv))) * (VoxelLook.x > 0.0f ? VoxelLook.x : 512.0f);
     float mip = max(0.0f, log2(max(step.x, step.y)));
     if (color.a < 0.5f / (1.0f + mip * 0.22f)) discard;
+    if (surface.tint == 2 && LeafGone(input.world, 0.0f, input.tint.w)) discard;
     }
 #else
     // 広げて使う画像は、向きと大きさを変えたもう 1 枚と混ぜて、繰り返しを目立たなくする。
@@ -118,17 +130,35 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
         detail = lerp(detail, second, mixAmount);
     }
 #endif
-    float3 albedo = VoxelToLinear(color.rgb) * surface.color;
+    float3 albedo = VoxelToLinear(color.rgb) * lerp(surface.color, 1.0f, vein);
 #ifndef VOXEL_CARDS
     albedo *= groove;
     // 縁の 1 画素は、外へ傾いて少し暗い。
     if (relief > 0.0f) { albedo *= 1.0f - 0.28f * relief; detail.z = lerp(detail.z, 1.0f, 0.3f * relief); }
 #endif
-    if (surface.tint == 3) albedo *= lerp(input.tint, 1.0f, color.a);
-    else albedo *= input.tint;
+    float3 season = input.tint.rgb * SeasonTint(surface.tint == 3 ? 1 : surface.tint, input.world.xz, input.tint.w);
+    if (surface.tint == 3) albedo *= lerp(season, 1.0f, color.a);
+    else albedo *= season;
     // 広い所での色のむら。
     float macro = VoxelNoise(input.world.xz * 0.045f) * 0.6f + VoxelNoise(input.world.xz * 0.21f + input.world.y * 0.13f) * 0.4f;
     albedo *= lerp(0.80f, 1.18f, macro);
+
+    // 雪: 空の見える上の面に、画素ごとに積もる。草花と葉は先だけ白くなり、温かい物には積もらない。
+    float snow = WeatherSnow(WeatherTemperature(input.tint.w)) * smoothstep(0.75f, 0.95f, input.light.y);
+    if (snow > 0.0f && max(surface.light, surface.veinLight) <= 0.0f)
+    {
+        float grid = VoxelLook.x > 0.0f ? VoxelLook.x : 32.0f, patch = VoxelNoise(input.world.xz * 0.35f) * 0.6f + VoxelHash(floor(input.world.xz * grid)) * 0.4f;
+#ifdef VOXEL_CARDS
+        snow = saturate(snow * 1.5f - 0.5f) * smoothstep(0.75f, 0.35f, input.uv.y) * 0.8f;
+#else
+        // 横の面は、上の縁の数画素だけ。
+        float down = 1.0f - frac(input.world.y - 0.001f), hang = (1.0f + 3.0f * VoxelHash(floor(plane.xx * grid))) / grid;
+        snow = normal.y > 0.5f ? smoothstep(patch - 0.12f, patch + 0.12f, snow * 1.25f - 0.12f) : normal.y < -0.5f ? 0.0f : snow > 0.35f && down < hang && input.light.x > 0.4f && surface.tint == 3 ? 1.0f : 0.0f;
+#endif
+        albedo = lerp(albedo, float3(0.64f, 0.68f, 0.74f) * (0.94f + 0.06f * color.g), snow);
+        detail.z = lerp(detail.z, 0.75f, snow);
+        detail.xy = lerp(detail.xy, 0.5f, snow * 0.7f);
+    }
 
     if (VoxelLook.z > 0.0f)
     {
@@ -171,7 +201,7 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
         source /= max(max(source.r, source.g), max(source.b, 1.0e-3f));
         glow = albedo * lerp(source, 1.0f, 0.25f) * pow(saturate(input.light.z), 2.2f) * 1.6f * lerp(0.5f, 1.0f, input.light.x);
     }
-    glow += albedo * detail.w * surface.light;
+    glow += albedo * detail.w * lerp(surface.light, surface.veinLight, vein);
 
     VoxelOutput output;
     output.Albedo = float4(VoxelToDisplay(saturate(albedo)), 1.0f);

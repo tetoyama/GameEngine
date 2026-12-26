@@ -3,13 +3,15 @@
 
 VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
 {
-    float layer = (float)input.ids.y;
-    float3 tint = input.tint;
+    float layer = (float)input.ids.y, vein = -1.0f;
+    float3 bare = input.tint.rgb;
+    float3 tint = input.tint.rgb;
     float glow = input.light.w;
     if (!(input.ids.w & 2))
     {
         VoxelSurface surface = Surfaces[input.ids.y];
         layer = surface.layer;
+        vein = surface.vein;
         tint *= surface.color;
         glow += surface.light * 0.3f;
         if (surface.tint == 3) tint *= lerp(ChunkGrass[0].rgb, 1.0f, BlockColor.Sample(BlockSampler, float3(input.uv, layer)).a);
@@ -18,6 +20,12 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
     float2 dx = ddx(input.uv), dy = ddy(input.uv), uv = clamp(input.uv, 0.001f, 0.999f);
     if (VoxelLook.x > 0.0f) uv = (floor(uv * VoxelLook.x) + 0.5f) / VoxelLook.x;
     float4 color = BlockColor.SampleGrad(BlockSampler, float3(uv, layer), dx, dy), detail = BlockDetail.SampleGrad(BlockSampler, float3(uv, layer), dx, dy);
+    if (vein >= 0.0f)
+    {
+        float4 ore = BlockColor.SampleGrad(BlockSampler, float3(uv, vein), dx, dy);
+        color.rgb = lerp(color.rgb, ore.rgb, ore.a);
+        tint = lerp(tint, bare, ore.a);
+    }
     // cut: 不透明度がこれより低い所は抜く。0 は、丸ごとのブロックなので抜かない。
     if (color.a < input.light.z) discard;
     float3 albedo = VoxelToLinear(color.rgb) * tint, normal = normalize(front ? input.normal : -input.normal);

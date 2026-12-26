@@ -193,9 +193,59 @@ moss: {texture: Moss, spill: {rank: 70, sides: true}}      # sides: 横の面で
 `Area.h` (まとめて掘る・置く、明かり)、`Sky.h` (時刻と天気 → 光・空・霧)、`Creatures.h`。`VoxelSurvival` がこれらを世界と画面へつなぐ。
 どの便利機能をどこから学んだかは [Voxel_QoL_Research.md](Design/Voxel_QoL_Research.md)。
 
-スクリプトから使える物 (`VoxelAPI`、table 4): `Draw` (落ちている物などの箱と札)、`ImageOf`、`ShapeOf`、`SkyAt`、`GlowOf`、`ReadText`、`SetPicture`。
+スクリプトから使える物 (`VoxelAPI`、table 5): `Draw` (落ちている物などの箱と札)、`ImageOf`、`ShapeOf`、`SkyAt`、`GlowOf`、`ReadText`、`SetPicture`、`WeatherAt`、`ViewAspect`。
 
-### biomes
+### 岩の仲間・細工・鉱石 (stones, works, vein, strata)
+
+`Blocks.yaml` の `stones` に岩を 1 つ足すと、`works` の細工 (`granite_bricks` など) と、その岩の中の鉱石 (`granite_iron_ore` など) が自動でできる。
+絵は岩の色と鉱脈の絵を重ねて作るので、組み合わせごとの画像は要らない。鉱石は、どの岩の中にも出る。
+
+```yaml
+stones: {granite: {}, marble: {}}                 # color: 細工の色。省くと岩の色から決まる
+works: {bricks: {texture: WorkBricks}}
+```
+
+どの高さにどの岩が出るかは `Caves.yaml` の `strata` (段の厚み `thickness`、土地の広さ `region`、うねり `bend`、岩ごとの `weight` / `minY` / `maxY`)。
+ブロックは全部で 253 種類までなので、岩と細工を増やし過ぎると、読み込みの時に間違いとして出る。
+掘る速さは `Items.yaml` の `like`、レシピは `each: "#仲間"` で、まとめて書ける。
+
+### 草の葉 (blades)
+
+`grass: {blades: 0.13}` のように高さ (m) を書いたブロックの上面に、1 本ずつの葉が生える。数は GPU で作り、頂点の Buffer は持たない。
+葉は画素の大きさ (1/16 m) にそろえた、先の平らな四角い形。根元の画素の色で生え、風でなびき、踏むと倒れ、雪が積もる。
+`VoxelWorldComponent` の `Blade Distance` (見える距離) と `Blade Density` (本数) で軽くできる。
+
+### 季節・天気・雲
+
+| 項目 | 意味 |
+|---|---|
+| `Season` | 0 = 春、0.25 = 夏、0.5 = 秋、0.75 = 冬。草と葉の色、葉の落ち方、気温が変わる。暑い土地は色が変わらず、雨季と乾季になる |
+| `Rain` | 荒れ具合。雨は全体に降らず、雲と一緒に流れる所にだけ降る。寒い所では雪になって積もる |
+| `Clouds`, `Cloud Height` | 立体の雲の量と高さ。マスごとの塊の角を丸めた形で、中を光が通る。雨の降る所は、雲が厚く暗い。マスの地図は `VoxelCloudMapPS`、形と光は `VoxelCloudPS` |
+| `Wind`, `Wind Direction` | 草・葉・雨・雪・雲の全部が同じ風で動く。雨と雪は屋根の下に入らない |
+
+降りやすさは土地の湿り気で変わる。同じ荒れ具合でも、密林と湿地は広く降り、平原は中くらい、砂漠には降らない。
+式は `Engine/Voxel/VoxelWeather.h` と `Source/Shader/Voxel/VoxelWeather.hlsli` に同じ物がある。片方を直したら、もう片方も直す。
+スクリプトからは `voxel.WeatherAt(x, z)` で、その場の雨・雪・気温が分かる。
+
+### 暮らす遊びの操作と画面
+
+| 操作 | すること |
+|---|---|
+| F5 | 一人称と三人称の切り替え |
+| B | 背負い袋を開く |
+| 中ボタン | 見ているブロックを手に持つ |
+| T | 合う道具への自動の持ち替えの入 / 切 |
+| Shift + X | 手元のマスを補充する |
+
+- **身に着ける物**: 持ち物の画面の左に、`Items.yaml` の `wear` に書いた所 (頭・首・背・手・指 2 つ・腰・足) が並ぶ。背負い袋は「背」に着ける。
+  物には `wear: 所` と `gives: {効き目: 量}` を書く。効き目は `speed` `jump` `dig` `damage` `swim` `air` `reach` `magnet` `glide` `fall` `guard` `breath` `heal` `smelt`。
+  一部はレシピで作れ、どれも倒した影がまれに落とす (`finds`)。
+- **台の上での作業**: 作業台とかまどは、カメラが寄って、材料が台の上に並ぶ。作業台に並べた物は、離れても台に残り、セーブにも入る。
+  E・Esc・歩く・跳ぶ、で離れる。「いつもの画面」のボタンで普通の画面に替えられ、選んだ方を覚える。さえぎる物があって寄れない時も普通の画面になる。
+- **手**: 一人称では、置く・開ける・収穫する時に手が伸びる。チェストはふたが開く。操作は手の動きを待たない。
+
+
 ### biomes
 
 条件に合う中で、`temperature` (−1 氷 〜 1 砂漠) と `humidity` (0 〜 1) が一番近い物になる。
@@ -299,5 +349,6 @@ C++ で `voxel::Algorithms::Instance()` の表へ、名前と関数を足す (`V
 - 自由に作る世界での泳ぐ動き (暮らす世界では泳げる)。
 - 遠景はスラブも、構造物のためにならした敷地も描かない (高さは自然の地面のまま)。
 - 水と溶岩は流れない。砂が落ちるのは、暮らす世界で手を加えた所だけ。
+- ドアとレバー。物の中の物 (背負い袋の中に背負い袋) と、宝箱に入った身に着ける物。
 - 防具、経験値、付与、村人、地図、石碑での移動。
 - 経路探索 (`NavAgent`) は、この世界の地面をまだ歩けない。

@@ -455,8 +455,7 @@
             "ContactShadow": 0.699999988,
             "Enabled": true,
             "GIIntensity": 1.5,
-            "GIRadius": 8.0,
-            "WorldGI": 1.0
+            "GIRadius": 8.0
           },
           "description": "Linear HDR lighting and ambient occlusion. The other keys are shortcuts that set the matching post-effect nodes when loaded.",
           "properties": {
@@ -586,12 +585,6 @@
             "Vignette": {
               "deprecated": true,
               "maximum": 1.0,
-              "minimum": 0.0,
-              "type": "number"
-            },
-            "WorldGI": {
-              "description": "Light bounced around the whole scene within about 60 m, also from surfaces off screen, and sky light blocked by walls and roofs. Fine detail comes from GIIntensity. 0 = off.",
-              "maximum": 4.0,
               "minimum": 0.0,
               "type": "number"
             }
@@ -3540,89 +3533,6 @@
       "type": "object",
       "x-category": "Core"
     },
-    "NetworkComponent": {
-      "additionalProperties": false,
-      "description": "Shows the entity at the same place for every player of a multiplayer room: its owner (the host, or one player) moves it and everyone else follows. Scripts should act on it only while NetAPI::IsMine is true. Without a room everything is yours.",
-      "properties": {
-        "Component": {
-          "const": "NetworkComponent"
-        },
-        "Rate": {
-          "default": 20.0,
-          "description": "Updates per second while it moves. Nothing is sent at rest.",
-          "maximum": 60.0,
-          "minimum": 1.0,
-          "type": "number"
-        },
-        "SnapDistance": {
-          "default": 4.0,
-          "description": "A longer move between two updates is shown as a jump instead of a slide. [m]",
-          "minimum": 0.0,
-          "type": "number",
-          "x-units": "m"
-        },
-        "SyncAnimator": {
-          "default": true,
-          "description": "Send the parameters and triggers of the AnimatorComponent on the same entity.",
-          "type": "boolean"
-        },
-        "SyncTransform": {
-          "default": true,
-          "description": "Send position and rotation (not scale).",
-          "type": "boolean"
-        }
-      },
-      "required": [
-        "Component"
-      ],
-      "title": "NetworkComponent",
-      "type": "object",
-      "x-category": "Network"
-    },
-    "NetworkRoomComponent": {
-      "additionalProperties": false,
-      "description": "Multiplayer settings of the scene (one per scene): the prefab given to each player who joins and where it appears.",
-      "properties": {
-        "Component": {
-          "const": "NetworkRoomComponent"
-        },
-        "MaxPlayers": {
-          "default": 8,
-          "description": "Including the host.",
-          "maximum": 64.0,
-          "minimum": 2.0,
-          "type": "integer"
-        },
-        "PlayAlone": {
-          "default": true,
-          "description": "Also spawn your own player while not in a room.",
-          "type": "boolean"
-        },
-        "PlayerPrefab": {
-          "default": "",
-          "description": "Prefab spawned for each player, with a NetworkComponent on its root. Empty = none.",
-          "type": "string"
-        },
-        "Port": {
-          "default": 27960,
-          "description": "UDP port the host listens on.",
-          "maximum": 65535.0,
-          "minimum": 1024.0,
-          "type": "integer"
-        },
-        "SpawnPoint": {
-          "default": "Spawn",
-          "description": "Entities whose names start with this are used in turn as places to appear.",
-          "type": "string"
-        }
-      },
-      "required": [
-        "Component"
-      ],
-      "title": "NetworkRoomComponent",
-      "type": "object",
-      "x-category": "Network"
-    },
     "NightApexCar": {
       "additionalProperties": false,
       "description": "Night Apex race car.",
@@ -6134,7 +6044,7 @@
                   "additionalProperties": false,
                   "properties": {
                     "Ease": {
-                      "description": "How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths). Curve = shaped by Out of this key and In of the next one.",
+                      "description": "How the value moves from this key to the next one. Smooth = a curve through the keys (camera paths).",
                       "oneOf": [
                         {
                           "const": "Linear"
@@ -6159,25 +6069,8 @@
                         },
                         {
                           "const": "Smooth"
-                        },
-                        {
-                          "const": "Curve"
                         }
                       ]
-                    },
-                    "In": {
-                      "description": "Slope (change per second) arriving at this key. Used when the previous key's Ease is Curve.",
-                      "items": {
-                        "type": "number"
-                      },
-                      "type": "array"
-                    },
-                    "Out": {
-                      "description": "Slope (change per second) leaving this key. Used when Ease is Curve.",
-                      "items": {
-                        "type": "number"
-                      },
-                      "type": "array"
                     },
                     "Time": {
                       "description": "[s]",
@@ -8120,6 +8013,33 @@
       "additionalProperties": false,
       "description": "An endless block world (1 block = 1 m) generated from a rules file: continents, climate, rivers, caves, biomes, trees and structures. Only the surroundings of the cameras are generated. The entity position is the world origin (y = 0 is the bottom of the world); move the entity to start somewhere else. During play, blocks around characters and dynamic bodies are solid, and characters buried at the start are lifted to the surface.",
       "properties": {
+        "BladeDensity": {
+          "default": 1.0,
+          "description": "How many of the blades, 0 to 1.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "BladeDistance": {
+          "default": 30.0,
+          "description": "Blades of grass grow on grass blocks up to here. 0 = none. [m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "CloudHeight": {
+          "default": 210.0,
+          "description": "Height of the bottom of the clouds. [m]",
+          "type": "number",
+          "x-units": "m"
+        },
+        "Clouds": {
+          "default": 0.0,
+          "description": "Amount of blocky clouds. 0 = none.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
         "Collision": {
           "default": true,
           "type": "boolean"
@@ -8140,7 +8060,7 @@
         },
         "PixelLight": {
           "default": true,
-          "description": "Snap light and shadows to the texture pixels (1/16 m).",
+          "description": "Shadows and light in steps of one texture pixel.",
           "type": "boolean"
         },
         "PlantDistance": {
@@ -8152,7 +8072,14 @@
         },
         "Rain": {
           "default": 0.0,
-          "description": "0 = dry, 1 = heavy. None falls under a roof.",
+          "description": "How stormy it is, 0 to 1. Rain falls in patches that travel with the clouds, and as snow where it is cold.",
+          "maximum": 1.0,
+          "minimum": 0.0,
+          "type": "number"
+        },
+        "Season": {
+          "default": 0.25,
+          "description": "0 = spring, 0.25 = summer, 0.5 = autumn, 0.75 = winter. Hot lands do not change.",
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
@@ -8198,7 +8125,7 @@
         },
         "Wetness": {
           "default": 0.0,
-          "description": "How wet the ground is (0-1); at least Rain while it rains.",
+          "description": "How wet the ground is, 0 to 1.",
           "maximum": 1.0,
           "minimum": 0.0,
           "type": "number"
@@ -8921,30 +8848,6 @@
           },
           "then": {
             "$ref": "#/$defs/NameComponent"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "Component": {
-                "const": "NetworkComponent"
-              }
-            }
-          },
-          "then": {
-            "$ref": "#/$defs/NetworkComponent"
-          }
-        },
-        {
-          "if": {
-            "properties": {
-              "Component": {
-                "const": "NetworkRoomComponent"
-              }
-            }
-          },
-          "then": {
-            "$ref": "#/$defs/NetworkRoomComponent"
           }
         },
         {
@@ -9714,8 +9617,6 @@
             "MiniGameCollection::Runtime::SheepRoundupRuntime",
             "ModelRendererComponent",
             "NameComponent",
-            "NetworkComponent",
-            "NetworkRoomComponent",
             "NightApexCar",
             "NightApexRace",
             "OrderInLayerComponent",

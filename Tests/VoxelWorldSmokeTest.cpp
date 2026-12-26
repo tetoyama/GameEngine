@@ -19,6 +19,7 @@
 #include <fstream>
 #include <future>
 
+#include "Engine/Voxel/VoxelWeather.h"
 #include "Engine/Voxel/VoxelSave.h"
 #include "Engine/Voxel/VoxelStart.h"
 #include "Engine/Voxel/VoxelStreamer.h"
@@ -210,6 +211,21 @@ void TestForms(const Rules& rules){
 		Patches surface;
 		Count(surface, rules, mesh.water);
 		Check(surface.size() == 32 * 32 && std::all_of(surface.begin(), surface.end(), [](const auto& item){ return item.first[0] == 2 && item.second == 1; }), "the water surface runs on over a filled slab without a wall between them");
+	}
+	// 段差のある水面: 高い側の側面は、低い側の水面 (マスの上端より少し下) まで延びる。底の岩に面する側面は延びない。
+	{
+		Yard yard;
+		for(int z = -4; z < 20; ++z) for(int x = -4; x < 20; ++x){
+			yard.Set(x, 3, z, stone);
+			if(x < 12) yard.Set(x, 4, z, x < 8 && z >= 8 ? rules.Soak({stone, kSlab}, water) : Cell{water}); else yard.Set(x, 4, z, stone);
+			if(x < 8 || x >= 12) yard.Set(x, 5, z, water);
+		}
+		int long_ = 0, short_ = 0;
+		for(const Quad& quad : yard.Mesh(rules).water) if((quad.a >> 20 & 7) / 2 == 0){
+			const int width = static_cast<int>(quad.a >> 23 & 15) + 1;
+			(quad.a >> 31 ? long_ : short_) += width;
+		}
+		Check(long_ == 32 && short_ == 0, "the side of a higher water level reaches down to the lower one");
 	}
 	// 光: スラブの上の隙間は明るいまま、下には日が差さない。
 	{
@@ -536,7 +552,7 @@ void TestCache(const Rules& rules){
 			if(at == meshes.end()) return false;
 			const ChunkMesh &x = *at->second->mesh, &y = *cube.mesh;
 			if(!same(x.opaque, y.opaque) || !same(x.dark, y.dark) || !same(x.leaves, y.leaves) || !same(x.cards, y.cards) || !same(x.water, y.water) || x.low != y.low || x.high != y.high ||
-				at->second->grass != cube.grass || at->second->foliage != cube.foliage) return false;
+				at->second->grass != cube.grass || at->second->foliage != cube.foliage || at->second->climate != cube.climate) return false;
 		}
 		for(const FarResult& tile : b.tiles){
 			const auto at = tiles.find(tile.key);
@@ -621,6 +637,48 @@ void TestCache(const Rules& rules){
 	std::filesystem::remove_all(root, error);
 }
 
+// 地層と、岩ごとの鉱石: 離れた土地の地下を作り、どの鉱石も 5 種類以上の岩の中にあって、周りの岩と合っていること。
+// 天気と季節が、土地の気温と湿度 (= バイオーム) で変わる事。
+void TestWeather(){
+	using namespace voxel::weather;
+	const auto rainy = [](float temperature, float humidity, float year, float storm){
+		int wet = 0;
+		for(int z = 0; z < 100; ++z) for(int x = 0; x < 100; ++x) wet += RainAt(Field(static_cast<float>(x) * 97.0f, static_cast<float>(z) * 97.0f, {0, 0, storm}), storm, Moisture(humidity, temperature, year)) > 0.1f;
+		return static_cast<float>(wet) / 10000.0f;
+	};
+	const float summer = 0.375f, winter = 0.875f;
+	Check(rainy(0.25f, 0.42f, summer, 0) == 0.0f, "no rain without storms");
+	Check(rainy(0.62f, 0.08f, summer, 1) == 0.0f, "no rain in the desert");
+	Check(rainy(0.42f, 0.86f, summer, 0.6f) > rainy(0.25f, 0.42f, summer, 0.6f) + 0.1f, "more rain in the swamp than on the plains");
+	Check(rainy(0.88f, 0.88f, summer, 0.6f) > rainy(0.88f, 0.88f, winter, 0.6f) + 0.2f, "the jungle has a wet and a dry season");
+	Check(rainy(0.25f, 0.42f, summer, 0.6f) == rainy(0.25f, 0.42f, winter, 0.6f), "mild lands have the same rain all year");
+	Check(Temperature(-0.8f, summer) < kSnowBelow && Temperature(0.25f, winter) < kSnowBelow && Temperature(0.25f, summer) > kSnowBelow && Temperature(0.88f, winter) > kSnowBelow, "snow by land and season");
+	std::printf("rain at storm 0.6: plains %.2f swamp %.2f jungle %.2f / %.2f savanna %.2f / %.2f\n", rainy(0.25f, 0.42f, summer, 0.6f), rainy(0.42f, 0.86f, summer, 0.6f), rainy(0.88f, 0.88f, summer, 0.6f), rainy(0.88f, 0.88f, winter, 0.6f), rainy(0.68f, 0.36f, summer, 0.6f), rainy(0.68f, 0.36f, winter, 0.6f));
+}
+
+void TestStones(const Rules& rules){
+	const World world(rules);
+	std::map<std::string, std::set<BlockId>> in;
+	std::set<BlockId> rocks;
+	int apart = 0, veins = 0;
+	for(int place = 0; place < 14; ++place) for(int cy = -9; cy < 7; ++cy){
+		const Cube cube = *world.MakeCube(place * 41 - 200, cy, place * 67 - 300);
+		for(int y = 0; y < kChunk; ++y) for(int z = 0; z < kChunk; ++z) for(int x = 0; x < kChunk; ++x){
+			const BlockId id = cube.Get(x, y, z);
+			const Block& block = rules.Of(id);
+			if(std::find(rules.hosts.begin(), rules.hosts.end(), id) != rules.hosts.end()) rocks.insert(id);
+			if(block.vein.empty()) continue;
+			const BlockId host = rules.Find(block.veinIn);
+			in[block.vein].insert(host);
+			// 横のとなりが岩なら、だいたい同じ岩 (段の境目だけ違う)。
+			if(x + 1 < kChunk) if(const BlockId next = cube.Get(x + 1, y, z); rules.Of(next).vein.empty() && rocks.contains(next)){ ++veins; apart += next != host; }
+		}
+	}
+	for(const auto& [vein, hosts] : in) std::printf("     %s in %d kinds of rock\n", vein.c_str(), static_cast<int>(hosts.size()));
+	std::printf("     %d kinds of rock, %d of %d ore blocks beside another rock, %d blocks\n", static_cast<int>(rocks.size()), apart, veins, static_cast<int>(rules.blocks.size()));
+	Check(in.size() == 4 && std::all_of(in.begin(), in.end(), [](const auto& one){ return one.second.size() >= 4; }), "every ore appears in many kinds of rock");
+	Check(rocks.size() >= 7 && veins > 200 && apart * 8 < veins, "ores take the look of the rock around them");
+}
 } // namespace
 
 int main(){
@@ -632,6 +690,8 @@ int main(){
 	TestAim(rules);
 	TestSave(rules);
 	TestStart(rules);
+	TestWeather();
+	TestStones(rules);
 	// 残りの確かめと同時に走らせ、最後に待つ。
 	std::vector<std::future<void>> apart;
 	apart.push_back(std::async(std::launch::async, [&]{ TestCache(rules); }));

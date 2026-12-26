@@ -1,11 +1,31 @@
 # 遊ぶための決まり: 持ち物、掘る速さと落とす物、レシピ。読むのは Script/Script/VoxelGame/Items.h (VoxelSurvival)。
 # ブロックは、書かなくても同じ名前の持ち物になる。#名前 は tags に書いた仲間のどれでも。
 #
-# items   : icon (textures の名前) stack block (置くとなるブロック) tool (種類) tier uses (壊れるまで) speed damage food saturation plant
+# items   : icon (textures の名前) stack block (置くとなるブロック) tool (種類) tier uses (壊れるまで) speed damage food saturation plant pack (背負って物を入れられるマスの数。作り替えると中身を引き継ぐ) wear (身に着ける所) gives (着けている間の効き目。名前は VoxelGame/Inventory.h の Gifts)
 # mining  : hardness (秒の目安。-1 = 壊せない) tool (速く掘れる道具) tier (これ未満では何も落とさない) drops falls (下が空くと落ちる) needs (下に要るブロック)
-# recipes : shape + key (並べ方のある物) か from (並べ方を問わない物)
+# recipes : shape + key (並べ方のある物) か from (並べ方を問わない物)。each: #仲間 = 1 つごとに {} を名前に替えたレシピを作る
+# 名前は *_終わり とも書ける (その終わりを持つ物の全部)。mining の like: 別のブロックと同じ決まりにし、同じ鉱脈として一緒に掘る
 # smelting: かまど。fuel: 燃える秒数
+# wear    : 身に着ける所の並び (8 つまで)。同じ名前を 2 つ書くと 2 つ着けられる
+# finds   : 倒した影が、まれに落とす物 (chance の中から 1 つ)
+wear: [head, neck, back, hands, ring, ring, belt, feet]
+finds: {chance: 0.05, from: "#found"}
 textures:
+  ItemDiverMask: Asset/Voxel/Pixel/ItemDiverMask.png
+  ItemGuardPendant: Asset/Voxel/Pixel/ItemGuardPendant.png
+  ItemHeartPendant: Asset/Voxel/Pixel/ItemHeartPendant.png
+  ItemFeatherCloak: Asset/Voxel/Pixel/ItemFeatherCloak.png
+  ItemMinerGloves: Asset/Voxel/Pixel/ItemMinerGloves.png
+  ItemEmberGloves: Asset/Voxel/Pixel/ItemEmberGloves.png
+  ItemMagnetRing: Asset/Voxel/Pixel/ItemMagnetRing.png
+  ItemHealRing: Asset/Voxel/Pixel/ItemHealRing.png
+  ItemSpringBelt: Asset/Voxel/Pixel/ItemSpringBelt.png
+  ItemLongBelt: Asset/Voxel/Pixel/ItemLongBelt.png
+  ItemRunnerBoots: Asset/Voxel/Pixel/ItemRunnerBoots.png
+  ItemSpringBoots: Asset/Voxel/Pixel/ItemSpringBoots.png
+  ItemBackpack: Asset/Voxel/Pixel/ItemBackpack.png
+  ItemIronBackpack: Asset/Voxel/Pixel/ItemIronBackpack.png
+  ItemCrystalBackpack: Asset/Voxel/Pixel/ItemCrystalBackpack.png
   ItemStick: Asset/Voxel/Pixel/ItemStick.png
   ItemCoal: Asset/Voxel/Pixel/ItemCoal.png
   ItemCharcoal: Asset/Voxel/Pixel/ItemCharcoal.png
@@ -50,19 +70,39 @@ textures:
   ItemFur: Asset/Voxel/Pixel/ItemFur.png
 
 tags:
+  found: [diver_mask, guard_pendant, heart_pendant, feather_cloak, miner_gloves, ember_gloves, magnet_ring, heal_ring, spring_belt, long_belt, runner_boots, spring_boots]
   logs: [oak_log, birch_log, spruce_log, palm_log]
   leaves: [oak_leaves, autumn_leaves, blossom_leaves, birch_leaves, spruce_leaves, snowy_leaves, palm_leaves]
-  stones: [stone, deepslate, granite, basalt, limestone, sandstone, red_sandstone, ochre_clay, white_clay, brown_clay, mossy_stone, dripstone]
-  rough_stone: [cobble, basalt, granite, deepslate, limestone]
+  rocks: [stone, deepslate, granite, andesite, limestone, marble, slate, basalt]     # Blocks.yaml の stones
+  cobbled: [deepslate, granite, andesite, limestone, marble, slate, basalt]
+  worked: ["*_cobble", "*_polished", "*_bricks", "*_tiles", "*_pillar"]           # 石の細工
+  stones: ["#rocks", sandstone, red_sandstone, ochre_clay, white_clay, brown_clay, mossy_stone, dripstone]
+  rough_stone: [cobble, deepslate, granite, andesite, limestone, marble, slate, basalt, "*_cobble"]
   soil: [dirt, mud, podzol, grass, moss, cave_moss, glow_moss, farmland]
   loose: [sand, red_sand, gravel, snow, clay]
   ground: ["#soil", "#loose", "#stones"]
   flowers: [poppy, daisy, blue_bell, lavender]
   weeds: [short_grass, tall_grass, fern, dry_grass, dead_bush, reed, seaweed, vine, glow_vine]
   coals: [coal, charcoal]
-  ores: [coal_ore, iron_ore, gold_ore, crystal_ore]
+  ores: [coal_ore, iron_ore, gold_ore, crystal_ore, "*_coal_ore", "*_iron_ore", "*_gold_ore", "*_crystal_ore"]
 
 items:
+  backpack: {icon: ItemBackpack, pack: 9, wear: back}
+  iron_backpack: {icon: ItemIronBackpack, pack: 18, wear: back}
+  crystal_backpack: {icon: ItemCrystalBackpack, pack: 27, wear: back}
+  # 身に着ける物
+  diver_mask: {icon: ItemDiverMask, wear: head, gives: {breath: 2, swim: 0.3}}
+  guard_pendant: {icon: ItemGuardPendant, wear: neck, gives: {guard: 0.25}}
+  heart_pendant: {icon: ItemHeartPendant, wear: neck, gives: {heal: 1, damage: 0.15}}
+  feather_cloak: {icon: ItemFeatherCloak, wear: back, gives: {glide: 1}}
+  miner_gloves: {icon: ItemMinerGloves, wear: hands, gives: {dig: 0.35}}
+  ember_gloves: {icon: ItemEmberGloves, wear: hands, gives: {smelt: 1}}
+  magnet_ring: {icon: ItemMagnetRing, wear: ring, gives: {magnet: 2.5}}
+  heal_ring: {icon: ItemHealRing, wear: ring, gives: {heal: 0.6}}
+  spring_belt: {icon: ItemSpringBelt, wear: belt, gives: {air: 1}}
+  long_belt: {icon: ItemLongBelt, wear: belt, gives: {reach: 2}}
+  runner_boots: {icon: ItemRunnerBoots, wear: feet, gives: {speed: 0.3}}
+  spring_boots: {icon: ItemSpringBoots, wear: feet, gives: {jump: 0.6, fall: 0.5}}
   stick: {icon: ItemStick}
   coal: {icon: ItemCoal}
   charcoal: {icon: ItemCharcoal}
@@ -136,6 +176,11 @@ mining:
   iron_ore: {hardness: 3, tool: pickaxe, tier: 2, drops: [raw_iron]}
   gold_ore: {hardness: 3, tool: pickaxe, tier: 3, drops: [raw_gold]}
   crystal_ore: {hardness: 3, tool: pickaxe, tier: 3, drops: [crystal_shard]}
+  "*_coal_ore": {like: coal_ore}      # どの岩の中でも、同じ鉱石
+  "*_iron_ore": {like: iron_ore}
+  "*_gold_ore": {like: gold_ore}
+  "*_crystal_ore": {like: crystal_ore}
+  "#worked": {hardness: 2, tool: pickaxe, tier: 1}
   cactus: {hardness: 0.4}
   coral: {hardness: 1, tool: pickaxe}
   coral_blue: {hardness: 1, tool: pickaxe}
@@ -178,11 +223,28 @@ recipes:
   - {result: chest, shape: ["ppp", "p p", "ppp"], key: {p: planks}}
   - {result: furnace, shape: ["ccc", "c c", "ccc"], key: {c: "#rough_stone"}}
   - {result: bed, shape: ["www", "ppp"], key: {w: wool, p: planks}}
+  - {result: backpack, shape: ["w w", "wcw", "www"], key: {w: wool, c: chest}}
+  - {result: iron_backpack, shape: ["iii", "ibi", "iii"], key: {i: iron, b: backpack}}
+  - {result: crystal_backpack, shape: ["iii", "ibi", "iii"], key: {i: crystal_shard, b: iron_backpack}}
+  - {result: diver_mask, shape: ["iii", "igi"], key: {i: iron, g: glass}}
+  - {result: guard_pendant, shape: [" i ", "i i", " g "], key: {i: iron, g: gold_block}}
+  - {result: feather_cloak, shape: ["wcw", "www", "w w"], key: {w: wool, c: crystal_shard}}
+  - {result: miner_gloves, shape: ["i i", "w w"], key: {i: iron, w: wool}}
+  - {result: magnet_ring, shape: [" i ", "i i", " g "], key: {i: iron, g: gold}}
+  - {result: long_belt, shape: ["wiw"], key: {w: wool, i: gold}}
+  - {result: runner_boots, shape: ["w w", "g g"], key: {w: wool, g: gold}}
+  - {result: spring_boots, shape: ["w w", "c c"], key: {w: wool, c: crystal_shard}}
   - {result: bread, shape: ["www"], key: {w: wheat}}
   - {result: bucket, shape: ["i i", " i "], key: {i: iron}}
   - {result: lamp, shape: ["gtg", "tct", "gtg"], key: {g: glass, t: torch, c: crystal_shard}}
   - {result: sandstone, count: 2, shape: ["ss", "ss"], key: {s: sand}}
   - {result: framed_brick, count: 4, shape: ["bb", "bb"], key: {b: brick}}
+  # 石の細工。each の岩 1 つごとに、{} をその名前に替えたレシピができる
+  - {each: "#rocks", result: "{}_polished", count: 4, shape: ["ss", "ss"], key: {s: "{}"}}
+  - {each: "#rocks", result: "{}_bricks", count: 4, shape: ["ss", "ss"], key: {s: "{}_polished"}}
+  - {each: "#rocks", result: "{}_tiles", count: 4, shape: ["ss", "ss"], key: {s: "{}_bricks"}}
+  - {each: "#rocks", result: "{}_pillar", count: 2, shape: ["s", "s"], key: {s: "{}_polished"}}
+  - {each: "#cobbled", result: "{}_cobble", count: 3, shape: ["sss"], key: {s: "{}"}}
   - {result: iron_block, shape: ["iii", "iii", "iii"], key: {i: iron}}
   - {result: iron, count: 9, from: [iron_block]}
   - {result: gold_block, shape: ["iii", "iii", "iii"], key: {i: gold}}
@@ -215,6 +277,8 @@ smelting:
   - {from: raw_gold, result: gold}
   - {from: iron_ore, result: iron}
   - {from: gold_ore, result: gold}
+  - {from: "*_iron_ore", result: iron}
+  - {from: "*_gold_ore", result: gold}
   - {from: "#logs", result: charcoal}
   - {from: cobble, result: stone}
   - {from: sand, result: glass}

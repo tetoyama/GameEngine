@@ -6,6 +6,8 @@
 //
 //   terrain    : 地形の数値 (VoxelTerrain.h の TerrainSettings)
 //   blocks     : ブロックの見た目と性質
+//   stones     : 岩の仲間。works (細工) と、vein (鉱脈) のある鉱石との組み合わせのブロックを自動で作る
+//   strata     : 地層。どの高さにどの岩が出るか
 //   biomes     : 生まれる条件・ブロックの層・アルゴリズム・構造物・植物・装飾・レア度
 //   caveBiomes : 洞窟のバイオーム
 //   structures : 3 次元の配列 + 補助情報 + 生成時のアルゴリズム
@@ -66,12 +68,14 @@ struct Block {
 	std::array<float, 3> color{1.0f, 1.0f, 1.0f};
 	float tile = 3.0f, sideTile = 3.0f;     // 画像 1 枚を何ブロックに広げるか (上下 / 横)
 	float light = 0.0f;                     // 光る強さ
+	float blades = 0.0f;                    // 上の面に生やす草の葉の高さ (m)。0 = 生やさない
 	bool fringe = true;                     // leaves: 面からはみ出す葉の房を付けるか (ガラスでは切る)
 	bool turn = true;                       // 向きを変えた絵を混ぜて繰り返しを隠す。レンガや板のように向きのある絵では切る
 	std::array<float, 3> mapColor{0.5f, 0.5f, 0.5f};   // 遠景と地図の色
 	Connection connect;
 	// はみ出し: 隣り合う面の、rank の低い方の上へ、不ぞろいな縁で少しかぶさる。0 = しない。
 	struct Spill { int rank = 0; float width = 0.25f; bool sides = false; } spill;   // width: かぶさる幅 (m)、sides: 横の面でも
+	std::string vein, veinIn;               // 岩の画像の上に重ねる鉱脈の画像と、その岩。vein の light は、鉱脈の所だけに効く
 	bool Opaque() const noexcept { return shape == BlockShape::Cube; }
 	bool Solid() const noexcept { return shape == BlockShape::Cube || shape == BlockShape::Leaves; }
 };
@@ -178,7 +182,17 @@ struct CaveBiome {
 	float decorationDensity = 0.0f;
 };
 
-struct Ore { BlockId block = kAir; float perChunk = 4.0f; int size = 8, minY = 0, maxY = 512; };
+struct Ore {
+	BlockId block = kAir; float perChunk = 4.0f; int size = 8, minY = 0, maxY = 512;
+	std::array<BlockId, 256> in{};    // もとの岩 → 置くブロック。kAir = そこには出ない
+};
+
+// 地層: 高さを厚みごとに区切り、土地 (region) ごとに、どの段がどの岩かを weight のくじで決める。
+struct Strata {
+	struct Rock { BlockId block = kAir; float weight = 1.0f; int minY = -(1 << 20), maxY = 1 << 20; };
+	float thickness = 20.0f, region = 480.0f, bend = 26.0f;      // 段の厚み、同じ並びの続く広さ、段のうねり (m)
+	std::vector<Rock> rocks;
+};
 
 struct CaveSettings {
 	float amount = 1.0f;              // 0 で洞窟なし
@@ -207,6 +221,8 @@ struct Rules {
 	std::vector<Biome> biomes;
 	std::vector<CaveBiome> caveBiomes;
 	std::vector<Ore> ores;
+	Strata strata;                                       // 空なら stone と deepslate の 2 段だけ
+	std::vector<BlockId> hosts;                          // 岩の仲間 (stones)。鉱石はこの中のどれにも出る
 	BlockId stone = kAir, deepStone = kAir, bedrock = kAir, water = kAir, lava = kAir, ice = kAir;
 	std::vector<BlockId> liquids{kAir};                  // 状態の液体の番号 (1..3) → ブロック。1 は water
 	std::vector<std::string> errors;
@@ -375,6 +391,7 @@ private:
 			m_oneBlock = true;
 		}
 		Each("blocks", [&](const std::string& name, const YAML::Node& node){ ReadBlock(name, node); });
+		MakeFamilies();
 		const auto known = [&](const char* name){
 			const BlockId id = m_rules.Find(name);
 			if(id == kAir){ m_where = "blocks"; Error(std::string("'") + name + "' is required"); }
@@ -398,10 +415,81 @@ private:
 			Ore ore;
 			ore.block = BlockOf(node, "block");
 			Get(node, "perChunk", ore.perChunk); Get(node, "size", ore.size); Get(node, "minY", ore.minY); Get(node, "maxY", ore.maxY);
-			if(ore.block) m_rules.ores.push_back(ore);
+			if(!ore.block) return;
+			const Block& block = m_rules.Of(ore.block);
+			for(const BlockId host : m_rules.hosts) ore.in[host] = block.vein.empty() || m_rules.Of(host).name == block.veinIn ? ore.block : m_rules.Find(m_rules.Of(host).name + "_" + block.name);
+			m_rules.ores.push_back(ore);
 		});
+		for(const Source& source : m_sources) if(const YAML::Node node = source.node["strata"]){
+			m_where = source.file + " strata";
+			try{
+				Strata& s = m_rules.strata;
+				Get(node, "thickness", s.thickness); Get(node, "region", s.region); Get(node, "bend", s.bend);
+				s.thickness = (std::max)(s.thickness, 2.0f); s.region = (std::max)(s.region, 32.0f);
+				if(node["rocks"]) for(const YAML::Node& item : node["rocks"]){
+					Strata::Rock rock;
+					rock.block = BlockOf(item, "block");
+					Get(item, "weight", rock.weight); Get(item, "minY", rock.minY); Get(item, "maxY", rock.maxY);
+					if(!rock.block) continue;
+					if(std::find(m_rules.hosts.begin(), m_rules.hosts.end(), rock.block) == m_rules.hosts.end()) Error("'" + m_rules.Of(rock.block).name + "' is not in stones; no ore will appear in it");
+					s.rocks.push_back(rock);
+				}
+			}
+			catch(const YAML::Exception& exception){ Error(exception.what()); }
+		}
 		m_where = "biomes";
 		if(m_rules.biomes.empty()) Error("at least one biome is required");
+	}
+
+	// 岩の仲間 (stones) と細工 (works) から、組み合わせのブロックを作る。<岩>_<細工> と、鉱脈 (vein) のあるブロックの <岩>_<鉱石>。
+	// 岩を 1 つ足せば、その細工も、その岩の中の鉱石も増える。
+	void MakeFamilies(){
+		struct Work { std::string name; YAML::Node node; };
+		std::vector<Work> works;
+		Each("works", [&](const std::string& name, const YAML::Node& node){ works.push_back({name, node}); });
+		std::vector<Block> ores;
+		for(const Block& block : m_rules.blocks) if(!block.vein.empty()) ores.push_back(block);
+		const auto add = [&](Block block){
+			if(m_rules.blocks.size() >= kMaxBlocks){ Error("too many blocks (max 253)"); return; }
+			if(m_rules.blockIds.contains(block.name)) return;          // 手で書いた物を優先する
+			for(const std::string* image : {&block.top, &block.side, &block.bottom, &block.vein}) if(!image->empty() && !m_rules.textures.contains(*image)) Error("unknown texture '" + *image + "'");
+			m_rules.blockIds[block.name] = static_cast<BlockId>(m_rules.blocks.size());
+			m_rules.blocks.push_back(std::move(block));
+		};
+		Each("stones", [&](const std::string& name, const YAML::Node& node){
+			const BlockId host = m_rules.Find(name);
+			if(!host || !m_rules.Of(host).Opaque()){ Error("must be the name of a cube block"); return; }
+			m_rules.hosts.push_back(host);
+			const Block stone = m_rules.Of(host);
+			for(const Block& ore : ores) if(ore.veinIn != name){
+				Block block = stone;
+				block.name = name + "_" + ore.name;
+				block.vein = ore.vein; block.veinIn = name; block.light = ore.light;
+				block.spill = {}; block.connect = {};
+				add(std::move(block));
+			}
+			// 細工の絵は明るさ 0.4 の灰色。何も書かなければ、岩の色 (mapColor) になるように掛ける。
+			std::array<float, 3> color;
+			for(std::size_t n = 0; n < 3; ++n) color[n] = stone.mapColor[n] * 2.5f;
+			if(node["color"]) for(std::size_t n = 0; n < 3; ++n) color[n] = node["color"][n].as<float>();
+			for(const Work& work : works){
+				Block block;
+				block.name = name + "_" + work.name;
+				if(node["names"] && node["names"][work.name]){             // 別の名前で既にある物
+					if(!m_rules.Find(node["names"][work.name].as<std::string>())) Error("unknown block '" + node["names"][work.name].as<std::string>() + "'");
+					continue;
+				}
+				block.top = block.side = block.bottom = work.node["texture"].as<std::string>(std::string{});
+				Get(work.node, "top", block.top); Get(work.node, "side", block.side);
+				block.bottom = block.top;
+				block.color = color;
+				block.mapColor = stone.mapColor;
+				block.turn = work.node["turn"].as<bool>(false);
+				block.tile = block.sideTile = 1.0f;
+				add(std::move(block));
+			}
+		});
+		if(m_rules.hosts.empty()) for(const char* name : {"stone", "deepslate"}) if(const BlockId id = m_rules.Find(name)) m_rules.hosts.push_back(id);
 	}
 
 	void ReadBlock(const std::string& name, const YAML::Node& node){
@@ -414,8 +502,10 @@ private:
 		if(block.shape == BlockShape::Cube && shape != "cube") Error("unknown shape '" + shape + "'");
 		block.tint = tint == "grass" ? BlockTint::Grass : tint == "foliage" ? BlockTint::Foliage : BlockTint::None;
 		block.top = block.side = block.bottom = node["texture"].as<std::string>(std::string{});
-		Get(node, "top", block.top); Get(node, "side", block.side); Get(node, "bottom", block.bottom); Get(node, "light", block.light); Get(node, "turn", block.turn); Get(node, "fringe", block.fringe);
+		Get(node, "top", block.top); Get(node, "side", block.side); Get(node, "bottom", block.bottom); Get(node, "light", block.light); Get(node, "blades", block.blades); Get(node, "turn", block.turn); Get(node, "fringe", block.fringe);
 		Get(node, "tile", block.tile); Get(node, "sideTile", block.sideTile);
+		Get(node, "vein", block.vein);
+		if(!block.vein.empty()) block.veinIn = node["in"].as<std::string>("stone");
 		block.tile = (std::max)(block.tile, 0.25f);
 		block.sideTile = (std::max)(block.sideTile, 0.25f);
 		if(m_oneBlock) block.tile = block.sideTile = 1.0f;
@@ -426,7 +516,7 @@ private:
 			block.spill.width = (std::clamp)(block.spill.width, 0.0625f, 0.5f);
 			if(block.shape != BlockShape::Cube){ Error("spill needs a cube"); block.spill = {}; }
 		}
-		for(const std::string* image : {&block.top, &block.side, &block.bottom, &block.connect.top, &block.connect.middle, &block.connect.bottom}) if(!image->empty() && !m_rules.textures.contains(*image)) Error("unknown texture '" + *image + "'");
+		for(const std::string* image : {&block.top, &block.side, &block.bottom, &block.connect.top, &block.connect.middle, &block.connect.bottom, &block.vein}) if(!image->empty() && !m_rules.textures.contains(*image)) Error("unknown texture '" + *image + "'");
 		const auto color = [&](const char* key, std::array<float, 3>& value){
 			if(node[key] && node[key].IsSequence() && node[key].size() == 3) for(int i = 0; i < 3; ++i) value[static_cast<std::size_t>(i)] = node[key][i].as<float>();
 		};

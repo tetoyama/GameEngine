@@ -11,8 +11,10 @@
 //   generate_pixels.exe <repo> [名前 ...]          cl /std:c++20 /O2 /EHsc /MD /utf-8 /I Source\GameApplication /I Source\GameApplication\Backends ... yaml-cpp.lib
 //
 // =======================================================================
-#define NOMINMAX
 #define _CRT_SECURE_NO_WARNINGS
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 #include <wincodec.h>
 #include <wrl/client.h>
@@ -30,6 +32,8 @@
 #include <vector>
 
 #include <yaml-cpp/yaml.h>
+
+#include "Engine/Voxel/VoxelRules.h"
 
 #pragma comment(lib, "windowscodecs.lib")
 #pragma comment(lib, "ole32.lib")
@@ -220,6 +224,119 @@ Tile Ore(const Palette& palette, float metal, float rough, float glow){
 	}
 	return t;
 }
+// 岩の上に重ねる鉱脈。岩の所は透ける。
+Tile Vein(const Palette& palette, float metal, float rough, float glow){
+	const Tile bare = Rock(), whole = Ore(palette, metal, rough, glow);
+	Tile t = whole;
+	t.keepColor = true;
+	for(int n = 0; n < N * N; ++n){
+		Pixel& p = t.pixels[static_cast<std::size_t>(n)];
+		if(p.height > 0.94f && (p.color.r != bare.pixels[static_cast<std::size_t>(n)].color.r || p.color.b != bare.pixels[static_cast<std::size_t>(n)].color.b)) continue;
+		p.color = palette[palette.size() / 2]; p.alpha = 0; p.glow = 0; p.height = 0.4f; p.metal = 0;
+	}
+	return t;
+}
+// 岩ごとの模様。色の平均は Rock にそろえるので、Blocks.yaml の color がそのまま岩の色になる。
+Tile Speckled(const Palette& base, const Palette& grains, float amount, std::uint32_t seed){
+	Tile t = Ground(base, seed, 0.5f, 0.84f, 6);
+	for(int n = 0; n < static_cast<int>(amount * 256); ++n){
+		const int x = static_cast<int>(Hash(n, 0, seed + 3) % N), y = static_cast<int>(Hash(n, 1, seed + 3) % N);
+		const Rgb c = Pick(grains, Chance(n, 2, seed + 3));
+		t.At(x, y).color = c; t.At(x, y).height = 0.75f;
+		if(n % 3 == 0){ t.At(x + 1, y).color = Scale(c, 0.9f); t.At(x + 1, y).height = 0.6f; }
+	}
+	t.bump = 1.0f;
+	return t;
+}
+Tile Layered(const Palette& palette, std::uint32_t seed, float slope, int bands, float rough){
+	Tile t;
+	t.Each([&](int x, int y){
+		const float bend = (Noise(static_cast<float>(x), static_cast<float>(y), 3, seed) - 0.5f) * slope;
+		const int band = Wrap(static_cast<int>(std::floor((static_cast<float>(y) + bend + 16.0f) * static_cast<float>(bands) / N)), bands);
+		const float within = std::fmod((static_cast<float>(y) + bend + 16.0f) * static_cast<float>(bands) / N, 1.0f);
+		Pixel p;
+		const float value = Chance(band, 0, seed + 1) * 0.6f + Chance(x / 2, y, seed + 2) * 0.4f;
+		p.color = Pick(palette, std::clamp(value, 0.0f, 0.999f));
+		p.height = 0.45f + 0.4f * Chance(band, 1, seed + 1) - (within < 1.0f / 3 && Chance(x / 3, y, seed + 4) < 0.7f ? 0.3f : 0.0f);
+		if(within < 0.26f && Chance(x / 4, band, seed + 5) < 0.6f) p.color = palette.front();
+		p.rough = rough;
+		return p;
+	});
+	return t;
+}
+Tile Marble(){
+	Tile t = Ground({Hex(0x8a8a8c), Hex(0x949496), Hex(0x9c9c9d), Hex(0xa4a4a4)}, 321, 0.2f, 0.42f, 4);
+	// 斜めに走る脈。端で次の画像へつながる。
+	for(const auto& [start, seed] : {std::pair{2, 322u}, {10, 323u}}){
+		int x = start;
+		for(int y = 0; y < N; ++y){ x += y < 8 ? (Chance(y, 0, seed) < 0.55f ? 1 : 0) : (Chance(15 - y, 0, seed) < 0.55f ? -1 : 0); Pixel& p = t.At(x, y); p.color = Hex(0x626469); p.height = 0.35f; if(Chance(y, 1, seed) < 0.5f) t.At(x + 1, y).color = Hex(0x7a7c80); }
+	}
+	t.bump = 0.6f;
+	return t;
+}
+Tile Basalt(){
+	Tile t = Ground({Hex(0x5c5b5e), Hex(0x6b6a6d), Hex(0x787779), Hex(0x868588)}, 331, 0.45f, 0.8f, 6);
+	for(int n = 0; n < 14; ++n){ const int x = static_cast<int>(Hash(n, 0, 332) % N), y = static_cast<int>(Hash(n, 1, 332) % N); t.At(x, y).color = Hex(0x38373a); t.At(x, y).height = 0.05f; t.At(x, y + 1).color = Hex(0xa09fa3); t.At(x, y + 1).height = 0.8f; }
+	return t;
+}
+// ---- 細工した石。灰色で描き、岩の色を掛ける ----
+const Palette kWork{Hex(0x8f8f8f), Hex(0xa2a2a2), Hex(0xadadad), Hex(0xb8b8b8), Hex(0xc8c8c8)};
+const Rgb kSeam = Hex(0x666666);
+Pixel Worked(int x, int y, std::uint32_t seed, float grain, float tone, float rough){
+	Pixel p;
+	p.color = Pick(kWork, std::clamp(0.5f + tone + (Chance(x, y, seed) - 0.5f) * grain, 0.0f, 0.999f));
+	p.height = 0.8f; p.rough = rough;
+	return p;
+}
+// 縁の上と左を明るく、下と右を暗く。
+void Edge(Pixel& p, int u, int v, int w, int h){
+	if(u == 0 || v == 0) p.color = kWork[4];
+	else if(u == w - 1 || v == h - 1){ p.color = kWork[0]; p.height = 0.6f; }
+}
+Tile WorkPolished(){ Tile t; t.Each([](int x, int y){ Pixel p = Worked(x, y, 341, 0.35f, 0, 0.45f); Edge(p, x, y, N, N); return p; }); t.bump = 0.8f; return t; }
+Tile WorkBricks(){
+	Tile t;
+	t.Each([](int x, int y){
+		const int row = y / 4, u = Wrap(x + (row % 2) * 4) % 8, v = y % 4, column = Wrap(x + (row % 2) * 4) / 8;
+		if(u == 7 || v == 3){ Pixel p; p.color = kSeam; p.height = 0.1f; p.rough = 0.95f; return p; }
+		Pixel p = Worked(x, y, 351, 0.5f, (Chance(row, column, 352) - 0.5f) * 0.4f, 0.75f);
+		Edge(p, u, v, 7, 3);
+		return p;
+	});
+	t.bump = 1.7f;
+	return t;
+}
+Tile WorkTiles(){
+	Tile t;
+	t.Each([](int x, int y){
+		const int u = x % 8, v = y % 8;
+		if(u == 7 || v == 7){ Pixel p; p.color = kSeam; p.height = 0.1f; p.rough = 0.95f; return p; }
+		Pixel p = Worked(x, y, 361, 0.4f, (x / 8 + y / 8) % 2 ? -0.22f : 0.14f, 0.55f);
+		Edge(p, u, v, 7, 7);
+		return p;
+	});
+	t.bump = 1.4f;
+	return t;
+}
+Tile WorkPillar(bool top){
+	Tile t;
+	t.Each([&](int x, int y){
+		if(top){
+			const int ring = std::min({x, y, 15 - x, 15 - y});
+			Pixel p = Worked(x, y, 371, 0.3f, ring == 0 ? 0.2f : ring == 2 ? -0.5f : ring < 6 ? 0.1f : -0.05f, 0.5f);
+			if(ring == 2) p.height = 0.2f;
+			return p;
+		}
+		// 縦の溝。
+		const int u = x % 4;
+		Pixel p = Worked(x, y / 2, 372, 0.25f, u == 0 ? -0.55f : u == 1 ? 0.35f : u == 3 ? -0.2f : 0.05f, 0.55f);
+		p.height = u == 0 ? 0.15f : u == 2 ? 0.9f : 0.7f;
+		return p;
+	});
+	t.bump = 1.6f;
+	return t;
+}
+Tile WorkCobble(){ return Stones({{3, 3}, {9, 2}, {14, 5}, {6, 8}, {12, 10}, {1, 10}, {5, 14}, {11, 15}}, kWork, kSeam, 381, 1.1f, 0.88f); }
 Tile Lava(){
 	Tile t;
 	t.Each([](int x, int y){
@@ -473,6 +590,21 @@ Tile Tool(const std::string& kind, const Palette& palette, float metal, float ro
 		{"Sword", {".............111", "............1331", "...........13321", "..........13321.", ".........13321..", "........13321...", ".......13321....", "..11..13321.....", "..12113321......", "...12121........", "...b121.........", "..ab.121........", ".ab...11........", "ab..............", "b..............."}}};
 	return Drawn(shapes.at(kind), palette, kHandle, metal, rough);
 }
+// 身に着ける物。1〜5 = 地の色、x / y = 飾りの色。
+Tile Worn(const char* kind, const Palette& p, const Rgb& gem, const Rgb& shine, float metal = 0, float glow = 0){
+	static const std::map<std::string, std::vector<std::string>> shapes{
+		{"Mask", {"................", "................", "................", "..111111111111..", ".13333333333331.", ".13xxxxxxxxxx31.", ".13xyyxxxxxxx31.", ".13xyxxxxxxxx31.", ".12xxxx11xxxx21.", ".122xx1221xx221.", "..1111122111111.", "......1221......", "......1111......"}},
+		{"Pendant", {"................", "....11....11....", "...1..1..1..1...", "..1....11....1..", "..1..........1..", "..1..........1..", "...1........1...", "....1......1....", ".....1.11.1.....", "......1331......", ".....13yx31.....", ".....1yxxx1.....", ".....13xx31.....", "......1331......", ".......11......."}},
+		{"Cloak", {"................", "......xxxx......", ".....13xx31.....", "....13322331....", "...1333223331...", "...1332332331...", "..133323323331..", "..133233332331..", "..133233332331..", ".13332333323331.", ".13323333332331.", ".12323333332321.", ".12.2322223.221.", "..1..11..11..1.."}},
+		{"Gloves", {"................", "................", "..1111....1111..", ".133331..133331.", ".133331..133331.", ".13333111133331.", ".1333313313333..", ".13333133133331.", ".12333211233321.", "..xxxx....xxxx..", "..xyyx....xyyx..", "..1221....1221..", "..1111....1111.."}},
+		{"Ring", {"................", "......1111......", ".....1yxx1......", ".....1xxx1......", "....113331.1....", "...133111331....", "..133......31...", "..13........31..", "..13........31..", "..13........21..", "..132......221..", "...1322..2221...", "....11222211....", "......1111......"}},
+		{"Belt", {"................", "................", "................", "................", "..111......111..", ".13331111113331.", ".1333xxxxxx3331.", ".1332xy11xx2331.", ".1222xy11xx2221.", ".1222xxxxxx2221.", "..111111111111.."}},
+		{"Boots", {"................", "................", "..11111..11111..", "..1xxx1..1xxx1..", "..13331..13331..", "..13321..13321..", "..13321..13321..", "..133211.133211.", "..1332331133233.", "..12222211222221", "..yxxxxx.yxxxxx.", "...111111.11111."}}};
+	Tile t = Drawn(shapes.at(kind), p, {{'x', gem}, {'y', shine}}, metal, metal > 0 ? 0.35f : 0.85f);
+	if(glow > 0) for(Pixel& one : t.pixels) if(one.color.r == gem.r && one.color.b == gem.b) one.glow = glow;
+	return t;
+}
+Tile Backpack(const Rgb& trim, const Rgb& shine){ return Drawn({"................", "......1111......", ".....1....1.....", "...1133333311...", "..133333333331..", "..133333333321..", "..1sssstssss21..", "..1222stts2221..", "..122222222221..", "..121111111121..", "..121333333121..", "..12132tt23121..", "..121222222121..", "..121111111121..", "...0000000000..."}, {Hex(0x4a2c18), Hex(0x6b4226), Hex(0x8d5a34), Hex(0xb07a48)}, {{'s', trim}, {'t', shine}}, 0, 0.9f); }
 Tile Lump(const Palette& p, float metal, float rough){ return Drawn({"................", "................", ".....1111.......", "....133321......", "...13343221.....", "..1334322211....", "..13322232221...", "..12222332221...", "..11222222211...", "...1122222110...", "....01111110....", "......0000......"}, p, {}, metal, rough); }
 Tile Ingot(const Palette& p){ return Drawn({"................", "................", "................", "......11111111..", ".....134444431..", "....1344444321..", "...13333333221..", "..122222222110..", "..12222222210...", "..1111111110....", "................"}, p, {}, 1, 0.3f); }
 
@@ -483,8 +615,11 @@ std::vector<Entry> Entries(){
 		{"Rock", Rock}, {"Dirt", Dirt}, {"Grass", Grass}, {"Cobblestone", Cobble}, {"Gravel", Gravel}, {"WoodPlanks", Planks}, {"Bricks", Bricks}, {"Sandstone", Sandstone}, {"Snow", Snow}, {"Ice", Ice},
 		{"Sand", []{ Tile t = Ground(kSandy, 251, 0.55f, 0.95f); t.bump = 0.8f; return t; }},
 		{"Moss", []{ return Moss(false); }}, {"GlowMoss", []{ return Moss(true); }}, {"MossyRock", MossyRock}, {"ForestFloor", ForestFloor},
-		{"OreCoal", []{ return Ore(kCoal, 0, 0.5f, 0); }}, {"OreIron", []{ return Ore({Hex(0x8a5a42), Hex(0xa9755a), Hex(0xc59174), Hex(0xdeb196)}, 0.5f, 0.45f, 0); }},
-		{"OreGold", []{ return Ore(kGold, 1, 0.3f, 0); }}, {"OreCrystal", []{ return Ore(kCrystal, 0, 0.15f, 0.9f); }},
+		{"VeinCoal", []{ return Vein(kCoal, 0, 0.5f, 0); }}, {"VeinIron", []{ return Vein({Hex(0x8a5a42), Hex(0xa9755a), Hex(0xc59174), Hex(0xdeb196)}, 0.5f, 0.45f, 0); }},
+		{"VeinGold", []{ return Vein(kGold, 1, 0.3f, 0); }}, {"VeinCrystal", []{ return Vein(kCrystal, 0, 0.15f, 0.9f); }},
+		{"Granite", []{ return Speckled({Hex(0x9a7a6c), Hex(0xa88878), Hex(0xb49686)}, {Hex(0x4c4440), Hex(0xd9c9bc), Hex(0xc87c66), Hex(0xe6dcd2)}, 0.34f, 311); }}, {"Andesite", []{ return Speckled({Hex(0x757876), Hex(0x808381), Hex(0x8a8d8b)}, {Hex(0x4e514f), Hex(0xb2b6b2), Hex(0x9ea29e)}, 0.2f, 315); }},
+		{"Marble", Marble}, {"Basalt", Basalt}, {"Limestone", []{ return Layered({Hex(0x757371), Hex(0x82807d), Hex(0x8d8b87), Hex(0x979590)}, 325, 3.0f, 4, 0.88f); }}, {"Slate", []{ return Layered({Hex(0x5a5c60), Hex(0x707276), Hex(0x808286), Hex(0x909296)}, 327, 1.6f, 7, 0.6f); }}, {"Deepslate", []{ return Layered({Hex(0x5e5e60), Hex(0x6f6f71), Hex(0x7d7d80), Hex(0x8c8c8f)}, 329, 5.0f, 5, 0.8f); }},
+		{"WorkCobble", WorkCobble}, {"WorkPolished", WorkPolished}, {"WorkBricks", WorkBricks}, {"WorkTiles", WorkTiles}, {"WorkPillar", []{ return WorkPillar(false); }}, {"WorkPillarTop", []{ return WorkPillar(true); }},
 		{"Lava", Lava}, {"Crystal", CrystalBlock}, {"Dripstone", Dripstone}, {"Bark", []{ return Bark(false); }}, {"BirchBark", []{ return Bark(true); }}, {"LogTop", LogTop}, {"Cactus", Cactus}, {"Coral", Coral},
 		{"Leaves", []{ return Leaves({Hex(0x34521b), Hex(0x456824), Hex(0x587d2e), Hex(0x6d9339), Hex(0x86a948)}, 0, 261); }},
 		{"Needles", []{ return Leaves({Hex(0x1f3a22), Hex(0x2a4a2b), Hex(0x375c35), Hex(0x487043)}, 0, 262); }}, {"NeedlesSnow", []{ return Leaves({Hex(0x24402c), Hex(0x345339), Hex(0x476848), Hex(0x55785a)}, 0.85f, 262); }},
@@ -499,6 +634,14 @@ std::vector<Entry> Entries(){
 		{"ChestSide", []{ return Chest(2); }}, {"ChestTop", []{ return Chest(1); }}, {"Glass", []{ return Glass(false); }}, {"GlassFrame", []{ return Glass(true); }}, {"Wheat0", []{ return Wheat(0); }}, {"Wheat1", []{ return Wheat(1); }}, {"Wheat2", []{ return Wheat(2); }}, {"Wheat3", []{ return Wheat(3); }}, {"Torch", Torch}, {"Farmland", Farmland}, {"Sapling", Sapling}, {"BedTop", []{ return Bed(true); }}, {"BedSide", []{ return Bed(false); }},
 		{"IronBlock", []{ return Metal(kIron, 0.3f); }}, {"GoldBlock", []{ return Metal(kGold, 0.25f); }}, {"CrystalBlock", []{ Tile t = Metal(kCrystal, 0.12f); for(Pixel& p : t.pixels){ p.metal = 0; p.glow = 0.25f; } return t; }},
 
+		{"ItemDiverMask", []{ return Worn("Mask", kIron, Hex(0x3a8fc0), Hex(0xd0f0ff), 0.8f); }}, {"ItemGuardPendant", []{ return Worn("Pendant", kGold, Hex(0x3f78d8), Hex(0xc0dcff), 0.8f); }}, {"ItemHeartPendant", []{ return Worn("Pendant", kGold, Hex(0xd82a3c), Hex(0xffb0b0), 0.8f, 0.3f); }},
+		{"ItemFeatherCloak", []{ return Worn("Cloak", {Hex(0x4a6a80), Hex(0x86a8bc), Hex(0xc8dde6), Hex(0xeef7fa)}, Hex(0xd8a83c), Hex(0xf4d888)); }},
+		{"ItemMinerGloves", []{ return Worn("Gloves", {Hex(0x4a3018), Hex(0x7a5228), Hex(0xa8763c), Hex(0xcc9c58)}, Hex(0x9aa0a4), Hex(0xf0f4f4)); }}, {"ItemEmberGloves", []{ return Worn("Gloves", {Hex(0x3a1410), Hex(0x6a241a), Hex(0x983a24), Hex(0xc05a34)}, Hex(0xff8a20), Hex(0xffe070), 0, 0.6f); }},
+		{"ItemMagnetRing", []{ return Worn("Ring", kIron, Hex(0xd03028), Hex(0xff9080), 0.9f); }}, {"ItemHealRing", []{ return Worn("Ring", kGold, Hex(0x36b858), Hex(0xb8ffc4), 0.9f, 0.3f); }},
+		{"ItemSpringBelt", []{ return Worn("Belt", {Hex(0x2a4a6a), Hex(0x3c6c94), Hex(0x5a94c0), Hex(0x8cc0e4)}, Hex(0xe0eef8), Hex(0xffffff)); }}, {"ItemLongBelt", []{ return Worn("Belt", {Hex(0x4a2c18), Hex(0x6b4226), Hex(0x8d5a34), Hex(0xb07a48)}, Hex(0xe0b040), Hex(0xfff0a8)); }},
+		{"ItemRunnerBoots", []{ return Worn("Boots", {Hex(0x5a1a18), Hex(0x8a2a24), Hex(0xc04034), Hex(0xe4705c)}, Hex(0xf0f0e8), Hex(0xffffff)); }}, {"ItemSpringBoots", []{ return Worn("Boots", {Hex(0x1c4a34), Hex(0x2c6c4a), Hex(0x44986a), Hex(0x78c898)}, Hex(0x58c8e8), Hex(0xd0f6ff)); }},
+		// 背負う荷物: s = 留め具の色
+		{"ItemBackpack", []{ return Backpack(Hex(0xb98a4a), Hex(0xe0bb78)); }}, {"ItemIronBackpack", []{ return Backpack(Hex(0xbcc2c5), Hex(0xf4f7f7)); }}, {"ItemCrystalBackpack", []{ return Backpack(Hex(0x58c8e8), Hex(0xd0f6ff)); }},
 		{"ItemStick", []{ return Drawn({"................", "...........ab...", "..........ab....", ".........ab.....", "........ab......", ".......ab.......", "......ab........", ".....ab.........", "....ab..........", "...ab...........", "...b............"}, kWood, kHandle); }},
 		{"ItemCoal", []{ return Lump(kCoal, 0, 0.5f); }}, {"ItemCharcoal", []{ return Lump({Hex(0x1c1713), Hex(0x2a231d), Hex(0x3a3028), Hex(0x4c4036), Hex(0x625446)}, 0, 0.9f); }},
 		{"ItemRawIron", []{ return Lump({Hex(0x7a4c38), Hex(0x9c6a50), Hex(0xbd8a6d), Hex(0xd9ab8e), Hex(0xf0cdb4)}, 0.4f, 0.6f); }}, {"ItemRawGold", []{ return Lump(kGold, 0.8f, 0.45f); }},
@@ -568,6 +711,7 @@ void Match(Tile& t, const Rgb& target){
 	const auto fit = [&](float& c, float from, float to){ c = std::clamp(Display(Linear(c) * std::clamp(to * count / std::max(from, 1e-4f), 0.4f, 2.5f)), 0.0f, 1.0f); };
 	for(Pixel& p : t.pixels){ fit(p.color.r, mean.r, target.r); fit(p.color.g, mean.g, target.g); fit(p.color.b, mean.b, target.b); }
 }
+constexpr const char* kRocks[]{"Granite", "Andesite", "Marble", "Basalt", "Limestone", "Slate", "Deepslate"};
 // ---- 画面に出す絵 ----
 constexpr UINT kIcon = 96;
 void Plot(std::vector<std::uint8_t>& image, UINT x, UINT y, Rgb c, float alpha){
@@ -597,21 +741,31 @@ std::vector<std::uint8_t> Solid(const Tile& top, const Tile& side, const Rgb& ti
 int Icons(const std::filesystem::path& repo, const std::map<std::string, Tile>& tiles){
 	const std::filesystem::path out = repo / "Asset/Voxel/Icon";
 	std::filesystem::create_directories(out);
-	const YAML::Node blocks = YAML::LoadFile((repo / "Asset/Voxel/Default/Blocks.yaml").string())["blocks"], items = YAML::LoadFile((repo / "Asset/Voxel/Default/Items.yaml").string())["items"];
+	const YAML::Node items = YAML::LoadFile((repo / "Asset/Voxel/Default/Items.yaml").string())["items"];
+	const voxel::Rules rules = voxel::RulesLoader::LoadFile(repo / "Asset/Voxel/Default/World.yaml");
+	for(const std::string& error : rules.errors) std::printf("%s\n", error.c_str());
 	int bad = 0, count = 0;
 	const auto find = [&](const std::string& name) -> const Tile& { const auto found = tiles.find(name); if(found == tiles.end()){ ++bad; std::printf("no picture %s\n", name.c_str()); return tiles.begin()->second; } return found->second; };
 	const auto save = [&](const std::string& name, const std::vector<std::uint8_t>& image){ ++count; if(!SavePng(out / (name + ".png"), image, kIcon)) ++bad; };
-	for(const auto& entry : blocks){
-		const YAML::Node& block = entry.second;
-		const std::string all = block["texture"].as<std::string>(std::string()), shape = block["shape"].as<std::string>(std::string("cube"));
-		std::string top = block["top"].as<std::string>(all), side = block["side"].as<std::string>(all);
-		if(shape == "liquid"){ top = side = entry.first.as<std::string>() == "lava" ? "Lava" : "Ice"; }
+	for(std::size_t id = 1; id < rules.blocks.size(); ++id){
+		const voxel::Block& block = rules.blocks[id];
+		std::string top = block.top, side = block.side;
+		if(block.shape == voxel::BlockShape::Liquid) top = side = "Ice";
 		if(top.empty()) top = side;
 		if(side.empty()) side = top;
-		if(const YAML::Node connect = block["connect"]; connect && shape == "cross" && connect["texture"]) side = all;
-		const YAML::Node color = block["color"];
-		const Rgb tint = color ? Rgb{color[0].as<float>(), color[1].as<float>(), color[2].as<float>()} : Rgb{1, 1, 1};
-		save(entry.first.as<std::string>(), shape == "cross" ? Flat(find(side), tint) : entry.first.as<std::string>() == "glass" ? Flat(find("Glass"), {1, 1, 1}) : Solid(find(top), find(side), tint, shape == "leaves"));
+		const Rgb tint{block.color[0], block.color[1], block.color[2]};
+		if(block.shape == voxel::BlockShape::Cross){ save(block.name, Flat(find(side), tint)); continue; }
+		if(block.name == "glass"){ save(block.name, Flat(find("Glass"), {1, 1, 1})); continue; }
+		std::vector<std::uint8_t> image = Solid(find(top), find(side), tint, block.shape == voxel::BlockShape::Leaves);
+		if(!block.vein.empty()){
+			// 岩の上に、色を掛けずに鉱脈を重ねる。
+			const Tile& vein = find(block.vein);
+			Tile mask = vein;
+			for(Pixel& p : mask.pixels) p.color = p.alpha > 0.5f ? Rgb{1, 1, 1} : Rgb{0, 0, 0};
+			const std::vector<std::uint8_t> ore = Solid(vein, vein, {1, 1, 1}, false), where = Solid(mask, mask, {1, 1, 1}, false);
+			for(std::size_t n = 0; n < image.size(); n += 4) if(where[n] > 40) std::copy_n(&ore[n], 4, &image[n]);
+		}
+		save(block.name, image);
 	}
 	for(const auto& entry : items) if(entry.second["icon"]) save(entry.first.as<std::string>(), Flat(find(entry.second["icon"].as<std::string>()), {1, 1, 1}));
 	for(const auto& [name, tile] : tiles) if(name.starts_with("Ui")) save(name, Flat(tile, {1, 1, 1}));
@@ -630,7 +784,9 @@ int wmain(int argc, wchar_t** argv){
 	std::vector<std::string> order;
 	for(const Entry& entry : Entries()){
 		Tile t = entry.make();
-		if(!t.keepColor) for(const char* folder : {"Asset/Voxel/Texture", "Asset/Texture/Surface"}) if(const std::filesystem::path big = repo / folder / (entry.name + ".png"); std::filesystem::exists(big)){ if(const auto mean = Average(big)) Match(t, *mean); break; }
+		const bool rock = std::find(std::begin(kRocks), std::end(kRocks), entry.name) != std::end(kRocks);
+		if(entry.name.starts_with("Work") && !entry.name.starts_with("Workbench")) Match(t, {0.4f, 0.4f, 0.4f});
+		else if(!t.keepColor) for(const char* folder : {"Asset/Voxel/Texture", "Asset/Texture/Surface"}) if(const std::filesystem::path big = repo / folder / ((rock ? std::string("Rock") : entry.name) + ".png"); std::filesystem::exists(big)){ if(const auto mean = Average(big)) Match(t, *mean); break; }
 		tiles[entry.name] = t;
 		order.push_back(entry.name);
 	}

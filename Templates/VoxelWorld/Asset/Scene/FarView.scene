@@ -63,7 +63,7 @@ Entities:
         Sky: Procedural
         Intensity: 1
         Haze: 0.35
-        CloudAmount: 0.45
+        CloudAmount: 0.14
         Fog: true
         FogDensity: 0.0006
         FogHeightFalloff: 0.004
@@ -81,3 +81,4 @@ Entities:
         Enabled: true
         World: Asset/Voxel/Default/World.yaml
         Seed: 0
+        Clouds: 0.5

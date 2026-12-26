@@ -36,7 +36,8 @@ struct VoxelWorldInstance {
 	int originX = 0, originY = 0, originZ = 0;          // 世界の座標 0 の、Scene での位置
 	SceneContext* scene = nullptr;                      // 今使っている Scene (無ければ nullptr)
 	Entity entity{};
-	std::uint64_t lastUsed = 0;
+	std::uint64_t lastUsed = 0, driftFrame = 0;
+	float driftTime = 0.0f;
 	std::map<voxel::CubeKey, physx::PxRigidStatic*> bodies;
 	std::map<int, std::uint64_t> views;                 // 見る場所の番号 → 最後に使った Frame
 	bool lifted = false;                                // 埋まったキャラクターを上げたか

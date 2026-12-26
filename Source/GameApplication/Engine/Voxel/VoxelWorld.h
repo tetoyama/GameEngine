@@ -658,7 +658,19 @@ private:
 		const bool full = end <= columns->lowest;
 		auto made = std::make_shared<Cube>(!full ? kAir : end <= deepLine - 8 ? m_rules.deepStone : m_rules.stone);
 		Cube& blocks = *made;
-		if(!full || (bottom < deepLine + 8 && end > deepLine - 8)) for(int z = 0; z < kChunk; ++z) for(int x = 0; x < kChunk; ++x){
+		if(!m_rules.strata.rocks.empty()){
+			const std::shared_ptr<const StrataColumns> strata = StrataOf(cx, cz);
+			for(int z = 0; z < kChunk; ++z) for(int x = 0; x < kChunk; ++x){
+				const auto n = static_cast<std::size_t>(z * kChunk + x);
+				int layer = INT_MIN;
+				BlockId rock = kAir;
+				for(int y = bottom; y < (std::min)(end, columns->Top(x, z)); ++y){
+					if(const int next = LayerAt(y, strata->shift[n]); next != layer) rock = RockOf(layer = next, strata->region[n]);
+					blocks.Set(x, y - bottom, z, rock);
+				}
+			}
+		}
+		else if(!full || (bottom < deepLine + 8 && end > deepLine - 8)) for(int z = 0; z < kChunk; ++z) for(int x = 0; x < kChunk; ++x){
 			const int top = columns->Top(x, z), deep = deepLine + static_cast<int>(7.0f * Noise(Seed(41), (cx * kChunk + x) / 50.0, (cz * kChunk + z) / 50.0));
 			for(int y = bottom; y < (std::min)(end, top); ++y) blocks.Set(x, y - bottom, z, y < deep ? m_rules.deepStone : m_rules.stone);
 		}
@@ -686,8 +698,39 @@ private:
 		return made;
 	}
 
+	// 地層: 縦の列ごとの、段のずれと土地の番号。
+	struct StrataColumns { std::array<float, kChunk * kChunk> shift{}; std::array<std::uint32_t, kChunk * kChunk> region{}; };
+	static std::uint32_t Bits(float value) noexcept { return static_cast<std::uint32_t>(static_cast<std::int32_t>(value * 1.0e6f)); }
+	std::pair<float, std::uint32_t> StrataAt(double x, double z) const {
+		const Strata& s = m_rules.strata;
+		const float bend = Noise(Seed(51), x / 190.0, z / 190.0) + 0.3f * Noise(Seed(52), x / 37.0, z / 37.0);
+		// 土地の境目は、なめらかな線にならないように揺らす。
+		const double jag = 0.12 * Noise(Seed(53), x / 45.0, z / 45.0);
+		return {s.bend * bend, Bits(Cellular(Seed(54), x / s.region + jag, z / s.region - jag))};
+	}
+	std::shared_ptr<const StrataColumns> StrataOf(int cx, int cz) const {
+		return m_strata.Get({cx, 0, cz}, [&]{
+			auto made = std::make_shared<StrataColumns>();
+			for(int z = 0; z < kChunk; ++z) for(int x = 0; x < kChunk; ++x){
+				const auto n = static_cast<std::size_t>(z * kChunk + x);
+				std::tie(made->shift[n], made->region[n]) = StrataAt(cx * kChunk + x, cz * kChunk + z);
+			}
+			return made;
+		});
+	}
+	int LayerAt(int y, float shift) const { return static_cast<int>(std::floor((static_cast<float>(y) + shift) / m_rules.strata.thickness)); }
+	BlockId RockOf(int layer, std::uint32_t region) const {
+		const Strata& s = m_rules.strata;
+		const float middle = (static_cast<float>(layer) + 0.5f) * s.thickness;
+		const auto here = [&](const Strata::Rock& rock){ return middle >= static_cast<float>(rock.minY) && middle < static_cast<float>(rock.maxY) ? rock.weight : 0.0f; };
+		float total = 0.0f;
+		for(const Strata::Rock& rock : s.rocks) total += here(rock);
+		float pick = Unit(Hash(Seed(55), static_cast<int>(region), layer)) * total;
+		for(const Strata::Rock& rock : s.rocks) if((pick -= here(rock)) < 0.0f) return rock.block;
+		return middle < static_cast<float>(m_rules.terrain.deepLevel) ? m_rules.deepStone : m_rules.stone;
+	}
 	// 鉱石と岩のかたまり。縦の列ごとに場所を決めておき、周りの列からはみ出す分も入れる。
-	struct OreBlob { float x, y, z, rx, ry, rz; BlockId block; };          // x, z は列の角から
+	struct OreBlob { float x, y, z, rx, ry, rz; const Ore* ore; };          // x, z は列の角から
 	std::shared_ptr<const std::vector<OreBlob>> OresAt(int cx, int cz) const {
 		return m_ores.Get({cx, 0, cz}, [&]{
 			auto made = std::make_shared<std::vector<OreBlob>>();
@@ -705,7 +748,7 @@ private:
 					blob.rx = radius * random.Range(0.7f, 1.5f);
 					blob.ry = radius * random.Range(0.6f, 1.1f);
 					blob.rz = radius * random.Range(0.7f, 1.5f);
-					blob.block = ore.block;
+					blob.ore = &ore;
 					made->push_back(blob);
 				}
 			}
@@ -721,8 +764,7 @@ private:
 			for(int y = from(oy - blob.ry); y <= to(oy + blob.ry); ++y) for(int z = from(oz - blob.rz); z <= to(oz + blob.rz); ++z) for(int x = from(ox - blob.rx); x <= to(ox + blob.rx); ++x){
 				const float ex = (static_cast<float>(x) + 0.5f - ox) / blob.rx, ey = (static_cast<float>(y) + 0.5f - oy) / blob.ry, ez = (static_cast<float>(z) + 0.5f - oz) / blob.rz;
 				if(ex * ex + ey * ey + ez * ez > 1.0f) continue;
-				const BlockId old = blocks.Get(x, y, z);
-				if(old == m_rules.stone || old == m_rules.deepStone) blocks.Set(x, y, z, blob.block);
+				if(const BlockId block = blob.ore->in[blocks.Get(x, y, z)]) blocks.Set(x, y, z, block);
 			}
 		}
 	}
@@ -732,6 +774,7 @@ private:
 		const Biome& biome = m_rules.biomes[static_cast<std::size_t>(columns.BiomeAt(x, z))];
 		const int top = columns.Top(x, z), water = columns.Water(x, z), end = bottom + kChunk;
 		const auto ground = [&](int y, BlockId block){
+			if(block == m_rules.stone) block = StoneAt(wx, y, wz);       // 地層をそのまま見せる
 			if(slab && y == top){
 				if(y >= bottom && y < end && m_rules.Of(block).Opaque()) blocks.Set(x, y - bottom, z, {block, WithLiquid(kSlab, columns.SlabAt(x, z) == Columns::Slab::Filled ? 1 : 0)});
 				return;
@@ -759,6 +802,18 @@ private:
 	}
 
 public:
+	// その高さの岩。地層が無ければ stone。
+	BlockId StoneAt(int x, int y, int z) const {
+		if(m_rules.strata.rocks.empty()) return m_rules.stone;
+		const std::shared_ptr<const StrataColumns> strata = StrataOf(FloorDiv(x, kChunk), FloorDiv(z, kChunk));
+		const auto n = static_cast<std::size_t>((z & 15) * kChunk + (x & 15));
+		return RockOf(LayerAt(y, strata->shift[n]), strata->region[n]);
+	}
+	BlockId StoneFar(double x, double y, double z) const {      // 遠景: 1 点だけ
+		if(m_rules.strata.rocks.empty()) return m_rules.stone;
+		const auto [shift, region] = StrataAt(x, z);
+		return RockOf(LayerAt(static_cast<int>(std::floor(y)), shift), region);
+	}
 	// 水面が凍っているか。
 	bool Frozen(const TerrainColumn& land, double x, double z) const {
 		return land.temperature < -0.4f && m_rules.ice && land.river < 0.5f && Noise(Seed(47), x / 34.0, z / 34.0) < (-0.4f - land.temperature) * 5.0f;
@@ -1119,6 +1174,7 @@ private:
 	Cache<CaveColumns> m_caveColumns{2048};
 	Cache<Aquifers> m_aquifers{2048};
 	Cache<std::vector<OreBlob>> m_ores{2048};
+	Cache<StrataColumns> m_strata{2048};
 	Cache<Cube> m_bases{12000};
 	Cache<ColumnPlan> m_plans{3000};
 	Cache<Plan> m_cavePlans{12000};

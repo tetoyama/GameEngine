@@ -106,6 +106,11 @@ Maps:
         Bindings:
           - Path: <Keyboard>/c
           - Path: <Gamepad>/rightStickPress
+      - Name: View
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/f5
+          - Path: <Gamepad>/select
       - Name: Overlay
         Type: Button
         Bindings:
@@ -114,6 +119,18 @@ Maps:
         Type: Button
         Bindings:
           - Path: <Keyboard>/f1
+      - Name: Pack
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/b
+      - Name: Pick
+        Type: Button
+        Bindings:
+          - Path: <Mouse>/middleButton
+      - Name: AutoTool
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/t
       - Name: Hot1
         Type: Button
         Bindings:

@@ -70,7 +70,11 @@ action:
     Lock: Lock slot
     Zoom: Zoom
     Overlay: Show dark floor
+    View: First / third person
     HideHud: Hide display
+    Pack: Backpack
+    Pick: Take what you look at
+    AutoTool: Choose tools by itself
     Hot1: Slot 1
     Hot2: Slot 2
     Hot3: Slot 3
@@ -83,8 +87,8 @@ action:
 hud:
   help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   {Player/Fly} fly   Mouse Look   Esc Pause"
   help_pad: "Left stick Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   {Player/Fly} fly   Right stick Look   Menu Pause"
-  survival: "{Player/Dig} dig / hit   {Player/Place} place / use   {Player/Bag} inventory   {Player/Vein} dig a vein   {Player/Layer} layer   {Player/Stow} store   {Player/Zoom} zoom   Esc pause"
-  survival_pad: "{Player/Dig} dig / hit   {Player/Place} place / use   {Player/Bag} inventory   {Player/Vein} dig a vein   {Player/Layer} layer   {Player/Stow} store   {Player/Zoom} zoom   Esc pause"
+  survival: "{Player/Dig} dig / hit   {Player/Place} place / use   {Player/Bag} inventory   {Player/Vein} dig a vein   {Player/Layer} layer   {Player/Stow} store   {Player/Pack} Backpack   {Player/View} View   Esc pause"
+  survival_pad: "{Player/Dig} dig / hit   {Player/Place} place / use   {Player/Bag} inventory   {Player/Vein} dig a vein   {Player/Layer} layer   {Player/Stow} store   {Player/Zoom} zoom   {Player/View} View   Esc pause"
   fly: "{Player/Jump} Up   {Player/Walk} Down   {Player/Fast} Fast   {Player/Fly} land   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   Esc Pause"
   fly_pad: "{Player/Jump} Up   {Player/Walk} Down   {Player/Fast} Fast   {Player/Fly} land   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   Menu Pause"
 block:
@@ -129,6 +133,44 @@ biome:
   snowy_peaks: Snowy peaks
   beach: Beach
   cold_shore: Cold shore
+season:
+  spring: "Spring"
+  summer: "Summer"
+  autumn: "Autumn"
+  winter: "Winter"
+sky:
+  clear: "Clear"
+  cloudy: "Cloudy"
+  rain: "Rain"
+  heavy_rain: "Heavy rain"
+  snow: "Snow"
+beast:
+  sheep: "Sheep"
+  boar: "Boar"
+  shade: "Shade"
+wear:
+  head: "Head"
+  neck: "Neck"
+  back: "Back"
+  hands: "Hands"
+  ring: "Ring"
+  belt: "Belt"
+  feet: "Feet"
+gift:
+  speed: "Running speed"
+  jump: "Jump height"
+  dig: "Digging speed"
+  damage: "Damage"
+  swim: "Swimming speed"
+  air: "Jumps in the air"
+  reach: "Reach"
+  magnet: "Pulls items from"
+  glide: "Hold jump to fall slowly"
+  fall: "Falling damage"
+  guard: "Damage taken"
+  breath: "Breath"
+  heal: "Healing speed"
+  smelt: "Raw ore comes out smelted"
 survival:
   bag: "Inventory"
   recipes: "Recipes"
@@ -169,12 +211,68 @@ survival:
   tier_2: "stone or better"
   tier_3: "iron or better"
   tier_4: "crystal"
-  bag_help: "Shift + click: move all / craft many    Drag: spread    Double click: collect    Wheel: one by one    R: sort    L: lock    1-9: swap"
+  search: "Search"
+  all_in: "Put all"
+  all_out: "Take all"
+  no_pack: "You are not wearing a backpack"
+  pack_size: "Holds"
+  pack_open: "Right click: open"
+  total: "In all"
+  restocked: "Restocked"
+  nothing_to_restock: "Nothing to restock"
+  auto_tool_on: "Tools are chosen for you"
+  auto_tool_off: "You choose the tools"
+  almost_broken: "Your tool is almost broken"
+  health: "Health"
+  hostile: "Hostile"
+  gentle: "Gentle"
+  dropped: "Dropped"
+  scoop: "Can be scooped with a bucket"
+  seconds: "Seconds to dig"
+  no_drop: "drops nothing"
+  fuel_left: "Fuel seconds left"
+  growing: "Growing"
+  too_cold: "Too cold to grow"
+  my_bed: "You wake up here"
+  use_bed: "Use it to wake up here"
+  light: "Light"
+  wear_here: "Wear it here"
+  view_screen: "Plain screen"
+  view_station: "Work in place"
+  bag_help: "Shift + click: move all / craft many    Drag: spread    Double click: collect    Wheel: one by one    R: sort    L: lock    1-9: swap    Shift + double click: all of a kind"
+work:
+  cobble: "{0} Cobblestone"
+  polished: "Polished {0}"
+  bricks: "{0} Bricks"
+  tiles: "{0} Tiles"
+  pillar: "{0} Pillar"
+  coal_ore: "{0} Coal Ore"
+  iron_ore: "{0} Iron Ore"
+  gold_ore: "{0} Gold Ore"
+  crystal_ore: "{0} Crystal Ore"
 item:
+  diver_mask: Diver Mask
+  guard_pendant: Guard Pendant
+  heart_pendant: Heart Pendant
+  feather_cloak: Feather Cloak
+  miner_gloves: Miner Gloves
+  ember_gloves: Ember Gloves
+  magnet_ring: Magnet Ring
+  heal_ring: Healing Ring
+  spring_belt: Spring Belt
+  long_belt: Long-Arm Belt
+  runner_boots: Runner Boots
+  spring_boots: Spring Boots
+  backpack: Backpack
+  iron_backpack: Iron Backpack
+  crystal_backpack: Crystal Backpack
   stone: Stone
   deepslate: Deep Rock
   bedrock: Bedrock
   granite: Granite
+  andesite: Andesite
+  marble: Marble
+  slate: Slate
   basalt: Basalt
   limestone: Limestone
   gravel: Gravel

@@ -93,6 +93,9 @@
     <ClInclude Include="Script\VoxelGame\Sky.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Script\VoxelGame\Typing.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Script\VoxelMenu.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -153,6 +156,9 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Script\VoxelSurvivalScreen.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Script\VoxelSurvivalStation.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Script\VoxelSurvivalWorld.cpp">

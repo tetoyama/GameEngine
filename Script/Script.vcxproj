@@ -187,6 +187,7 @@
     <ClInclude Include="Script\VoxelGame\Living.h" />
     <ClInclude Include="Script\VoxelGame\Screen.h" />
     <ClInclude Include="Script\VoxelGame\Sky.h" />
+    <ClInclude Include="Script\VoxelGame\Typing.h" />
     <ClInclude Include="Script\VoxelMenu.h" />
     <ClInclude Include="Script\VoxelSurvival.h" />
     <ClInclude Include="Script\ReflectionShowcase.h" />
@@ -212,6 +213,7 @@
     <ClCompile Include="Script\VoxelMenu.cpp" />
     <ClCompile Include="Script\VoxelSurvival.cpp" />
     <ClCompile Include="Script\VoxelSurvivalScreen.cpp" />
+    <ClCompile Include="Script\VoxelSurvivalStation.cpp" />
     <ClCompile Include="Script\VoxelSurvivalWorld.cpp" />
     <ClCompile Include="Script\ReflectionShowcase.cpp" />
   </ItemGroup>

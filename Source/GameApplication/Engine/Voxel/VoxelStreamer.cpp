@@ -379,6 +379,7 @@ CubeResult Streamer::MakeMesh(const CubeKey& key, Mesher& mesher){
 			reader.Get(mesh->high);
 			reader.Get(result.grass);
 			reader.Get(result.foliage);
+			reader.Get(result.climate);
 		}
 		if(reader.Done()){
 			result.mesh = std::move(mesh);
@@ -403,6 +404,7 @@ CubeResult Streamer::MakeMesh(const CubeKey& key, Mesher& mesher){
 			const TerrainColumn& land = columns->At(0, 0);
 			result.grass[static_cast<std::size_t>(n)] = GrassTint(land.temperature, land.humidity, false);
 			result.foliage[static_cast<std::size_t>(n)] = GrassTint(land.temperature, land.humidity, true);
+			result.climate[static_cast<std::size_t>(n)] = {land.temperature, land.humidity};
 		}
 	}
 	if(untouched && m_world.Untouched(key.x, key.z, 1) == untouched){
@@ -413,6 +415,7 @@ CubeResult Streamer::MakeMesh(const CubeKey& key, Mesher& mesher){
 			writer.Put(result.mesh->high);
 			writer.Put(result.grass);
 			writer.Put(result.foliage);
+			writer.Put(result.climate);
 		}
 		m_cache->Write(TerrainCache::Kind::Mesh, key, writer.data);
 	}

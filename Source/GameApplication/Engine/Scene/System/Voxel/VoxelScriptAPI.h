@@ -56,6 +56,14 @@ struct ScriptVoxelProp {
 	float color[4]{1.0f, 1.0f, 1.0f, 0.0f};     // 掛ける色と、光る強さ
 	static constexpr uint32_t kCard = 1, kImage = 2, kNoShadow = 4;     // kCard: 厚みの無い札
 };
+// ある場所の、今の天気。季節・荒れ具合・雲の位置 (VoxelWorldComponent) と、その土地の気候で決まる。
+struct ScriptVoxelWeather {
+	float climate = 0.0f, humidity = 0.0f;  // 土地の気温 (-1 = 氷 .. 1 = 砂漠) と湿り気 (0..1)
+	float temperature = 0.0f;               // 季節を入れた、今の気温
+	float rain = 0.0f;                      // 雨か雪の強さ (0..1)
+	float cloud = 0.0f;                     // 頭の上の雲の厚さ (0..1)
+	uint8_t snowing = 0;                    // rain が雪か
+};
 enum class VoxelBuild : uint32_t { Block, Slab, Stairs };
 
 struct ScriptVoxelAPI {
@@ -92,8 +100,12 @@ struct ScriptVoxelAPI {
 	size_t (*text)(SceneContext* scene, const char* path, char* buffer, size_t capacity);
 	uint8_t (*picture)(SceneContext* scene, const Entity* entity, const char* path); // UIImageComponent の画像。文字列の置き場所は Engine の側に取る (DLL とは heap が別)
 
+	// ---- 版 5 ----
+	uint8_t (*weather)(SceneContext* scene, float x, float z, ScriptVoxelWeather* out);
+	float (*aspect)(SceneContext* scene);                 // Player View の幅 ÷ 高さ
+
 	static constexpr const char* kTableId = "engine.voxel";
-	static constexpr uint32_t kTableVersion = 4;
+	static constexpr uint32_t kTableVersion = 5;
 
 	static const ScriptVoxelAPI* Table(); // Engine 側だけ
 };
@@ -161,6 +173,8 @@ public:
 		if(!text.empty()) m->text(m_scene, path, text.data(), text.size());
 		return text;
 	}
+	std::optional<ScriptVoxelWeather> WeatherAt(float x, float z) const { ScriptVoxelWeather weather; return m && m->weather(m_scene, x, z, &weather) ? std::optional(weather) : std::nullopt; }
+	float ViewAspect() const { return m ? m->aspect(m_scene) : 16.0f / 9.0f; }
 	const char* Biome(float x, float z) const { return m ? m->biome(m_scene, x, z) : ""; }
 
 private:

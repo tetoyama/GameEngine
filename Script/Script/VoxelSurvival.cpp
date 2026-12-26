@@ -58,6 +58,7 @@ void VoxelSurvival::OnStart(){
 		m_dayAmbient = {sun->light.Ambient.x, sun->light.Ambient.y, sun->light.Ambient.z};
 	}
 	if(const auto* sky = GetComponent<EnvironmentMapComponent>(FindEntity(skyName.c_str()))){ m_dayFog = sky->fogDensity; m_dayFogStart = sky->fogStart; }
+	if(const auto* land = GetComponent<VoxelWorldComponent>(FindEntity(worldName.c_str()))) m_windBase = land->windDirection * 0.01745329f;
 	const auto hover = [this](const std::string& widget, int slot, int recipe){
 		SubscribeUI(widget.c_str(), ScriptUIEventKind::PointerEnter, [this, slot, recipe](const ScriptUIEvent&){ m_hover = slot; m_recipe = recipe; });
 		SubscribeUI(widget.c_str(), ScriptUIEventKind::Select, [this, slot, recipe](const ScriptUIEvent&){ if(GameAPI(GetModuleTable<ScriptGameAPI>()).Table() && GetModuleTable<ScriptGameAPI>()->usingGamepad()){ m_hover = slot; m_recipe = recipe; } });
@@ -68,6 +69,17 @@ void VoxelSurvival::OnStart(){
 	for(int n = 0; n < 24; ++n) hover("Recipe " + std::to_string(n + 1), -1, n);
 	SubscribeUI("Bag Sort", ScriptUIEventKind::Click, [this](const ScriptUIEvent&){ m_screen->Sort(false); AudioPlay("UI Sound"); });
 	SubscribeUI("Bag Stow", ScriptUIEventKind::Click, [this](const ScriptUIEvent&){ if(m_screen->Stow() > 0) AudioPlay("UI Sound"); });
+	for(const bool in : {true, false}) SubscribeUI(in ? "Bag In" : "Bag Out", ScriptUIEventKind::Click, [this, in](const ScriptUIEvent&){ if(m_screen->MoveAll(in) > 0) AudioPlay("UI Sound"); });
+	SubscribeUI("Bag View", ScriptUIEventKind::Click, [this](const ScriptUIEvent&){
+		// 台の上での作業と、いつもの画面を切り替えて、開き直す。
+		const GameAPI game(GetModuleTable<ScriptGameAPI>());
+		game.SetOption("StationView", InStation() ? 0.0f : 1.0f);
+		const Screen::Kind kind = m_screen->Open();
+		const Place at = m_openAt;
+		CloseScreen();
+		OpenScreen(kind, at);
+	});
+	SubscribeUI("Bag Search", ScriptUIEventKind::Click, [this](const ScriptUIEvent&){ Search(true); });
 	SubscribeUI("Chest Sort", ScriptUIEventKind::Click, [this](const ScriptUIEvent&){ m_screen->Sort(true); AudioPlay("UI Sound"); });
 	SubscribeUI("Recipe Only", ScriptUIEventKind::Click, [this](const ScriptUIEvent&){ m_onlyPossible = !m_onlyPossible; m_page = 0; AudioPlay("UI Sound"); });
 	SubscribeUI("Recipe Previous", ScriptUIEventKind::Click, [this](const ScriptUIEvent&){ m_page = (std::max)(m_page - 1, 0); });
@@ -87,7 +99,7 @@ void VoxelSurvival::Begin(const YAML::Node& state, bool survival, const Vector3&
 	m_clock = {};
 	m_rain = {};
 	m_bed.reset(); m_carried.reset(); m_mining.reset();
-	m_chests.clear(); m_furnaces.clear(); m_growing.clear(); m_drops.clear(); m_falling.clear(); m_later.clear(); m_graves.clear(); m_undo.clear(); m_beasts.clear(); m_notes.clear();
+	m_chests.clear(); m_tables.clear(); m_furnaces.clear(); m_growing.clear(); m_drops.clear(); m_falling.clear(); m_later.clear(); m_graves.clear(); m_undo.clear(); m_beasts.clear(); m_notes.clear();
 	m_hot = 0; m_dead = 0.0f; m_air = false; m_layer = m_overlay = false; m_skyAge = 1.0f; m_biome.clear();
 	m_fresh = {};
 	if(ThirdPersonCharacter* player = Player()) player->AllowFlight(!survival);
@@ -103,20 +115,25 @@ void VoxelSurvival::Begin(const YAML::Node& state, bool survival, const Vector3&
 	if(state && state.IsMap()) try{
 		m_clock.days = state["Days"].as<double>(m_clock.days);
 		m_rain.falling = state["Raining"].as<bool>(false);
-		m_rain.amount = m_rain.wet = m_rain.falling ? 1.0f : 0.0f;
+		m_rain.amount = m_rain.falling ? 1.0f : 0.0f;
+		if(auto* land = GetComponent<VoxelWorldComponent>(FindEntity(worldName.c_str())); land && state["Clouds"]) for(int n = 0; n < 2; ++n) land->cloudDrift[n] = state["Clouds"][n].as<float>(0.0f);
 		m_rain.left = state["Weather"].as<float>(m_rain.left);
 		m_life.health = std::clamp(state["Health"].as<float>(20.0f), 1.0f, Life::kFull);
 		m_life.hunger = state["Hunger"].as<float>(20.0f);
 		m_life.saturation = state["Saturation"].as<float>(5.0f);
 		m_hot = std::clamp(state["Hot"].as<int>(0), 0, kHotbar - 1);
 		craft::Decode(m_rules, state["Bag"], m_screen->bag);
+		m_screen->worn = stacks(state["Worn"], kWear);
+		for(size_t n = 0; n < kWear; ++n) if(!m_screen->worn[n].Empty() && (n >= m_rules.places.size() || m_rules.places[n] != m_rules.Of(m_screen->worn[n].item).wear)) m_screen->Gain(m_screen->worn[n]), m_screen->worn[n] = {};     // 決まりが変わって、そこに着けられない
+		m_autoTool = state["AutoTool"].as<bool>(false);
 		for(const auto& n : state["Locked"]) if(const int slot = n.as<int>(-1); slot >= 0 && slot < kBag) m_screen->lock[static_cast<size_t>(slot)] = true;
 		if(state["Bed"]) m_bed = place(state["Bed"]);
 		if(state["Home"]) m_home = Centre(place(state["Home"]));
 		for(const auto& one : state["Chests"]) m_chests[place(one["At"])] = stacks(one["Slots"], kChestSize);
+		for(const auto& one : state["Tables"]) m_tables[place(one["At"])] = stacks(one["Slots"], 9);
 		for(const auto& one : state["Furnaces"]) m_furnaces[place(one["At"])] = furnace(one);
 		for(const auto& one : state["Growing"]) m_growing[place(one)] = one[3].as<float>(30.0f);
-		for(const auto& one : state["Packs"]) m_graves.push_back({place(one["At"]), stacks(one["Slots"], kBag)});
+		for(const auto& one : state["Packs"]) m_graves.push_back({place(one["At"]), stacks(one["Slots"], kBag + kWear)});
 		if(const YAML::Node one = state["Carried"]) m_carried = Carried{one["Block"].as<std::string>(), stacks(one["Chest"], kChestSize), furnace(one["Furnace"])};
 	}
 	catch(const std::exception& error){ Say(std::string("could not read the state: ") + error.what()); }
@@ -125,6 +142,8 @@ void VoxelSurvival::Begin(const YAML::Node& state, bool survival, const Vector3&
 	SetVisible("Shape", !m_survival);
 	SetVisible("Block", !m_survival);
 	for(const char* name : {"Bag UI", "Hurt", "Sleep", "Hurt Mark", "Hit Mark", "Dead Heading"}) SetVisible(name, false);
+	m_feet = home;
+	Air(0.0f);
 	Weather(0.0f);
 }
 
@@ -136,6 +155,7 @@ YAML::Node VoxelSurvival::State() const {
 	node["Days"] = m_clock.days;
 	node["Raining"] = m_rain.falling;
 	node["Weather"] = m_rain.left;
+	if(const auto* land = GetComponent<VoxelWorldComponent>(FindEntity(worldName.c_str()))) for(const float at : land->cloudDrift) node["Clouds"].push_back(at);
 	if(!m_survival) return node;
 	node["Health"] = m_life.health;
 	node["Hunger"] = m_life.hunger;
@@ -143,12 +163,19 @@ YAML::Node VoxelSurvival::State() const {
 	node["Hot"] = m_hot;
 	// 画面を開いたままでも、カーソルと並べた材料を失わない。
 	Slots bag = m_screen->bag;
-	if(ScreenOpen()){ Slots loose = m_screen->Grid(); loose.push_back(m_screen->cursor); for(Stack& stack : loose) if(!stack.Empty()) Add(m_rules, bag, stack); }
+	if(ScreenOpen()){ Slots loose; if(!m_screen->OnTable()) loose = m_screen->Grid(); loose.push_back(m_screen->cursor); for(Stack& stack : loose) if(!stack.Empty()) Add(m_rules, bag, stack); }
 	node["Bag"] = craft::Encode(m_rules, bag);
+	node["Worn"] = craft::Encode(m_rules, m_screen->worn);
+	if(m_autoTool) node["AutoTool"] = true;
 	for(int n = 0; n < kBag; ++n) if(m_screen->lock[static_cast<size_t>(n)]) node["Locked"].push_back(n);
 	if(m_bed) node["Bed"] = place(*m_bed);
 	node["Home"] = place(PlaceOf(m_home));
 	for(const auto& [at, slots] : m_chests){ YAML::Node one; one["At"] = place(at); one["Slots"] = craft::Encode(m_rules, slots); node["Chests"].push_back(one); }
+	for(const auto& [at, slots] : m_tables){
+		const Slots& lying = m_screen->OnTable() && at == m_openAt ? m_screen->Grid() : slots;
+		if(std::all_of(lying.begin(), lying.end(), [](const Stack& one){ return one.Empty(); })) continue;
+		YAML::Node one; one["At"] = place(at); one["Slots"] = craft::Encode(m_rules, lying); node["Tables"].push_back(one);
+	}
 	for(const auto& [at, from] : m_furnaces){ YAML::Node one; one["At"] = place(at); furnace(one, from); node["Furnaces"].push_back(one); }
 	for(const auto& [at, wait] : m_growing){ YAML::Node one = place(at); one.push_back(wait); node["Growing"].push_back(one); }
 	for(const Grave& grave : m_graves){ YAML::Node one; one["At"] = place(grave.at); one["Slots"] = craft::Encode(m_rules, grave.slots); node["Packs"].push_back(one); }
@@ -168,9 +195,12 @@ void VoxelSurvival::OnUpdate(float dt){
 	m_clock.length = dayLength;
 	m_clock.Tick(dt);
 	m_rain.Tick(dt, [this]{ return Random(); });
+	Air(dt);
 	Weather(dt);
 	if(!m_survival){ if(!check.empty()) Check(dt); return; }
 
+	m_gifts = GiftsOf(m_rules, m_screen->worn);
+	if(ThirdPersonCharacter* player = Player()) player->SetBoost({1.0f + m_gifts["speed"], 1.0f + m_gifts["jump"], 1.0f + m_gifts["swim"], static_cast<int>(m_gifts["air"]), m_gifts["glide"] > 0.0f});
 	for(auto& [at, furnace] : m_furnaces){
 		const bool before = furnace.Burning();
 		furnace.Tick(m_rules, dt);
@@ -191,20 +221,38 @@ void VoxelSurvival::OnUpdate(float dt){
 		}
 	}
 	else if(ScreenOpen()) ScreenInput(dt);
-	else Hands(dt);
+	else if(const ThirdPersonCharacter* player = Player(); !player || player->Staged() < 0.05f) Hands(dt);      // 視点が戻りきってから
+	DrawStation(dt);
 	// 開いている間に容れ物が壊されたら、閉じる。
-	if(ScreenOpen() && ((m_screen->Open() == Screen::Kind::Chest && !m_chests.contains(m_openAt)) || (m_screen->Open() == Screen::Kind::Furnace && !m_furnaces.contains(m_openAt)))) CloseScreen();
+	if(ScreenOpen() && ((m_screen->Open() == Screen::Kind::Chest && !m_chests.contains(m_openAt)) || (m_screen->Open() == Screen::Kind::Furnace && !m_furnaces.contains(m_openAt)) || (m_screen->OnTable() && BlockAt(m_openAt) != "workbench"))) CloseScreen();
 	Draw();
 	ShowHud(dt);
 	if(ScreenOpen()) ShowScreen();
 	if(!check.empty()) Check(dt);
 }
 
+void VoxelSurvival::Air(float dt){
+	auto* land = GetComponent<VoxelWorldComponent>(FindEntity(worldName.c_str()));
+	if(!land) return;
+	const auto wind = craft::Rain::Wind(static_cast<float>(m_clock.days * m_clock.length), m_rain.amount);
+	land->windDirection = (m_windBase + wind[0]) * 57.29578f;
+	land->wind = wind[1];
+	land->season = Year();
+	land->rain = m_rain.Storm();
+	if(const auto now = m_voxel->WeatherAt(m_feet.x, m_feet.z)){
+		m_rain.Feel(dt > 0.0f ? dt : 100.0f, now->rain, now->cloud, now->snowing != 0);
+		m_warmth = now->temperature;
+	}
+	land->wetness = m_rain.wet;
+	const std::array press{m_feet.x, m_feet.y, m_feet.z, 0.95f};
+	std::copy(press.begin(), press.end(), land->press);
+}
+
 // 光・空・霧・雨を、時刻に合わせる。日の向きは 1 秒ごとに動かす (影の画像と空の画像の作り直しを減らす)。
 void VoxelSurvival::Weather(float dt){
 	if((m_skyAge += dt) < 1.0f && dt > 0.0f) return;
 	m_skyAge = 0.0f;
-	const SkyLook look = LookOf(m_clock.Time(), m_rain.amount);
+	const SkyLook look = LookOf(m_clock.Time(), (std::max)(m_rain.here * (m_rain.snow ? 0.75f : 1.0f), m_rain.cloud * m_rain.amount * 0.6f));
 	if(auto* sun = GetComponent<LightComponent>(FindEntity(sunName.c_str()))){
 		sun->light.Direction = {look.direction[0], look.direction[1], look.direction[2], 0.0f};
 		sun->light.Diffuse = {m_daySun[0] * look.sun[0], m_daySun[1] * look.sun[1], m_daySun[2] * look.sun[2], 1.0f};
@@ -213,15 +261,15 @@ void VoxelSurvival::Weather(float dt){
 		// 向きは Entity の回転からも読まれる。
 		if(auto* transform = GetComponent<TransformComponent>(FindEntity(sunName.c_str()))) transform->SetRotationEuler(Vector3(std::asin(std::clamp(-look.direction[1], -1.0f, 1.0f)), std::atan2(look.direction[0], look.direction[2]), 0.0f));
 	}
+	const auto* land = GetComponent<VoxelWorldComponent>(FindEntity(worldName.c_str()));
 	if(auto* sky = GetComponent<EnvironmentMapComponent>(FindEntity(skyName.c_str()))){
 		sky->intensity = look.sky;
 		sky->sunDisc = look.disc;
 		sky->haze = look.haze;
-		sky->cloudAmount = look.cloud;
+		sky->cloudAmount = look.cloud * (land && land->clouds > 0.0f ? 0.3f : 1.0f);      // 四角い雲があれば、空の画像の雲は薄く
 		sky->fogDensity = m_dayFog * look.fog;
 		sky->fogStart = m_dayFogStart * look.fogStart;
 	}
-	if(auto* world = GetComponent<VoxelWorldComponent>(FindEntity(worldName.c_str()))){ world->rain = m_rain.amount; world->wetness = m_rain.wet; }
 }
 
 // 体: 落ちた高さ、水、歩いた分の空腹。
@@ -232,18 +280,19 @@ void VoxelSurvival::Body(float dt){
 	player->Swim(wet);
 	const float before = m_life.health;
 	if(player->IsGrounded() || wet || player->IsFlying()){
-		if(m_air && !wet && m_peak - m_feet.y > 3.0f) m_life.Fall(m_peak - m_feet.y);
+		if(m_air && !wet && m_peak - m_feet.y > 3.0f) m_life.Fall(m_peak - m_feet.y, m_gifts.Less("fall"));
 		m_air = false;
 		m_peak = m_feet.y;
 	}
-	else{ if(!m_air && WasPressed("Player/Jump")) ++m_jumps; m_air = true; m_peak = (std::max)(m_peak, m_feet.y); }
+	else{ if(!m_air && WasPressed("Player/Jump")) ++m_jumps; m_air = true; m_peak = m_feet.y > m_last.y + 0.001f ? m_feet.y : (std::max)(m_peak, m_feet.y); if(player->IsGliding()) m_peak = (std::min)(m_peak, m_feet.y + 2.0f); }     // 空中で跳び直したら、そこから数える
 	const float moved = std::hypot(m_feet.x - m_last.x, m_feet.z - m_last.z);
 	m_last = m_feet;
+	if(moved < 2.0f && player->IsGrounded()) m_walkedFor = std::fmod(m_walkedFor + moved, 1000.0f);
 	if(moved < 2.0f) (IsHeld("Player/Walk") ? m_walked : m_ran) += moved;
 	const std::string inside = BlockAt(PlaceOf({m_feet.x, m_feet.y + 0.3f, m_feet.z}));
 	if(inside == "lava") m_life.Hurt(4.0f);
 	for(const Vector3 side : {Vector3(0.45f, 0, 0), Vector3(-0.45f, 0, 0), Vector3(0, 0, 0.45f), Vector3(0, 0, -0.45f)}) if(BlockAt(PlaceOf({m_feet.x + side.x, m_feet.y + 0.6f, m_feet.z + side.z})) == "cactus"){ m_life.Hurt(1.0f); break; }
-	m_life.Tick(dt, {m_walked, m_ran * 0.35f, m_jumps, under});
+	m_life.Tick(dt, {m_walked, m_ran * 0.35f, m_jumps, under, 1.0f + m_gifts["breath"], 1.0f + m_gifts["heal"]});
 	m_walked = m_ran = 0.0f;
 	m_jumps = 0;
 	if(m_life.health < before - 0.01f){
@@ -261,6 +310,7 @@ void VoxelSurvival::Die(){
 	if(!keepItems){
 		// 持っていた物は、並びのまま 1 つの荷物になる。拾えば元のマスへ戻る。
 		Grave grave{PlaceOf({m_feet.x, m_feet.y + 0.5f, m_feet.z}), m_screen->bag};
+		for(Stack& one : m_screen->worn) grave.slots.push_back(std::exchange(one, {}));
 		if(std::any_of(grave.slots.begin(), grave.slots.end(), [](const Stack& stack){ return !stack.Empty(); })) m_graves.push_back(std::move(grave));
 		m_screen->bag.assign(kBag, {});
 	}
@@ -273,7 +323,7 @@ void VoxelSurvival::Sleep(const Place& bed){
 	const Vector3 centre = Centre(bed);
 	m_home = Vector3(centre.x, centre.y + 0.55f, centre.z);
 	++m_edits;
-	if(!m_clock.Night() && m_rain.amount < 0.5f){ Tell("survival.bed_set"); return; }
+	if(!m_clock.Night() && m_rain.here < 0.5f){ Tell("survival.bed_set"); return; }
 	for(const Creature& beast : m_beasts) if(beast.Hostile() && std::hypot(beast.at[0] - m_feet.x, beast.at[2] - m_feet.z) < 10.0f){ Tell("survival.not_safe"); return; }
 	if(m_clock.Night()) m_clock.SkipToMorning();
 	m_rain.falling = false;
@@ -342,10 +392,19 @@ void VoxelSurvival::Hands(float dt){
 	m_wait -= dt;
 	m_strike -= dt;
 	m_swing = (std::max)(m_swing - dt * 4.0f, 0.0f);
-	for(int n = 0; n < kHotbar; ++n) if(WasPressed(("Player/Hot" + std::to_string(n + 1)).c_str())){ m_hot = n; m_eating = 0.0f; }
+	for(int n = 0; n < kHotbar; ++n) if(WasPressed(("Player/Hot" + std::to_string(n + 1)).c_str())){ m_hot = n; m_toolBack = -1; m_eating = 0.0f; }
 	if(WasPressed("Player/NextBlock")){ m_hot = (m_hot + 1) % kHotbar; m_eating = 0.0f; }
 	if(WasPressed("Player/PreviousBlock")){ m_hot = (m_hot + kHotbar - 1) % kHotbar; m_eating = 0.0f; }
 	if(WasPressed("Player/Bag")){ OpenScreen(Screen::Kind::Bag, {}); return; }
+	if(WasPressed("Player/Pack")){ OpenPack(); return; }
+	if(WasPressed("Player/AutoTool")){ m_autoTool = !m_autoTool; Tell(m_autoTool ? "survival.auto_tool_on" : "survival.auto_tool_off"); }
+	if(WasPressed("Player/Pick") && m_target.found){
+		// 見ているブロックを手に取る。同じ物が無ければ、それが落とす物を。
+		const Mining& mining = m_rules.MiningOf(m_target.block);
+		int slot = m_screen->Pick(m_rules.Find(m_target.block), m_hot);
+		if(slot < 0 && !mining.drops.empty()) slot = m_screen->Pick(mining.drops.front().item, m_hot);
+		if(slot >= 0){ m_hot = slot; m_before = m_screen->bag; m_eating = 0.0f; }
+	}
 	if(WasPressed("Player/Layer")){ m_layer = !m_layer; Tell(m_layer ? "survival.layer_on" : "survival.layer_off"); }
 	if(WasPressed("Player/Undo")) UndoPlace();
 	if(WasPressed("Player/Overlay")){ m_overlay = !m_overlay; m_lightAge = 0.0f; }
@@ -353,8 +412,10 @@ void VoxelSurvival::Hands(float dt){
 	if(WasPressed("Player/NextShape")){ m_form = (m_form + 1) % 3; static const char* const names[] = {"shape.block", "shape.slab", "shape.stairs"}; Tell(names[m_form]); }
 	if(WasPressed("Player/Stow")){
 		int moved = 0;
-		for(const Place& at : ChestsNear(m_feet)) moved += m_screen->Stow(m_chests[at]);
-		Tell(moved ? "survival.stowed" : "survival.nothing_to_stow");
+		const bool back = IsHeld("Player/Walk");           // 歩き + しまう: 逆に、手元の減っている山を満たす
+		if(Slots* pack = m_screen->Pack(); back && pack) moved += m_screen->Restock(*pack);
+		for(const Place& at : ChestsNear(m_feet)) moved += back ? m_screen->Restock(m_chests[at]) : m_screen->Stow(m_chests[at]);
+		Tell(back ? (moved ? "survival.restocked" : "survival.nothing_to_restock") : moved ? "survival.stowed" : "survival.nothing_to_stow");
 		if(moved){ ++m_edits; m_before = m_screen->bag; AudioPlay("Place Sound"); }
 	}
 	if(auto* lens = GetComponent<CameraComponent>(FindEntity(cameraName.c_str()))){
@@ -369,11 +430,15 @@ void VoxelSurvival::Hands(float dt){
 		m_before = m_screen->bag;
 	}
 
-	m_target = Aim(reach);
+	m_target = Aim(Reach());
 	m_preview.clear();
 	if(m_layer && !m_rules.Of(Held().item).block.empty() && !Held().Empty()) m_preview = LayerFor(m_target);
 
 	const bool dig = IsHeld("Player/Dig"), use = IsHeld("Player/Place");
+	if(!dig && m_toolBack >= 0) m_hot = std::exchange(m_toolBack, -1);        // 掘り終えたら、元の物に持ち替える
+	// 壊れそうな道具は、1 度だけ知らせる。
+	if(const int uses = m_rules.Of(Held().item).uses; uses > 0 && !Held().Empty() && (uses - Held().wear) * 10 <= uses){ if(!m_warned){ m_warned = true; Tell("survival.almost_broken"); } }
+	else m_warned = false;
 	// 敵が前にいれば、掘るより先にたたく。草は素通し。
 	if(dig && m_strike <= 0.0f){
 		const Point eye = Eye();
@@ -395,7 +460,7 @@ void VoxelSurvival::Hands(float dt){
 		}
 		if(best < m_beasts.size()){
 			const Stack used = Held();
-			Strike(best, m_rules.Of(used.item).damage);
+			Strike(best, m_rules.Of(used.item).damage * (1.0f + m_gifts["damage"]));
 			m_strike = 0.45f;
 			m_swing = 1.0f;
 			if(Wear(m_rules, Held())) AfterUse(used);
@@ -416,8 +481,12 @@ void VoxelSurvival::Hands(float dt){
 }
 
 void VoxelSurvival::Mine(float dt, const Target& target){
-	if(!m_mining || *m_mining != target.at){ m_mining = target.at; m_progress = 0.0f; }
-	const float needed = m_rules.MiningSeconds(target.block, Held());
+	if(!m_mining || *m_mining != target.at){
+		m_mining = target.at;
+		m_progress = 0.0f;
+		if(const int best = m_autoTool ? m_screen->BestTool(target.block, m_hot) : m_hot; best != m_hot){ if(m_toolBack < 0) m_toolBack = m_hot; m_hot = best; }
+	}
+	const float needed = DigSeconds(target.block);
 	m_needed = needed;
 	if(needed < 0.0f) return;
 	if(m_swing <= 0.0f){ m_swing = 1.0f; if(m_progress > 0.0f) AudioPlay("Tap Sound"); }
@@ -428,7 +497,7 @@ void VoxelSurvival::Mine(float dt, const Target& target){
 	const Stack used = Held();
 	std::vector<Around> vein;
 	// つながった同じ物をまとめて。道具が合う時だけ。
-	if(IsHeld("Player/Vein") && m_rules.Harvests(block, used)) vein = Vein(target.at, veinLimit, [&](const Place& at){ return BlockAt(at) == block; });
+	if(IsHeld("Player/Vein") && m_rules.Harvests(block, used)) vein = Vein(target.at, veinLimit, [&](const Place& at){ return m_rules.Kin(BlockAt(at), block); });
 	if(Dig(target.at, &Held(), true)) AudioPlay("Dig Sound");
 	for(size_t n = 1; n < vein.size(); ++n) m_later.push_back({vein[n].at, 0.05f * static_cast<float>(vein[n].step), block, 0});
 	AfterUse(used);
@@ -446,12 +515,21 @@ std::vector<VoxelSurvival::Place> VoxelSurvival::ChestsNear(const Vector3& posit
 	return found;
 }
 
+void VoxelSurvival::OpenPack(){
+	if(!m_screen->Pack()){ Tell("survival.no_pack"); return; }
+	OpenScreen(Screen::Kind::Pack, {});
+}
+
 void VoxelSurvival::OpenScreen(Screen::Kind kind, const Place& at){
 	m_openAt = at;
 	m_screen->nearby.clear();
 	for(const Place& chest : ChestsNear(m_feet)) m_screen->nearby.push_back(&m_chests[chest]);
 	if(kind == Screen::Kind::Chest && m_chests[at].empty()) m_chests[at].resize(kChestSize);
-	m_screen->OpenAs(kind, kind == Screen::Kind::Furnace ? &m_furnaces[at] : nullptr, kind == Screen::Kind::Chest ? &m_chests[at] : nullptr);
+	m_screen->OpenAs(kind, kind == Screen::Kind::Furnace ? &m_furnaces[at] : nullptr, kind == Screen::Kind::Chest ? &m_chests[at] : nullptr, kind == Screen::Kind::Workbench && BlockAt(at) == "workbench" ? &m_tables[at] : nullptr);
+	if(kind == Screen::Kind::Chest){ m_lidAt = at; const Vector3 centre = Centre(at); const float x = centre.x - m_feet.x, z = centre.z - m_feet.z; m_lidAhead = std::abs(x) > std::abs(z) ? Vector3(x > 0.0f ? 1.0f : -1.0f, 0.0f, 0.0f) : Vector3(0.0f, 0.0f, z > 0.0f ? 1.0f : -1.0f); }
+	m_station = StageAt(at, kind);
+	if(m_toolBack >= 0) m_hot = std::exchange(m_toolBack, -1);
+	m_query.clear();
 	m_hover = m_recipe = m_lastClick = -1;
 	m_page = 0;
 	m_drag.clear();
@@ -465,11 +543,14 @@ void VoxelSurvival::OpenScreen(Screen::Kind kind, const Place& at){
 
 void VoxelSurvival::CloseScreen(){
 	if(!ScreenOpen()) return;
+	Search(false);
 	for(const Stack& stack : m_screen->Close()) Drop(stack, {m_feet.x, m_feet.y + 1.3f, m_feet.z}, true);
 	m_before = m_screen->bag;
 	m_fresh = {};
 	m_wait = 0.3f;
 	++m_edits;
+	LeaveStation();
+	if(const auto table = m_tables.find(m_openAt); table != m_tables.end() && std::all_of(table->second.begin(), table->second.end(), [](const Stack& one){ return one.Empty(); })) m_tables.erase(table);
 	SetVisible("Bag UI", false);
 	if(!m_paused && check.empty()) GameAPI(GetModuleTable<ScriptGameAPI>()).SetCursorLocked(true);
 }
@@ -485,7 +566,7 @@ bool VoxelSurvival::Use(const Target& target){
 		const Point eye = Eye();
 		if(lens){
 			const Point to{lens->Target.x - eye[0], lens->Target.y - eye[1], lens->Target.z - eye[2]};
-			const float length = (std::max)(std::hypot(to[0], to[1], to[2]), 1.0e-4f), end = target.hit ? target.hit.distance + 0.1f : length + reach;
+			const float length = (std::max)(std::hypot(to[0], to[1], to[2]), 1.0e-4f), end = target.hit ? target.hit.distance + 0.1f : length + Reach();
 			for(float t = length; t < end; t += 0.1f){
 				const Vector3 point(eye[0] + to[0] / length * t, eye[1] + to[1] / length * t, eye[2] + to[2] / length * t);
 				const uint32_t liquid = m_voxel->LiquidAt(point);
@@ -499,9 +580,10 @@ bool VoxelSurvival::Use(const Target& target){
 				if(--Held().count <= 0) Held() = {};
 				Stack made{m_rules.Find(full), 1};
 				if(Held().Empty()) Held() = made;
-				else if(Add(m_rules, m_screen->bag, made) > 0) Drop(made, m_feet);
+				else if(m_screen->Gain(made) > 0) Drop(made, m_feet);
 				m_before = m_screen->bag;
 				Changed(PlaceOf(point));
+				Touch(point);
 				AudioPlay("Place Sound");
 				return true;
 			}
@@ -510,6 +592,8 @@ bool VoxelSurvival::Use(const Target& target){
 	}
 	if(!target.found) return false;
 	const std::string& block = target.block;
+	const Vector3 centre = Centre(target.at);
+	const auto touch = [&]{ Touch(target.hit && !target.plant ? Vector3(centre.x + target.hit.normal.x * 0.5f, centre.y + target.hit.normal.y * 0.5f, centre.z + target.hit.normal.z * 0.5f) : centre); };
 	// 空の手で、しゃがんで: 中身ごと持ち上げる。
 	if(quiet && Held().Empty() && !m_carried && (block == "chest" || block == "furnace" || block == "furnace_lit")){
 		Carried carried;
@@ -523,6 +607,7 @@ bool VoxelSurvival::Use(const Target& target){
 		return true;
 	}
 	if(quiet || m_carried) return false;
+	if(block == "workbench" || block == "chest" || block == "bed" || block == "wheat_3" || block == "furnace" || block == "furnace_lit" || item.tool == "hoe") touch();
 	if(block == "workbench"){ OpenScreen(Screen::Kind::Workbench, target.at); return true; }
 	if(block == "furnace" || block == "furnace_lit"){ OpenScreen(Screen::Kind::Furnace, target.at); return true; }
 	if(block == "chest"){ OpenScreen(Screen::Kind::Chest, target.at); return true; }
@@ -600,7 +685,7 @@ void VoxelSurvival::PlaceBlock(const Target& target){
 	else{
 		// 何も無い方へ: 支えのある、いちばん手前のマス。橋を架けられる。
 		const float length = (std::max)(std::hypot(look.x, look.y, look.z), 1.0e-4f);
-		const auto at = Bridge({eye[0], eye[1], eye[2]}, {look.x / length, look.y / length, look.z / length}, length, length + reach, [this](const Place& scene){ return m_voxel->GetBlock({static_cast<float>(scene[0]) + 0.5f, static_cast<float>(scene[1]) + 0.5f, static_cast<float>(scene[2]) + 0.5f}) != 0 && !Open(PlaceOf({static_cast<float>(scene[0]) + 0.5f, static_cast<float>(scene[1]) + 0.5f, static_cast<float>(scene[2]) + 0.5f})); });
+		const auto at = Bridge({eye[0], eye[1], eye[2]}, {look.x / length, look.y / length, look.z / length}, length, length + Reach(), [this](const Place& scene){ return m_voxel->GetBlock({static_cast<float>(scene[0]) + 0.5f, static_cast<float>(scene[1]) + 0.5f, static_cast<float>(scene[2]) + 0.5f}) != 0 && !Open(PlaceOf({static_cast<float>(scene[0]) + 0.5f, static_cast<float>(scene[1]) + 0.5f, static_cast<float>(scene[2]) + 0.5f})); });
 		if(at){ cell = m_voxel->GetCell({static_cast<float>((*at)[0]) + 0.5f, static_cast<float>((*at)[1]) + 0.5f, static_cast<float>((*at)[2]) + 0.5f}); if(cell){ if(m_voxel->ShapeOf(cell->id) == VoxelAPI::Shape::Liquid) cell->liquid = cell->id; cell->id = id; cell->form = 0; } }
 	}
 	if(!cell) return;
@@ -613,6 +698,7 @@ void VoxelSurvival::PlaceBlock(const Target& target){
 	if(!m_voxel->SetCell(*cell)) return;
 	AudioPlay("Place Sound");
 	m_swing = 1.0f;
+	Touch(at);
 	++m_edits;
 	if(m_carried){
 		if(m_carried->block == "chest"){ m_chests[place] = m_carried->slots; m_chests[place].resize(kChestSize); }
@@ -640,7 +726,7 @@ void VoxelSurvival::UndoPlace(){
 	while(back.count > 0){
 		Stack some{undo.item, (std::min)(back.count, m_rules.StackSize(back))};
 		back.count -= some.count;
-		if(Add(m_rules, m_screen->bag, some) > 0) Drop(some, m_feet);
+		if(m_screen->Gain(some) > 0) Drop(some, m_feet);
 	}
 	m_before = m_screen->bag;
 	AudioPlay("Dig Sound");
@@ -671,7 +757,26 @@ void VoxelSurvival::Check(float dt){
 	if(check != "survival"){                               // 写真用
 		if(m_step > 0) return;
 		m_clock.days = check == "noon" ? 0.2 : check == "evening" ? 0.47 : check == "night" ? 0.72 : check == "morning" ? 0.03 : 0.14;
-		if(check == "rain"){ m_rain.falling = true; m_rain.amount = m_rain.wet = 1.0f; m_rain.left = 1000.0f; }
+		if(check == "rain" || check == "winter" || check == "storm"){ m_rain.falling = true; m_rain.amount = check == "storm" ? 0.55f : 1.0f; m_rain.wet = check == "rain" ? 1.0f : 0.0f; m_rain.left = 1000.0f; }
+		// 雲を、写したい所で降る位置まで流す。storm は、見ている先の遠くで降らせる。
+		if(auto* land = GetComponent<VoxelWorldComponent>(FindEntity(worldName.c_str())); land && m_rain.falling){
+			const float yaw = Player() ? Player()->GetPose().yaw : 0.0f, far_ = check == "storm" ? 420.0f : 0.0f;
+			land->rain = m_rain.Storm();
+			float best = -1.0f;
+			std::array<float, 2> chosen{};
+			for(int n = 0; n < 1600; ++n){
+				land->cloudDrift[0] = static_cast<float>(n % 40) * 70.0f;
+				land->cloudDrift[1] = static_cast<float>(n / 40) * 70.0f;
+				const auto there = m_voxel->WeatherAt(m_feet.x + std::sin(yaw) * far_, m_feet.z + std::cos(yaw) * far_), here = m_voxel->WeatherAt(m_feet.x, m_feet.z);
+				const float value = !there || !here ? -1.0f : far_ > 0.0f ? there->rain - here->rain * 2.0f : there->rain;
+				if(value > best){ best = value; chosen = {land->cloudDrift[0], land->cloudDrift[1]}; }
+			}
+			std::copy(chosen.begin(), chosen.end(), land->cloudDrift);
+			m_rain.here = check == "storm" ? 0.0f : 1.0f;
+		}
+		// 季節: 1 年の何日目かを、真ん中の日に合わせる。
+		static const std::map<std::string, double> seasons{{"spring", 0.05}, {"summer", 0.3}, {"autumn", 0.63}, {"winter", 0.86}};
+		if(const auto season = seasons.find(check); season != seasons.end()) m_clock.days += std::floor((season->second + 0.9) * yearLength);
 		m_skyAge = 1.0f;
 		for(const auto& [name, amount] : {std::pair{"stone_pickaxe", 1}, {"iron_axe", 1}, {"wood_sword", 1}, {"cobble", 42}, {"planks", 64}, {"torch", 16}, {"bread", 5}, {"oak_log", 12}, {"water_bucket", 1}, {"iron", 9}, {"coal", 23}, {"sapling", 3}, {"wheat", 7}, {"crystal_shard", 4}, {"glass", 10}, {"wool", 3}, {"stick", 14}}) give(name, amount);
 		m_life.health = 15.0f;
@@ -684,6 +789,30 @@ void VoxelSurvival::Check(float dt){
 		}
 		if(check == "bag") OpenScreen(Screen::Kind::Bag, {});
 		if(check == "craft") OpenScreen(Screen::Kind::Workbench, {});
+		const auto fill = [&](Slots& slots){ size_t n = 0; for(const auto& [name, amount] : {std::pair{"iron", 31}, {"coal", 64}, {"coal", 12}, {"granite_bricks", 48}, {"glass", 20}, {"bread", 9}, {"wool", 17}, {"crystal_shard", 6}, {"oak_log", 40}, {"raw_gold", 5}, {"marble_tiles", 64}}) if(n < slots.size()) slots[n++] = {m_rules.Find(name), amount}; };
+		const auto wear = [&](const char* name){ Slots one{{m_rules.Find(name), 1}}; for(size_t n = 0; n < m_rules.places.size(); ++n) if(m_screen->worn[n].Empty() && m_rules.places[n] == m_rules.Of(one[0].item).wear){ m_screen->worn[n] = one[0]; return; } };
+		if(check != "first" && check != "hand" && check != "look") wear("iron_backpack");
+		if(check == "wear"){ for(const char* name : {"diver_mask", "heart_pendant", "miner_gloves", "magnet_ring", "heal_ring", "spring_belt", "runner_boots"}) wear(name); for(const char* name : {"feather_cloak", "ember_gloves", "guard_pendant", "long_belt", "spring_boots"}) give(name, 1); OpenScreen(Screen::Kind::Bag, {}); m_hover = kWorn; }
+		if(check == "table" || check == "stove"){
+			const float yaw = Player() ? Player()->GetPose().yaw : 0.0f;
+			Place at = PlaceOf({m_feet.x + std::sin(yaw) * 1.8f, m_feet.y + 0.6f, m_feet.z + std::cos(yaw) * 1.8f});
+			for(int z = -4; z <= 4; ++z) for(int x = -4; x <= 4; ++x) for(int y = 0; y < 4; ++y) m_voxel->SetBlock(Centre({at[0] + x, at[1] + y, at[2] + z}), 0u);
+			m_voxel->SetBlock(Centre(at), BlockId(check == "table" ? "workbench" : "furnace"));
+			if(check == "table"){ Slots& top = m_tables[at]; top.resize(9); for(const int n : {0, 1, 2}) top[static_cast<size_t>(n)] = {m_rules.Find("iron"), 2}; for(const int n : {4, 7}) top[static_cast<size_t>(n)] = {m_rules.Find("stick"), 3}; }
+			else{ Furnace& one = m_furnaces[at]; one.input = {m_rules.Find("raw_iron"), 7}; one.fuel = {m_rules.Find("coal"), 5}; one.output = {m_rules.Find("iron"), 3}; }
+			OpenScreen(check == "table" ? Screen::Kind::Workbench : Screen::Kind::Furnace, at);
+		}
+		if(check == "pack"){ fill(*m_screen->Pack()); OpenScreen(Screen::Kind::Pack, {}); }
+		if(check == "chest" || check == "look"){
+			// 目の前の箱: chest は開き、look は見るだけ。
+			const float yaw = Player() ? Player()->GetPose().yaw : 0.0f;
+			const float aside = check == "chest" ? -1.6f : 0.0f;          // 画面に隠れない所
+			Place at = PlaceOf({m_feet.x + std::sin(yaw) * 3.0f + std::cos(yaw) * aside, m_feet.y + 0.5f, m_feet.z + std::cos(yaw) * 3.0f - std::sin(yaw) * aside});
+			for(int y = 0; y < (check == "chest" ? 1 : 3); ++y) m_voxel->SetBlock(Centre({at[0], at[1] + y, at[2]}), BlockId("chest"));
+			for(int y = 0; y < 3; ++y){ m_chests[{at[0], at[1] + y, at[2]}].resize(kChestSize); fill(m_chests[{at[0], at[1] + y, at[2]}]); }
+			if(check == "chest") OpenScreen(Screen::Kind::Chest, at);
+		}
+		if((check == "first" || check == "hand") && Player()) Player()->SetFirstPerson(true);
 		if(check == "beasts" || check == "night") for(int n = 0; n < 3; ++n) m_beasts.push_back(Born(check == "night" ? Beast::Shade : n == 1 ? Beast::Boar : Beast::Sheep, {m_feet.x + 3.0f + static_cast<float>(n) * 1.5f, m_feet.y + 1.5f, m_feet.z - 5.5f + static_cast<float>(n) * 1.8f}));
 		next();
 		return;
@@ -769,10 +898,17 @@ void VoxelSurvival::Check(float dt){
 		// 保存して読み直す。
 		m_screen->bag[20] = {m_rules.Find("bread"), 3};
 		m_life.hunger = 11.0f;
-		const YAML::Node saved = YAML::Load(YAML::Dump(State()));
+		m_screen->worn[static_cast<size_t>(std::find(m_rules.places.begin(), m_rules.places.end(), "back") - m_rules.places.begin())] = {m_rules.Find("backpack"), 1};
+		m_tables[feet].resize(9);
+		m_tables[feet][4] = {m_rules.Find("stick"), 2};
+		(*m_screen->Pack())[4] = {m_rules.Find("coal"), 21};
 		const Slots before = m_screen->bag;
+		const YAML::Node worn = YAML::Load(YAML::Dump(State()));
 		const Vector3 home = m_home;
-		Begin(saved, true, home);
+		Begin(worn, true, home);
+		count(m_screen->Pack() && Count(*m_screen->Pack(), m_rules.Find("coal")) == 21, "the backpack comes back with its contents");
+		count(m_tables.contains(feet) && m_tables[feet][4].count == 2, "things on a workbench stay there");
+		m_tables.clear();
 		count(m_screen->bag == before && std::abs(m_life.hunger - 11.0f) < 0.01f, "the bag comes back");
 		m_life.Eat(m_rules.Of(m_rules.Find("bread")));
 		count(m_life.hunger == 16.0f, "bread fills");
@@ -781,13 +917,13 @@ void VoxelSurvival::Check(float dt){
 		m_life.sinceHurt = 10.0f;
 		m_life.Hurt(5.0f);
 		Die();
-		count(m_graves.size() == 1 && have("bread") == 0, "a pack stays where you fall");
+		count(m_graves.size() == 1 && have("bread") == 0 && !m_screen->Pack(), "a pack stays where you fall");
 		next();
 		break;
 	}
 	case 5:
 		if(m_checkTime < 4.0f) return;
-		count(!m_life.Dead() && m_graves.empty() && m_screen->bag[20].count == 3, "touching the pack brings everything back");
+		count(!m_life.Dead() && m_graves.empty() && m_screen->bag[20].count == 3 && m_screen->Pack() && Count(*m_screen->Pack(), m_rules.Find("coal")) == 21, "touching the pack brings everything back");
 		m_beasts.push_back(Born(Beast::Boar, {m_feet.x + 2.0f, m_feet.y + 0.5f, m_feet.z}));
 		for(int n = 0; n < 12 && !m_beasts.empty(); ++n){ m_beasts.back().hurt = 0.0f; Strike(m_beasts.size() - 1, 4.0f); }
 		count(m_beasts.empty(), "animals can be hunted");

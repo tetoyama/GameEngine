@@ -4,7 +4,7 @@
 //
 // 持ち物・作業台・かまど・チェストの画面の中身。画面 (VoxelSurvival) は、押されたマスの番号だけを渡す。
 //
-//   番号: 0..8 手元の列、9..35 持ち物、36..44 並べる材料、45 できる物、46 焼く物、47 燃料、48 焼けた物、49..75 チェスト
+//   番号: 0..8 手元の列、9..35 持ち物、36..44 並べる材料、45 できる物、46 焼く物、47 燃料、48 焼けた物、49..75 チェストか背負った荷物の中、76..83 身に着けた物
 //
 // 便利な操作: まとめて移す、引きずって配る、同じ物を集める、ホイールで 1 つずつ、並べ替え、同じ物をチェストへ、
 //             レシピを選ぶと材料が並ぶ (近くのチェストの物も使える)、動かさないマス (lock)
@@ -20,28 +20,50 @@
 
 namespace craft {
 
-inline constexpr int kHotbar = 9, kBag = 36, kGrid = 36, kResult = 45, kSmeltIn = 46, kSmeltFuel = 47, kSmeltOut = 48, kChest = 49, kChestSize = 27, kSlots = kChest + kChestSize;
+inline constexpr int kHotbar = 9, kBag = 36, kGrid = 36, kResult = 45, kSmeltIn = 46, kSmeltFuel = 47, kSmeltOut = 48, kChest = 49, kChestSize = 27, kWorn = kChest + kChestSize, kSlots = kWorn + static_cast<int>(kWear);
 
 class Screen {
 public:
-	enum class Kind { Closed, Bag, Workbench, Furnace, Chest };
+	enum class Kind { Closed, Bag, Workbench, Furnace, Chest, Pack };
 
-	explicit Screen(const ItemRules& rules) : m_rules(&rules), bag(kBag), m_grid(9) {}
+	explicit Screen(const ItemRules& rules) : bag(kBag), worn(kWear), m_rules(&rules), m_grid(9) {}
 
 	Slots bag;
 	Stack cursor;
+	Slots worn;                                  // 身に着けた物。並びは決まりの wear
 	std::array<bool, kBag> lock{};               // 並べ替えと「まとめて移す」で動かさないマス
 	std::vector<Slots*> nearby;                  // レシピに使える、近くのチェスト
 
 	Kind Open() const noexcept { return m_kind; }
-	void OpenAs(Kind kind, Furnace* furnace = nullptr, Slots* chest = nullptr){ m_kind = kind; m_furnace = furnace; m_chest = chest; }
+	void OpenAs(Kind kind, Furnace* furnace = nullptr, Slots* chest = nullptr, Slots* table = nullptr){
+		m_table = table;                         // 作業台の上。閉じても、並べた材料はそこに残る
+		if(table){ table->resize(9); m_grid = *table; }
+		m_kind = kind; m_furnace = furnace; m_chest = kind == Kind::Pack ? Pack() : chest; }
+	// 背負っている入れ物。
+	int PackSlot() const { for(std::size_t n = 0; n < worn.size(); ++n) if(!worn[n].Empty() && m_rules->Of(worn[n].item).pack > 0) return static_cast<int>(n); return -1; }
+	Slots* Pack(){ const int at = PackSlot(); return at < 0 ? nullptr : &Inside(*m_rules, worn[static_cast<std::size_t>(at)]); }
+	std::size_t ChestSize() const noexcept { return m_chest ? m_chest->size() : 0; }
+	// 手に入れた物を入れる。持ち物、次に背中の荷物。入らなかった数を返す。
+	int Gain(Stack& stack){
+		if(Add(*m_rules, bag, stack) > 0 && m_rules->Of(stack.item).pack == 0) if(Slots* pack = Pack()) Add(*m_rules, *pack, stack);
+		return stack.count;
+	}
+	int Room(const Stack& stack){
+		const int limit = m_rules->StackSize(stack);
+		int room = 0;
+		const auto count = [&](const Slots& slots){ for(const Stack& slot : slots) room += slot.Empty() ? limit : slot.Same(stack) ? limit - slot.count : 0; };
+		count(bag);
+		if(m_rules->Of(stack.item).pack == 0) if(const Slots* pack = Pack()) count(*pack);
+		return room;
+	}
 	int GridSize() const noexcept { return m_kind == Kind::Workbench ? 3 : 2; }
 	// 閉じる。カーソルと並べた材料は持ち物へ戻し、入らない物を返す。
 	std::vector<Stack> Close(){
 		std::vector<Stack> left;
+		if(Slots* table = std::exchange(m_table, nullptr)){ *table = m_grid; m_grid.assign(9, {}); }
 		m_grid.push_back(std::exchange(cursor, {}));
 		for(Stack& stack : m_grid){
-			if(!stack.Empty() && Add(*m_rules, bag, stack) > 0) left.push_back(stack);
+			if(!stack.Empty() && Gain(stack) > 0) left.push_back(stack);
 			stack = {};
 		}
 		m_grid.resize(9);
@@ -58,7 +80,8 @@ public:
 		if(slot < kResult) return Crafts() && (slot - kGrid) % 3 < GridSize() && (slot - kGrid) / 3 < GridSize();
 		if(slot == kResult) return Crafts();
 		if(slot <= kSmeltOut) return m_kind == Kind::Furnace;
-		return slot < kSlots && m_kind == Kind::Chest;
+		if(slot < kWorn) return Boxed() && static_cast<std::size_t>(slot - kChest) < ChestSize();
+		return static_cast<std::size_t>(slot - kWorn) < m_rules->places.size() && !Boxed();
 	}
 	Stack At(int slot) const {
 		if(!Has(slot)) return {};
@@ -76,7 +99,7 @@ public:
 			if(at.Empty() || (!cursor.Empty() && !cursor.Same(at))) return;
 			const int moved = (std::min)(at.count, m_rules->StackSize(at) - (cursor.Empty() ? 0 : cursor.count));
 			if(moved <= 0) return;
-			cursor = {at.item, (cursor.Empty() ? 0 : cursor.count) + moved, at.wear};
+			cursor = at.Part((cursor.Empty() ? 0 : cursor.count) + moved);
 			if((at.count -= moved) <= 0) at = {};
 			return;
 		}
@@ -88,7 +111,7 @@ public:
 		if(!Has(slot)) return;
 		if(slot == kResult){                       // 作れるだけ作って持ち物へ
 			while(const Recipe* recipe = Current()){
-				Stack made = recipe->result;
+				Stack made = Made(*recipe);
 				Slots trial = bag;
 				if(Add(*m_rules, trial, made) > 0) break;
 				bag = std::move(trial);
@@ -99,7 +122,9 @@ public:
 		Stack& at = *Slot(slot);
 		if(at.Empty()) return;
 		if(slot >= kBag){ Add(*m_rules, bag, at); return; }
-		if(m_kind == Kind::Chest) Add(*m_rules, *m_chest, at);
+		// 身に着ける物は、空いている所へ。
+		if(!Boxed() && !m_rules->Of(at.item).wear.empty()) for(std::size_t n = 0; n < m_rules->places.size(); ++n) if(worn[n].Empty() && m_rules->places[n] == m_rules->Of(at.item).wear){ worn[n] = std::exchange(at, {}); return; }
+		if(Boxed()){ if(Fits(kChest, at)) Add(*m_rules, *m_chest, at); }
 		else if(m_kind == Kind::Furnace && (m_rules->Smelt(at.item) || m_rules->Of(at.item).fuel > 0.0f)){
 			// 焼ける物は上へ、燃やすだけの物は下へ。
 			Stack& to = m_rules->Smelt(at.item) && (m_furnace->input.Empty() || m_furnace->input.Same(at)) ? m_furnace->input : m_rules->Of(at.item).fuel > 0.0f ? m_furnace->fuel : m_furnace->input;
@@ -107,6 +132,21 @@ public:
 		}
 		else if(slot < kHotbar) Add(*m_rules, std::span(bag).subspan(kHotbar), at);
 		else Add(*m_rules, std::span(bag).first(kHotbar), at);
+	}
+	// 同じ種類の山を、全部まとめて反対側へ。
+	void ShiftAll(int slot, ItemId item){
+		if(!Boxed() || !item) return;
+		const int first = slot < kBag ? 0 : kChest, last = slot < kBag ? kBag : kChest + static_cast<int>(ChestSize());
+		for(int n = first; n < last; ++n) if(!Locked(n) && Slot(n)->item == item) Shift(n);
+	}
+	// 箱の中身を全部。手元の列と、固定したマスは動かさない。動いた数を返す。
+	int MoveAll(bool in){
+		if(!Boxed()) return 0;
+		int moved = 0;
+		const auto move = [&](int slot){ if(Locked(slot)) return; const int before = Slot(slot)->count; Shift(slot); moved += before - Slot(slot)->count; };
+		if(in) for(int n = kHotbar; n < kBag; ++n) move(n);
+		else for(int n = 0; n < static_cast<int>(ChestSize()); ++n) move(kChest + n);
+		return moved;
 	}
 	// 数字キー: そのマスと手元の列を入れ替える。
 	void Swap(int slot, int hotbar){
@@ -119,13 +159,13 @@ public:
 	// 持っている物を、引きずったマスへ配る。All = 等しく、Half = 1 つずつ。
 	void Spread(const std::vector<int>& slots, Press press){
 		std::vector<Stack*> into;
-		for(const int slot : slots) if(Has(slot) && slot != kResult && slot != kSmeltOut && Fits(slot, cursor)){ Stack* at = Slot(slot); if(at->Empty() || at->Same(cursor)) into.push_back(at); }
+		for(const int slot : slots) if(Has(slot) && slot != kResult && slot != kSmeltOut && slot < kWorn && Fits(slot, cursor)){ Stack* at = Slot(slot); if(at->Empty() || at->Same(cursor)) into.push_back(at); }
 		if(cursor.Empty() || into.empty()) return;
 		const int each = press == Press::Half ? 1 : (std::max)(cursor.count / static_cast<int>(into.size()), 1), limit = m_rules->StackSize(cursor);
 		for(Stack* at : into){
 			const int have = at->Empty() ? 0 : at->count, moved = (std::min)({each, cursor.count, limit - have});
 			if(moved <= 0) continue;
-			*at = {cursor.item, have + moved, cursor.wear};
+			*at = cursor.Part(have + moved);
 			cursor.count -= moved;
 		}
 		if(cursor.count <= 0) cursor = {};
@@ -145,13 +185,13 @@ public:
 	}
 	// ホイール: 1 つだけ反対側へ送る (out) か、反対側から 1 つもらう。
 	void Wheel(int slot, bool out){
-		if(!Has(slot) || slot == kResult || m_kind != Kind::Chest) return;
+		if(!Has(slot) || slot == kResult || !Boxed()) return;
 		const std::span<Stack> mine = slot < kBag ? std::span<Stack>(bag) : std::span<Stack>(*m_chest), other = slot < kBag ? std::span<Stack>(*m_chest) : std::span<Stack>(bag);
 		Stack& at = *Slot(slot);
 		if(at.Empty()) return;
 		if(out){
-			Stack one{at.item, 1, at.wear};
-			if(Add(*m_rules, other, one) == 0 && --at.count <= 0) at = {};
+			Stack one = at.Part(1);
+			if((slot >= kBag || Fits(kChest, one)) && Add(*m_rules, other, one) == 0 && --at.count <= 0) at = {};
 			return;
 		}
 		if(at.count >= m_rules->StackSize(at)) return;
@@ -175,27 +215,64 @@ public:
 			const int before = stack.count;
 			moved += before - Add(*m_rules, chest, stack);
 		}
+		// 背中の荷物からも。
+		if(Slots* pack = Pack(); pack && pack != &chest) for(Stack& stack : *pack) if(!stack.Empty() && kinds.contains(stack.item)){ const int before = stack.count; moved += before - Add(*m_rules, chest, stack); }
 		return moved;
 	}
 	int Stow(){ return m_chest ? Stow(*m_chest) : 0; }
+
+	// 手元の列の、減っている山を、箱の中の同じ物で満たす。動いた数を返す。
+	int Restock(Slots& from){
+		int moved = 0;
+		for(Stack& hand : std::span(bag).first(kHotbar)) for(Stack& stack : from){
+			if(hand.Empty() || stack.Empty() || !hand.Same(stack)) continue;
+			const int some = (std::min)(m_rules->StackSize(hand) - hand.count, stack.count);
+			hand.count += some;
+			moved += some;
+			if((stack.count -= some) <= 0) stack = {};
+		}
+		return moved;
+	}
+	// 見ている物を手に取る: 手元の列にあればその番号、奥にあれば手元へ出して番号を返す。無ければ -1。
+	int Pick(ItemId item, int hotbar){
+		if(!item) return -1;
+		for(int n = 0; n < kHotbar; ++n) if(!bag[static_cast<std::size_t>(n)].Empty() && bag[static_cast<std::size_t>(n)].item == item) return n;
+		int to = hotbar;
+		if(!bag[static_cast<std::size_t>(to)].Empty()) for(int n = 0; n < kHotbar; ++n) if(bag[static_cast<std::size_t>(n)].Empty()){ to = n; break; }
+		Stack& hand = bag[static_cast<std::size_t>(to)];
+		for(int n = kHotbar; n < kBag; ++n) if(Stack& stack = bag[static_cast<std::size_t>(n)]; !Locked(n) && !stack.Empty() && stack.item == item){ std::swap(hand, stack); return to; }
+		if(Slots* pack = Pack(); pack && m_rules->Of(hand.item).pack == 0) for(Stack& stack : *pack) if(!stack.Empty() && stack.item == item){ std::swap(hand, stack); return to; }
+		return -1;
+	}
+	// そのブロックをいちばん速く掘れる、手元の列の番号。今の物で変わらなければ今のまま。
+	int BestTool(const std::string& block, int hotbar) const {
+		int best = hotbar;
+		float least = m_rules->MiningSeconds(block, bag[static_cast<std::size_t>(hotbar)]);
+		if(least <= 0.0f) return hotbar;
+		for(int n = 0; n < kHotbar; ++n) if(const float seconds = m_rules->MiningSeconds(block, bag[static_cast<std::size_t>(n)]); seconds < least - 0.01f){ least = seconds; best = n; }
+		return best;
+	}
 
 	// 手元の物を使い切ったら、同じ物 (道具なら同じ種類の、強い物) を持ち物から補う。
 	bool Refill(int hotbar, const Stack& used){
 		Stack& hand = bag[static_cast<std::size_t>(hotbar)];
 		if(!hand.Empty() || used.item == 0) return false;
-		int best = -1;
-		for(int n = kHotbar; n < kBag; ++n){
-			const Stack& stack = bag[static_cast<std::size_t>(n)];
-			if(stack.Empty() || lock[static_cast<std::size_t>(n)]) continue;
+		Stack* best = nullptr;
+		std::vector<Stack*> all;
+		for(int n = kHotbar; n < kBag; ++n) if(!Locked(n)) all.push_back(&bag[static_cast<std::size_t>(n)]);
+		if(Slots* pack = Pack()) for(Stack& stack : *pack) all.push_back(&stack);
+		for(Stack* one : all){
+			const Stack& stack = *one;
+			if(stack.Empty()) continue;
 			const Item& item = m_rules->Of(stack.item), & old = m_rules->Of(used.item);
 			if(stack.item != used.item && (item.tool.empty() || item.tool != old.tool)) continue;
-			if(best < 0){ best = n; continue; }
-			const Stack& now = bag[static_cast<std::size_t>(best)];
+			if(!best){ best = one; continue; }
+			const Stack& now = *best;
 			const auto rank = [&](const Stack& one){ return std::tuple(one.item == used.item, m_rules->Of(one.item).tier, -one.count); };     // 半端な山から使う
-			if(rank(stack) > rank(now)) best = n;
+			if(rank(stack) > rank(now)) best = one;
 		}
-		if(best < 0) return false;
-		std::swap(hand, bag[static_cast<std::size_t>(best)]);
+		if(!best) return false;
+		std::swap(hand, *best);
 		return true;
 	}
 
@@ -232,8 +309,11 @@ public:
 		}
 		const int side = recipe.width ? recipe.width : GridSize();
 		for(std::size_t n = 0; n < chosen.size(); ++n) if(const ItemId item = chosen[n]){
-			for(int k = 0; k < times; ++k) if(!Take(bag, item, 1)) for(Slots* chest : nearby) if(chest != m_chest && Take(*chest, item, 1)) break;
-			m_grid[static_cast<std::size_t>(static_cast<int>(n) / side * 3 + static_cast<int>(n) % side)] = {item, times};
+			Stack& cell = m_grid[static_cast<std::size_t>(static_cast<int>(n) / side * 3 + static_cast<int>(n) % side)];
+			// 荷物は中身ごと並べる。
+			if(m_rules->Of(item).pack > 0){ for(Slots* from : Near(true)) if(const auto at = std::find_if(from->begin(), from->end(), [&](const Stack& one){ return !one.Empty() && one.item == item; }); at != from->end()){ cell = std::exchange(*at, {}); break; } continue; }
+			for(int k = 0; k < times; ++k) for(Slots* from : Near(true)) if(Take(*from, item, 1)) break;
+			cell = {item, times};
 		}
 		return true;
 	}
@@ -251,8 +331,26 @@ public:
 	}
 
 	Slots& Grid(){ return m_grid; }
+	bool OnTable() const noexcept { return m_table != nullptr; }
+
+	bool Boxed() const noexcept { return m_kind == Kind::Chest || m_kind == Kind::Pack; }
 
 private:
+	bool Locked(int slot) const { return slot < kBag && lock[static_cast<std::size_t>(slot)]; }
+	// 材料を探す所。背中の荷物は、近くのチェストより先。
+	std::vector<Slots*> Near(bool mine){
+		std::vector<Slots*> all;
+		if(mine) all.push_back(&bag);
+		if(Slots* pack = Pack()) all.push_back(pack);
+		all.insert(all.end(), nearby.begin(), nearby.end());
+		return all;
+	}
+	// できる物。荷物を材料にした時は、中身を引き継ぐ。
+	Stack Made(const Recipe& recipe) const {
+		Stack made = recipe.result;
+		if(m_rules->Of(made.item).pack > 0) for(const Stack& one : m_grid) if(one.inside){ made.inside = std::make_shared<Slots>(*one.inside); Inside(*m_rules, made); }
+		return made;
+	}
 	bool Crafts() const noexcept { return m_kind == Kind::Bag || m_kind == Kind::Workbench; }
 	Stack* Slot(int slot){
 		if(slot < kBag) return &bag[static_cast<std::size_t>(slot)];
@@ -260,9 +358,16 @@ private:
 		if(slot == kSmeltIn) return &m_furnace->input;
 		if(slot == kSmeltFuel) return &m_furnace->fuel;
 		if(slot == kSmeltOut) return &m_furnace->output;
+		if(slot >= kWorn) return &worn[static_cast<std::size_t>(slot - kWorn)];
 		return &(*m_chest)[static_cast<std::size_t>(slot - kChest)];
 	}
-	bool Fits(int slot, const Stack& stack) const { return slot != kResult && slot != kSmeltOut && (slot != kSmeltFuel || m_rules->Of(stack.item).fuel > 0.0f); }
+	bool Fits(int slot, const Stack& stack) const {
+		if(stack.Empty()) return true;
+		const bool pack = m_rules->Of(stack.item).pack > 0;
+		if(slot >= kWorn) return m_rules->places[static_cast<std::size_t>(slot - kWorn)] == m_rules->Of(stack.item).wear;
+		if(m_kind == Kind::Pack && slot >= kChest && slot < kWorn && pack) return false;     // 荷物の中に荷物は入らない
+		return slot != kResult && slot != kSmeltOut && (slot != kSmeltFuel || m_rules->Of(stack.item).fuel > 0.0f);
+	}
 	// 1 回ぶん使う。バケツは空になって残る。
 	void Use(){
 		const ItemId empty = m_rules->Find("bucket");
@@ -275,9 +380,9 @@ private:
 	void TakeResult(){
 		const Recipe* recipe = Current();
 		if(!recipe) return;
-		const Stack made = recipe->result;
+		const Stack made = Made(*recipe);
 		if(!cursor.Empty() && (!cursor.Same(made) || cursor.count + made.count > m_rules->StackSize(made))) return;
-		cursor = {made.item, (cursor.Empty() ? 0 : cursor.count) + made.count};
+		cursor = made.Part((cursor.Empty() ? 0 : cursor.count) + made.count);
 		Use();
 	}
 	void Sort(std::span<Stack> slots, std::span<const bool> locked) const {
@@ -299,7 +404,7 @@ private:
 		const auto count = [&](const Slots& slots){ for(const Stack& stack : slots) if(!stack.Empty()) have[stack.item] += stack.count; };
 		count(bag);
 		count(m_grid);
-		for(const Slots* chest : nearby) count(*chest);
+		for(const Slots* chest : const_cast<Screen*>(this)->Near(false)) count(*chest);
 		return have;
 	}
 	// 材料の割り当て。選べる物の少ないマスから決め、詰まったら戻る。
@@ -336,6 +441,7 @@ private:
 	Kind m_kind = Kind::Closed;
 	Furnace* m_furnace = nullptr;
 	Slots* m_chest = nullptr;
+	Slots* m_table = nullptr;
 };
 
 } // namespace craft

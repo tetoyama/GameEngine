@@ -29,7 +29,7 @@ VoxelVertex main(uint vertexId : SV_VertexID)
     if ((card && face != 4) || ((prop.flags & 4) && VoxelObject.z == 0))      // 4: 影を落とさない
         result.position = float4(2.0f, 2.0f, 2.0f, 1.0f);
     result.light = float4(1.0f, prop.light, prop.cut, prop.color.a);
-    result.tint = prop.color.rgb;
+    result.tint = float4(prop.color.rgb, 1.0f);
     result.uv = float2((axis == 0) == positive ? 1.0f - at.x : at.x, axis == 1 ? at.y : 1.0f - at.y);
     result.normal = normal;
     // flags の 2: surface は画像の番号そのもの。立方体のブロックは、面ごとの画像を選ぶ。

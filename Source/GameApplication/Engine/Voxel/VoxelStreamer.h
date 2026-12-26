@@ -38,6 +38,7 @@ struct CubeResult {
 	CubeKey key;
 	std::shared_ptr<const ChunkMesh> mesh;                      // 空 = key.x, key.z の列が全部そろった知らせ (その列の立方体より後に来る)
 	std::array<std::array<float, 3>, 4> grass{}, foliage{};     // まとまりの角ごとの色の倍率
+	std::array<std::array<float, 2>, 4> climate{};              // 同じく、気温と湿り気
 };
 struct FarResult { FarKey key; std::vector<FarVertex> points; std::vector<FarTree> trees; float low = 0.0f, high = 0.0f; bool water = false; };
 struct BodyResult { CubeKey key; std::shared_ptr<void> shape; };             // shape が空 = 当たる面が無い
