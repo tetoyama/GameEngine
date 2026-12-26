@@ -78,6 +78,10 @@ struct ProjectLaunchOptions {
 	std::filesystem::path userDataPath;
 	// `--language <code>`: 表示言語 (設定より優先。保存しない)。
 	std::string language;
+	// `--host` / `--join <address>` (`--net-name <name>`): 始まったらマルチプレイの部屋を開く / 入る。
+	// `--net-local`: この PC の中だけで話す (試験用。ファイアウォールの確認が出ない)。
+	bool netHost = false, netLocal = false;
+	std::string netJoin, netName;
 	// 非対話起動でも、ウィンドウに届いたマウスで UI を操作する (--window-mouse。Tools/Verify/Test-GameInput.ps1 用)。
 	bool windowMouse = false;
 

@@ -32,6 +32,7 @@
 #include "Module/ScriptModuleTables.h"
 #include "GameRuntime/GameRuntimeService.h"
 #include "Navigation/NavigationService.h"
+#include "Net/NetScriptAPI.h"
 #include "Scene/System/Script/SceneScriptAPI.h"
 #include "Scene/System/Physic/PhysicsScriptAPI.h"
 #include "Scene/System/Voxel/VoxelScriptAPI.h"
@@ -205,7 +206,9 @@ void RegisterBuiltinModules(ModuleRegistry& registry){
 				ScriptModuleTableRegistry::Instance().Register(ScriptPhysicsAPI::kTableId, ScriptPhysicsAPI::kTableVersion,
 					ScriptPhysicsAPI::Table(), "engine.core.scene") &&
 				ScriptModuleTableRegistry::Instance().Register(ScriptVoxelAPI::kTableId, ScriptVoxelAPI::kTableVersion,
-					ScriptVoxelAPI::Table(), "engine.core.scene");
+					ScriptVoxelAPI::Table(), "engine.core.scene") &&
+				ScriptModuleTableRegistry::Instance().Register(ScriptNetAPI::kTableId, ScriptNetAPI::kTableVersion,
+					ScriptNetAPI::Table(), "engine.core.scene");
 		},
 		// AudioComponent が XAudio2 の Source Voice を持つので、Scene は Audio より先に終了する。
 		{ "engine.audio.xaudio2", "engine.game" });

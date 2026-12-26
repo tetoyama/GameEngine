@@ -122,6 +122,7 @@ void ScriptSystem::Stop(){
 
 void ScriptSystem::Update(float deltaTime){
 	ForEachScript(SystemTaskDomain::Frame, [this, deltaTime](IScriptComponent* script){
+		script->Start();        // プレイ中に出てきた物 (Prefab など)。もう始まっている Script では何もしない
 		if(m_moduleAPI.dispatchUIEvents) m_moduleAPI.dispatchUIEvents(script);
 		script->Update(deltaTime);
 	});

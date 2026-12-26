@@ -42,6 +42,7 @@
 #include "Component/sequenceComponent.h"
 #include "Component/footIKComponent.h"
 #include "Component/springBoneComponent.h"
+#include "Component/networkComponent.h"
 #include "Component/poseAdjustComponent.h"
 #include "Component/tilemapComponent.h"
 #include "Component/spriteAnimatorComponent.h"
@@ -238,6 +239,8 @@ struct ComponentStoragePreference<TransformComponent> {
     X(FootIKComponent,COMPONENT_SPARSE)\
     X(PoseAdjustComponent,COMPONENT_SPARSE)\
     X(SpringBoneComponent,COMPONENT_SPARSE)\
+    X(NetworkComponent,COMPONENT_SPARSE)\
+    X(NetworkRoomComponent,COMPONENT_SPARSE)\
     X(TilemapComponent,COMPONENT_SPARSE)\
     X(SpriteAnimatorComponent,COMPONENT_SPARSE)\
     X(UIRectComponent,COMPONENT_SPARSE)\

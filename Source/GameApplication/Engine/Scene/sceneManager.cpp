@@ -27,6 +27,7 @@
 #include "System/Transform/transformSystem.h"
 #include "System/Transform/followSystem.h"
 #include "System/Animation/SequenceSystem.h"
+#include "System/Network/NetworkSystem.h"
 #include "System/Animation/FootIKSystem.h"
 #include "System/Render/Tilemap/TilemapSystem.h"
 
@@ -88,6 +89,7 @@ void SceneManager::Initialize(SceneManagerContext sceneContext){
 
 	m_systemRegistry = std::make_unique<SystemRegistry>();
 
+	m_systemRegistry->RegisterSystem(std::make_unique<NetworkSystem>(&m_SceneContext));  // Script が始まる時に、もう持ち主が決まっているように先に置く
 	m_systemRegistry->RegisterSystem(std::make_unique<ScriptSystem>(&m_SceneContext));
 
 	m_systemRegistry->RegisterSystem(std::make_unique<TransformSystem>(&m_SceneContext));

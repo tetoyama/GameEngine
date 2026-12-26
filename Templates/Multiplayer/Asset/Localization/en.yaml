@@ -1,0 +1,59 @@
+LanguageName: English
+menu:
+  menu: Menu
+  paused: Paused
+  resume: Resume
+  settings: Settings
+  quit: Quit
+  back: Back
+settings:
+  bgm: Music
+  se: Sound
+  vibration: Vibration
+  sensitivity: Mouse speed
+  invert_y: Invert look
+  fullscreen: Full screen
+  vsync: VSync
+  language: "Language: English"
+  controls: Controls
+  quality: "Graphics: {0}"
+quality:
+  "0": Low
+  "1": Medium
+  "2": High
+  "3": Ultra
+controls:
+  hint: Choose an action, then press the key or button to use. Esc cancels
+  press: Press a key...
+  reset: Reset to defaults
+action:
+  Player:
+    Move: {Up: Forward, Down: Backward, Left: Left, Right: Right}
+    Jump: Jump
+    Walk: Walk
+    Wave: Wave
+hud:
+  help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Wave} Wave   Mouse Look   Esc Menu"
+  help_pad: "Left stick Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Wave} Wave   Right stick Look   Menu button Menu"
+net:
+  title: Coin Rush
+  name: Your name
+  host: Open a room
+  join: Join this address
+  address: 192.168.0.5
+  address_caption: Address of a friend's PC
+  rooms: Rooms on this network
+  searching: Searching...
+  joining: Connecting...
+  tell: "Tell your friends: {0}"
+  leave: Leave the room
+  joined: "{0} joined"
+  left: A player left
+  winner: "{0} wins!"
+  closed: The room was closed
+  no_answer: No answer. Check the address and the firewall of the other PC
+  lost: The connection was lost
+  full: The room is full
+  password: The password is wrong
+  other_game: That room is for another game or version
+  not_found: The address was not found

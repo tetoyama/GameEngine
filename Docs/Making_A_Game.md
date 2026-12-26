@@ -89,6 +89,10 @@ Engine の `Script.dll` は構成ごとに `Script/Bin/Debug` と `Script/Bin/Re
 - `New` は、立ち姿から全部を自分で作る。長さは `Length`。
 - 元の動きが変わっても、上乗せはそのまま残る。
 
+### 友達と遊ぶ (マルチプレイ)
+
+Hub の **Multiplayer** から始める。部屋、持ち主、位置の同期、車のような速い物の合わせ方は [マルチプレイ](Multiplayer.md)。
+
 ## 3. 見た目
 
 - 同梱のモデルは `Asset/Model/Basic`: 木、岩、茂み、生け垣の 1 区画 (`hedge_a.obj` と `hedge_b.obj`、1 x 1.3 x 1 m)。

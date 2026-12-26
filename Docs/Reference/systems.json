@@ -30,6 +30,11 @@
     {
       "domain": "Editor",
       "from": "EntityCommandCommitSystem.Editor.Prepare",
+      "to": "NetworkSystem.Editor.Watch"
+    },
+    {
+      "domain": "Editor",
+      "from": "EntityCommandCommitSystem.Editor.Prepare",
       "to": "RenderSystem.Animation.Pose.Calculate"
     },
     {
@@ -65,6 +70,11 @@
     {
       "domain": "Editor",
       "from": "FootIKSystem.Solve",
+      "to": "NetworkSystem.Editor.Watch"
+    },
+    {
+      "domain": "Editor",
+      "from": "FootIKSystem.Solve",
       "to": "RenderSystem.Animation.Upload"
     },
     {
@@ -75,6 +85,31 @@
     {
       "domain": "Editor",
       "from": "FootIKSystem.Solve",
+      "to": "SequenceSystem.Preview"
+    },
+    {
+      "domain": "Editor",
+      "from": "NetworkSystem.Editor.Watch",
+      "to": "CustomScriptSystem.Editor.Dispatch"
+    },
+    {
+      "domain": "Editor",
+      "from": "NetworkSystem.Editor.Watch",
+      "to": "EntityCommandCommitSystem.Editor.Commit"
+    },
+    {
+      "domain": "Editor",
+      "from": "NetworkSystem.Editor.Watch",
+      "to": "RenderSystem.Animation.Upload"
+    },
+    {
+      "domain": "Editor",
+      "from": "NetworkSystem.Editor.Watch",
+      "to": "ScriptSystem.Editor.Dispatch"
+    },
+    {
+      "domain": "Editor",
+      "from": "NetworkSystem.Editor.Watch",
       "to": "SequenceSystem.Preview"
     },
     {
@@ -91,6 +126,11 @@
       "domain": "Editor",
       "from": "RenderSystem.Animation.Pose.Calculate",
       "to": "FootIKSystem.Solve"
+    },
+    {
+      "domain": "Editor",
+      "from": "RenderSystem.Animation.Pose.Calculate",
+      "to": "NetworkSystem.Editor.Watch"
     },
     {
       "domain": "Editor",
@@ -156,6 +196,11 @@
       "domain": "Editor",
       "from": "TilemapSystem.Sprite.Animate",
       "to": "EntityCommandCommitSystem.Editor.Commit"
+    },
+    {
+      "domain": "Editor",
+      "from": "TilemapSystem.Sprite.Animate",
+      "to": "NetworkSystem.Editor.Watch"
     },
     {
       "domain": "Editor",
@@ -410,6 +455,11 @@
     {
       "domain": "Frame",
       "from": "CustomScriptSystem.Frame.Dispatch",
+      "to": "NetworkSystem.Frame.Send"
+    },
+    {
+      "domain": "Frame",
+      "from": "CustomScriptSystem.Frame.Dispatch",
       "to": "ParticleSystem.Simulation.Simulate"
     },
     {
@@ -450,6 +500,16 @@
     {
       "domain": "Frame",
       "from": "EntityCommandCommitSystem.Frame.Prepare",
+      "to": "NetworkSystem.Frame.Receive"
+    },
+    {
+      "domain": "Frame",
+      "from": "EntityCommandCommitSystem.Frame.Prepare",
+      "to": "NetworkSystem.Frame.Send"
+    },
+    {
+      "domain": "Frame",
+      "from": "EntityCommandCommitSystem.Frame.Prepare",
       "to": "ParticleSystem.Simulation.Simulate"
     },
     {
@@ -479,6 +539,86 @@
     },
     {
       "domain": "Frame",
+      "from": "NetworkSystem.Frame.Receive",
+      "to": "AudioSystem.Playback.Commit"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Receive",
+      "to": "CustomScriptSystem.Frame.Dispatch"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Receive",
+      "to": "EffectSystem.Runtime.Simulate"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Receive",
+      "to": "EntityCommandCommitSystem.Frame.Commit"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Receive",
+      "to": "NetworkSystem.Frame.Send"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Receive",
+      "to": "ParticleSystem.Simulation.Simulate"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Receive",
+      "to": "RenderSystem.AnimationTime.Commit"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Receive",
+      "to": "ScriptSystem.Frame.Dispatch"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Receive",
+      "to": "SequenceSystem.Update"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Receive",
+      "to": "UISystem.Frame.Input"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Send",
+      "to": "AudioSystem.Playback.Commit"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Send",
+      "to": "EffectSystem.Runtime.Simulate"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Send",
+      "to": "EntityCommandCommitSystem.Frame.Commit"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Send",
+      "to": "ParticleSystem.Simulation.Simulate"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Send",
+      "to": "RenderSystem.AnimationTime.Commit"
+    },
+    {
+      "domain": "Frame",
+      "from": "NetworkSystem.Frame.Send",
+      "to": "SequenceSystem.Update"
+    },
+    {
+      "domain": "Frame",
       "from": "ParticleSystem.Simulation.Simulate",
       "to": "EntityCommandCommitSystem.Frame.Commit"
     },
@@ -491,6 +631,16 @@
       "domain": "Frame",
       "from": "PhysicSystem.Contact.FrameMark",
       "to": "EntityCommandCommitSystem.Frame.Commit"
+    },
+    {
+      "domain": "Frame",
+      "from": "PhysicSystem.Contact.FrameMark",
+      "to": "NetworkSystem.Frame.Receive"
+    },
+    {
+      "domain": "Frame",
+      "from": "PhysicSystem.Contact.FrameMark",
+      "to": "NetworkSystem.Frame.Send"
     },
     {
       "domain": "Frame",
@@ -535,6 +685,11 @@
     {
       "domain": "Frame",
       "from": "ScriptSystem.Frame.Dispatch",
+      "to": "NetworkSystem.Frame.Send"
+    },
+    {
+      "domain": "Frame",
+      "from": "ScriptSystem.Frame.Dispatch",
       "to": "ParticleSystem.Simulation.Simulate"
     },
     {
@@ -591,6 +746,11 @@
       "domain": "Frame",
       "from": "UISystem.Frame.Input",
       "to": "EntityCommandCommitSystem.Frame.Commit"
+    },
+    {
+      "domain": "Frame",
+      "from": "UISystem.Frame.Input",
+      "to": "NetworkSystem.Frame.Send"
     },
     {
       "domain": "Frame",
@@ -1238,7 +1398,7 @@
       "to": "UISystem.Render.Draw"
     }
   ],
-  "taskCount": 50,
+  "taskCount": 53,
   "tasks": [
     {
       "componentReads": [],
@@ -1395,6 +1555,17 @@
       "componentReads": [],
       "componentWrites": [],
       "domain": "Frame",
+      "name": "NetworkSystem.Frame.Receive",
+      "phase": "Early",
+      "priority": 0,
+      "structuralAccess": "None",
+      "threadAffinity": "MainThread",
+      "worldAccess": "Exclusive"
+    },
+    {
+      "componentReads": [],
+      "componentWrites": [],
+      "domain": "Frame",
       "name": "UISystem.Frame.Input",
       "phase": "Early",
       "priority": 0,
@@ -1419,6 +1590,17 @@
       "domain": "Frame",
       "name": "CustomScriptSystem.Frame.Dispatch",
       "phase": "Default",
+      "priority": 0,
+      "structuralAccess": "None",
+      "threadAffinity": "MainThread",
+      "worldAccess": "Exclusive"
+    },
+    {
+      "componentReads": [],
+      "componentWrites": [],
+      "domain": "Frame",
+      "name": "NetworkSystem.Frame.Send",
+      "phase": "Late",
       "priority": 0,
       "structuralAccess": "None",
       "threadAffinity": "MainThread",
@@ -1563,6 +1745,17 @@
       "structuralAccess": "None",
       "threadAffinity": "AnyWorker",
       "worldAccess": "None"
+    },
+    {
+      "componentReads": [],
+      "componentWrites": [],
+      "domain": "Editor",
+      "name": "NetworkSystem.Editor.Watch",
+      "phase": "Early",
+      "priority": 0,
+      "structuralAccess": "None",
+      "threadAffinity": "MainThread",
+      "worldAccess": "Exclusive"
     },
     {
       "componentReads": [],

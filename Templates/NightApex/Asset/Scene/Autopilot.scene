@@ -34696,6 +34696,11 @@ Entities:
             lockRotZ: false
             isTrigger: false
             boneName: ""
+      - Component: NetworkComponent
+        Rate: 1
+        SyncTransform: false
+        SyncAnimator: false
+        SnapDistance: 4
       - Component: NightApexCar
         Driver: player
         Skill: 1
@@ -35155,6 +35160,11 @@ Entities:
             lockRotZ: false
             isTrigger: false
             boneName: ""
+      - Component: NetworkComponent
+        Rate: 1
+        SyncTransform: false
+        SyncAnimator: false
+        SnapDistance: 4
       - Component: NightApexCar
         Driver: ai
         Skill: 0.95
@@ -35614,6 +35624,11 @@ Entities:
             lockRotZ: false
             isTrigger: false
             boneName: ""
+      - Component: NetworkComponent
+        Rate: 1
+        SyncTransform: false
+        SyncAnimator: false
+        SnapDistance: 4
       - Component: NightApexCar
         Driver: ai
         Skill: 0.97
@@ -36073,6 +36088,11 @@ Entities:
             lockRotZ: false
             isTrigger: false
             boneName: ""
+      - Component: NetworkComponent
+        Rate: 1
+        SyncTransform: false
+        SyncAnimator: false
+        SnapDistance: 4
       - Component: NightApexCar
         Driver: ai
         Skill: 0.93
@@ -37209,6 +37229,12 @@ Entities:
         Rotation: [0, 0, 0, 1]
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
+      - Component: NetworkRoomComponent
+        PlayerPrefab: ""
+        SpawnPoint: ""
+        MaxPlayers: 4
+        Port: 27961
+        PlayAlone: true
       - Component: NightApexRace
         Laps: 2
         Autopilot: true

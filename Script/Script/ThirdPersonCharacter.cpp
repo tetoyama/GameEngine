@@ -1,6 +1,7 @@
 #include "ThirdPersonCharacter.h"
 
 #include "GameRuntime/GameScriptAPI.h"
+#include "Net/NetScriptAPI.h"
 #include "Scene/sceneManager.h"
 #include "Scene/Component/cameraComponent.h"
 #include "Scene/Component/transformComponent.h"
@@ -33,6 +34,7 @@ void ThirdPersonCharacter::Say(const std::string& message) const {
 }
 
 void ThirdPersonCharacter::OnStart(){
+	if(!Mine()) return;         // 他の人のキャラクター。届いた姿をなぞるだけ
 	m_camera = FindEntity(cameraName.c_str());
 	if(!m_camera) Say("missing entity: " + cameraName);
 	if(const auto* transform = GetComponent<TransformComponent>()){
@@ -46,7 +48,10 @@ void ThirdPersonCharacter::OnStart(){
 	Say("start");
 }
 
+bool ThirdPersonCharacter::Mine() const { return NetAPI(GetModuleTable<ScriptNetAPI>(), ref).IsMine(); }
+
 void ThirdPersonCharacter::OnUpdate(float dt){
+	if(!Mine()) return;
 	if(m_held) m_wish = Vector3(0.0f, 0.0f, 0.0f);
 	else if(autopilot.empty()) ReadInput(dt);
 	else Pilot(dt);
@@ -89,6 +94,11 @@ void ThirdPersonCharacter::ReadInput(float dt){
 	}
 	if(m_swimming && !m_flying){
 		m_wish = Vector3(m_wish.x * 0.6f, IsHeld("Player/Jump") ? 2.6f : IsHeld("Player/Walk") ? -2.6f : -0.7f, m_wish.z * 0.6f);
+		m_sinceJump = 1.0f;
+	}
+	// 部屋にいる間はポーズでも時間が進むので、画面を開いている人は立ち止まる。
+	if(!game.IsCursorLocked() && NetAPI(GetModuleTable<ScriptNetAPI>(), ref).State() != NetState::Offline){
+		m_wish = Vector3(0.0f, 0.0f, 0.0f);
 		m_sinceJump = 1.0f;
 	}
 	if(m_flying) m_wish.y = ((IsHeld("Player/Jump") ? 1.0f : 0.0f) - (IsHeld("Player/Walk") ? 1.0f : 0.0f)) * speed * 0.7f;
@@ -163,7 +173,7 @@ void ThirdPersonCharacter::Fly(float dt){
 void ThirdPersonCharacter::OnFixedUpdate(float dt){
 	const PhysicsAPI physics(GetModuleTable<ScriptPhysicsAPI>(), ref);
 	const auto* transform = GetComponent<TransformComponent>();
-	if(!physics || !transform || dt <= 0.0f) return;
+	if(!physics || !transform || dt <= 0.0f || !Mine()) return;
 	if(m_placed){
 		if(physics.TeleportCharacter(m_home)) m_placed = false;
 		return;

@@ -2105,6 +2105,13 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\Operations\TilemapComponentInspector.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Tilemap\TilemapMath.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Tilemap\TilemapSystem.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Net\NetBytes.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Net\NetConnection.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Net\NetSession.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Net\NetPose.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Net\NetScriptAPI.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\Component\networkComponent.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Network\NetworkSystem.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceSystem.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceMath.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKMath.h" />
@@ -3002,6 +3009,9 @@
     <ClCompile Include="Source\GameApplication\Engine\Resources\Loader\pixelShaderReflection.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Render\Features\SceneLook\SceneLookFeature.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\Component\sequenceComponent.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Net\NetSession.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Net\NetUdp.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Network\NetworkSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\SequenceSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\FootIKSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\PoseAdjust.cpp" />

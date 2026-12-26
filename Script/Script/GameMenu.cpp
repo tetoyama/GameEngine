@@ -1,4 +1,5 @@
 #include "GameMenu.h"
+#include "Net/NetScriptAPI.h"
 
 #include "Scene/scene.h"
 #include "Scene/sceneManager.h"
@@ -143,7 +144,9 @@ void GameMenu::Show(Screen screen){
 	UISetVisible("Result UI", screen == Screen::Result);
 	if(screen != Screen::Loading) UISetVisible("Loading UI", false); // 出すのは UpdateLoading
 	const bool paused = screen == Screen::Paused || ((screen == Screen::Settings || screen == Screen::Controls) && m_settingsFrom == Screen::Paused);
-	Game().SetTimeScale(paused ? 0.0f : 1.0f);
+	// 部屋にいる間は、自分だけ時間を止められない。
+	const bool together = NetAPI(GetModuleTable<ScriptNetAPI>(), ref).State() != NetState::Offline;
+	Game().SetTimeScale(paused && !together ? 0.0f : 1.0f);
 	if(LocksCursor()) Game().SetCursorLocked(screen == Screen::Playing);
 	switch(screen){
 	case Screen::Title: UISelect("Title Play"); break;

@@ -124,6 +124,69 @@ Maps:
         Bindings:
           - Path: <Keyboard>/r
           - Path: <Gamepad>/select
+      - Name: Room
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/n
+          - Path: <Gamepad>/buttonNorth
+      - Name: Join
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/j
+  - Name: Type
+    Actions:
+      - Name: Digit0
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/0
+      - Name: Digit1
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/1
+      - Name: Digit2
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/2
+      - Name: Digit3
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/3
+      - Name: Digit4
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/4
+      - Name: Digit5
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/5
+      - Name: Digit6
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/6
+      - Name: Digit7
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/7
+      - Name: Digit8
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/8
+      - Name: Digit9
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/9
+      - Name: Period
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/period
+      - Name: Colon
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/semicolon
+      - Name: Backspace
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/backspace
 )";
 
 inline constexpr const char* kPrismRun = R"(FormatVersion: 1

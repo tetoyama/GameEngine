@@ -71,6 +71,10 @@ public:
 	float GetTransitionProgress(int32_t layer = 0) const;
 	float GetNormalizedTime(int32_t layer = 0) const;
 
+	// 送る側 (NetworkSystem) が、この間に押された Trigger を集める。recordTriggers が true の間だけ溜まる。
+	bool recordTriggers = false;
+	std::vector<std::string> recordedTriggers;
+
 	bool IsReady() const { return m_ready; }
 	const animator::Runtime& GetRuntime() const { return m_runtime; }
 	animator::Runtime& GetRuntime() { return m_runtime; }

@@ -14,6 +14,7 @@ enum class Packet : uint8_t { Hello = 1, Challenge, Answer, Accept, Reject, Data
 enum class ControlKind : uint8_t { Peers = 1, Clock, ClockReply };
 
 constexpr double kTimeout = 10.0, kRetry = 0.25, kClockEvery = 1.0;
+constexpr double kLost = 20.0;                                // 入った後。Scene の読み込みで黙る間は待つ
 constexpr size_t kNameLimit = 64, kReasonLimit = 200, kGameIdLimit = 128;
 // 願いを大きく、答えを小さくする。住所を偽って、他人へ大きな返事を送りつける道具にされないように。
 constexpr size_t kHelloSize = 400;
@@ -237,7 +238,7 @@ void Session::Update(double now){
 
 	for(size_t i = 0; i < m_remotes.size();){
 		Remote& remote = *m_remotes[i];
-		if(now - remote.connection.LastReceive() > kTimeout){
+		if(now - remote.connection.LastReceive() > kLost){
 			if(m_role == net::Role::Client){ Close("The connection was lost."); return; }
 			Drop(i, "The connection was lost.", true);
 			continue;
@@ -364,6 +365,7 @@ void Session::HostPacket(double now, const Address& from, Reader& packet, uint8_
 			answer.U64(remote.salt);
 			answer.U64(remote.token);
 			answer.U32(remote.peer);
+			answer.F64(HostTime(now));      // 入った瞬間から時計が合うように
 			SendRaw(from, answer);
 		};
 		for(const auto& remote : m_remotes) if(remote->address == from && remote->salt == salt){ accept(*remote); return; }      // 前の返事が届かなかった
@@ -417,7 +419,9 @@ void Session::ClientPacket(double now, const Address& from, Reader& packet, uint
 		} else if(static_cast<Packet>(type) == Packet::Accept && m_cookie){
 			const uint64_t token = packet.U64();
 			const uint32_t peer = packet.U32();
-			if(!packet.Ok() || !token || peer <= kHostPeer) return;
+			const double hostTime = packet.F64();
+			if(!packet.Ok() || !token || peer <= kHostPeer || !std::isfinite(hostTime)) return;
+			m_clockOffset = hostTime - now;
 			host.token = token;
 			host.connection.Begin(now);
 			m_self = peer;

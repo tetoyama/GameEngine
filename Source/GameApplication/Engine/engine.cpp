@@ -532,7 +532,8 @@ void Engine::Run(EngineContext* context){
 		const double startupUpdateStart = recordStartupFrame ? diagnostics::startup::NowMs() : 0.0;
 		time->Tick();
 		// `--play` の非対話起動: 壁時計に依らず 1 Frame = 固定 1 Step (検証の Frame番号決定性)。
-		const bool lockstep = launch.playOnStart && launch.windowMode != project::WindowLaunchMode::Normal;
+		// 部屋に入る時は、相手と同じ実際の時間で進める。
+		const bool lockstep = launch.playOnStart && launch.windowMode != project::WindowLaunchMode::Normal && !launch.netHost && launch.netJoin.empty();
 		if(lockstep) time->UseLockstep();
 		while(time->ShouldRunFixedUpdate()){
 			PROFILE_SCOPE("FixedUpdate");

@@ -605,6 +605,7 @@ bool AnimatorComponent::SetBool(std::string_view name, bool value){
 }
 
 bool AnimatorComponent::SetTrigger(std::string_view name){
+	if(recordTriggers && recordedTriggers.size() < 16) recordedTriggers.emplace_back(name);
 	if(!m_ready){ m_pending.push_back({PendingOp::Trigger, std::string(name)}); return true; }
 	return m_runtime.SetTrigger(name);
 }

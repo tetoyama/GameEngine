@@ -13,6 +13,7 @@
 //   third_person_scene.cpp ThirdPerson
 //   voxel_scene.cpp       VoxelWorld
 //   parkour_scene.cpp     Parkour
+//   multiplayer_scene.cpp Multiplayer
 // NightApex / PrismRun / ToppleYard / MaterialGallery / StarterScene のシーンはエディタで編集する。
 #include "ui_writer.h"
 
@@ -134,6 +135,7 @@ int main(int argc, char** argv){
 	for(scenes::Output& output : scenes::ThirdPersonScenes()) outputs.push_back(std::move(output));
 	for(scenes::Output& output : scenes::VoxelScenes()) outputs.push_back(std::move(output));
 	for(scenes::Output& output : scenes::ParkourScenes()) outputs.push_back(std::move(output));
+	for(scenes::Output& output : scenes::MultiplayerScenes()) outputs.push_back(std::move(output));
 	int written = 0;
 	for(const scenes::Output& output : outputs){
 		const std::string name = output.path.substr(0, output.path.find('/'));
@@ -142,9 +144,9 @@ int main(int argc, char** argv){
 		if(!wanted) continue;
 		const std::filesystem::path path = root / output.path;
 		std::filesystem::create_directories(path.parent_path());
-		const scenes::Scene scene = output.build();
+		const scenes::Scene scene = output.build ? output.build() : scenes::Scene();
 		std::ofstream file(path, std::ios::binary);
-		file << scene.Text();
+		file << (output.prefab ? output.prefab() : scene.Text());
 		if(!file.flush()){
 			std::cerr << "cannot write " << output.path << "\n";
 			return 1;

@@ -3,10 +3,12 @@
 #include <chrono>
 #include <cstdio>
 #include <map>
+#include <cmath>
 #include <random>
 #include <set>
 #include <thread>
 
+#include "../Source/GameApplication/Engine/Net/NetPose.h"
 #include "../Source/GameApplication/Engine/Net/NetSession.cpp"
 #include "../Source/GameApplication/Engine/Net/NetUdp.cpp"
 
@@ -74,6 +76,48 @@ Bytes Number(uint32_t value, size_t padding = 0){ Writer w; w.U32(value); w.data
 } // namespace
 
 int main(){
+	// 姿勢: 向きを縮めても戻る。抜けと揺れのある小包から、行き過ぎない滑らかな動きを作る。
+	{
+		std::mt19937 random(7);
+		const auto roll = [&]{ return static_cast<float>(random() / 2147483648.0 - 1.0); };
+		for(int i = 0; i < 2000; ++i){
+			Pose pose, back;
+			float length = 0.0f;
+			for(float& v : pose.rotation){ v = roll(); length += v * v; }
+			for(float& v : pose.rotation) v /= std::sqrt(length);
+			for(float& v : pose.position) v = roll() * 500.0f;
+			Writer w;
+			Write(w, pose);
+			assert(w.data.size() == 16);
+			Reader r(w.data);
+			back = ReadPose(r);
+			assert(r.Ok() && r.Done() && Distance(pose, back) == 0.0f && Turn(pose, back) < 0.006f);
+		}
+		PoseBuffer buffer;
+		Pose out;
+		assert(buffer.Empty() && !buffer.Sample(0.0, out));
+		// 秒速 5 m。20 回 / 秒のうち 1 割が抜け、届く時刻も揺れる。
+		std::vector<std::pair<double, double>> arrivals;      // 届く時刻、送った時刻
+		for(int i = 0; i < 200; ++i) if(random() % 10 != 0) arrivals.push_back({ i * 0.05 + 0.03 + (roll() + 1.0) * 0.02, i * 0.05 });
+		size_t next = 0;
+		float worst = 0.0f, last = 0.0f;
+		for(double now = 0.0; now < 9.9; now += 1.0 / 60.0){
+			while(next < arrivals.size() && arrivals[next].first <= now){ Pose p; p.position[0] = static_cast<float>(arrivals[next].second * 5.0); buffer.Add(arrivals[next].second, p); ++next; }
+			if(!buffer.Sample(now - buffer.Delay(), out)) continue;
+			if(now > 1.0){ worst = (std::max)(worst, std::fabs(out.position[0] - last - 5.0f / 60.0f)); assert(out.position[0] <= now * 5.0 + 0.01); }
+			last = out.position[0];
+		}
+		assert(worst < 0.09f);                                 // 1 コマの進みの乱れ (m)
+		// 瞬間移動は途中を通らず、遅れて来た古い物は捨てる。
+		buffer.Clear();
+		Pose p;
+		buffer.Add(1.0, p);
+		p.position[0] = 100.0f;
+		buffer.Add(1.1, p, true);
+		assert(buffer.Sample(1.09, out) && out.position[0] == 0.0f && buffer.Sample(1.1, out) && out.position[0] == 100.0f);
+		buffer.Add(1.05, Pose{});
+		assert(buffer.Newest().position[0] == 100.0f);
+	}
 	// 読み書き。足りない・大きすぎる・NaN は失敗になる。
 	{
 		Writer w;
@@ -188,7 +232,7 @@ int main(){
 		assert(good.session.Role() == Role::Client);
 		std::printf("idle: %.0f bytes/s\n", static_cast<double>(wire.sent - before) / 20.0);
 		assert(wire.sent - before < 20 * 3000);
-		Run(wire, { &host }, 11.0);
+		Run(wire, { &host }, 21.0);
 		assert(host.session.Peers().size() == 1);
 	}
 	// でたらめな小包や、途中を書き換えた小包で落ちない。よそからの偽の小包で切れない。

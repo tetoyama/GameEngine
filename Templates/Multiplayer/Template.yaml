@@ -1,0 +1,26 @@
+FormatVersion: 1
+DisplayName: Multiplayer
+Description: 友達と集まる部屋と、みんなでコインを拾い合う庭。部屋を開く・探す・入る画面、名札、得点、一緒に押せる木箱つき。マルチプレイの出発点。
+Category: Starter
+Tags: [3d, starter, multiplayer, network, character, script]
+Thumbnail: thumbnail.png
+Order: 13
+
+# Two copies playing together are checked by Tools/Verify/Test-Multiplayer.ps1. Here the host plays alone.
+Verification:
+  - Name: title
+    Scene: Asset/Scene/Main.scene
+    CaptureView: player
+    CaptureFrame: 60
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 4
+    ExpectLog: ['.net-menu. screen title']
+  - Name: host
+    Scene: Asset/Scene/Check.scene
+    CaptureView: player
+    CaptureFrame: 300
+    Arguments: [--play, --player-view-realtime, 1280x720, --host, --net-local]
+    PixelTolerance: 255
+    PerfFrames: 0
+    ExpectLog: ['.net. hosting on port', '.coin-rush. round started']

@@ -87,6 +87,13 @@ public:
 		for(const std::string& component : components) m_Body += component;
 		return id;
 	}
+	// 1 つの Entity だけの Prefab。
+	static std::string Prefab(const std::string& name, const Place& place, const std::vector<std::string>& components){
+		Scene scene(0);
+		scene.Add(name, place, components);
+		std::string body = scene.m_Body;
+		return "FormatVersion: 2\nEntities:\n" + body.replace(body.find("- Entity:"), 9, "- LocalID:");
+	}
 	int NextId() const { return m_NextId; }
 	const std::string& Body() const { return m_Body; }
 
@@ -348,6 +355,7 @@ std::string PostEffectGraph(const std::vector<std::string>& groups);
 struct Output {
 	std::string path;                          // Templates からの相対パス
 	std::function<Scene()> build;
+	std::function<std::string()> prefab = {};  // Scene ではなく Prefab を書く時
 };
 std::vector<Output> GameScenes();
 std::vector<Output> TestScenes();
@@ -356,5 +364,6 @@ std::vector<Output> PixelScenes();
 std::vector<Output> ThirdPersonScenes();
 std::vector<Output> VoxelScenes();
 std::vector<Output> ParkourScenes();
+std::vector<Output> MultiplayerScenes();
 
 } // namespace scenes

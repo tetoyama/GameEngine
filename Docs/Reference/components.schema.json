@@ -3540,6 +3540,89 @@
       "type": "object",
       "x-category": "Core"
     },
+    "NetworkComponent": {
+      "additionalProperties": false,
+      "description": "Shows the entity at the same place for every player of a multiplayer room: its owner (the host, or one player) moves it and everyone else follows. Scripts should act on it only while NetAPI::IsMine is true. Without a room everything is yours.",
+      "properties": {
+        "Component": {
+          "const": "NetworkComponent"
+        },
+        "Rate": {
+          "default": 20.0,
+          "description": "Updates per second while it moves. Nothing is sent at rest.",
+          "maximum": 60.0,
+          "minimum": 1.0,
+          "type": "number"
+        },
+        "SnapDistance": {
+          "default": 4.0,
+          "description": "A longer move between two updates is shown as a jump instead of a slide. [m]",
+          "minimum": 0.0,
+          "type": "number",
+          "x-units": "m"
+        },
+        "SyncAnimator": {
+          "default": true,
+          "description": "Send the parameters and triggers of the AnimatorComponent on the same entity.",
+          "type": "boolean"
+        },
+        "SyncTransform": {
+          "default": true,
+          "description": "Send position and rotation (not scale).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "Component"
+      ],
+      "title": "NetworkComponent",
+      "type": "object",
+      "x-category": "Network"
+    },
+    "NetworkRoomComponent": {
+      "additionalProperties": false,
+      "description": "Multiplayer settings of the scene (one per scene): the prefab given to each player who joins and where it appears.",
+      "properties": {
+        "Component": {
+          "const": "NetworkRoomComponent"
+        },
+        "MaxPlayers": {
+          "default": 8,
+          "description": "Including the host.",
+          "maximum": 64.0,
+          "minimum": 2.0,
+          "type": "integer"
+        },
+        "PlayAlone": {
+          "default": true,
+          "description": "Also spawn your own player while not in a room.",
+          "type": "boolean"
+        },
+        "PlayerPrefab": {
+          "default": "",
+          "description": "Prefab spawned for each player, with a NetworkComponent on its root. Empty = none.",
+          "type": "string"
+        },
+        "Port": {
+          "default": 27960,
+          "description": "UDP port the host listens on.",
+          "maximum": 65535.0,
+          "minimum": 1024.0,
+          "type": "integer"
+        },
+        "SpawnPoint": {
+          "default": "Spawn",
+          "description": "Entities whose names start with this are used in turn as places to appear.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "Component"
+      ],
+      "title": "NetworkRoomComponent",
+      "type": "object",
+      "x-category": "Network"
+    },
     "NightApexCar": {
       "additionalProperties": false,
       "description": "Night Apex race car.",
@@ -8844,6 +8927,30 @@
           "if": {
             "properties": {
               "Component": {
+                "const": "NetworkComponent"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/NetworkComponent"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "Component": {
+                "const": "NetworkRoomComponent"
+              }
+            }
+          },
+          "then": {
+            "$ref": "#/$defs/NetworkRoomComponent"
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "Component": {
                 "const": "NightApexCar"
               }
             }
@@ -9607,6 +9714,8 @@
             "MiniGameCollection::Runtime::SheepRoundupRuntime",
             "ModelRendererComponent",
             "NameComponent",
+            "NetworkComponent",
+            "NetworkRoomComponent",
             "NightApexCar",
             "NightApexRace",
             "OrderInLayerComponent",

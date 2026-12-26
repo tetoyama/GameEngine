@@ -1,0 +1,147 @@
+FormatVersion: 2
+Entities:
+  - LocalID: 0
+    Components:
+      - Component: NameComponent
+        Name: Player
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CharacterControllerComponent
+        Radius: 0.3
+        Height: 1.8
+        Center: {x: 0, y: 0.92, z: 0}
+        StepOffset: 0.35
+        SlopeLimit: 50
+        SkinWidth: 0.02
+        MinMoveDistance: 0
+        SlideOnSteepSlopes: false
+        CollisionLayer: 1
+        PushRigidbodies: true
+        PushForce: 60
+        UseGravity: false
+      - Component: MaterialComponent
+        ShaderID: 1
+        Material:
+          BaseColor: {x: 1, y: 1, z: 1, w: 1}
+          Metallic: 1
+          Roughness: 1
+          AO: 0
+          EmissiveColor: {x: 0, y: 0, z: 0}
+          EmissiveIntensity: 1
+          UseDiffuseTexture: true
+          UseNormalTexture: false
+          UseEnvironmentMap: true
+      - Component: ModelRendererComponent
+        FilePath: Asset/Model/Characters/Explorer.glb
+        isBlender: false
+        AnimationTime: 0
+      - Component: AnimatorComponent
+        controller: Asset/Animator/Character.animator
+      - Component: FootIKComponent
+      - Component: NetworkComponent
+        Rate: 20
+        SyncTransform: true
+        SyncAnimator: true
+        SnapDistance: 4
+      - Component: ScriptComponent
+        ThirdPersonCharacter:
+          autopilot:
+            - [0, 1, 8.6]
+            - [4.3, 0, 7.447818]
+            - [7.447818, 0, 4.3]
+            - [8.6, 1, 0]
+            - [7.447818, 0, -4.3]
+            - [4.3, 0, -7.447818]
+            - [0, 1, -8.6]
+            - [-4.3, 0, -7.447818]
+            - [-7.447818, 0, -4.3]
+            - [-8.6, 1, 0]
+            - [-7.447818, 0, 4.3]
+            - [-4.3, 0, 7.447818]
+            - [0, 0, 8.6]
+            - [0, 0, 2.2]
+            - [0, 0, -2.2]
+            - [0, 0, -8.6]
+            - [0, 1, 8.6]
+            - [4.3, 0, 7.447818]
+            - [7.447818, 0, 4.3]
+            - [8.6, 1, 0]
+            - [7.447818, 0, -4.3]
+            - [4.3, 0, -7.447818]
+            - [0, 1, -8.6]
+            - [-4.3, 0, -7.447818]
+            - [-7.447818, 0, -4.3]
+            - [-8.6, 1, 0]
+            - [-7.447818, 0, 4.3]
+            - [-4.3, 0, 7.447818]
+            - [0, 0, 8.6]
+            - [0, 0, 2.2]
+            - [0, 0, -2.2]
+            - [0, 0, -8.6]
+            - [0, 1, 8.6]
+            - [4.3, 0, 7.447818]
+            - [7.447818, 0, 4.3]
+            - [8.6, 1, 0]
+            - [7.447818, 0, -4.3]
+            - [4.3, 0, -7.447818]
+            - [0, 1, -8.6]
+            - [-4.3, 0, -7.447818]
+            - [-7.447818, 0, -4.3]
+            - [-8.6, 1, 0]
+            - [-7.447818, 0, 4.3]
+            - [-4.3, 0, 7.447818]
+            - [0, 0, 8.6]
+            - [0, 0, 2.2]
+            - [0, 0, -2.2]
+            - [0, 0, -8.6]
+            - [0, 1, 8.6]
+            - [4.3, 0, 7.447818]
+            - [7.447818, 0, 4.3]
+            - [8.6, 1, 0]
+            - [7.447818, 0, -4.3]
+            - [4.3, 0, -7.447818]
+            - [0, 1, -8.6]
+            - [-4.3, 0, -7.447818]
+            - [-7.447818, 0, -4.3]
+            - [-8.6, 1, 0]
+            - [-7.447818, 0, 4.3]
+            - [-4.3, 0, 7.447818]
+            - [0, 0, 8.6]
+            - [0, 0, 2.2]
+            - [0, 0, -2.2]
+            - [0, 0, -8.6]
+            - [0, 1, 8.6]
+            - [4.3, 0, 7.447818]
+            - [7.447818, 0, 4.3]
+            - [8.6, 1, 0]
+            - [7.447818, 0, -4.3]
+            - [4.3, 0, -7.447818]
+            - [0, 1, -8.6]
+            - [-4.3, 0, -7.447818]
+            - [-7.447818, 0, -4.3]
+            - [-8.6, 1, 0]
+            - [-7.447818, 0, 4.3]
+            - [-4.3, 0, 7.447818]
+            - [0, 0, 8.6]
+            - [0, 0, 2.2]
+            - [0, 0, -2.2]
+            - [0, 0, -8.6]
+            - [0, 1, 8.6]
+            - [4.3, 0, 7.447818]
+            - [7.447818, 0, 4.3]
+            - [8.6, 1, 0]
+            - [7.447818, 0, -4.3]
+            - [4.3, 0, -7.447818]
+            - [0, 1, -8.6]
+            - [-4.3, 0, -7.447818]
+            - [-7.447818, 0, -4.3]
+            - [-8.6, 1, 0]
+            - [-7.447818, 0, 4.3]
+            - [-4.3, 0, 7.447818]
+            - [0, 0, 8.6]
+            - [0, 0, 2.2]
+            - [0, 0, -2.2]
+            - [0, 0, -8.6]

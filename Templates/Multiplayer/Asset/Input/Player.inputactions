@@ -1,0 +1,208 @@
+FormatVersion: 1
+Name: Player
+Maps:
+  - Name: Player
+    Actions:
+      - Name: Move
+        Type: Vector2
+        Bindings:
+          - Composite: 2DVector
+            Up: [<Keyboard>/w, <Keyboard>/upArrow]
+            Down: [<Keyboard>/s, <Keyboard>/downArrow]
+            Left: [<Keyboard>/a, <Keyboard>/leftArrow]
+            Right: [<Keyboard>/d, <Keyboard>/rightArrow]
+          - Path: <Gamepad>/leftStick
+      - Name: Look
+        Type: Vector2
+        Bindings:
+          - Path: <Mouse>/delta
+      - Name: LookStick
+        Type: Vector2
+        Bindings:
+          - Path: <Gamepad>/rightStick
+      - Name: Jump
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+          - Path: <Gamepad>/buttonSouth
+      - Name: Walk
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/shift
+          - Path: <Gamepad>/leftShoulder
+      - Name: Wave
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/e
+          - Path: <Gamepad>/buttonNorth
+  - Name: Type
+    Enabled: false
+    Actions:
+      - Name: A
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/a
+      - Name: B
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/b
+      - Name: C
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/c
+      - Name: D
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/d
+      - Name: E
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/e
+      - Name: F
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/f
+      - Name: G
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/g
+      - Name: H
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/h
+      - Name: I
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/i
+      - Name: J
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/j
+      - Name: K
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/k
+      - Name: L
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/l
+      - Name: M
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/m
+      - Name: N
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/n
+      - Name: O
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/o
+      - Name: P
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/p
+      - Name: Q
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/q
+      - Name: R
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/r
+      - Name: S
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/s
+      - Name: T
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/t
+      - Name: U
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/u
+      - Name: V
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/v
+      - Name: W
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/w
+      - Name: X
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/x
+      - Name: Y
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/y
+      - Name: Z
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/z
+      - Name: Digit0
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/0
+      - Name: Digit1
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/1
+      - Name: Digit2
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/2
+      - Name: Digit3
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/3
+      - Name: Digit4
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/4
+      - Name: Digit5
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/5
+      - Name: Digit6
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/6
+      - Name: Digit7
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/7
+      - Name: Digit8
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/8
+      - Name: Digit9
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/9
+      - Name: Minus
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/minus
+      - Name: Space
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/space
+      - Name: Backspace
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/backspace
+      - Name: Shift
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/shift
+      - Name: Period
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/period
+      - Name: Colon
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/semicolon

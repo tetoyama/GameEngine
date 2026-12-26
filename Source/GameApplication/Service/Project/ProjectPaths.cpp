@@ -174,6 +174,14 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		options.playOnStart = true;
 	} else if(is("--user-data")){
 		if(auto value = next()) options.userDataPath = std::filesystem::absolute(toPath(*value));
+	} else if(is("--host")){
+		options.netHost = true;
+	} else if(is("--join")){
+		if(auto value = next()) options.netJoin = toNarrow(*value);
+	} else if(is("--net-name")){
+		if(auto value = next()) options.netName = toNarrow(*value);
+	} else if(is("--net-local")){
+		options.netLocal = true;
 	} else if(is("--window-mouse")){
 		options.windowMouse = true;
 	} else if(is("--language")){

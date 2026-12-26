@@ -72,6 +72,7 @@ private:
 	void PlaceCamera(float dt);
 	void Respawn();
 	void Say(const std::string& message) const;
+	bool Mine() const;                    // マルチプレイで、自分が動かすキャラクターか (1 人の時は true)
 
 	Entity m_camera{};
 	Vector3 m_home, m_wish, m_velocity, m_pivot;    // m_wish: 進みたい向き × 速さ (m/s)

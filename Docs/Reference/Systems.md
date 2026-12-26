@@ -41,9 +41,11 @@ Ordering (task: runs after)
 |---|---|---|---|---|---|---|---|
 | `EntityCommandCommitSystem.Frame.Prepare` | Earliest | -2147483648 | MainThread | None | Exclusive | - | - |
 | `PhysicSystem.Contact.FrameMark` | Earliest | 0 | MainThread | None | None | - | - |
+| `NetworkSystem.Frame.Receive` | Early | 0 | MainThread | None | Exclusive | - | - |
 | `UISystem.Frame.Input` | Early | 0 | MainThread | None | Exclusive | - | - |
 | `ScriptSystem.Frame.Dispatch` | Default | 0 | MainThread | None | Exclusive | - | - |
 | `CustomScriptSystem.Frame.Dispatch` | Default | 0 | MainThread | None | Exclusive | - | - |
+| `NetworkSystem.Frame.Send` | Late | 0 | MainThread | None | Exclusive | - | - |
 | `SequenceSystem.Update` | Late | 0 | MainThread | None | Exclusive | - | - |
 | `RenderSystem.AnimationTime.Commit` | Late | 0 | AnyWorker | None | None | TransformComponent | ModelRendererComponent |
 | `AudioSystem.Playback.Commit` | Late | 0 | AnyWorker | None | None | AudioListenerComponent, TransformComponent | AudioComponent |
@@ -53,16 +55,18 @@ Ordering (task: runs after)
 
 Ordering (task: runs after)
 
-- `AudioSystem.Playback.Commit`: `CustomScriptSystem.Frame.Dispatch`, `EntityCommandCommitSystem.Frame.Prepare`, `ScriptSystem.Frame.Dispatch`, `SequenceSystem.Update`, `UISystem.Frame.Input`
-- `CustomScriptSystem.Frame.Dispatch`: `EntityCommandCommitSystem.Frame.Prepare`, `PhysicSystem.Contact.FrameMark`, `ScriptSystem.Frame.Dispatch`, `UISystem.Frame.Input`
-- `EffectSystem.Runtime.Simulate`: `CustomScriptSystem.Frame.Dispatch`, `EntityCommandCommitSystem.Frame.Prepare`, `ScriptSystem.Frame.Dispatch`, `SequenceSystem.Update`, `UISystem.Frame.Input`
-- `EntityCommandCommitSystem.Frame.Commit`: `AudioSystem.Playback.Commit`, `CustomScriptSystem.Frame.Dispatch`, `EffectSystem.Runtime.Simulate`, `EntityCommandCommitSystem.Frame.Prepare`, `ParticleSystem.Simulation.Simulate`, `PhysicSystem.Contact.FrameMark`, `RenderSystem.AnimationTime.Commit`, `ScriptSystem.Frame.Dispatch`, `SequenceSystem.Update`, `UISystem.Frame.Input`
-- `ParticleSystem.Simulation.Simulate`: `CustomScriptSystem.Frame.Dispatch`, `EntityCommandCommitSystem.Frame.Prepare`, `ScriptSystem.Frame.Dispatch`, `SequenceSystem.Update`, `UISystem.Frame.Input`
+- `AudioSystem.Playback.Commit`: `CustomScriptSystem.Frame.Dispatch`, `EntityCommandCommitSystem.Frame.Prepare`, `NetworkSystem.Frame.Receive`, `NetworkSystem.Frame.Send`, `ScriptSystem.Frame.Dispatch`, `SequenceSystem.Update`, `UISystem.Frame.Input`
+- `CustomScriptSystem.Frame.Dispatch`: `EntityCommandCommitSystem.Frame.Prepare`, `NetworkSystem.Frame.Receive`, `PhysicSystem.Contact.FrameMark`, `ScriptSystem.Frame.Dispatch`, `UISystem.Frame.Input`
+- `EffectSystem.Runtime.Simulate`: `CustomScriptSystem.Frame.Dispatch`, `EntityCommandCommitSystem.Frame.Prepare`, `NetworkSystem.Frame.Receive`, `NetworkSystem.Frame.Send`, `ScriptSystem.Frame.Dispatch`, `SequenceSystem.Update`, `UISystem.Frame.Input`
+- `EntityCommandCommitSystem.Frame.Commit`: `AudioSystem.Playback.Commit`, `CustomScriptSystem.Frame.Dispatch`, `EffectSystem.Runtime.Simulate`, `EntityCommandCommitSystem.Frame.Prepare`, `NetworkSystem.Frame.Receive`, `NetworkSystem.Frame.Send`, `ParticleSystem.Simulation.Simulate`, `PhysicSystem.Contact.FrameMark`, `RenderSystem.AnimationTime.Commit`, `ScriptSystem.Frame.Dispatch`, `SequenceSystem.Update`, `UISystem.Frame.Input`
+- `NetworkSystem.Frame.Receive`: `EntityCommandCommitSystem.Frame.Prepare`, `PhysicSystem.Contact.FrameMark`
+- `NetworkSystem.Frame.Send`: `CustomScriptSystem.Frame.Dispatch`, `EntityCommandCommitSystem.Frame.Prepare`, `NetworkSystem.Frame.Receive`, `PhysicSystem.Contact.FrameMark`, `ScriptSystem.Frame.Dispatch`, `UISystem.Frame.Input`
+- `ParticleSystem.Simulation.Simulate`: `CustomScriptSystem.Frame.Dispatch`, `EntityCommandCommitSystem.Frame.Prepare`, `NetworkSystem.Frame.Receive`, `NetworkSystem.Frame.Send`, `ScriptSystem.Frame.Dispatch`, `SequenceSystem.Update`, `UISystem.Frame.Input`
 - `PhysicSystem.Contact.FrameMark`: `EntityCommandCommitSystem.Frame.Prepare`
-- `RenderSystem.AnimationTime.Commit`: `CustomScriptSystem.Frame.Dispatch`, `EntityCommandCommitSystem.Frame.Prepare`, `ScriptSystem.Frame.Dispatch`, `SequenceSystem.Update`, `UISystem.Frame.Input`
-- `ScriptSystem.Frame.Dispatch`: `EntityCommandCommitSystem.Frame.Prepare`, `PhysicSystem.Contact.FrameMark`, `UISystem.Frame.Input`
-- `SequenceSystem.Update`: `CustomScriptSystem.Frame.Dispatch`, `EntityCommandCommitSystem.Frame.Prepare`, `PhysicSystem.Contact.FrameMark`, `ScriptSystem.Frame.Dispatch`, `UISystem.Frame.Input`
-- `UISystem.Frame.Input`: `EntityCommandCommitSystem.Frame.Prepare`, `PhysicSystem.Contact.FrameMark`
+- `RenderSystem.AnimationTime.Commit`: `CustomScriptSystem.Frame.Dispatch`, `EntityCommandCommitSystem.Frame.Prepare`, `NetworkSystem.Frame.Receive`, `NetworkSystem.Frame.Send`, `ScriptSystem.Frame.Dispatch`, `SequenceSystem.Update`, `UISystem.Frame.Input`
+- `ScriptSystem.Frame.Dispatch`: `EntityCommandCommitSystem.Frame.Prepare`, `NetworkSystem.Frame.Receive`, `PhysicSystem.Contact.FrameMark`, `UISystem.Frame.Input`
+- `SequenceSystem.Update`: `CustomScriptSystem.Frame.Dispatch`, `EntityCommandCommitSystem.Frame.Prepare`, `NetworkSystem.Frame.Receive`, `NetworkSystem.Frame.Send`, `PhysicSystem.Contact.FrameMark`, `ScriptSystem.Frame.Dispatch`, `UISystem.Frame.Input`
+- `UISystem.Frame.Input`: `EntityCommandCommitSystem.Frame.Prepare`, `NetworkSystem.Frame.Receive`, `PhysicSystem.Contact.FrameMark`
 
 ## Editor
 
@@ -72,6 +76,7 @@ Ordering (task: runs after)
 | `TilemapSystem.Sprite.Animate` | Earliest | 0 | AnyWorker | None | None | - | SpriteAnimatorComponent, TextureComponent |
 | `RenderSystem.Animation.Pose.Calculate` | Earliest | 0 | AnyWorker | None | None | - | ModelRendererComponent |
 | `FootIKSystem.Solve` | Earliest | 1 | AnyWorker | None | None | NameComponent, TransformComponent | FootIKComponent, ModelRendererComponent, PoseAdjustComponent, SpringBoneComponent |
+| `NetworkSystem.Editor.Watch` | Early | 0 | MainThread | None | Exclusive | - | - |
 | `RenderSystem.Animation.Upload` | Early | 0 | MainThread | None | None | - | ModelRendererComponent |
 | `ScriptSystem.Editor.Dispatch` | Default | 0 | MainThread | None | Exclusive | - | - |
 | `CustomScriptSystem.Editor.Dispatch` | Default | 0 | MainThread | None | Exclusive | - | - |
@@ -80,13 +85,14 @@ Ordering (task: runs after)
 
 Ordering (task: runs after)
 
-- `CustomScriptSystem.Editor.Dispatch`: `EntityCommandCommitSystem.Editor.Prepare`, `FootIKSystem.Solve`, `RenderSystem.Animation.Pose.Calculate`, `RenderSystem.Animation.Upload`, `ScriptSystem.Editor.Dispatch`, `TilemapSystem.Sprite.Animate`
-- `EntityCommandCommitSystem.Editor.Commit`: `CustomScriptSystem.Editor.Dispatch`, `EntityCommandCommitSystem.Editor.Prepare`, `FootIKSystem.Solve`, `RenderSystem.Animation.Pose.Calculate`, `RenderSystem.Animation.Upload`, `ScriptSystem.Editor.Dispatch`, `SequenceSystem.Preview`, `TilemapSystem.Sprite.Animate`
+- `CustomScriptSystem.Editor.Dispatch`: `EntityCommandCommitSystem.Editor.Prepare`, `FootIKSystem.Solve`, `NetworkSystem.Editor.Watch`, `RenderSystem.Animation.Pose.Calculate`, `RenderSystem.Animation.Upload`, `ScriptSystem.Editor.Dispatch`, `TilemapSystem.Sprite.Animate`
+- `EntityCommandCommitSystem.Editor.Commit`: `CustomScriptSystem.Editor.Dispatch`, `EntityCommandCommitSystem.Editor.Prepare`, `FootIKSystem.Solve`, `NetworkSystem.Editor.Watch`, `RenderSystem.Animation.Pose.Calculate`, `RenderSystem.Animation.Upload`, `ScriptSystem.Editor.Dispatch`, `SequenceSystem.Preview`, `TilemapSystem.Sprite.Animate`
 - `FootIKSystem.Solve`: `EntityCommandCommitSystem.Editor.Prepare`, `RenderSystem.Animation.Pose.Calculate`
+- `NetworkSystem.Editor.Watch`: `EntityCommandCommitSystem.Editor.Prepare`, `FootIKSystem.Solve`, `RenderSystem.Animation.Pose.Calculate`, `TilemapSystem.Sprite.Animate`
 - `RenderSystem.Animation.Pose.Calculate`: `EntityCommandCommitSystem.Editor.Prepare`
-- `RenderSystem.Animation.Upload`: `EntityCommandCommitSystem.Editor.Prepare`, `FootIKSystem.Solve`, `RenderSystem.Animation.Pose.Calculate`
-- `ScriptSystem.Editor.Dispatch`: `EntityCommandCommitSystem.Editor.Prepare`, `FootIKSystem.Solve`, `RenderSystem.Animation.Pose.Calculate`, `RenderSystem.Animation.Upload`, `TilemapSystem.Sprite.Animate`
-- `SequenceSystem.Preview`: `CustomScriptSystem.Editor.Dispatch`, `EntityCommandCommitSystem.Editor.Prepare`, `FootIKSystem.Solve`, `RenderSystem.Animation.Pose.Calculate`, `RenderSystem.Animation.Upload`, `ScriptSystem.Editor.Dispatch`, `TilemapSystem.Sprite.Animate`
+- `RenderSystem.Animation.Upload`: `EntityCommandCommitSystem.Editor.Prepare`, `FootIKSystem.Solve`, `NetworkSystem.Editor.Watch`, `RenderSystem.Animation.Pose.Calculate`
+- `ScriptSystem.Editor.Dispatch`: `EntityCommandCommitSystem.Editor.Prepare`, `FootIKSystem.Solve`, `NetworkSystem.Editor.Watch`, `RenderSystem.Animation.Pose.Calculate`, `RenderSystem.Animation.Upload`, `TilemapSystem.Sprite.Animate`
+- `SequenceSystem.Preview`: `CustomScriptSystem.Editor.Dispatch`, `EntityCommandCommitSystem.Editor.Prepare`, `FootIKSystem.Solve`, `NetworkSystem.Editor.Watch`, `RenderSystem.Animation.Pose.Calculate`, `RenderSystem.Animation.Upload`, `ScriptSystem.Editor.Dispatch`, `TilemapSystem.Sprite.Animate`
 - `TilemapSystem.Sprite.Animate`: `EntityCommandCommitSystem.Editor.Prepare`
 
 ## Render

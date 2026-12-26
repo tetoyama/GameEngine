@@ -1,0 +1,59 @@
+LanguageName: 日本語
+menu:
+  menu: メニュー
+  paused: ポーズ
+  resume: つづける
+  settings: 設定
+  quit: 終わる
+  back: 戻る
+settings:
+  bgm: 音楽
+  se: 効果音
+  vibration: 振動
+  sensitivity: マウスの速さ
+  invert_y: 上下を反転
+  fullscreen: 全画面
+  vsync: 垂直同期
+  language: "言語: 日本語"
+  controls: 操作の割り当て
+  quality: "画質: {0}"
+quality:
+  "0": 低
+  "1": 中
+  "2": 高
+  "3": 最高
+controls:
+  hint: 操作を選び、使いたいキーやボタンを押す。Esc で取り消し
+  press: キーを押す…
+  reset: 元に戻す
+action:
+  Player:
+    Move: {Up: 前へ, Down: 後ろへ, Left: 左へ, Right: 右へ}
+    Jump: 跳ぶ
+    Walk: 歩く
+    Wave: 手を振る
+hud:
+  help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Wave} 手を振る   マウス 見回す   Esc メニュー"
+  help_pad: "左スティック 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Wave} 手を振る   右スティック 見回す   Menu メニュー"
+net:
+  title: コインラッシュ
+  name: 名前
+  host: 部屋を開く
+  join: この住所の部屋に入る
+  address: 192.168.0.5
+  address_caption: 友達の PC の住所
+  rooms: 同じネットワークの部屋
+  searching: 探しています…
+  joining: つないでいます…
+  tell: "この住所を伝える: {0}"
+  leave: 部屋を出る
+  joined: "{0} が入りました"
+  left: 1 人出ました
+  winner: "{0} の勝ち！"
+  closed: 部屋が閉じました
+  no_answer: 相手から返事がありません。住所と、相手の PC のファイアウォールを確かめてください
+  lost: 接続が切れました
+  full: 部屋がいっぱいです
+  password: 合言葉が違います
+  other_game: 別のゲームか、違うバージョンの部屋です
+  not_found: 住所が見つかりません

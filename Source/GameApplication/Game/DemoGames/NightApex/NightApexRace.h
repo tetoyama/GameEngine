@@ -11,10 +11,14 @@
 #include "Game/DemoGames/Common/DemoGameKit.h"
 #include "Game/DemoGames/NightApex/NightApexCar.h"
 #include "Game/DemoGames/NightApex/NightApexTrack.h"
+#include "Net/NetScriptAPI.h"
+#include "Scene/Component/UIComponents.h"
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -66,7 +70,9 @@ public:
 		using namespace DemoGames;
 		UseActions({"NightApex"}, InputAssets::kNightApex,
 			{"NightApex/Throttle", "NightApex/Brake", "NightApex/Steer", "NightApex/Handbrake", "NightApex/Start",
-				"NightApex/Retry", "NightApex/Respawn"});
+				"NightApex/Retry", "NightApex/Respawn", "NightApex/Room", "NightApex/Join",
+				"Type/Digit0", "Type/Digit1", "Type/Digit2", "Type/Digit3", "Type/Digit4", "Type/Digit5", "Type/Digit6",
+				"Type/Digit7", "Type/Digit8", "Type/Digit9", "Type/Period", "Type/Colon", "Type/Backspace"});
 		m_track.Build(trackPoints);
 		m_bound = false;
 		m_session.Enter(DemoPhase::Title);
@@ -74,7 +80,7 @@ public:
 	}
 
 	void OnUpdate(float dt) override {
-		SampleActions(dt);
+		SampleActions(MenuOpen() ? 0.0f : dt);
 		UpdateCamera(dt);
 		UpdateLightsAndVisuals();
 		UpdateAudio(dt);
@@ -87,15 +93,23 @@ public:
 		m_time += dt;
 		m_bannerTime = (std::max)(0.0f, m_bannerTime - dt);
 		m_shake = (std::max)(0.0f, m_shake - dt * 2.5f);
+		StepNet(dt);
 
 		switch(m_session.phase) {
 		case DemoPhase::Title:
 			m_session.phaseTime += dt;
 			HoldAllCars(dt);
-			if(autopilot && m_session.phaseTime > 0.5f) DriveButton("NightApex/Start", true, true);
-			if(Pressed("NightApex/Start")) BeginCountdown();
+			if(StepRoomScreen()) break;
+			// The check waits for a second driver for a while when it opened a room.
+			if(autopilot && m_session.phaseTime > (m_online && Net().Peers().size() < 2 ? 15.0f : m_online ? 2.0f : 0.5f)) DriveButton("NightApex/Start", true, true);
+			if(Pressed("NightApex/Start")) {
+				if(!m_online) BeginCountdown();
+				else CallRound();
+			}
 			break;
 		case DemoPhase::Countdown: {
+			// In a room the lights follow the clock everybody shares.
+			if(m_online) m_session.phaseTime = (std::max)(m_session.countdownSeconds - static_cast<float>(m_startClock - Net().Time()), 0.0f) - dt;
 			const int beat = m_session.TickCountdown(dt);
 			HoldAllCars(dt);
 			if(beat >= 1) {
@@ -117,11 +131,15 @@ public:
 			m_session.phaseTime += dt;
 			StepRace(dt);
 			if(Pressed("NightApex/Retry")) {
-				ResetGrid();
-				BeginCountdown();
+				if(m_online) CallRound();
+				else {
+					ResetGrid();
+					BeginCountdown();
+				}
 			}
 			break;
 		}
+		TellNet(dt);
 		ClearPresses();
 	}
 
@@ -138,6 +156,14 @@ private:
 		float brake = 0.0f;
 		float steer = 0.0f; // -1 left .. +1 right
 		bool handbrake = false;
+	};
+
+	// What the owner of a car tells the others 30 times a second: the body and the pedals.
+	struct DriveState {
+		double time = 0.0;                 // shared clock
+		int32_t round = 0, index = 0;
+		float position[3]{}, rotation[4]{ 0, 0, 0, 1 }, velocity[3]{}, spin[3]{};
+		float throttle = 0.0f, brake = 0.0f, steer = 0.0f, handbrake = 0.0f;
 	};
 
 	struct Wheel {
@@ -168,8 +194,14 @@ private:
 		ComponentRef<LightComponent> taillight;
 		Vector3 gridPosition;
 		DirectX::XMFLOAT4 gridRotation{0, 0, 0, 1};
-		bool configured = false;
+		physx::PxRigidDynamic* configured = nullptr;   // the body the mass was set on (it is made again when the owner changes)
 		bool isPlayer = false;
+		// room: who drives it (0 = AI), and whether this PC simulates it
+		uint32_t peer = 0;
+		bool mine = true;
+		DriveState heard;             // the last state from its owner (time 0 = none yet)
+		float contactTime = 0.0f;     // just hit something here: trust the local physics for a moment
+		float farTime = 0.0f;
 		float skill = 1.0f;
 		float laneBase = 0.0f;
 		float lane = 0.0f;
@@ -289,7 +321,7 @@ private:
 
 	void ResetGrid() {
 		for(Car& car : m_cars) {
-			car.body.Teleport(car.gridPosition, car.gridRotation);
+			if(car.mine) car.body.Teleport(car.gridPosition, car.gridRotation);
 			car.input = {};
 			car.steerSmoothed = 0.0f;
 			car.drifting = false;
@@ -314,7 +346,6 @@ private:
 			}
 		}
 		m_raceTime = 0.0f;
-		m_finishedCount = 0;
 		m_recording.clear();
 		m_ghostLap = -1;
 		m_ghostActive = false;
@@ -342,9 +373,347 @@ private:
 		DemoGames::DemoLog(Scene(), "[racer] go");
 	}
 
+	// ------------------------------------------------------------------ room (Net/NetScriptAPI.h)
+	//
+	// Every PC runs the physics of all cars. Its own car is the truth, so steering never waits for the
+	// network. The cars of the others are predicted: the same vehicle physics with the pedals they last
+	// sent, pulled softly towards where their owner's state says they are NOW (the state moved forward by
+	// its age). So cars side by side are where they look, and a bump pushes both. Right after a bump the
+	// pull rests: the states that arrive then were sent before it. No rollback: PhysX cannot step back.
+	// The host also drives the AI cars, gives out the cars and calls the start.
+	//   value "grid"    = who drives each car ("1,2,0,0", 0 = AI)
+	//   value "round"   = number and start time (shared clock) of the race
+	//   message "drive" = DriveState, message "car" = laps and times
+	NetAPI Net() const { return NetAPI(ScriptNetAPI::Table(), m_ref); }
+
+	bool MenuOpen() const {
+		const UIRectComponent* menu = ComponentRef<UIRectComponent>(DemoGames::DemoScene::FindByName(Scene(), "Pause UI")).TryGet();
+		return menu && menu->visible;
+	}
+
+	// The host calls the next race. Everybody, the host too, starts it when the value arrives.
+	void CallRound() {
+		const NetAPI net = Net();
+		if(net.State() != NetState::Host) return;
+		char text[64];
+		std::snprintf(text, sizeof(text), "%d %.4f", m_round + 1, net.Time() + 3.4);
+		net.SetValue("round", text);
+	}
+
+	void StepNet(float dt) {
+		using namespace DemoGames;
+		(void)dt;
+		const NetAPI net = Net();
+		const NetState state = net.State();
+		const bool online = state == NetState::Host || state == NetState::Client;
+		if(online != m_online) {
+			m_online = online;
+			m_round = 0;
+			m_grid.clear();
+			m_take.clear();
+			m_typing = false;
+			for(Car& car : m_cars) {
+				const NightApexCar* script = car.scriptRef.TryGet();
+				car.peer = 0;
+				car.heard = {};
+				car.mine = net.IsMine(car.body.entity.GetEntityID());
+				car.isPlayer = script && script->IsPlayer();
+				if(car.isPlayer) m_player = car.index;
+			}
+			ResetGrid();
+			m_session.Enter(DemoPhase::Title);
+			m_cameraInit = false;
+			if(!online) Banner("LEFT THE ROOM", 2.0f, Rgba(1.0f, 0.75f, 0.2f));
+			DemoLog(Scene(), "[racer] room %s", online ? (state == NetState::Host ? "host" : "client") : "none");
+		}
+		if(!online) return;
+
+		if(state == NetState::Host) GiveCars(net);
+		for(Car& car : m_cars) car.mine = net.IsMine(car.body.entity.GetEntityID());
+		if(const std::string grid = net.Value("grid"); grid != m_grid) {
+			m_grid = grid;
+			const char* at = grid.c_str();
+			for(Car& car : m_cars) {
+				car.peer = static_cast<uint32_t>(std::strtoul(at, nullptr, 10));
+				car.isPlayer = car.peer != 0 && car.peer == net.Self();
+				if(car.isPlayer) m_player = car.index;
+				if(const char* comma = std::strchr(at, ',')) at = comma + 1; else at = "";
+			}
+			DemoLog(Scene(), "[racer] grid %s", grid.c_str());
+		}
+		int round = 0;
+		double start = 0.0;
+		if(std::sscanf(net.Value("round").c_str(), "%d %lf", &round, &start) == 2 && round != m_round) {
+			m_round = round;
+			m_startClock = start;
+			// Joined in the middle of a race: take over the car where the AI left it.
+			if(net.Time() < start + 1.0) ResetGrid();
+			BeginCountdown();
+			DemoLog(Scene(), "[racer] round %d", round);
+		}
+		while(const auto message = net.Receive("car", m_carCursor)) ReadCar(net, message->data, message->from, false);
+		while(const auto message = net.Receive("take", m_takeCursor)) if(message->from == NetTo::Host && message->data.size() > sizeof(DriveState)) m_take = message->data;
+		while(const auto message = net.Receive("drive", m_driveCursor)) ReadDrive(net, message->data, message->from);
+		if(!m_take.empty() && ReadCar(net, m_take.substr(sizeof(DriveState)), NetTo::Host, true)) {
+			DriveState state;
+			std::memcpy(&state, m_take.data(), sizeof(state));
+			m_take.clear();
+			if(Sane(state)) Place(m_cars[state.index], state);
+		}
+		while(const auto message = net.Receive("#joined", m_joinCursor)) Banner("A DRIVER JOINED", 1.6f, Rgba(0.4f, 0.85f, 1.0f));
+		while(const auto message = net.Receive("#left", m_leftCursor)) Banner("A DRIVER LEFT", 1.6f, Rgba(1.0f, 0.75f, 0.2f));
+	}
+
+	// Host: the first free car for everybody who has none.
+	void GiveCars(const NetAPI& net) {
+		const auto peers = net.Peers();
+		const auto here = [&](uint32_t id) { return std::any_of(peers.begin(), peers.end(), [&](const auto& peer) { return peer.id == id; }); };
+		for(Car& car : m_cars) if(car.peer && !here(car.peer)) car.peer = 0;
+		for(const auto& peer : peers) {
+			if(std::any_of(m_cars.begin(), m_cars.end(), [&](const Car& car) { return car.peer == peer.id; })) continue;
+			for(Car& car : m_cars) {
+				if(car.peer) continue;
+				if(peer.id != net.Self()) {
+					const DriveState state = StateOf(car, net.Time());
+					net.Send("take", std::string(reinterpret_cast<const char*>(&state), sizeof(state)) + CarText(car), peer.id);
+					if(!net.SetOwner(car.body.entity.GetEntityID(), peer.id)) break;
+				}
+				car.peer = peer.id;
+				break;
+			}
+		}
+		std::string grid;
+		for(const Car& car : m_cars) grid += (grid.empty() ? "" : ",") + std::to_string(car.peer);
+		net.SetValue("grid", grid);
+	}
+
+	std::string CarText(const Car& car) const {
+		char text[256];
+		std::snprintf(text, sizeof(text), "%d %d %d %d %d %d %.3f %.3f %.3f %.3f %.2f", m_round, car.index, car.lapsDone, car.nextCheckpoint,
+			car.lapStarted ? 1 : 0, car.finished ? 1 : 0, car.finishClock, car.lapStartClock, car.bestLap, car.lastLap, car.progress);
+		return text;
+	}
+
+	DriveState StateOf(const Car& car, double time) const {
+		DriveState state;
+		state.time = time;
+		state.round = m_round;
+		state.index = car.index;
+		if(const physx::PxRigidDynamic* body = car.body.Dynamic()) {
+			const physx::PxTransform pose = body->getGlobalPose();
+			const physx::PxVec3 v = body->getLinearVelocity(), w = body->getAngularVelocity();
+			const float values[] = { pose.p.x, pose.p.y, pose.p.z, pose.q.x, pose.q.y, pose.q.z, pose.q.w, v.x, v.y, v.z, w.x, w.y, w.z };
+			std::memcpy(state.position, values, sizeof(state.position));
+			std::memcpy(state.rotation, values + 3, sizeof(state.rotation));
+			std::memcpy(state.velocity, values + 7, sizeof(state.velocity));
+			std::memcpy(state.spin, values + 10, sizeof(state.spin));
+		}
+		state.throttle = car.input.throttle;
+		state.brake = car.input.brake;
+		state.steer = car.input.steer;
+		state.handbrake = car.input.handbrake ? 1.0f : 0.0f;
+		return state;
+	}
+
+	// Numbers from another PC are checked before they reach the physics.
+	bool Sane(const DriveState& state) const {
+		if(state.index < 0 || state.index >= static_cast<int>(m_cars.size()) || !std::isfinite(state.time)) return false;
+		float speed = 0.0f, spin = 0.0f, turn = 0.0f, place = 0.0f;
+		for(int i = 0; i < 3; ++i) { speed += state.velocity[i] * state.velocity[i]; spin += state.spin[i] * state.spin[i]; place = (std::max)(place, std::fabs(state.position[i])); }
+		for(const float q : state.rotation) turn += q * q;
+		const float pedals = state.throttle + state.brake + state.steer + state.handbrake;
+		return std::isfinite(speed + spin + turn + pedals + place) && speed < 200.0f * 200.0f && spin < 40.0f * 40.0f && place < 1.0e4f && std::fabs(turn - 1.0f) < 0.05f;
+	}
+
+	void ReadDrive(const NetAPI& net, const std::string& data, uint32_t from) {
+		DriveState state;
+		if(data.size() != sizeof(state)) return;
+		std::memcpy(&state, data.data(), sizeof(state));
+		if(!Sane(state) || state.time > net.Time() + 0.5) return;
+		Car& car = m_cars[state.index];
+		if(car.mine || net.Owner(car.body.entity.GetEntityID()) != from || state.time <= car.heard.time) return;
+		car.heard = state;
+	}
+
+	void Place(Car& car, const DriveState& state) {
+		car.body.Teleport(Vector3(state.position[0], state.position[1], state.position[2]), { state.rotation[0], state.rotation[1], state.rotation[2], state.rotation[3] });
+		car.body.SetVelocity(Vector3(state.velocity[0], state.velocity[1], state.velocity[2]), Vector3(state.spin[0], state.spin[1], state.spin[2]));
+		car.hint = -1;
+		car.farTime = 0.0f;
+	}
+
+	bool ReadCar(const NetAPI& net, const std::string& text, uint32_t from, bool take) {
+		int round = 0, index = 0, lapsDone = 0, next = 0, started = 0, finished = 0;
+		float finishClock = 0, lapStart = 0, best = 0, last = 0, progress = 0;
+		if(std::sscanf(text.c_str(), "%d %d %d %d %d %d %f %f %f %f %f", &round, &index, &lapsDone, &next, &started, &finished,
+			&finishClock, &lapStart, &best, &last, &progress) != 11) return true;
+		if(round != m_round || index < 0 || index >= static_cast<int>(m_cars.size())) return false;
+		Car& car = m_cars[index];
+		if(take ? !car.mine : (car.mine || net.Owner(car.body.entity.GetEntityID()) != from)) return false;
+		if(next < 0 || next >= checkpointCount || !std::isfinite(progress + finishClock + lapStart + best + last)) return true;
+		car.lapsDone = lapsDone;
+		car.nextCheckpoint = next;
+		car.lapStarted = started != 0;
+		car.finished = finished != 0;
+		car.finishClock = finishClock;
+		car.lapStartClock = lapStart;
+		car.bestLap = best;
+		car.lastLap = last;
+		car.progress = progress;
+		return true;
+	}
+
+	void TellNet(float dt) {
+		if(!m_online) return;
+		const NetAPI net = Net();
+		m_tellTimer += dt;
+		if(m_tellTimer >= 0.1f) {
+			m_tellTimer = 0.0f;
+			for(const Car& car : m_cars) if(car.mine) net.Send("car", CarText(car), NetTo::All, false);
+		}
+		m_driveTimer += dt;
+		if(m_driveTimer >= 1.0f / 30.0f) {
+			m_driveTimer = (std::min)(m_driveTimer - 1.0f / 30.0f, 1.0f / 30.0f);
+			for(const Car& car : m_cars) if(car.mine) {
+				const DriveState state = StateOf(car, net.Time());
+				net.Send("drive", std::string_view(reinterpret_cast<const char*>(&state), sizeof(state)), NetTo::All, false);
+			}
+		}
+		// Compared between the two PCs by Tools/Verify/Test-Multiplayer.ps1.
+		if(autopilot && std::floor(net.Time()) != m_logged) {
+			m_logged = std::floor(net.Time());
+			std::string log;
+			char text[96];
+			const float late = static_cast<float>(net.Time() - m_logged);      // both sides report the same instant
+			for(const Car& car : m_cars) if(const TransformComponent* t = car.body.T()) {
+				const Vector3 p = t->position - car.body.Velocity() * late;
+				std::snprintf(text, sizeof(text), " p%d(%.2f %.2f %.2f)=%d", car.index + 1, p.x, p.y, p.z, car.lapsDone);
+				log += text;
+			}
+			DemoGames::DemoLog(Scene(), "[racer-net] t=%.2f%s snaps=%d", net.Time(), log.c_str(), m_snaps);
+		}
+	}
+
+	// The title keys of the room. true: a key was used here.
+	bool StepRoomScreen() {
+		using namespace DemoGames;
+		const NetAPI net = Net();
+		if(!net || autopilot) return false;
+		const NetState state = net.State();
+		const bool offline = state == NetState::Offline;
+		if(offline != m_searching) { m_searching = offline; net.Search(offline); }
+		if(state == NetState::Joining) { if(Pressed("NightApex/Join")) net.Leave(); return true; }
+		if(!offline) { if(Pressed("NightApex/Room")) { net.Leave(); return true; } return false; }
+		if(m_typing) {
+			for(int i = 0; i < 10; ++i) if(Pressed("Type/Digit" + std::to_string(i))) m_address += static_cast<char>('0' + i);
+			if(Pressed("Type/Period")) m_address += '.';
+			if(Pressed("Type/Colon")) m_address += ':';
+			if(Pressed("Type/Backspace") && !m_address.empty()) m_address.pop_back();
+			if(m_address.size() > 21) m_address.resize(21);
+			if(Pressed("NightApex/Join")) m_typing = false;
+			else if(Pressed("NightApex/Start")) { m_typing = false; if(!m_address.empty()) net.Join(m_address, "Driver"); }
+			return true;
+		}
+		if(Pressed("NightApex/Room")) { net.Host("Driver", "NIGHT APEX"); return true; }
+		if(Pressed("NightApex/Join")) { m_typing = true; return true; }
+		const auto rooms = net.Rooms();
+		for(size_t i = 0; i < rooms.size() && i < 3; ++i)
+			if(Pressed("Type/Digit" + std::to_string(i + 1))) { net.Join(rooms[i].address, "Driver"); return true; }
+		return false;
+	}
+
+	void DrawRoomScreen(DemoGames::DemoHud& hud, float y) const {
+		using namespace DemoGames;
+		const NetAPI net = Net();
+		const float x = hud.W() * 0.5f;
+		const D2D1::ColorF soft = Rgba(0.75f, 0.8f, 0.9f), cyan = Rgba(0.35f, 0.9f, 1.0f);
+		hud.Panel(x - 290.0f, y - 8.0f, 580.0f, 2.0f, Rgba(1, 1, 1, 0.15f));
+		if(m_online) {
+			std::string drivers = "DRIVERS";
+			for(const Car& car : m_cars) if(car.peer) drivers += car.isPlayer ? Format("   P%d (YOU)", car.index + 1) : Format("   P%d", car.index + 1);
+			hud.TextCenter(drivers, x, y, 18.0f, cyan);
+			const auto addresses = net.State() == NetState::Host ? net.Addresses() : std::vector<std::string>{};
+			if(!addresses.empty()) hud.TextCenter("ADDRESS OF THIS ROOM   " + addresses.front(), x, y + 26.0f, 18.0f, Rgba(1, 1, 1));
+			hud.TextCenter(Prompt("{NightApex/Room} leave the room"), x, y + 52.0f, 16.0f, soft);
+			return;
+		}
+		if(net.State() == NetState::Joining) { hud.TextCenter("CONNECTING...", x, y + 14.0f, 20.0f, cyan); return; }
+		if(m_typing) {
+			hud.TextCenter("ADDRESS   " + m_address + (std::fmod(m_time, 1.0f) < 0.5f ? "_" : " "), x, y, 22.0f, Rgba(1, 1, 1));
+			hud.TextCenter(Prompt("{NightApex/Start} connect      {NightApex/Join} cancel"), x, y + 34.0f, 16.0f, soft);
+			return;
+		}
+		hud.TextCenter(Prompt("RACE WITH FRIENDS      {NightApex/Room} open a room      {NightApex/Join} join an address"), x, y, 16.0f, soft);
+		const auto rooms = net.Rooms();
+		const std::string problem = net.Problem();
+		if(!problem.empty() && rooms.empty()) hud.TextCenter(problem, x, y + 24.0f, 16.0f, Rgba(1.0f, 0.5f, 0.4f));
+		else for(size_t i = 0; i < rooms.size() && i < 3; ++i)
+			hud.TextCenter(Format("%d   JOIN %s   %d/%d", static_cast<int>(i) + 1, rooms[i].address.c_str(), rooms[i].players, rooms[i].maxPlayers), x, y + 24.0f + 20.0f * i, 16.0f, cyan);
+	}
+
+	// A car somebody else drives: the same physics with their pedals, pulled towards their truth.
+	void PredictCar(Car& car, float dt, bool holding) {
+		using namespace DemoGames;
+		if(NightApexCar* script = car.scriptRef.TryGet()) {
+			script->pendingCheckpoints.clear();       // laps come from the owner
+			if(script->pendingImpact > 600.0f) car.contactTime = 0.25f;
+		}
+		car.contactTime = (std::max)(0.0f, car.contactTime - dt);
+		const DriveState& heard = car.heard;
+		const double silence = Net().Time() - heard.time;
+		const bool known = heard.time > 0.0 && silence < 1.0;
+		car.input = {};
+		if(known) {
+			car.input.throttle = Clamp01(heard.throttle);
+			car.input.brake = Clamp01(heard.brake);
+			car.input.steer = Clamp(heard.steer, -1.0f, 1.0f);
+			car.input.handbrake = heard.handbrake > 0.5f;
+		} else {
+			car.input.brake = 1.0f;                   // the line is quiet: roll to a stop
+		}
+		StepVehicle(car, dt, holding);
+		ProcessEvents(car);
+		physx::PxRigidDynamic* body = car.body.Dynamic();
+		if(!body || !known) return;
+
+		// where the owner has it now: the state moved forward by its age, along the turn it was in
+		const float age = Clamp(static_cast<float>(silence), 0.0f, 0.3f);
+		const physx::PxVec3 spin(heard.spin[0], heard.spin[1], heard.spin[2]), v0(heard.velocity[0], heard.velocity[1], heard.velocity[2]);
+		const auto turned = [&](float seconds) {
+			const float angle = spin.magnitude() * seconds;
+			return angle > 1.0e-5f ? physx::PxQuat(angle, spin.getNormalized()) : physx::PxQuat(physx::PxIdentity);
+		};
+		const physx::PxVec3 wantPosition = physx::PxVec3(heard.position[0], heard.position[1], heard.position[2]) + turned(age * 0.5f).rotate(v0) * age;
+		const physx::PxVec3 wantVelocity = turned(age).rotate(v0);
+		const physx::PxQuat wantRotation = (turned(age) * physx::PxQuat(heard.rotation[0], heard.rotation[1], heard.rotation[2], heard.rotation[3])).getNormalized();
+		const physx::PxTransform pose = body->getGlobalPose();
+		const physx::PxVec3 off = wantPosition - pose.p;
+		physx::PxQuat turn = (wantRotation * pose.q.getConjugate()).getNormalized();
+		if(turn.w < 0.0f) turn = -turn;
+		const float half = std::acos(Clamp(turn.w, -1.0f, 1.0f));
+		const physx::PxVec3 axis(turn.x, turn.y, turn.z);
+		const physx::PxVec3 twist = axis.magnitudeSquared() > 1.0e-8f ? axis.getNormalized() * (half * 2.0f) : physx::PxVec3(0.0f);
+
+		// too far to pull smoothly (respawn, a lost connection that came back): put it there
+		car.farTime = off.magnitude() > 2.5f || twist.magnitude() > 1.0f ? car.farTime + dt : 0.0f;
+		if(off.magnitude() > 9.0f || car.farTime > 0.7f) {
+			DriveState now = heard;
+			const float place[] = { wantPosition.x, wantPosition.y, wantPosition.z, wantRotation.x, wantRotation.y, wantRotation.z, wantRotation.w };
+			std::memcpy(now.position, place, sizeof(now.position));
+			std::memcpy(now.rotation, place + 3, sizeof(now.rotation));
+			Place(car, now);
+			++m_snaps;
+			return;
+		}
+		const float pull = (1.0f - std::exp(-9.0f * dt)) * (car.contactTime > 0.0f ? 0.1f : 1.0f);
+		body->setLinearVelocity(body->getLinearVelocity() + (wantVelocity + off * 4.0f - body->getLinearVelocity()) * pull);
+		body->setAngularVelocity(body->getAngularVelocity() + (spin + twist * 5.0f - body->getAngularVelocity()) * pull);
+	}
+
 	// ------------------------------------------------------------------ race step
 	void HoldAllCars(float dt) {
 		for(Car& car : m_cars) {
+			if(!car.mine) { PredictCar(car, dt, true); continue; }
 			car.input = {};
 			car.input.brake = 1.0f;
 			car.input.handbrake = true;
@@ -355,11 +724,12 @@ private:
 
 	void StepRace(float dt) {
 		using namespace DemoGames;
-		m_raceTime += dt;
+		m_raceTime = m_online ? static_cast<float>(Net().Time() - m_startClock) : m_raceTime + dt;
 		const bool resultPhase = m_session.Is(DemoPhase::Result);
 
 		for(Car& car : m_cars) {
 			UpdateProgress(car);
+			if(!car.mine) { PredictCar(car, dt, false); continue; }
 			if(car.isPlayer && autopilot) {
 				// The autopilot drives the player's car through the same actions as the keyboard / pad.
 				DriveAutopilot(AiInput(car, car.finished || resultPhase ? 0.7f : 1.0f));
@@ -382,10 +752,11 @@ private:
 			const Car& ca = m_cars[a];
 			const Car& cb = m_cars[b];
 			if(ca.finished != cb.finished) return ca.finished;
-			if(ca.finished) return ca.finishPosition < cb.finishPosition;
+			if(ca.finished) return m_online ? ca.finishClock < cb.finishClock : ca.finishPosition < cb.finishPosition;
 			return ca.progress > cb.progress;
 		});
 		for(size_t rank = 0; rank < order.size(); ++rank) {
+			if(m_online && m_cars[order[rank]].finished) m_cars[order[rank]].finishPosition = static_cast<int>(rank) + 1;
 			if(order[rank] == m_player) m_playerPosition = static_cast<int>(rank) + 1;
 		}
 
@@ -472,7 +843,7 @@ private:
 		using namespace DemoGames;
 		physx::PxRigidDynamic* body = car.body.Dynamic();
 		if(!body || !m_physics) return;
-		if(!car.configured) {
+		if(car.configured != body) {
 			body->setMass(kMass);
 			body->setMassSpaceInertiaTensor(physx::PxVec3(2100.0f, 2300.0f, 900.0f));
 			body->setCMassLocalPose(physx::PxTransform(physx::PxVec3(0.0f, -0.32f, 0.0f)));
@@ -480,7 +851,7 @@ private:
 			body->setLinearDamping(0.01f);
 			body->setMaxAngularVelocity(8.0f);
 			body->setSolverIterationCounts(8, 2);
-			car.configured = true;
+			car.configured = body;
 		}
 
 		const physx::PxTransform pose = body->getGlobalPose();
@@ -684,7 +1055,7 @@ private:
 				if(car.lapsDone >= laps) {
 					car.finished = true;
 					car.finishClock = m_raceTime;
-					car.finishPosition = ++m_finishedCount;
+					car.finishPosition = static_cast<int>(std::count_if(m_cars.begin(), m_cars.end(), [](const Car& other) { return other.finished; }));
 					if(car.isPlayer) OnPlayerFinish(car);
 					else DemoLog(Scene(), "[racer] rival finish car=%d pos=%d total=%.2f", car.index, car.finishPosition, m_raceTime);
 				}
@@ -947,7 +1318,7 @@ private:
 		const D2D1::ColorF cyan = Rgba(0.35f, 0.9f, 1.0f);
 
 		if(m_session.Is(DemoPhase::Title)) {
-			const float w = 640.0f, h = 356.0f;
+			const float w = 640.0f, h = 446.0f;
 			hud.Card(w, h, accent, 0.25f);
 			const float x = hud.CardX(w), y = hud.CardY(h);
 			hud.TextCenter("NIGHT APEX", W * 0.5f, y + 34.0f, 64.0f, Rgba(1, 1, 1));
@@ -963,7 +1334,9 @@ private:
 				ly += 20.0f;
 			}
 			const float pulse = 0.55f + 0.45f * std::sin(m_time * 4.0f);
-			hud.TextCenter(Prompt("press {NightApex/Start} to start"), W * 0.5f, y + h - 44.0f, 22.0f, Rgba(1, 1, 1, pulse));
+			DrawRoomScreen(hud, y + 304.0f);
+			const bool waiting = m_online && Net().State() != NetState::Host;
+			if(!m_typing) hud.TextCenter(waiting ? std::string("WAITING FOR THE HOST TO START") : Prompt("press {NightApex/Start} to start"), W * 0.5f, y + h - 44.0f, 22.0f, Rgba(1, 1, 1, pulse));
 			return;
 		}
 
@@ -1105,7 +1478,22 @@ private:
 		hud.Text("GHOST", x + 70.0f, y + 212.0f, 18.0f, Rgba(0.7f, 0.75f, 0.85f));
 		hud.Text(m_ghostBest > 0.0f ? FormatTime(m_ghostBest) : std::string("-"), x + 190.0f, y + 208.0f, 26.0f);
 		const float pulse = 0.55f + 0.45f * std::sin(m_time * 4.0f);
-		hud.TextCenter("PRESS R TO RACE AGAIN", W * 0.5f, y + h - 52.0f, 22.0f, Rgba(1, 1, 1, pulse));
+		const bool waiting = m_online && Net().State() != NetState::Host;
+		hud.TextCenter(waiting ? "WAITING FOR THE HOST" : "PRESS R TO RACE AGAIN", W * 0.5f, y + h - 52.0f, 22.0f, Rgba(1, 1, 1, pulse));
+		if(!m_online) return;
+		// everybody's place, right of the own times
+		std::vector<const Car*> order;
+		for(const Car& car : m_cars) order.push_back(&car);
+		std::stable_sort(order.begin(), order.end(), [](const Car* a, const Car* b) {
+			if(a->finished != b->finished) return a->finished;
+			return a->finished ? a->finishClock < b->finishClock : a->progress > b->progress;
+		});
+		for(size_t i = 0; i < order.size(); ++i) {
+			const Car& car = *order[i];
+			const std::string who = car.peer ? Format("P%d", car.index + 1) : std::string("AI");
+			hud.Text(Format("%d  %s  %s", static_cast<int>(i) + 1, who.c_str(), car.finished ? FormatTime(car.finishClock).c_str() : "RACING"),
+				x + 340.0f, y + 140.0f + 26.0f * i, 18.0f, car.isPlayer ? gold : Rgba(0.85f, 0.9f, 1.0f));
+		}
 	}
 
 	// ------------------------------------------------------------------ tuning
@@ -1127,8 +1515,18 @@ private:
 	std::vector<Car> m_cars;
 	size_t m_player = 0;
 	int m_playerPosition = 1;
-	int m_finishedCount = 0;
 	DemoGames::DemoSession m_session;
+	// room
+	bool m_online = false;
+	bool m_searching = false;
+	bool m_typing = false;
+	int m_round = 0;
+	double m_startClock = 0.0;
+	double m_logged = 0.0;
+	float m_tellTimer = 0.0f, m_driveTimer = 0.0f;
+	int m_snaps = 0;               // how often a predicted car had to be put back
+	std::string m_grid, m_take, m_address;
+	uint64_t m_driveCursor = 0, m_carCursor = 0, m_takeCursor = 0, m_joinCursor = 0, m_leftCursor = 0;
 	float m_time = 0.0f;
 	float m_raceTime = 0.0f;
 	float m_tickTimer = 0.0f;
