@@ -1,0 +1,27 @@
+Entities:
+  - Entity: 1
+    Components:
+      - Component: NameComponent
+        Name: Camera
+      - Component: TransformComponent
+        Position: {x: 0, y: 2, z: -5}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: CameraComponent
+        isLock: false
+  - Entity: 2
+    Components:
+      - Component: NameComponent
+        Name: Race Manager
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: NightApexRace
+        Laps: 1
+        Autopilot: true
+        TrackWidth: 14
+        Checkpoints: 8
+        CupCheck: true

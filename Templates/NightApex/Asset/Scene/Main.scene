@@ -37240,6 +37240,9 @@ Entities:
         Autopilot: false
         TrackWidth: 14
         Checkpoints: 8
+        Course: bay
+        Rain: false
+        CupCheck: false
         TrackPoints:
           - [-10, 0]
           - [-7.4988, 0.0295]
@@ -37538,8 +37541,8 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [0, -20]
-        SizeDelta: [420, 320]
+        AnchoredPosition: [0, 6]
+        SizeDelta: [420, 376]
         Visible: true
         RaycastTarget: false
       - Component: UIImageComponent
@@ -37668,6 +37671,56 @@ Entities:
         AlignH: 1
         AlignV: 1
         Shadow: true
+  - Entity: 1398
+    Components:
+      - Component: NameComponent
+        Name: Pause Title
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 1129
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 90]
+        SizeDelta: [300, 48]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 1399
+    Components:
+      - Component: NameComponent
+        Name: Pause Title Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 1398
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: "@menu.title"
+        FontSize: 24
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
   - Entity: 1136
     Components:
       - Component: NameComponent
@@ -37681,7 +37734,7 @@ Entities:
         AnchorMin: [0.5, 0.5]
         AnchorMax: [0.5, 0.5]
         Pivot: [0.5, 0.5]
-        AnchoredPosition: [0, 90]
+        AnchoredPosition: [0, 146]
         SizeDelta: [300, 48]
         Visible: true
         RaycastTarget: true
@@ -39256,6 +39309,7 @@ Entities:
       - Component: ScriptComponent
         PauseMenu:
           lockCursor: false
+          titleScene: "Asset/Scene/Main.scene"
           openAtStart: ""
   - Entity: 1201
     Components:

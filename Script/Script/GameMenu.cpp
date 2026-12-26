@@ -28,7 +28,7 @@ void GameMenu::OnStart(){
 	click("Title Quit", [this]{ Game().Quit(); });
 	click("Pause Resume", [this]{ Show(Screen::Playing); });
 	click("Pause Settings", [this]{ OpenSettings(); });
-	click("Pause Title", [this]{ Show(Screen::Title); });
+	click("Pause Title", [this]{ OnTitlePressed(); });
 	click("Pause Quit", [this]{ Game().Quit(); });
 	click("Settings Resolution", [this]{ NextResolution(); });
 	click("Settings Quality", [this]{

@@ -7,11 +7,19 @@
 // NightApexRace is the single manager: it steps every car (PhysX raycast-wheel vehicles), runs the
 // AI drivers / autopilot, counts laps from checkpoint trigger callbacks, records and replays the
 // best-lap ghost, drives the chase camera, the headlights and the audio, and draws the HUD.
+//
+// One scene is one course (NightApexCourses.h). The title of Main.scene holds the menu (NightApexMenu.h);
+// what was chosen there travels to the scene of the course in s_next. The records, the cars and the
+// running cup (NightApexCareer.h) are kept in the save slot "nightapex", the best laps in "ghost_<course>".
 
 #include "Game/DemoGames/Common/DemoGameKit.h"
 #include "Game/DemoGames/NightApex/NightApexCar.h"
 #include "Game/DemoGames/NightApex/NightApexTrack.h"
+#include "Game/DemoGames/NightApex/NightApexCareer.h"
+#include "Game/DemoGames/NightApex/NightApexMenu.h"
+#include "GameRuntime/GameRuntimeService.h"
 #include "Net/NetScriptAPI.h"
+#include "Scene/System/Script/SceneScriptAPI.h"
 #include "Scene/Component/UIComponents.h"
 
 #include <algorithm>
@@ -20,6 +28,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
 #include <vector>
 
 class NightApexRace : public DemoGames::DemoGameBase {
@@ -31,6 +40,9 @@ public:
 	bool autopilot = false;
 	float trackWidth = 14.0f;
 	int checkpointCount = 8;
+	std::string course = "bay";   // id in NightApexCourses.h
+	bool rain = false;
+	bool cupCheck = false;        // plays a whole cup through the menu by itself (automatic check)
 	std::vector<Vector3> trackPoints;
 
 	YAML::Node encode() override {
@@ -39,6 +51,9 @@ public:
 		node["Autopilot"] = autopilot;
 		node["TrackWidth"] = trackWidth;
 		node["Checkpoints"] = checkpointCount;
+		node["Course"] = course;
+		node["Rain"] = rain;
+		node["CupCheck"] = cupCheck;
 		for(const Vector3& p : trackPoints) node["TrackPoints"].push_back(std::vector<float>{p.x, p.z});
 		return node;
 	}
@@ -49,6 +64,9 @@ public:
 		if(node["Autopilot"]) autopilot = node["Autopilot"].as<bool>();
 		if(node["TrackWidth"]) trackWidth = node["TrackWidth"].as<float>();
 		if(node["Checkpoints"]) checkpointCount = (std::max)(2, node["Checkpoints"].as<int>());
+		if(node["Course"]) course = node["Course"].as<std::string>();
+		if(node["Rain"]) rain = node["Rain"].as<bool>();
+		if(node["CupCheck"]) cupCheck = node["CupCheck"].as<bool>();
 		trackPoints.clear();
 		if(node["TrackPoints"] && node["TrackPoints"].IsSequence()) {
 			for(const auto& item : node["TrackPoints"]) {
@@ -71,12 +89,33 @@ public:
 		UseActions({"NightApex"}, InputAssets::kNightApex,
 			{"NightApex/Throttle", "NightApex/Brake", "NightApex/Steer", "NightApex/Handbrake", "NightApex/Start",
 				"NightApex/Retry", "NightApex/Respawn", "NightApex/Room", "NightApex/Join",
+				"NightApexMenu/Up", "NightApexMenu/Down", "NightApexMenu/Left", "NightApexMenu/Right",
+				"NightApexMenu/Confirm", "NightApexMenu/Back", "NightApexMenu/Click",
 				"Type/Digit0", "Type/Digit1", "Type/Digit2", "Type/Digit3", "Type/Digit4", "Type/Digit5", "Type/Digit6",
 				"Type/Digit7", "Type/Digit8", "Type/Digit9", "Type/Period", "Type/Colon", "Type/Backspace"});
 		m_track.Build(trackPoints);
 		m_bound = false;
+		m_loading = false;
 		m_session.Enter(DemoPhase::Title);
 		m_session.countdownSeconds = 3.0f;
+		m_courseIndex = 0;
+		for(int i = 0; i < NA::kCourses; ++i) if(course == NA::Courses()[static_cast<size_t>(i)].id) m_courseIndex = i;
+		m_courseGrip = static_cast<float>(NA::Courses()[static_cast<size_t>(m_courseIndex)].grip);
+		if(cupCheck) {      // the scene of the check only starts the game, with a career of its own
+			Game().DeleteSave("nightapex_check");
+			s_next = {};
+			s_next.check = true;
+			GoToScene(NA::Courses().front().scene);
+			return;
+		}
+		m_flow = std::exchange(s_next, Flow{});
+		if(m_flow.check) { autopilot = true; laps = 1; }
+		m_career = {};
+		if(Keeps()) if(const auto text = Game().Load(Slot())) m_career = NA::Career::Read(*text);
+		m_menu = {};
+		m_menu.course = m_courseIndex;
+		m_menu.car = m_career.car;
+		LoadGhost();
 	}
 
 	void OnUpdate(float dt) override {
@@ -99,7 +138,13 @@ public:
 		case DemoPhase::Title:
 			m_session.phaseTime += dt;
 			HoldAllCars(dt);
-			if(StepRoomScreen()) break;
+			if(m_loading) break;
+			if(m_flow.arriving && !m_online) {      // the menu already asked everything
+				m_flow.arriving = false;
+				BeginCountdown();
+				break;
+			}
+			if(!autopilot || m_flow.check) { StepTitle(); break; }
 			// The check waits for a second driver for a while when it opened a room.
 			if(autopilot && m_session.phaseTime > (m_online && Net().Peers().size() < 2 ? 15.0f : m_online ? 2.0f : 0.5f)) DriveButton("NightApex/Start", true, true);
 			if(Pressed("NightApex/Start")) {
@@ -125,18 +170,13 @@ public:
 			if(m_cars[m_player].finished && m_cars[m_player].finishClock + 3.0f <= m_raceTime) {
 				m_session.Enter(DemoPhase::Result);
 				DemoLog(Scene(), "[racer] result pos=%d", m_cars[m_player].finishPosition);
+				CloseRace();
 			}
 			break;
 		case DemoPhase::Result:
 			m_session.phaseTime += dt;
 			StepRace(dt);
-			if(Pressed("NightApex/Retry")) {
-				if(m_online) CallRound();
-				else {
-					ResetGrid();
-					BeginCountdown();
-				}
-			}
+			StepResult();
 			break;
 		}
 		TellNet(dt);
@@ -150,6 +190,23 @@ public:
 
 private:
 	using DemoPhase = DemoGames::DemoPhase;
+	struct NA {      // names of DemoGames::NightApex used here
+		using Menu = DemoGames::NightApex::Menu;
+		using Mode = DemoGames::NightApex::Mode;
+		using Career = DemoGames::NightApex::Career;
+		using Cup = DemoGames::NightApex::Cup;
+		static constexpr int kCars = DemoGames::NightApex::kCars, kCourses = DemoGames::NightApex::kCourses;
+		static const std::vector<DemoGames::NightApex::Course>& Courses() { return DemoGames::NightApex::Courses(); }
+		static const DemoGames::NightApex::CarSpec& Spec(int type) { return DemoGames::NightApex::kCarSpecs[static_cast<size_t>(type)]; }
+	};
+
+	// What the menu decided, carried into the scene of the course.
+	struct Flow {
+		bool arriving = false, check = false;
+		NA::Mode mode = NA::Mode::Single;
+		int grade = 1, car = 0;
+	};
+	static inline Flow s_next;
 
 	struct DriveInput {
 		float throttle = 0.0f;
@@ -192,10 +249,13 @@ private:
 		std::array<Wheel, 4> wheels;
 		ComponentRef<LightComponent> headlight;
 		ComponentRef<LightComponent> taillight;
+		std::array<DemoGames::DemoVisual, 3> paint;    // body, the two glowing sills
 		Vector3 gridPosition;
 		DirectX::XMFLOAT4 gridRotation{0, 0, 0, 1};
 		physx::PxRigidDynamic* configured = nullptr;   // the body the mass was set on (it is made again when the owner changes)
 		bool isPlayer = false;
+		int type = 0;          // DemoGames::NightApex::kCarSpecs
+		bool active = true;    // false: not in this race (time attack)
 		// room: who drives it (0 = AI), and whether this PC simulates it
 		uint32_t peer = 0;
 		bool mine = true;
@@ -274,8 +334,8 @@ private:
 				car.skill = s->skill;
 				car.laneBase = car.lane = s->lane;
 			}
-			const float lateralAccel = 8.6f * car.skill;
-			car.speedProfile = m_track.SpeedProfile(lateralAccel, 7.5f, 60.0f);
+			static constexpr const char* painted[] = {" Body", " Glow L", " Glow R"};
+			for(size_t part = 0; part < car.paint.size(); ++part) car.paint[part] = DemoVisual::From(DemoScene::FindByName(context, base + painted[part]));
 			m_cars.push_back(car);
 		}
 		if(m_cars.empty()) return false;
@@ -305,6 +365,8 @@ private:
 		m_boostSound = DemoSynth::Whoosh(0.5f, 0.55f);
 		m_lapSound = m_audio.Load("Asset/Audio/Synth/Checkpoint.wav");
 		m_finishSound = m_audio.Load("Asset/Audio/Synth/Clear.wav");
+		m_moveSound = m_audio.Load("Asset/Audio/Synth/Focus.wav");
+		m_chooseSound = m_audio.Load("Asset/Audio/Synth/Click.wav");
 		DemoAudio::StartLoop(context, m_engineLoop, DemoSynth::EngineLoop(), 0.0f, 0.8f);
 		DemoAudio::StartLoop(context, m_screechLoop, DemoSynth::ScreechLoop(), 0.0f, 1.0f);
 		if(AudioComponent* music = m_music.TryGet()) {
@@ -313,14 +375,39 @@ private:
 		}
 
 		m_bound = true;
+		SetUpCars(m_flow.arriving ? m_flow.car : m_career.car);
 		ResetGrid();
 		DemoLog(context, "[racer] start cars=%d laps=%d autopilot=%d track=%.1f points=%d", static_cast<int>(m_cars.size()),
 			laps, autopilot ? 1 : 0, m_track.Length(), static_cast<int>(m_track.Count()));
 		return true;
 	}
 
+	// Gives every car its type (the player's choice trades places with the rival that has it) and its paint.
+	void SetUpCars(int choice) {
+		if(m_online || (autopilot && !m_flow.check)) choice = static_cast<int>(m_player);
+		for(Car& car : m_cars) {
+			car.type = car.index % NA::kCars;
+			if(car.index == static_cast<int>(m_player)) car.type = choice;
+			else if(car.type == choice) car.type = static_cast<int>(m_player);
+			car.active = m_online || m_flow.mode != NA::Mode::TimeAttack || car.index == static_cast<int>(m_player);
+			const auto& spec = NA::Spec(car.type);
+			car.paint[0].SetColor(spec.paint[0], spec.paint[1], spec.paint[2]);
+			for(size_t part = 1; part < car.paint.size(); ++part) car.paint[part].SetEmissive(spec.glow[0], spec.glow[1], spec.glow[2], 4.0f);
+			const float grip = m_courseGrip * spec.grip;
+			car.speedProfile = m_track.SpeedProfile(8.6f * car.skill * grip, 7.5f * grip, 60.0f);
+		}
+	}
+
+	// How fast the rivals drive in this race.
+	float RivalPace() const {
+		if(m_online || (autopilot && !m_flow.check)) return 1.0f;
+		return DemoGames::NightApex::kGradeList[static_cast<size_t>(m_flow.grade)].pace;
+	}
+
 	void ResetGrid() {
 		for(Car& car : m_cars) {
+			if(!m_online) car.body.SetKinematic(!car.active);
+			if(!car.active) { car.body.Teleport(Vector3(0.0f, -60.0f - 5.0f * car.index, 0.0f)); continue; }
 			if(car.mine) car.body.Teleport(car.gridPosition, car.gridRotation);
 			car.input = {};
 			car.steerSmoothed = 0.0f;
@@ -347,6 +434,8 @@ private:
 		}
 		m_raceTime = 0.0f;
 		m_recording.clear();
+		m_order.clear();
+		m_newLap = m_newRace = false;
 		m_ghostLap = -1;
 		m_ghostActive = false;
 		HideGhost();
@@ -423,7 +512,10 @@ private:
 			ResetGrid();
 			m_session.Enter(DemoPhase::Title);
 			m_cameraInit = false;
-			if(!online) Banner("LEFT THE ROOM", 2.0f, Rgba(1.0f, 0.75f, 0.2f));
+			SetUpCars(m_career.car);
+			ResetGrid();
+			if(online) { m_menu.Open(NA::Menu::Page::Room); m_menu.course = m_courseIndex; }
+			if(!online) Banner(T("net.left_room"), 2.0f, Rgba(1.0f, 0.75f, 0.2f));
 			DemoLog(Scene(), "[racer] room %s", online ? (state == NetState::Host ? "host" : "client") : "none");
 		}
 		if(!online) return;
@@ -460,8 +552,8 @@ private:
 			m_take.clear();
 			if(Sane(state)) Place(m_cars[state.index], state);
 		}
-		while(const auto message = net.Receive("#joined", m_joinCursor)) Banner("A DRIVER JOINED", 1.6f, Rgba(0.4f, 0.85f, 1.0f));
-		while(const auto message = net.Receive("#left", m_leftCursor)) Banner("A DRIVER LEFT", 1.6f, Rgba(1.0f, 0.75f, 0.2f));
+		while(const auto message = net.Receive("#joined", m_joinCursor)) Banner(T("net.joined"), 1.6f, Rgba(0.4f, 0.85f, 1.0f));
+		while(const auto message = net.Receive("#left", m_leftCursor)) Banner(T("net.left"), 1.6f, Rgba(1.0f, 0.75f, 0.2f));
 	}
 
 	// Host: the first free car for everybody who has none.
@@ -594,26 +686,271 @@ private:
 		}
 	}
 
-	// The title keys of the room. true: a key was used here.
+	// ------------------------------------------------------------------ menu, records and cup
+	static GameAPI Game() { return GameAPI(GameRuntimeService::ScriptTable()); }
+	static constexpr int kCheckFinish = 2;
+	const char* Slot() const { return m_flow.check ? "nightapex_check" : "nightapex"; }
+	bool Keeps() const { return !autopilot || m_flow.check; }     // an automatic drive leaves the player's records alone
+	void SaveCareer() const { if(Keeps()) Game().Save(Slot(), m_career.Text()); }
+
+	// The text of the current language with {0}, {1} ... filled in.
+	static std::string T(const char* key, std::initializer_list<std::string> arguments = {}) {
+		std::string text = Game().Text(key);
+		int index = 0;
+		for(const std::string& argument : arguments) {
+			const std::string mark = "{" + std::to_string(index++) + "}";
+			if(const size_t at = text.find(mark); at != std::string::npos) text.replace(at, mark.size(), argument);
+		}
+		return text;
+	}
+
+	bool GoToScene(const char* path) {
+		m_loading = ScriptSceneAPI::Table()->loadSceneInBackground(Scene(), path) != 0;
+		if(!m_loading) DemoGames::DemoLog(Scene(), "[racer] cannot open %s", path);
+		else DemoGames::DemoLog(Scene(), "[racer] opening %s", path);
+		return m_loading;
+	}
+
+	// Starts what the menu chose, here or in the scene of the other course.
+	void Begin(NA::Mode mode, int courseIndex, int grade, int car) {
+		m_flow.mode = mode;
+		m_flow.grade = grade;
+		m_flow.car = car;
+		DemoGames::DemoLog(Scene(), "[racer] event mode=%d course=%s grade=%d car=%d", static_cast<int>(mode), NA::Courses()[static_cast<size_t>(courseIndex)].id, grade, car);
+		if(courseIndex == m_courseIndex) {
+			SetUpCars(car);
+			ResetGrid();
+			BeginCountdown();
+			return;
+		}
+		s_next = m_flow;
+		s_next.arriving = true;
+		m_loadingCourse = courseIndex;
+		GoToScene(NA::Courses()[static_cast<size_t>(courseIndex)].scene);
+	}
+	void BeginCupRace() { Begin(NA::Mode::Cup, m_career.cup.race, m_career.cup.grade, m_career.cup.car); }
+
+	void ToMenu() {
+		m_ceremony = false;
+		if(m_courseIndex != 0) {
+			s_next = {};
+			s_next.check = m_flow.check;
+			m_loadingCourse = -1;
+			GoToScene(NA::Courses().front().scene);
+			return;
+		}
+		m_flow.mode = NA::Mode::Single;
+		SetUpCars(m_career.car);
+		ResetGrid();
+		m_session.Enter(DemoPhase::Title);
+		m_menu.Open(NA::Menu::Page::Top);
+	}
+
+	NA::Menu::Keys ReadKeys() {
+		NA::Menu::Keys keys;
+		keys.up = Pressed("NightApexMenu/Up");
+		keys.down = Pressed("NightApexMenu/Down");
+		keys.left = Pressed("NightApexMenu/Left");
+		keys.right = Pressed("NightApexMenu/Right");
+		keys.confirm = Pressed("NightApexMenu/Confirm");
+		keys.back = Pressed("NightApexMenu/Back");
+		keys.click = Pressed("NightApexMenu/Click");
+		// the mouse in the 1280 x 720 coordinates of the HUD
+		const SceneContext* scene = Scene();
+		if(!scene || !scene->manager || !scene->manager->input) return keys;
+		const auto view = scene->manager->input->PlayerView();
+		if(!view || view->right <= view->left) return keys;
+		const input::DeviceSnapshot& device = scene->manager->input->Actions().Snapshot();
+		const float scale = scene->manager->PlayerScreenSize.x / static_cast<float>(view->right - view->left) / (std::max)(0.01f, DemoGames::DemoHud(Scene()).ui.Scale());
+		keys.x = static_cast<float>(device.mouseX) * scale;
+		keys.y = static_cast<float>(device.mouseY) * scale;
+		keys.pointing = keys.click || (m_mouseX >= 0.0f && (std::fabs(keys.x - m_mouseX) > 0.5f || std::fabs(keys.y - m_mouseY) > 0.5f));
+		m_mouseX = keys.x;
+		m_mouseY = keys.y;
+		return keys;
+	}
+
+	// The automatic check presses the button of the first line now and then.
+	void DriveMenu(float every) {
+		if(!m_flow.check) return;
+		m_checkTime += 1.0f / 60.0f;
+		if(m_checkTime < every) return;
+		m_checkTime = 0.0f;
+		DriveButton("NightApexMenu/Confirm", true, true);
+	}
+
+	NA::Menu::View MenuView() const {
+		NA::Menu::View view;
+		view.career = &m_career;
+		view.text = [](const std::string& key) { return T(key.c_str()); };
+		view.online = m_online;
+		view.host = Net().State() == NetState::Host;
+		view.guest = Net().State() == NetState::Client || Net().State() == NetState::Joining;
+		return view;
+	}
+
+	void StepTitle() {
+		using Menu = NA::Menu;
+		if(StepRoomScreen()) return;
+		DriveMenu(0.8f);
+		const Menu::Act act = m_menu.Step(ReadKeys(), MenuView());
+		if(act == Menu::Act::None) return;
+		m_audio.Play(act == Menu::Act::Moved ? m_moveSound : m_chooseSound, 0.5f);
+		if(m_menu.page == Menu::Page::Car) SetUpCars(m_menu.car);        // the car on the grid shows the choice
+		const NetAPI net = Net();
+		switch(act) {
+		case Menu::Act::Go:
+			m_career.car = m_menu.car;
+			if(m_menu.mode == NA::Mode::Cup) {
+				m_career.cup = {};
+				m_career.cup.running = true;
+				m_career.cup.grade = m_menu.grade;
+				m_career.cup.car = m_menu.car;
+				SaveCareer();
+				BeginCupRace();
+			} else {
+				SaveCareer();
+				Begin(m_menu.mode, m_menu.course, m_menu.grade, m_menu.car);
+			}
+			break;
+		case Menu::Act::Resume: BeginCupRace(); break;
+		case Menu::Act::Host: net.Host("Driver", "NIGHT APEX"); break;
+		case Menu::Act::Join: m_typing = true; break;
+		case Menu::Act::Leave: net.Leave(); m_menu.Open(Menu::Page::Top); break;
+		case Menu::Act::StartRoom: CallRound(); break;
+		case Menu::Act::Travel:                                          // everybody in the room follows the host
+			if(m_menu.course != m_courseIndex && net.State() == NetState::Host) {
+				m_loadingCourse = m_menu.course;
+				GoToScene(NA::Courses()[static_cast<size_t>(m_menu.course)].scene);
+			}
+			break;
+		case Menu::Act::Language: NextLanguage(); break;
+		case Menu::Act::Quit: Game().Quit(); break;
+		default: break;
+		}
+	}
+
+	static void NextLanguage() {
+		const ScriptGameAPI* table = Game().Table();
+		if(!table) return;
+		const std::string current = Game().Language();
+		const char* code = nullptr;
+		const char* name = nullptr;
+		uint32_t next = 0;
+		for(uint32_t i = 0; table->languageAt(i, &code, &name); ++i) if(current == code) next = i + 1;
+		if(!table->languageAt(next, &code, &name) && !table->languageAt(0, &code, &name)) return;
+		Game().SetLanguage(std::string(code).c_str());
+	}
+
+	// The player's race is over: the places count as they are now, also for rivals still on the road.
+	void CloseRace() {
+		m_order = m_running;
+		m_resultLine = 0;
+		m_ceremony = false;
+		if(m_online || !Keeps()) return;
+		const Car& player = m_cars[m_player];
+		auto& record = m_career.records[static_cast<size_t>(m_courseIndex)];
+		if(!m_flow.check && (record.race <= 0.0f || player.finishClock < record.race)) { record.race = player.finishClock; m_newRace = true; }
+		if(m_flow.mode == NA::Mode::Cup && m_career.cup.running) {
+			NA::Cup& cup = m_career.cup;
+			for(size_t place = 0; place < m_order.size() && place < DemoGames::NightApex::kPoints.size(); ++place)
+				cup.points[m_order[place] % static_cast<size_t>(NA::kCars)] += DemoGames::NightApex::kPoints[place];
+			++cup.race;
+			if(cup.race >= NA::kCourses) {
+				cup.running = false;
+				m_cupPlace = cup.Place(static_cast<int>(m_player));
+				int& best = m_career.best[static_cast<size_t>(cup.grade)];
+				if(best == 0 || m_cupPlace < best) best = m_cupPlace;
+			}
+			m_cupShown = cup;
+			DemoGames::DemoLog(Scene(), "[racer] cup race=%d points=%d %d %d %d", cup.race, cup.points[0], cup.points[1], cup.points[2], cup.points[3]);
+		}
+		SaveCareer();
+	}
+
+	void StepResult() {
+		const bool retry = Pressed("NightApex/Retry");
+		if(m_loading || m_session.phaseTime < 0.7f) return;
+		if(m_online) { if(retry) CallRound(); return; }
+		if(autopilot && !m_flow.check) return;
+		DriveMenu(1.5f);
+		const NA::Menu::Keys keys = ReadKeys();
+		const bool over = m_flow.mode == NA::Mode::Cup && !m_cupShown.running;
+		if(m_ceremony) {
+			m_fireworkTime -= 1.0f / 60.0f;
+			if(m_cupPlace <= 3 && m_fireworkTime <= 0.0f) {
+				m_fireworkTime = 0.55f;
+				if(const TransformComponent* t = m_cars[m_player].body.T())
+					m_fireworks.Spawn(t->position + Vector3(std::cos(m_time * 7.0f) * 12.0f, 7.0f + 2.0f * std::sin(m_time * 3.0f), std::sin(m_time * 7.0f) * 12.0f));
+			}
+			if(m_session.phaseTime > 2.0f && (keys.confirm || keys.click || keys.back)) {
+				DemoGames::DemoLog(Scene(), "[racer] cup done place=%d", m_cupPlace);
+				ToMenu();
+			}
+			return;
+		}
+		for(int i = 0; i < 2; ++i) if(keys.pointing && keys.x >= ButtonX(i) && keys.x < ButtonX(i) + kButtonWidth && keys.y >= kButtonY && keys.y < kButtonY + 44.0f) m_resultLine = i;
+		if(keys.left || keys.right) { m_resultLine = 1 - m_resultLine; m_audio.Play(m_moveSound, 0.5f); }
+		const bool onButton = keys.x >= ButtonX(m_resultLine) && keys.x < ButtonX(m_resultLine) + kButtonWidth && keys.y >= kButtonY && keys.y < kButtonY + 44.0f;
+		const bool chosen = keys.confirm || (keys.click && onButton);
+		if(keys.back || (chosen && m_resultLine == 1)) { m_audio.Play(m_chooseSound, 0.5f); ToMenu(); return; }
+		if(!chosen && !retry) return;
+		m_audio.Play(m_chooseSound, 0.5f);
+		if(over) { m_ceremony = true; m_session.phaseTime = 0.0f; m_audio.Play(m_finishSound, 0.8f); }
+		else if(m_flow.mode == NA::Mode::Cup) BeginCupRace();
+		else { ResetGrid(); BeginCountdown(); }
+	}
+	static constexpr float kButtonWidth = 250.0f, kButtonY = 566.0f;
+	float ButtonX(int i) const { return DemoGames::DemoHud(Scene()).W() * 0.5f + (i ? 14.0f : -kButtonWidth - 14.0f); }
+
+	// The best lap of the course: its time, its record and the ghost that drives it.
+	void SaveGhost() {
+		if(!Keeps() || m_flow.check) return;
+		auto& record = m_career.records[static_cast<size_t>(m_courseIndex)];
+		if(record.lap > 0.0f && m_ghostBest >= record.lap) return;
+		record.lap = m_ghostBest;
+		m_newLap = true;
+		SaveCareer();
+		std::vector<float> data{m_ghostBest, static_cast<float>(m_ghost.size())};
+		data.reserve(2 + m_ghost.size() * 7);
+		for(const GhostFrame& frame : m_ghost)
+			for(const float value : {frame.position.x, frame.position.y, frame.position.z, frame.rotation.x, frame.rotation.y, frame.rotation.z, frame.rotation.w}) data.push_back(value);
+		Game().Save(("ghost_" + course).c_str(), std::string_view(reinterpret_cast<const char*>(data.data()), data.size() * sizeof(float)));
+	}
+	void LoadGhost() {
+		m_ghost.clear();
+		m_ghostBest = -1.0f;
+		if(!Keeps() || m_flow.check) return;
+		const auto text = Game().Load(("ghost_" + course).c_str());
+		if(!text || text->size() < 2 * sizeof(float) || text->size() % sizeof(float) != 0) return;
+		std::vector<float> data(text->size() / sizeof(float));
+		std::memcpy(data.data(), text->data(), text->size());
+		for(const float value : data) if(!std::isfinite(value)) return;
+		if(data[0] <= 0.0f || data.size() != 2 + static_cast<size_t>((std::max)(0.0f, data[1])) * 7) return;
+		m_ghostBest = data[0];
+		for(size_t i = 2; i + 6 < data.size(); i += 7) m_ghost.push_back({Vector3(data[i], data[i + 1], data[i + 2]), {data[i + 3], data[i + 4], data[i + 5], data[i + 6]}});
+	}
+
+	// The room keys that are not lines of the menu. true: the step is used up.
 	bool StepRoomScreen() {
 		using namespace DemoGames;
 		const NetAPI net = Net();
 		if(!net || autopilot) return false;
 		const NetState state = net.State();
-		const bool offline = state == NetState::Offline;
-		if(offline != m_searching) { m_searching = offline; net.Search(offline); }
-		if(state == NetState::Joining) { if(Pressed("NightApex/Join")) net.Leave(); return true; }
-		if(!offline) { if(Pressed("NightApex/Room")) { net.Leave(); return true; } return false; }
+		const bool search = state == NetState::Offline && m_menu.page == NA::Menu::Page::Room;
+		if(search != m_searching) { m_searching = search; net.Search(search); }
 		if(m_typing) {
 			for(int i = 0; i < 10; ++i) if(Pressed("Type/Digit" + std::to_string(i))) m_address += static_cast<char>('0' + i);
 			if(Pressed("Type/Period")) m_address += '.';
 			if(Pressed("Type/Colon")) m_address += ':';
-			if(Pressed("Type/Backspace") && !m_address.empty()) m_address.pop_back();
+			const bool erase = Pressed("Type/Backspace");
+			if(erase && !m_address.empty()) m_address.pop_back();
+			else if(erase || Pressed("NightApex/Join")) m_typing = false;
 			if(m_address.size() > 21) m_address.resize(21);
-			if(Pressed("NightApex/Join")) m_typing = false;
-			else if(Pressed("NightApex/Start")) { m_typing = false; if(!m_address.empty()) net.Join(m_address, "Driver"); }
+			if(Pressed("NightApexMenu/Confirm")) { m_typing = false; if(!m_address.empty()) net.Join(m_address, "Driver"); }
 			return true;
 		}
+		if(m_menu.page != NA::Menu::Page::Room || state != NetState::Offline) return false;
 		if(Pressed("NightApex/Room")) { net.Host("Driver", "NIGHT APEX"); return true; }
 		if(Pressed("NightApex/Join")) { m_typing = true; return true; }
 		const auto rooms = net.Rooms();
@@ -622,33 +959,34 @@ private:
 		return false;
 	}
 
-	void DrawRoomScreen(DemoGames::DemoHud& hud, float y) const {
+	void DrawRoomScreen(DemoGames::DemoHud& hud, float x, float y) const {
 		using namespace DemoGames;
 		const NetAPI net = Net();
-		const float x = hud.W() * 0.5f;
 		const D2D1::ColorF soft = Rgba(0.75f, 0.8f, 0.9f), cyan = Rgba(0.35f, 0.9f, 1.0f);
-		hud.Panel(x - 290.0f, y - 8.0f, 580.0f, 2.0f, Rgba(1, 1, 1, 0.15f));
 		if(m_online) {
-			std::string drivers = "DRIVERS";
-			for(const Car& car : m_cars) if(car.peer) drivers += car.isPlayer ? Format("   P%d (YOU)", car.index + 1) : Format("   P%d", car.index + 1);
-			hud.TextCenter(drivers, x, y, 18.0f, cyan);
+			for(const Car& car : m_cars) if(car.peer) {
+				const auto& glow = NA::Spec(car.type).glow;
+				hud.Panel(x, y + 3.0f, 16.0f, 16.0f, Rgba(glow[0], glow[1], glow[2]));
+				hud.Text(T("room.driver", {std::to_string(car.index + 1)}) + (car.isPlayer ? "   " + T("result.you") : std::string()), x + 28.0f, y, 18.0f, car.isPlayer ? Rgba(1, 1, 1) : soft);
+				y += 27.0f;
+			}
 			const auto addresses = net.State() == NetState::Host ? net.Addresses() : std::vector<std::string>{};
-			if(!addresses.empty()) hud.TextCenter("ADDRESS OF THIS ROOM   " + addresses.front(), x, y + 26.0f, 18.0f, Rgba(1, 1, 1));
-			hud.TextCenter(Prompt("{NightApex/Room} leave the room"), x, y + 52.0f, 16.0f, soft);
+			if(!addresses.empty()) hud.Text(T("room.address") + "   " + addresses.front(), x, y + 10.0f, 18.0f, cyan);
+			if(net.State() != NetState::Host) hud.Text(T("room.waiting"), x, y + 10.0f, 18.0f, cyan);
 			return;
 		}
-		if(net.State() == NetState::Joining) { hud.TextCenter("CONNECTING...", x, y + 14.0f, 20.0f, cyan); return; }
+		if(net.State() == NetState::Joining) { hud.Text(T("room.connecting"), x, y, 20.0f, cyan); return; }
 		if(m_typing) {
-			hud.TextCenter("ADDRESS   " + m_address + (std::fmod(m_time, 1.0f) < 0.5f ? "_" : " "), x, y, 22.0f, Rgba(1, 1, 1));
-			hud.TextCenter(Prompt("{NightApex/Start} connect      {NightApex/Join} cancel"), x, y + 34.0f, 16.0f, soft);
+			hud.Text(T("room.enter") + "   " + m_address + (std::fmod(m_time, 1.0f) < 0.5f ? "_" : " "), x, y, 21.0f, Rgba(1, 1, 1));
+			hud.Text(Prompt(T("room.enter_help")), x, y + 34.0f, 15.0f, soft);
 			return;
 		}
-		hud.TextCenter(Prompt("RACE WITH FRIENDS      {NightApex/Room} open a room      {NightApex/Join} join an address"), x, y, 16.0f, soft);
 		const auto rooms = net.Rooms();
 		const std::string problem = net.Problem();
-		if(!problem.empty() && rooms.empty()) hud.TextCenter(problem, x, y + 24.0f, 16.0f, Rgba(1.0f, 0.5f, 0.4f));
+		if(!problem.empty() && rooms.empty()) hud.Text(problem, x, y, 16.0f, Rgba(1.0f, 0.5f, 0.4f));
+		else if(rooms.empty()) hud.Text(T("room.searching"), x, y, 16.0f, soft);
 		else for(size_t i = 0; i < rooms.size() && i < 3; ++i)
-			hud.TextCenter(Format("%d   JOIN %s   %d/%d", static_cast<int>(i) + 1, rooms[i].address.c_str(), rooms[i].players, rooms[i].maxPlayers), x, y + 24.0f + 20.0f * i, 16.0f, cyan);
+			hud.Text(Format("%d   %s   %d / %d", static_cast<int>(i) + 1, rooms[i].address.c_str(), rooms[i].players, rooms[i].maxPlayers), x, y + 24.0f * i, 18.0f, cyan);
 	}
 
 	// A car somebody else drives: the same physics with their pedals, pulled towards their truth.
@@ -713,6 +1051,7 @@ private:
 	// ------------------------------------------------------------------ race step
 	void HoldAllCars(float dt) {
 		for(Car& car : m_cars) {
+			if(!car.active) { car.body.SetKinematic(true); continue; }      // the body may not have existed at ResetGrid
 			if(!car.mine) { PredictCar(car, dt, true); continue; }
 			car.input = {};
 			car.input.brake = 1.0f;
@@ -728,6 +1067,7 @@ private:
 		const bool resultPhase = m_session.Is(DemoPhase::Result);
 
 		for(Car& car : m_cars) {
+			if(!car.active) continue;
 			UpdateProgress(car);
 			if(!car.mine) { PredictCar(car, dt, false); continue; }
 			if(car.isPlayer && autopilot) {
@@ -738,7 +1078,7 @@ private:
 				car.input = PlayerInput();
 				if(Pressed("NightApex/Respawn")) Respawn(car, "manual");
 			} else {
-				car.input = AiInput(car, car.finished || (car.isPlayer && resultPhase) ? 0.7f : 1.0f);
+				car.input = AiInput(car, car.finished || (car.isPlayer && resultPhase) ? 0.7f : RivalPace());
 			}
 			StepVehicle(car, dt, false);
 			ProcessEvents(car);
@@ -746,8 +1086,8 @@ private:
 		}
 
 		// positions (finished cars by finish order, then by progress)
-		std::vector<size_t> order(m_cars.size());
-		for(size_t i = 0; i < order.size(); ++i) order[i] = i;
+		std::vector<size_t> order;
+		for(size_t i = 0; i < m_cars.size(); ++i) if(m_cars[i].active) order.push_back(i);
 		std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) {
 			const Car& ca = m_cars[a];
 			const Car& cb = m_cars[b];
@@ -759,6 +1099,7 @@ private:
 			if(m_online && m_cars[order[rank]].finished) m_cars[order[rank]].finishPosition = static_cast<int>(rank) + 1;
 			if(order[rank] == m_player) m_playerPosition = static_cast<int>(rank) + 1;
 		}
+		m_running = std::move(order);
 
 		UpdateGhost(dt);
 
@@ -797,7 +1138,7 @@ private:
 		// lane: keep the preferred line, move over when a car is close ahead on the same line
 		float desiredLane = car.laneBase;
 		for(const Car& other : m_cars) {
-			if(&other == &car) continue;
+			if(&other == &car || !other.active) continue;
 			const float ahead = m_track.Delta(car.s, other.s);
 			if(ahead > 2.0f && ahead < 16.0f && std::fabs(other.lateral - car.lateral) < 2.6f) {
 				const float side = other.lateral > 0.0f ? -1.0f : 1.0f;
@@ -854,6 +1195,7 @@ private:
 			car.configured = body;
 		}
 
+		const auto& spec = NA::Spec(car.type);
 		const physx::PxTransform pose = body->getGlobalPose();
 		const physx::PxVec3 fwd = pose.q.rotate(physx::PxVec3(0, 0, 1));
 		const physx::PxVec3 right = pose.q.rotate(physx::PxVec3(1, 0, 0));
@@ -877,7 +1219,7 @@ private:
 		const bool sliding = std::fabs(car.slip) > 0.2f && car.speed > 11.0f;
 		if(sliding && !holding) {
 			car.drifting = true;
-			car.driftMeter = Clamp01(car.driftMeter + dt * 0.42f);
+			car.driftMeter = Clamp01(car.driftMeter + dt * 0.42f * spec.slide);
 		} else if(car.drifting && std::fabs(car.slip) < 0.1f) {
 			car.drifting = false;
 			if(car.driftMeter > 0.3f && !holding) {
@@ -885,7 +1227,8 @@ private:
 				if(car.isPlayer) {
 					m_audio.Play(m_boostSound, 0.6f);
 					m_boostFx.Spawn(Vector3(pose.p.x, pose.p.y, pose.p.z) - Vector3(fwd.x, fwd.y, fwd.z) * 2.0f, 0.8f);
-					Banner(Format("DRIFT BOOST  %d%%", static_cast<int>(car.driftMeter * 100.0f)), 1.2f, Rgba(0.4f, 0.85f, 1.0f));
+					Banner(T("race.boost", {std::to_string(static_cast<int>(car.driftMeter * 100.0f))}), 1.2f, Rgba(0.4f, 0.85f, 1.0f));
+					if(!autopilot) Game().Rumble(0.2f, 0.5f, 0.25f);
 					DemoLog(Scene(), "[racer] boost car=%d meter=%.2f t=%.2f", car.index, car.driftMeter, m_raceTime);
 					m_shake = (std::max)(m_shake, 0.35f);
 				}
@@ -929,8 +1272,8 @@ private:
 		}
 
 		const float boost = car.boostTime > 0.0f ? 1.0f : 0.0f;
-		const float topSpeed = kTopSpeed + boost * 7.0f;
-		float driveForce = car.input.throttle * kEngineForce *
+		const float topSpeed = kTopSpeed * spec.top + boost * 7.0f;
+		float driveForce = car.input.throttle * kEngineForce * spec.power *
 			Clamp01(1.0f - (car.forwardSpeed / topSpeed) * (car.forwardSpeed / topSpeed));
 		driveForce += boost * 5200.0f;
 		bool reversing = false;
@@ -950,7 +1293,7 @@ private:
 			const float sideSpeed = velocity.dot(wheelSide);
 			const float rollSpeed = velocity.dot(wheelForward);
 
-			float grip = kGrip * (wheel.onRoad ? 1.0f : 0.72f);
+			float grip = kGrip * spec.grip * m_courseGrip * (wheel.onRoad ? 1.0f : 0.72f);
 			float stiffness = kCornering;
 			if(!wheel.front) {
 				if(car.input.handbrake && !holding) { grip *= 0.5f; stiffness *= 0.35f; }
@@ -1028,6 +1371,7 @@ private:
 				m_audio.Play(m_crashSound, volume, 0.9f + 0.2f * static_cast<float>(car.index % 3) / 2.0f);
 				m_sparks.Spawn(script->pendingImpactPoint + Vector3(0, 0.4f, 0), 0.5f);
 				if(car.isPlayer) m_shake = (std::max)(m_shake, Clamp(script->pendingImpact / 12000.0f, 0.2f, 1.0f));
+				if(car.isPlayer && !autopilot) Game().Rumble(volume, volume * 0.6f, 0.18f);
 			}
 		}
 		script->pendingImpact = 0.0f;
@@ -1052,13 +1396,7 @@ private:
 				if(best) car.bestLap = lap;
 				if(car.isPlayer) OnPlayerLap(car, lap, best);
 				else DemoLog(Scene(), "[racer] rival lap car=%d lap=%d time=%.2f", car.index, car.lapsDone, lap);
-				if(car.lapsDone >= laps) {
-					car.finished = true;
-					car.finishClock = m_raceTime;
-					car.finishPosition = static_cast<int>(std::count_if(m_cars.begin(), m_cars.end(), [](const Car& other) { return other.finished; }));
-					if(car.isPlayer) OnPlayerFinish(car);
-					else DemoLog(Scene(), "[racer] rival finish car=%d pos=%d total=%.2f", car.index, car.finishPosition, m_raceTime);
-				}
+				if(car.lapsDone >= laps) FinishCar(car);
 			}
 			car.lapStarted = true;
 			car.lapStartClock = m_raceTime;
@@ -1073,11 +1411,20 @@ private:
 		} else if(car.isPlayer) {
 			m_audio.Play(m_checkpointSound, 0.45f);
 			const float split = m_raceTime - car.lapStartClock;
-			Banner(Format("CHECKPOINT %d/%d   %s", cp, checkpointCount - 1, FormatTime(split).c_str()), 1.1f,
-				Rgba(0.95f, 0.95f, 1.0f));
+			Banner(T("race.checkpoint", {std::to_string(cp), std::to_string(checkpointCount - 1), FormatTime(split)}), 1.1f, Rgba(0.95f, 0.95f, 1.0f));
 			DemoLog(Scene(), "[racer] checkpoint car=%d cp=%d t=%.2f", car.index, cp, m_raceTime);
 		}
 		car.nextCheckpoint = (cp + 1) % checkpointCount;
+		// The check of the cup looks at the way from race to race, so it does not need whole laps.
+		if(m_flow.check && cp == kCheckFinish) FinishCar(car);
+	}
+
+	void FinishCar(Car& car) {
+		car.finished = true;
+		car.finishClock = m_raceTime;
+		car.finishPosition = static_cast<int>(std::count_if(m_cars.begin(), m_cars.end(), [](const Car& other) { return other.finished; }));
+		if(car.isPlayer) OnPlayerFinish(car);
+		else DemoGames::DemoLog(Scene(), "[racer] rival finish car=%d pos=%d total=%.2f", car.index, car.finishPosition, m_raceTime);
 	}
 
 	void OnPlayerLap(Car& car, float lap, bool best) {
@@ -1087,12 +1434,13 @@ private:
 		if(best && (m_ghostBest < 0.0f || lap < m_ghostBest) && !m_recording.empty()) {
 			m_ghost = m_recording;
 			m_ghostBest = lap;
+			SaveGhost();
 			DemoLog(Scene(), "[racer] ghost armed best=%.2f frames=%d", lap, static_cast<int>(m_ghost.size()));
-			Banner(Format("NEW BEST LAP  %s", FormatTime(lap).c_str()), 2.0f, Rgba(0.35f, 0.95f, 1.0f));
+			Banner(T("race.best_lap", {FormatTime(lap)}), 2.0f, Rgba(0.35f, 0.95f, 1.0f));
 		} else {
-			Banner(Format("LAP %d  %s", car.lapsDone, FormatTime(lap).c_str()), 1.6f, Rgba(1, 1, 1));
+			Banner(T("race.lap", {std::to_string(car.lapsDone), FormatTime(lap)}), 1.6f, Rgba(1, 1, 1));
 		}
-		if(car.lapsDone == laps - 1) Banner("FINAL LAP", 1.6f, Rgba(1.0f, 0.75f, 0.2f));
+		if(car.lapsDone == laps - 1) Banner(T("race.final_lap"), 1.6f, Rgba(1.0f, 0.75f, 0.2f));
 	}
 
 	void OnPlayerFinish(Car& car) {
@@ -1107,7 +1455,7 @@ private:
 		}
 		m_ghostActive = false;
 		HideGhost();
-		Banner(Format("FINISH  P%d", car.finishPosition), 3.0f, Rgba(1.0f, 0.85f, 0.25f));
+		Banner(m_flow.mode == NA::Mode::TimeAttack ? T("race.finish") : T("race.finish") + "   " + T(("place." + std::to_string(car.finishPosition)).c_str()), 3.0f, Rgba(1.0f, 0.85f, 0.25f));
 		DemoLog(Scene(), "[racer] finish pos=%d total=%.2f best=%.2f", car.finishPosition, m_raceTime, car.bestLap);
 	}
 
@@ -1229,9 +1577,13 @@ private:
 		float chaseFov = 1.0f + speedFrac * 0.32f + (player.boostTime > 0.0f ? 0.1f : 0.0f);
 
 		const float orbitAngle = m_time * 0.18f;
-		const Vector3 center = player.gridPosition + Vector3(14.0f, 0.0f, 0.0f);
-		Vector3 orbitPos = center + Vector3(std::cos(orbitAngle) * 14.0f, 4.6f, std::sin(orbitAngle) * 14.0f);
-		Vector3 orbitLook = center + Vector3(0, 0.8f, 0);
+		// The menu covers the left of the screen: look past the cars so that they stand right of it.
+		const bool close = m_menu.page == NA::Menu::Page::Car && m_session.Is(DemoPhase::Title);
+		const Vector3 center = player.gridPosition + (close ? Vector3() : Vector3(8.0f, 0.0f, 0.0f));
+		const float orbitRadius = close ? 6.4f : 14.0f;
+		const Vector3 orbitOut(std::cos(orbitAngle), 0.0f, std::sin(orbitAngle));
+		Vector3 orbitPos = center + orbitOut * orbitRadius + Vector3(0, close ? 1.9f : 4.6f, 0);
+		Vector3 orbitLook = center + Vector3(orbitOut.z, 0.0f, -orbitOut.x) * (orbitRadius * 0.27f) + Vector3(0, close ? 0.2f : 0.8f, 0);
 
 		Vector3 wantPos = chasePos, wantLook = chaseLook;
 		float wantFov = chaseFov;
@@ -1303,10 +1655,6 @@ private:
 		m_bannerColor = color;
 	}
 
-	static const char* Ordinal(int n) {
-		switch(n) { case 1: return "st"; case 2: return "nd"; case 3: return "rd"; default: return "th"; }
-	}
-
 	void DrawHud() {
 		using namespace DemoGames;
 		DemoHud hud(Scene());
@@ -1316,55 +1664,49 @@ private:
 		const Car& p = m_cars[m_player];
 		const D2D1::ColorF accent = Rgba(1.0f, 0.22f, 0.32f);
 		const D2D1::ColorF cyan = Rgba(0.35f, 0.9f, 1.0f);
+		if(m_loading) { DrawLoading(hud); return; }
+		if(rain) DrawRain(hud);
 
 		if(m_session.Is(DemoPhase::Title)) {
-			const float w = 640.0f, h = 446.0f;
-			hud.Card(w, h, accent, 0.25f);
-			const float x = hud.CardX(w), y = hud.CardY(h);
-			hud.TextCenter("NIGHT APEX", W * 0.5f, y + 34.0f, 64.0f, Rgba(1, 1, 1));
-			hud.TextCenter("ARCADE NIGHT RACE", W * 0.5f, y + 110.0f, 20.0f, accent);
-			hud.TextCenter(Format("%d LAPS  -  4 CARS  -  BEAT THE GHOST", laps), W * 0.5f, y + 146.0f, 18.0f, Rgba(0.8f, 0.85f, 0.95f));
-			const std::pair<const char*, const char*> help[] = {
-				{"{NightApex/Throttle}", "THROTTLE"}, {"{NightApex/Brake}", "BRAKE / REVERSE"}, {"{NightApex/Steer}", "STEER"},
-				{"{NightApex/Handbrake}", "DRIFT (RELEASE FOR BOOST)"}, {"{NightApex/Respawn}", "RESET CAR"}};
-			float ly = y + 182.0f;
-			for(const auto& [control, action] : help) {
-				hud.Text(Prompt(control), x + 150.0f, ly, 16.0f, Rgba(1.0f, 1.0f, 1.0f));
-				hud.Text(action, x + 280.0f, ly, 16.0f, Rgba(0.75f, 0.8f, 0.9f));
-				ly += 20.0f;
-			}
-			const float pulse = 0.55f + 0.45f * std::sin(m_time * 4.0f);
-			DrawRoomScreen(hud, y + 304.0f);
-			const bool waiting = m_online && Net().State() != NetState::Host;
-			if(!m_typing) hud.TextCenter(waiting ? std::string("WAITING FOR THE HOST TO START") : Prompt("press {NightApex/Start} to start"), W * 0.5f, y + h - 44.0f, 22.0f, Rgba(1, 1, 1, pulse));
+			if(autopilot && !m_flow.check) return;
+			m_menu.Draw(hud, MenuView(), m_time);
+			if(m_menu.page == NA::Menu::Page::Room) DrawRoomScreen(hud, 46.0f, 390.0f);
+			hud.Text(Prompt(T("title.help")), 32.0f, H - 40.0f, 13.5f, Rgba(0.6f, 0.66f, 0.78f));
+			return;
+		}
+		if(m_session.Is(DemoPhase::Result)) {
+			if(m_ceremony) DrawCeremony(hud); else DrawResult(hud);
 			return;
 		}
 
 		// ---- top left: lap and times
 		hud.AccentPanel(20.0f, 20.0f, 300.0f, 128.0f, accent);
 		const int lapShown = (std::min)(laps, p.lapsDone + 1);
-		hud.Text("LAP", 36.0f, 28.0f, 16.0f, Rgba(0.7f, 0.75f, 0.85f));
+		hud.Text(T("hud.lap"), 36.0f, 28.0f, 16.0f, Rgba(0.7f, 0.75f, 0.85f));
 		hud.Text(Format("%d/%d", lapShown, laps), 36.0f, 44.0f, 40.0f);
 		const float lapClock = p.lapStarted && !p.finished ? m_raceTime - p.lapStartClock : (p.finished ? p.lastLap : m_raceTime);
-		hud.Text("TIME", 150.0f, 28.0f, 16.0f, Rgba(0.7f, 0.75f, 0.85f));
+		hud.Text(T("hud.time"), 150.0f, 28.0f, 16.0f, Rgba(0.7f, 0.75f, 0.85f));
 		hud.Text(FormatTime(m_session.Is(DemoPhase::Countdown) ? 0.0f : lapClock), 150.0f, 46.0f, 28.0f);
-		hud.Text("BEST", 36.0f, 98.0f, 14.0f, Rgba(0.7f, 0.75f, 0.85f));
+		hud.Text(T("hud.best"), 36.0f, 96.0f, 14.0f, Rgba(0.7f, 0.75f, 0.85f));
 		hud.Text(p.bestLap > 0.0f ? FormatTime(p.bestLap) : std::string("-:--.--"), 36.0f, 114.0f, 20.0f, cyan);
-		hud.Text("LAST", 150.0f, 98.0f, 14.0f, Rgba(0.7f, 0.75f, 0.85f));
+		hud.Text(T("hud.last"), 150.0f, 96.0f, 14.0f, Rgba(0.7f, 0.75f, 0.85f));
 		hud.Text(p.lastLap > 0.0f ? FormatTime(p.lastLap) : std::string("-:--.--"), 150.0f, 114.0f, 20.0f);
-		if(m_ghostActive) hud.Text("GHOST", 250.0f, 28.0f, 14.0f, cyan);
+		if(m_ghostActive) hud.TextRight(T("hud.ghost"), 312.0f, 28.0f, 14.0f, cyan);
 
 		// ---- top right: position
-		hud.AccentPanel(W - 200.0f, 20.0f, 180.0f, 96.0f, accent);
-		hud.Text("POS", W - 184.0f, 28.0f, 16.0f, Rgba(0.7f, 0.75f, 0.85f));
-		const int position = p.finished ? p.finishPosition : m_playerPosition;
-		hud.Text(Format("%d", position), W - 184.0f, 40.0f, 60.0f, position == 1 ? Rgba(1.0f, 0.85f, 0.25f) : Rgba(1, 1, 1));
-		hud.Text(Format("%s / %d", Ordinal(position), static_cast<int>(m_cars.size())), W - 140.0f, 72.0f, 22.0f);
+		if(m_online || m_flow.mode != NA::Mode::TimeAttack) {
+			hud.AccentPanel(W - 200.0f, 20.0f, 180.0f, 96.0f, accent);
+			hud.Text(T("hud.position"), W - 184.0f, 28.0f, 16.0f, Rgba(0.7f, 0.75f, 0.85f));
+			const int position = p.finished ? p.finishPosition : m_playerPosition;
+			hud.Text(Format("%d", position), W - 184.0f, 40.0f, 60.0f, position == 1 ? Rgba(1.0f, 0.85f, 0.25f) : Rgba(1, 1, 1));
+			hud.Text(Format("/ %d", static_cast<int>(m_cars.size())), W - 134.0f, 72.0f, 22.0f);
+		}
+		hud.TextRight(T(("course." + course + ".name").c_str()), W - 20.0f, 122.0f, 16.0f, Rgba(0.8f, 0.85f, 0.95f));
 
-		// ---- bottom right: speedometer
+		// ---- bottom right: speedometer (表示だけ 1.4 倍。体感の速さに合わせる)
 		const float sx = W - 300.0f, sy = H - 150.0f;
 		hud.AccentPanel(sx, sy, 280.0f, 130.0f, accent);
-		const int kmh = static_cast<int>(std::lround(p.speed * 3.6f));
+		const int kmh = static_cast<int>(std::lround(p.speed * 3.6f * 1.4f));
 		hud.TextRight(Format("%d", kmh), sx + 200.0f, sy + 8.0f, 64.0f, p.boostTime > 0.0f ? cyan : Rgba(1, 1, 1));
 		hud.Text("km/h", sx + 208.0f, sy + 44.0f, 18.0f, Rgba(0.7f, 0.75f, 0.85f));
 		hud.Text(Format("%d", m_gear), sx + 236.0f, sy + 10.0f, 30.0f, accent);
@@ -1377,7 +1719,7 @@ private:
 				: Rgba(0.95f, 0.95f, 1.0f, lit ? 0.9f : 0.15f);
 			hud.Panel(sx + 16.0f + i * 15.5f, sy + 86.0f, 12.0f, 8.0f, c);
 		}
-		hud.Text("DRIFT", sx + 16.0f, sy + 100.0f, 13.0f, Rgba(0.7f, 0.75f, 0.85f));
+		hud.Text(T("hud.drift"), sx + 16.0f, sy + 99.0f, 13.0f, Rgba(0.7f, 0.75f, 0.85f));
 		const float meter = p.boostTime > 0.0f ? 1.0f : p.driftMeter;
 		hud.Bar(sx + 66.0f, sy + 104.0f, 196.0f, 8.0f, meter, p.boostTime > 0.0f ? cyan : Rgba(0.3f, 0.7f, 1.0f, 0.9f));
 
@@ -1394,10 +1736,10 @@ private:
 		}
 		if(p.wrongWayTime > 0.8f && m_session.Is(DemoPhase::Playing)) {
 			const float pulse = 0.5f + 0.5f * std::sin(m_time * 10.0f);
-			hud.TextCenter("WRONG WAY", W * 0.5f, H * 0.35f, 46.0f, Rgba(1.0f, 0.2f, 0.2f, pulse));
+			hud.TextCenter(T("race.wrong_way"), W * 0.5f, H * 0.35f, 46.0f, Rgba(1.0f, 0.2f, 0.2f, pulse));
 		}
 		if(p.drifting && m_session.Is(DemoPhase::Playing)) {
-			hud.TextCenter(Format("DRIFT  %d%%", static_cast<int>(p.driftMeter * 100.0f)), W * 0.5f, H - 120.0f, 26.0f, cyan);
+			hud.TextCenter(Format("%s  %d%%", T("hud.drift").c_str(), static_cast<int>(p.driftMeter * 100.0f)), W * 0.5f, H - 120.0f, 26.0f, cyan);
 		}
 
 		if(m_session.Is(DemoPhase::Countdown)) {
@@ -1407,8 +1749,6 @@ private:
 		} else if(m_session.Is(DemoPhase::Playing) && m_session.phaseTime < 0.8f) {
 			hud.Countdown(0, m_session.phaseTime / 0.8f, Rgba(0.3f, 1.0f, 0.55f));
 		}
-
-		if(m_session.Is(DemoPhase::Result)) DrawResult(hud);
 	}
 
 	void DrawMinimap(DemoGames::DemoHud& hud, float x, float y, float w, float h) {
@@ -1432,16 +1772,14 @@ private:
 		float sx, sy;
 		map(m_track.Point(0), sx, sy);
 		hud.Dot(sx, sy, 7.0f, Rgba(1, 1, 1, 0.9f));
-		static const D2D1::ColorF colors[4] = {
-			D2D1::ColorF(1.0f, 0.2f, 0.25f, 1.0f), D2D1::ColorF(0.1f, 0.85f, 1.0f, 1.0f),
-			D2D1::ColorF(1.0f, 0.7f, 0.1f, 1.0f), D2D1::ColorF(0.75f, 0.35f, 1.0f, 1.0f)};
+		const auto color = [](const Car& car) { const auto& glow = NA::Spec(car.type).glow; return Rgba(glow[0], glow[1], glow[2]); };
 		for(size_t i = 0; i < m_cars.size(); ++i) {
-			if(i == m_player) continue;
+			if(i == m_player || !m_cars[i].active) continue;
 			const TransformComponent* t = m_cars[i].body.T();
 			if(!t) continue;
 			float mx, my;
 			map(t->position, mx, my);
-			hud.Dot(mx, my, 8.0f, colors[i % 4]);
+			hud.Dot(mx, my, 8.0f, color(m_cars[i]));
 		}
 		if(m_ghostActive) {
 			if(const TransformComponent* g = m_ghostTransform.TryGet()) {
@@ -1456,44 +1794,111 @@ private:
 			float mx, my;
 			map(t->position, mx, my);
 			hud.Dot(mx, my, 13.0f, Rgba(1, 1, 1));
-			hud.Dot(mx, my, 9.0f, colors[0]);
+			hud.Dot(mx, my, 9.0f, color(m_cars[m_player]));
 		}
+	}
+
+	void DrawLoading(DemoGames::DemoHud& hud) const {
+		using namespace DemoGames;
+		hud.Panel(0, 0, hud.W(), hud.H(), Rgba(0.008f, 0.01f, 0.025f, 1.0f));
+		const float y = hud.H() * 0.5f;
+		if(m_loadingCourse >= 0) {
+			const std::string key = std::string("course.") + NA::Courses()[static_cast<size_t>(m_loadingCourse)].id;
+			hud.TextCenter(T((key + ".name").c_str()), hud.W() * 0.5f, y - 60.0f, 52.0f, Rgba(1, 1, 1));
+			hud.TextCenter(T((key + ".about").c_str()), hud.W() * 0.5f, y + 14.0f, 18.0f, Rgba(0.72f, 0.78f, 0.88f));
+		}
+		const float progress = Clamp01(ScriptSceneAPI::Table()->backgroundLoadProgress(Scene()));
+		hud.Bar(hud.W() * 0.5f - 200.0f, y + 70.0f, 400.0f, 5.0f, progress, Rgba(1.0f, 0.22f, 0.32f));
+		hud.TextCenter(T("menu.loading"), hud.W() * 0.5f, y + 88.0f, 15.0f, Rgba(0.6f, 0.66f, 0.78f));
+	}
+
+	// Falling streaks over the picture; faster and flatter the faster the car goes.
+	void DrawRain(DemoGames::DemoHud& hud) const {
+		using namespace DemoGames;
+		const float speed = m_session.Is(DemoPhase::Title) ? 0.0f : Clamp01(m_cars[m_player].speed / 50.0f);
+		for(int i = 0; i < 90; ++i) {
+			const float seed = static_cast<float>(i) * 0.618034f, depth = 0.4f + 0.6f * (seed * 7.0f - std::floor(seed * 7.0f));
+			const float fall = m_time * (1.6f + depth * 1.3f) + seed * 5.0f;
+			const float across = seed * 13.0f - std::floor(seed * 13.0f), down = fall - std::floor(fall);
+			const float x = hud.W() * 0.5f + (across - 0.5f) * hud.W() * (1.0f + speed * down * 0.5f);
+			hud.Panel(x, down * (hud.H() + 80.0f) - 80.0f, 1.2f, 26.0f + 34.0f * depth, Rgba(0.75f, 0.85f, 1.0f, 0.06f + 0.09f * depth));
+		}
+	}
+
+	// One line of a table of places.
+	void DrawPlace(DemoGames::DemoHud& hud, float x, float y, float width, int place, const Car& car, const std::string& value, const std::string& more) const {
+		using namespace DemoGames;
+		const auto& spec = NA::Spec(car.type);
+		if(car.isPlayer) hud.Panel(x, y - 5.0f, width, 36.0f, Rgba(1.0f, 0.82f, 0.25f, 0.13f));
+		hud.Text(std::to_string(place), x + 14.0f, y, 22.0f, place == 1 ? Rgba(1.0f, 0.82f, 0.25f) : Rgba(1, 1, 1));
+		hud.Panel(x + 48.0f, y + 6.0f, 16.0f, 16.0f, Rgba(spec.glow[0], spec.glow[1], spec.glow[2]));
+		std::string name = T((std::string("car.") + spec.id + ".name").c_str());
+		if(car.isPlayer) name += "   " + T("result.you");
+		else if(car.peer) name += "   P" + std::to_string(car.index + 1);
+		hud.Text(name, x + 78.0f, y + 1.0f, 20.0f, car.isPlayer ? Rgba(1, 1, 1) : Rgba(0.8f, 0.85f, 0.95f));
+		hud.TextRight(value, x + width - 160.0f, y + 1.0f, 20.0f, Rgba(0.85f, 0.9f, 1.0f));
+		hud.TextRight(more, x + width - 16.0f, y + 1.0f, 20.0f, Rgba(0.35f, 0.9f, 1.0f));
 	}
 
 	void DrawResult(DemoGames::DemoHud& hud) {
 		using namespace DemoGames;
 		const Car& p = m_cars[m_player];
-		const float w = 560.0f, h = 340.0f;
-		const D2D1::ColorF gold = Rgba(1.0f, 0.82f, 0.25f);
-		hud.Card(w, h, gold, 0.35f);
-		const float x = hud.CardX(w), y = hud.CardY(h);
-		const float W = hud.W();
-		hud.TextCenter("RACE RESULT", W * 0.5f, y + 22.0f, 26.0f, Rgba(0.75f, 0.8f, 0.9f));
-		hud.TextCenter(Format("%d%s PLACE", p.finishPosition, Ordinal(p.finishPosition)), W * 0.5f, y + 58.0f, 56.0f,
-			p.finishPosition == 1 ? gold : Rgba(1, 1, 1));
-		hud.Text("TOTAL", x + 70.0f, y + 140.0f, 18.0f, Rgba(0.7f, 0.75f, 0.85f));
-		hud.Text(FormatTime(p.finishClock), x + 190.0f, y + 136.0f, 26.0f);
-		hud.Text("BEST LAP", x + 70.0f, y + 176.0f, 18.0f, Rgba(0.7f, 0.75f, 0.85f));
-		hud.Text(FormatTime(p.bestLap), x + 190.0f, y + 172.0f, 26.0f, Rgba(0.35f, 0.9f, 1.0f));
-		hud.Text("GHOST", x + 70.0f, y + 212.0f, 18.0f, Rgba(0.7f, 0.75f, 0.85f));
-		hud.Text(m_ghostBest > 0.0f ? FormatTime(m_ghostBest) : std::string("-"), x + 190.0f, y + 208.0f, 26.0f);
-		const float pulse = 0.55f + 0.45f * std::sin(m_time * 4.0f);
-		const bool waiting = m_online && Net().State() != NetState::Host;
-		hud.TextCenter(waiting ? "WAITING FOR THE HOST" : "PRESS R TO RACE AGAIN", W * 0.5f, y + h - 52.0f, 22.0f, Rgba(1, 1, 1, pulse));
-		if(!m_online) return;
-		// everybody's place, right of the own times
-		std::vector<const Car*> order;
-		for(const Car& car : m_cars) order.push_back(&car);
-		std::stable_sort(order.begin(), order.end(), [](const Car* a, const Car* b) {
-			if(a->finished != b->finished) return a->finished;
-			return a->finished ? a->finishClock < b->finishClock : a->progress > b->progress;
-		});
-		for(size_t i = 0; i < order.size(); ++i) {
-			const Car& car = *order[i];
-			const std::string who = car.peer ? Format("P%d", car.index + 1) : std::string("AI");
-			hud.Text(Format("%d  %s  %s", static_cast<int>(i) + 1, who.c_str(), car.finished ? FormatTime(car.finishClock).c_str() : "RACING"),
-				x + 340.0f, y + 140.0f + 26.0f * i, 18.0f, car.isPlayer ? gold : Rgba(0.85f, 0.9f, 1.0f));
+		const float W = hud.W(), w = 720.0f, x = (W - w) * 0.5f, y = 96.0f;
+		const D2D1::ColorF gold = Rgba(1.0f, 0.82f, 0.25f), soft = Rgba(0.72f, 0.78f, 0.88f), cyan = Rgba(0.35f, 0.9f, 1.0f);
+		const bool cup = !m_online && m_flow.mode == NA::Mode::Cup, alone = !m_online && m_flow.mode == NA::Mode::TimeAttack;
+		hud.Panel(0, 0, W, hud.H(), Rgba(0, 0, 0.02f, 0.35f));
+		hud.Panel(x, y, w, 540.0f, Rgba(0.015f, 0.02f, 0.045f, 0.92f));
+		hud.Panel(x, y, w, 5.0f, gold);
+		std::string heading = T(("course." + course + ".name").c_str());
+		if(cup) heading += "   " + T("result.round", {std::to_string(m_cupShown.race), std::to_string(NA::kCourses)});
+		hud.TextCenter(heading, W * 0.5f, y + 20.0f, 20.0f, soft);
+		hud.TextCenter(alone ? FormatTime(p.finishClock) : T(("place." + std::to_string(p.finishPosition)).c_str()), W * 0.5f, y + 46.0f, 52.0f, p.finishPosition == 1 ? gold : Rgba(1, 1, 1));
+		hud.Text(T("record.race") + "   " + FormatTime(p.finishClock), x + 60.0f, y + 126.0f, 19.0f);
+		if(m_newRace) hud.Text(T("result.record"), x + 60.0f, y + 150.0f, 15.0f, gold);
+		hud.Text(T("record.lap") + "   " + FormatTime(p.bestLap), x + 390.0f, y + 126.0f, 19.0f, cyan);
+		if(m_newLap) hud.Text(T("result.record"), x + 390.0f, y + 150.0f, 15.0f, gold);
+
+		// everybody's place: in a room the times still come in, else as the race ended
+		const std::vector<size_t>& order = m_online ? m_running : m_order;
+		float line = y + 186.0f;
+		if(!alone) for(size_t i = 0; i < order.size(); ++i, line += 42.0f) {
+			const Car& car = m_cars[order[i]];
+			const std::string points = cup ? "+" + std::to_string(DemoGames::NightApex::kPoints[(std::min)(i, DemoGames::NightApex::kPoints.size() - 1)]) + "  =  " + std::to_string(m_cupShown.points[static_cast<size_t>(car.index % NA::kCars)]) : std::string();
+			DrawPlace(hud, x + 40.0f, line, w - 80.0f, static_cast<int>(i) + 1, car, car.finished && car.finishClock <= p.finishClock + (m_online ? 1.0e6f : 0.0f) ? FormatTime(car.finishClock) : T("result.running"), points);
 		}
+		if(m_online) {
+			const bool host = Net().State() == NetState::Host;
+			hud.TextCenter(host ? Prompt(T("result.room_again")) : T("room.waiting"), W * 0.5f, kButtonY + 8.0f, 20.0f, Rgba(1, 1, 1, 0.6f + 0.4f * std::sin(m_time * 4.0f)));
+			return;
+		}
+		if(autopilot && !m_flow.check) return;
+		const char* first = !cup ? "result.again" : m_cupShown.running ? "result.next" : "result.ceremony";
+		for(int i = 0; i < 2; ++i) {
+			const bool chosen = i == m_resultLine;
+			hud.Panel(ButtonX(i), kButtonY, kButtonWidth, 44.0f, chosen ? Rgba(1.0f, 0.22f, 0.32f, 0.85f) : Rgba(0.13f, 0.15f, 0.22f, 0.95f));
+			hud.TextCenter(T(i ? "result.menu" : first), ButtonX(i) + kButtonWidth * 0.5f, kButtonY + 9.0f, 20.0f, Rgba(1, 1, 1));
+		}
+	}
+
+	// The end of a cup: the final table, and the thanks after the hardest one.
+	void DrawCeremony(DemoGames::DemoHud& hud) const {
+		using namespace DemoGames;
+		const float W = hud.W();
+		const D2D1::ColorF gold = Rgba(1.0f, 0.82f, 0.25f), soft = Rgba(0.72f, 0.78f, 0.88f);
+		const float shown = Clamp01(m_session.phaseTime * 1.5f);
+		const char* grade = DemoGames::NightApex::kGradeList[static_cast<size_t>(m_cupShown.grade)].id;
+		hud.Panel(0, 0, W, 190.0f, Rgba(0.01f, 0.012f, 0.03f, 0.72f * shown));
+		hud.TextCenter(T((std::string("grade.") + grade).c_str()) + "  " + T("result.cup"), W * 0.5f, 28.0f, 24.0f, soft);
+		hud.TextCenter(T(("cup.place" + std::to_string(m_cupPlace)).c_str()), W * 0.5f, 62.0f, 60.0f, Rgba(1.0f, m_cupPlace == 1 ? 0.82f : 0.95f, m_cupPlace == 1 ? 0.25f : 1.0f, shown));
+		const bool champion = m_cupPlace == 1 && m_cupShown.grade == DemoGames::NightApex::kGrades - 1;
+		const bool opened = m_cupPlace <= 2 && m_cupShown.grade + 1 < DemoGames::NightApex::kGrades;
+		hud.TextCenter(T(champion ? "cup.champion" : opened ? "cup.opened" : m_cupPlace <= 2 ? "cup.good" : "cup.again"), W * 0.5f, 140.0f, 20.0f, gold);
+		const float w = 620.0f, x = (W - w) * 0.5f, y = hud.H() - 270.0f;
+		hud.Panel(x, y, w, 196.0f, Rgba(0.015f, 0.02f, 0.045f, 0.88f));
+		const auto order = m_cupShown.Order();
+		for(size_t i = 0; i < order.size(); ++i)
+			DrawPlace(hud, x + 10.0f, y + 20.0f + 42.0f * i, w - 20.0f, static_cast<int>(i) + 1, m_cars[static_cast<size_t>(order[i])], "", T("result.points", {std::to_string(m_cupShown.points[static_cast<size_t>(order[i])])}));
+		hud.TextCenter(T(champion ? "cup.thanks" : "cup.continue"), W * 0.5f, hud.H() - 56.0f, 18.0f, Rgba(1, 1, 1, 0.6f + 0.4f * std::sin(m_time * 4.0f)));
 	}
 
 	// ------------------------------------------------------------------ tuning
@@ -1516,6 +1921,19 @@ private:
 	size_t m_player = 0;
 	int m_playerPosition = 1;
 	DemoGames::DemoSession m_session;
+	// menu, records and cup
+	Flow m_flow;
+	NA::Menu m_menu;
+	NA::Career m_career;
+	NA::Cup m_cupShown;            // the cup after this race (the career already holds the next step)
+	int m_courseIndex = 0, m_loadingCourse = -1;
+	float m_courseGrip = 1.0f;
+	bool m_loading = false;
+	bool m_ceremony = false;       // the closing screen of a cup
+	bool m_newLap = false, m_newRace = false;
+	int m_cupPlace = 0, m_resultLine = 0;
+	float m_mouseX = -1.0f, m_mouseY = -1.0f, m_checkTime = 0.0f, m_fireworkTime = 0.0f;
+	std::vector<size_t> m_running, m_order;   // places now, places when the player's race ended
 	// room
 	bool m_online = false;
 	bool m_searching = false;
@@ -1552,7 +1970,7 @@ private:
 	ComponentRef<AudioComponent> m_screechLoop;
 	ComponentRef<AudioComponent> m_music;
 	std::shared_ptr<AudioData> m_beepLow, m_beepHigh, m_checkpointSound, m_crashSound, m_boostSound;
-	std::shared_ptr<AudioData> m_lapSound, m_finishSound;
+	std::shared_ptr<AudioData> m_lapSound, m_finishSound, m_moveSound, m_chooseSound;
 	DemoGames::DemoEffectPool m_sparks, m_boostFx, m_fireworks;
 	int m_gear = 1;
 	float m_rpm = 0.0f;
@@ -1573,6 +1991,9 @@ inline void DescribeComponentSchema(schema::Tag<NightApexRace>, schema::Componen
 		sc::Bool("Autopilot"),
 		sc::Float("TrackWidth").Units("m"),
 		sc::Int("Checkpoints").Min(2),
+		sc::NameEnum("Course", { "bay", "dockside", "pine", "skyline" }),
+		sc::Bool("Rain", "Draws rain over the picture."),
+		sc::Bool("CupCheck", "Plays a whole cup by itself (automatic check)."),
 		sc::Array("TrackPoints", sc::FloatArray({}, 2), "Track centerline points [x, z].").Conditional(),
 	});
 }

@@ -1,0 +1,122 @@
+LanguageName: 日本語
+title:
+  tagline: 夜の街を、いちばん速く
+  help: "↑ ↓ えらぶ   ← → 変える   {NightApexMenu/Confirm} 決定   {NightApexMenu/Back} 戻る   Esc 設定"
+top:
+  resume: 大会のつづき
+  cup: グランプリ
+  single: 1 レース
+  time: タイムアタック
+  friends: 友だちと走る
+  records: 記録
+  language: 言語
+  language_name: 日本語
+  quit: 終わる
+page:
+  course: コース
+  time: タイムアタック
+  grade: クラス
+  car: 車をえらぶ
+  records: 記録
+  room: 友だちと走る
+menu:
+  paused: ポーズ
+  resume: つづける
+  settings: 設定
+  title: メニューへ戻る
+  quit: 終わる
+  back: 戻る
+  next: 次へ
+  loading: 読み込み中
+course:
+  bay: {name: ベイサーキット, about: ネオンと長いカーブ。はじめての人はここから。}
+  dockside: {name: ドックサイド, about: 雨の港。直角のカーブと、すべる道。}
+  pine: {name: パインリッジ, about: 夜明けの山道。カーブが次々につづく。}
+  skyline: {name: スカイライン, about: 夕焼けのビル街を全速で。}
+grade:
+  rookie: ルーキークラス
+  pro: プロクラス
+  apex: エイペックスクラス
+  closed: まだ出られない
+  locked: グランプリで 2 位までに入ると、次のクラスが開く。
+  about: ライバルの速さ。
+  about_cup: 4 つのコースを走り、合計の点で競う。
+car:
+  ember: {name: エンバー, about: 弱点がなく、あつかいやすい。}
+  azure: {name: アズール, about: 最高速がいちばん高い。すべりやすい。}
+  citrine: {name: シトリン, about: カーブに強い。直線は少し遅い。}
+  violet: {name: ヴァイオレット, about: 力強い加速。ドリフトのブーストが大きい。}
+  go: スタート
+  enter: 大会に出る
+spec: {power: 加速, top: 最高速, grip: グリップ, slide: ドリフト}
+record: {lap: ベストラップ, race: レースタイム}
+place: {"1": 1 位, "2": 2 位, "3": 3 位, "4": 4 位, none: "-"}
+room:
+  start: レースを始める
+  host: 部屋を開く
+  join: アドレスを入力
+  leave: 部屋を出る
+  driver: "{0} 号車"
+  address: この部屋のアドレス
+  waiting: 部屋の主を待っています
+  connecting: つないでいます…
+  searching: 近くの部屋をさがしています…
+  enter: アドレス
+  enter_help: "{NightApexMenu/Confirm} つなぐ   {NightApex/Join} やめる"
+net: {joined: ドライバーが入りました, left: ドライバーが出ました, left_room: 部屋を出ました}
+hud: {lap: 周, time: タイム, best: ベスト, last: 前の周, ghost: ゴースト, position: 順位, drift: ドリフト}
+race:
+  checkpoint: "チェックポイント {0}/{1}   {2}"
+  lap: "{0} 周目   {1}"
+  best_lap: "ベストラップ更新   {0}"
+  final_lap: 最後の 1 周
+  finish: ゴール
+  boost: "ドリフトブースト  {0}%"
+  wrong_way: 逆走しています
+result:
+  you: （あなた）
+  running: 走行中
+  record: 新記録！
+  round: "第 {0} 戦 / 全 {1} 戦"
+  next: 次のレースへ
+  again: もう一度走る
+  menu: メニューへ
+  ceremony: 最終結果へ
+  cup: グランプリ
+  points: "{0} 点"
+  room_again: "{NightApex/Retry} もう一度走る"
+cup:
+  place1: 優勝
+  place2: 準優勝
+  place3: 3 位
+  place4: 4 位
+  opened: 次のクラスに出られるようになった。
+  good: よい走りだった。
+  again: 2 位までに入ると、次のクラスに出られる。
+  champion: この夜、いちばん速いのはあなただ。
+  continue: 決定でメニューへ
+  thanks: NIGHT APEX を遊んでくれてありがとう
+settings:
+  bgm: 音楽
+  se: 効果音
+  vibration: 振動
+  fullscreen: 全画面
+  vsync: 垂直同期
+  controls: 操作の割り当て
+  quality: "画質: {0}"
+quality: {"0": 低, "1": 中, "2": 高, "3": 最高}
+controls:
+  hint: 操作を選び、使いたいキーやボタンを押す。Esc で取り消し
+  press: キーを押す…
+  reset: 元に戻す
+action:
+  NightApex:
+    Throttle: アクセル
+    Brake: ブレーキ / バック
+    Steer: {Negative: 左へ, Positive: 右へ}
+    Handbrake: ドリフト
+    Start: スタート
+    Retry: もう一度走る
+    Respawn: コースに戻る
+    Room: 部屋を開く
+    Join: アドレスを入力

@@ -1,10 +1,101 @@
 LanguageName: English
+title:
+  tagline: STREET RACING AFTER DARK
+  help: "↑ ↓ choose   ← → change   {NightApexMenu/Confirm} OK   {NightApexMenu/Back} back   Esc settings"
+top:
+  resume: Continue the cup
+  cup: Grand Prix
+  single: Single race
+  time: Time attack
+  friends: Race with friends
+  records: Records
+  language: Language
+  language_name: English
+  quit: Quit
+page:
+  course: Course
+  time: Time attack
+  grade: Class
+  car: Choose your car
+  records: Records
+  room: Race with friends
 menu:
   paused: Paused
   resume: Resume
   settings: Settings
+  title: Back to the menu
   quit: Quit
   back: Back
+  next: Next
+  loading: LOADING
+course:
+  bay: {name: Bay Circuit, about: Neon and long bends. A good place to begin.}
+  dockside: {name: Dockside, about: Right angles in the rain. The road is slippery.}
+  pine: {name: Pine Ridge, about: Dawn in the mountains. One bend after another.}
+  skyline: {name: Skyline, about: Full speed between the towers at sunset.}
+grade:
+  rookie: Rookie class
+  pro: Pro class
+  apex: Apex class
+  closed: Closed
+  locked: A top-two grand prix opens the next class.
+  about: How fast the rivals drive.
+  about_cup: Four courses. The most points win.
+car:
+  ember: {name: Ember, about: No weakness. Easy to drive.}
+  azure: {name: Azure, about: The highest top speed. Slides early.}
+  citrine: {name: Citrine, about: Holds the road. Slower on the straight.}
+  violet: {name: Violet, about: Strong engine. Drifts give a big boost.}
+  go: Start the race
+  enter: Enter the cup
+spec: {power: Power, top: Top speed, grip: Grip, slide: Drift}
+record: {lap: Best lap, race: Race time}
+place: {"1": 1st place, "2": 2nd place, "3": 3rd place, "4": 4th place, none: "-"}
+room:
+  start: Start the race
+  host: Open a room
+  join: Enter an address
+  leave: Leave the room
+  driver: Car {0}
+  address: Address of this room
+  waiting: Waiting for the host
+  connecting: Connecting...
+  searching: Looking for rooms nearby...
+  enter: Address
+  enter_help: "{NightApexMenu/Confirm} connect   {NightApex/Join} cancel"
+net: {joined: A driver joined, left: A driver left, left_room: You left the room}
+hud: {lap: LAP, time: TIME, best: BEST, last: LAST, ghost: GHOST, position: POSITION, drift: DRIFT}
+race:
+  checkpoint: "Checkpoint {0}/{1}   {2}"
+  lap: "Lap {0}   {1}"
+  best_lap: "New best lap   {0}"
+  final_lap: Final lap
+  finish: Finish
+  boost: "Drift boost  {0}%"
+  wrong_way: WRONG WAY
+result:
+  you: (you)
+  running: still racing
+  record: New record!
+  round: "Race {0} of {1}"
+  next: Next race
+  again: Race again
+  menu: To the menu
+  ceremony: Final result
+  cup: Grand Prix
+  points: "{0} points"
+  room_again: "{NightApex/Retry} race again"
+cup:
+  place1: CHAMPION
+  place2: 2nd PLACE
+  place3: 3rd PLACE
+  place4: 4th PLACE
+  opened: The next class is open.
+  good: Well driven.
+  again: Second place or better opens the next class.
+  champion: You are the fastest driver of the night.
+  continue: Press OK to go back to the menu
+  thanks: Thank you for playing NIGHT APEX
 settings:
   bgm: Music
   se: Sound
@@ -27,3 +118,5 @@ action:
     Start: Start
     Retry: Race again
     Respawn: Reset car
+    Room: Open a room
+    Join: Enter an address

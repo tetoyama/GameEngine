@@ -5,7 +5,7 @@
 Scene / Prefab YAML stores each component as an item of an entity's `Components` list: `- Component: <Name>` followed by the fields below at the same level. Machine-readable form: [components.schema.json](components.schema.json), [scene.schema.json](scene.schema.json). Validate a file with `GameEngine.exe --validate-scene <file>`.
 
 - Components: 115 (115 fully described; 31 use REFLECT_FIELD, 80 have a schema descriptor)
-- Fields: 801
+- Fields: 804
 - Types: `vector3 {x, y, z}` is a map, `[3 numbers]` is a flow sequence, `assetRef` is a path string or `{guid, path}` (FormatVersion 2), `entityRef` is the `Entity` ID of another entity in the same file (0 = none).
 - Flags: *optional* = only written in some states (not in the default encode); *runtime state* = saved but overwritten at runtime; *editor-only* = editor state with no runtime effect; *legacy* = read by decode, never written.
 
@@ -87,7 +87,7 @@ Scene / Prefab YAML stores each component as an item of an entity's `Components`
 | [AnimatorTimelineDriver](#animatortimelinedriver) | Script: Samples | 3 | reflected+declared |
 | [AssemblyArenaGame](#assemblyarenagame) | Game: AssemblyArena | 10 | reflected+declared |
 | [NightApexCar](#nightapexcar) | Game: Demo Games | 4 | declared |
-| [NightApexRace](#nightapexrace) | Game: Demo Games | 6 | declared |
+| [NightApexRace](#nightapexrace) | Game: Demo Games | 9 | declared |
 | [ShardfallGame](#shardfallgame) | Game: Demo Games | 6 | declared |
 | [PrismRunner](#prismrunner) | Game: Demo Games | 1 | declared |
 | [PrismRunGame](#prismrungame) | Game: Demo Games | 6 | declared |
@@ -1381,6 +1381,9 @@ Night Apex race controller.
 | `Autopilot` | bool | `false` |  |  |  |
 | `TrackWidth` | float | `14.0` | m |  |  |
 | `Checkpoints` | int | `8` | >= 2 |  |  |
+| `Course` | enum (name) | `"bay"` | bay, dockside, pine, skyline |  |  |
+| `Rain` | bool | `false` |  |  | Draws rain over the picture. |
+| `CupCheck` | bool | `false` |  |  | Plays a whole cup by itself (automatic check). |
 | `TrackPoints` | array<array<float>[2]> |  |  | optional | Track centerline points [x, z]. |
 | `ScriptName` | string |  |  | optional | Script type name written by the CustomScriptComponent base encode. |
 

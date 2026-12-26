@@ -40,6 +40,7 @@ protected:
 	virtual void OnPlayPressed() { StartGame(); }      // ステージ選択などで別の Scene へ移る時に差し替える
 	virtual bool HasNextStage() const { return false; }
 	virtual void OnNextStage() {}
+	virtual void OnTitlePressed() { Show(Screen::Title); }   // ポーズ画面の「タイトルへ」
 	virtual bool LocksCursor() const { return false; } // 遊んでいる間、カーソルを隠して留める (マウスで見回すゲーム)
 	virtual bool PausesOnKey() const { return true; }  // false の間、Esc はポーズを出さない (持ち物などの画面を閉じるのに使う)
 	virtual const char* LogName() const { return "menu"; }

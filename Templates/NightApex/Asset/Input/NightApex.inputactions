@@ -108,3 +108,48 @@ Maps:
         Type: Button
         Bindings:
           - Path: <Keyboard>/backspace
+  - Name: NightApexMenu
+    Actions:
+      - Name: Up
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/upArrow
+          - Path: <Keyboard>/w
+          - Path: <Gamepad>/dpad/up
+          - Path: <Gamepad>/leftStick/up
+      - Name: Down
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/downArrow
+          - Path: <Keyboard>/s
+          - Path: <Gamepad>/dpad/down
+          - Path: <Gamepad>/leftStick/down
+      - Name: Left
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/leftArrow
+          - Path: <Keyboard>/a
+          - Path: <Gamepad>/dpad/left
+          - Path: <Gamepad>/leftStick/left
+      - Name: Right
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/rightArrow
+          - Path: <Keyboard>/d
+          - Path: <Gamepad>/dpad/right
+          - Path: <Gamepad>/leftStick/right
+      - Name: Confirm
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/enter
+          - Path: <Keyboard>/space
+          - Path: <Gamepad>/buttonSouth
+      - Name: Back
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/backspace
+          - Path: <Gamepad>/buttonEast
+      - Name: Click
+        Type: Button
+        Bindings:
+          - Path: <Mouse>/leftButton

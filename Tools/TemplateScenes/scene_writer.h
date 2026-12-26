@@ -365,5 +365,6 @@ std::vector<Output> ThirdPersonScenes();
 std::vector<Output> VoxelScenes();
 std::vector<Output> ParkourScenes();
 std::vector<Output> MultiplayerScenes();
+std::vector<Output> RacingScenes(const std::filesystem::path& templates);   // 車や画面を NightApex の Main.scene から写す
 
 } // namespace scenes

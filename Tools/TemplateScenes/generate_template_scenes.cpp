@@ -14,7 +14,8 @@
 //   voxel_scene.cpp       VoxelWorld
 //   parkour_scene.cpp     Parkour
 //   multiplayer_scene.cpp Multiplayer
-// NightApex / PrismRun / ToppleYard / MaterialGallery / StarterScene のシーンはエディタで編集する。
+//   racing_scene.cpp      NightApex の 2 〜 4 番目のコース (Main.scene はエディタで編集し、変えたら作り直す)
+// PrismRun / ToppleYard / MaterialGallery / StarterScene のシーンはエディタで編集する。
 #include "ui_writer.h"
 
 #include <cstring>
@@ -136,6 +137,7 @@ int main(int argc, char** argv){
 	for(scenes::Output& output : scenes::VoxelScenes()) outputs.push_back(std::move(output));
 	for(scenes::Output& output : scenes::ParkourScenes()) outputs.push_back(std::move(output));
 	for(scenes::Output& output : scenes::MultiplayerScenes()) outputs.push_back(std::move(output));
+	for(scenes::Output& output : scenes::RacingScenes(root)) outputs.push_back(std::move(output));
 	int written = 0;
 	for(const scenes::Output& output : outputs){
 		const std::string name = output.path.substr(0, output.path.find('/'));

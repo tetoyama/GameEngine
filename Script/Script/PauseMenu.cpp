@@ -1,4 +1,5 @@
 #include "PauseMenu.h"
+#include "Net/NetScriptAPI.h"
 
 void PauseMenu::OnStart(){
 	GameMenu::OnStart();
@@ -13,6 +14,13 @@ void PauseMenu::OnGameUpdate(float dt){
 	Show(Screen::Paused);
 	if(openAtStart != "pause") OpenSettings();
 	if(openAtStart == "controls") OpenControls();
+}
+
+void PauseMenu::OnTitlePressed(){
+	if(titleScene.empty()) return;
+	const NetAPI net(GetModuleTable<ScriptNetAPI>(), ref);
+	if(net.State() != NetState::Offline && net.State() != NetState::Host) net.Leave();
+	OpenScene(titleScene);
 }
 
 // "Help" という Text があれば、操作の説明を出す (文字列表の hud.help と、パッドを触っている間は hud.help_pad)。

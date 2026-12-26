@@ -3680,10 +3680,37 @@
         "Component": {
           "const": "NightApexRace"
         },
+        "Course": {
+          "default": "bay",
+          "oneOf": [
+            {
+              "const": "bay"
+            },
+            {
+              "const": "dockside"
+            },
+            {
+              "const": "pine"
+            },
+            {
+              "const": "skyline"
+            }
+          ]
+        },
+        "CupCheck": {
+          "default": false,
+          "description": "Plays a whole cup by itself (automatic check).",
+          "type": "boolean"
+        },
         "Laps": {
           "default": 3,
           "minimum": 1.0,
           "type": "integer"
+        },
+        "Rain": {
+          "default": false,
+          "description": "Draws rain over the picture.",
+          "type": "boolean"
         },
         "ScriptName": {
           "description": "Script type name written by the CustomScriptComponent base encode.",

@@ -12,6 +12,7 @@ class PauseMenu : public GameMenu {
 
 	BEGIN_SCRIPT_REFLECT(PauseMenu)
 		SCRIPT_REFLECT_FIELD(bool, lockCursor, true, ScriptTooltip("Hide and hold the cursor while playing (games that look around with the mouse)"))
+		SCRIPT_REFLECT_FIELD(std::string, titleScene, "", ScriptTooltip("Scene that the button \"Pause Title\" opens. Leaves the room when somebody else hosts it"))
 		SCRIPT_REFLECT_FIELD(std::string, openAtStart, "", ScriptHeader("Check"), ScriptTooltip("Opens this screen after one second: pause, settings or controls (used by the automatic check)"))
 
 public:
@@ -25,6 +26,7 @@ protected:
 	void OnGameStart() override {}
 	void OnGameUpdate(float dt) override;
 	bool LocksCursor() const override { return lockCursor; }
+	void OnTitlePressed() override;
 
 private:
 	void UpdateHelp();

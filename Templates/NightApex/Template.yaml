@@ -1,6 +1,6 @@
 FormatVersion: 1
 DisplayName: Night Apex (Racing)
-Description: 夜のサーキットを走るアーケードレース。PhysX のレイキャスト車輪サスペンションとドリフト、チェックポイントと周回、ベストラップのゴースト、AI ライバル 3 台、TAA とスピード感のある追従カメラ、約 150 灯のコース照明 (Clustered Lighting)。
+Description: 題名から表彰まで通して遊べるアーケードレース。4 コース (夜の湾岸、雨の港、朝の山、夕暮れの都心)、4 戦のグランプリ、1 レース、ゴーストと走るタイムアタック、性能の違う 4 台、3 段階の強さ、記録の保存、日本語と英語、最大 4 人の通信対戦。
 Category: Sample
 Tags: [game, racing, physics, vehicle, taa, clustered-lighting, gpu-culling, play-mode]
 Thumbnail: thumbnail.png
@@ -27,3 +27,14 @@ Verification:
     PixelTolerance: 2
     TimeoutSeconds: 900
     ExpectLog: ['.racer. start cars=4']
+  # Drives the menu and a whole cup by itself: 4 races (to the second checkpoint) on 4 courses, the points, the ceremony, back to the title.
+  # Courses load in the background, so the frame a race starts on varies: judge this case by the log only (no baseline).
+  - Name: cup
+    Scene: Asset/Scene/CupCheck.scene
+    CaptureView: player
+    CaptureFrame: 7500
+    Arguments: [--play, --player-view-realtime, 1280x720]
+    PerfFrames: 0
+    PixelTolerance: 2
+    TimeoutSeconds: 2400
+    ExpectLog: ['.racer. event mode=1 course=bay', '.racer. opening Asset/Scene/Dockside.scene', '.racer. opening Asset/Scene/PineRidge.scene', '.racer. opening Asset/Scene/Skyline.scene', '.racer. cup race=4 points=', '.racer. cup done place=[1-4]', '.racer. opening Asset/Scene/Main.scene']

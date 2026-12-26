@@ -4,6 +4,7 @@
 Origins:
   - {Path: Asset/Model/Basic/, Origin: Tools/SurfaceTextures/generate_models.cpp が計算で作る}
   - {Path: Asset/Model/Characters/, Origin: Tools/Characters/generate_characters.cpp が計算で作る}
+  - {Path: Asset/Model/Vehicle/, Origin: Tools/SurfaceTextures/generate_models.cpp が計算で作る}
   - {Path: Asset/Texture/Surface/, Origin: Tools/SurfaceTextures/generate_surfaces.cpp が計算で作る}
   - {Path: Asset/Texture/Decal/, Origin: Tools/SurfaceTextures/generate_surfaces.cpp が計算で作る}
   - {Path: Asset/Effect/Basic/, Origin: Tools/Effects/generate_effects.cpp が計算で作る}

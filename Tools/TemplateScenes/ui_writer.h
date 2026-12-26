@@ -113,15 +113,16 @@ inline std::string Sound(const std::string& file, double volume, const std::stri
 }
 
 // 置くだけのポーズ画面一式 (PauseMenu)。lockCursor: 遊んでいる間カーソルを隠す。open: 始まって 1 秒後に開く画面 (自動の確認用)。
-inline void PauseScreens(Scene& scene, const SettingsOptions& options, bool lockCursor = false, const std::string& open = {}){
+inline void PauseScreens(Scene& scene, const SettingsOptions& options, bool lockCursor = false, const std::string& open = {}, const std::string& titleScene = {}){
 	const int pause = Canvas(scene, "Pause UI", false, 0.6);
-	scene.Add("Pause Panel", {.parent = pause}, {UIRect({.y = -20, .width = 420, .height = 320}), Image(kInk, 0.94)});   // 後ろに題名などがあっても読めるように
+	scene.Add("Pause Panel", {.parent = pause}, {UIRect({.y = titleScene.empty() ? -20.0 : 6.0, .width = 420, .height = titleScene.empty() ? 320.0 : 376.0}), Image(kInk, 0.94)});   // 後ろに題名などがあっても読めるように
 	Words(scene, pause, "Pause Heading", {.y = -130, .width = 800, .height = 60}, "@menu.paused", 48, kGold);
 	Button(scene, pause, "Pause Resume", -30, "@menu.resume");
 	Button(scene, pause, "Pause Settings", 30, "@menu.settings");
-	Button(scene, pause, "Pause Quit", 90, "@menu.quit");
+	if(!titleScene.empty()) Button(scene, pause, "Pause Title", 90, "@menu.title");
+	Button(scene, pause, "Pause Quit", titleScene.empty() ? 90 : 146, "@menu.quit");
 	SettingsScreens(scene, options);
-	scene.Add("Menu", {}, {Component("ScriptComponent", {}, std::string("        PauseMenu:\n          lockCursor: ") + Bool(lockCursor) + "\n          openAtStart: \"" + open + "\"\n")});
+	scene.Add("Menu", {}, {Component("ScriptComponent", {}, std::string("        PauseMenu:\n          lockCursor: ") + Bool(lockCursor) + (titleScene.empty() ? "" : "\n          titleScene: \"" + titleScene + "\"") + "\n          openAtStart: \"" + open + "\"\n")});
 	scene.Add("UI Sound", {}, {Sound("Asset/Audio/Synth/Click.wav", 0.4, "UI")});
 }
 

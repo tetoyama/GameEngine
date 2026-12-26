@@ -8,3 +8,4 @@ Game:
   IncludeAssets:
     - Asset/Audio/Synth/Checkpoint.wav
     - Asset/Audio/Synth/Clear.wav
+    - Asset/Audio/Synth/Focus.wav

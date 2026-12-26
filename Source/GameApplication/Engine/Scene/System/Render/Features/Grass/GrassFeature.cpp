@@ -85,8 +85,17 @@ struct Shape {
 	std::shared_ptr<ModelData> model;
 	XMFLOAT4X4 world{};
 	Box bounds;
+	uint64_t content = 0;       // 形だけ (位置を含まない)
 	uint64_t signature = 0;
 	uint64_t entity = 0;
+
+	// 物理が書き戻した位置には、止まっている物でもごく小さい計算誤差が乗る。それは動いたとみなさない。
+	bool SamePlace(const Shape& other) const {
+		for(int row = 0; row < 4; ++row) for(int column = 0; column < 4; ++column){
+			if(std::fabs(world.m[row][column] - other.world.m[row][column]) > 0.001f) return false;
+		}
+		return true;
+	}
 
 	const std::vector<ModelMeshGeometryCpuData>& Meshes() const { return model ? model->MeshGeometry : owned; }
 
@@ -242,23 +251,23 @@ private:
 		const ModelRendererComponent* renderer = components.GetComponent<ModelRendererComponent>(entity);
 		const TerrainComponent* terrain = ground ? components.GetComponent<TerrainComponent>(entity) : nullptr;
 		XMStoreFloat4x4(&shape.world, transform->CalculateWorldMatrix(transform, &components));
-		shape.signature = entity.GetPackedValue();
-		shape.entity = shape.signature;
-		for(const auto& row : shape.world.m) for(const float value : row) Combine(shape.signature, value);
+		shape.entity = shape.content = entity.GetPackedValue();
 		if(terrain && !terrain->HeightMap.empty()){
-			Combine(shape.signature, TerrainMeshBuilder::ComputeSignature(terrain->Scale, terrain->HeightMap));
+			Combine(shape.content, TerrainMeshBuilder::ComputeSignature(terrain->Scale, terrain->HeightMap));
 		}else if(renderer && renderer->model && !renderer->model->MeshGeometry.empty() &&
 			!(renderer->model->AiScene && ModelCullingBoundsProvider::HasSkinnedMesh(*renderer->model->AiScene))){
 			shape.model = renderer->model;
-			Combine(shape.signature, reinterpret_cast<uintptr_t>(shape.model.get()));
-			Combine(shape.signature, shape.model->GetGeometryRevision());
+			Combine(shape.content, reinterpret_cast<uintptr_t>(shape.model.get()));
+			Combine(shape.content, shape.model->GetGeometryRevision());
 		}else{
 			return false;
 		}
-		if(previous && previous->signature == shape.signature){
+		if(previous && previous->content == shape.content && previous->SamePlace(shape)){
 			shape = *previous;
 			return true;
 		}
+		shape.signature = shape.content;
+		for(const auto& row : shape.world.m) for(const float value : row) Combine(shape.signature, value);
 		if(!shape.model){
 			ModelMeshGeometryCpuData mesh;
 			if(!TerrainMeshBuilder::Build(terrain->Scale, terrain->HeightMap, mesh.vertices, mesh.indices)) return false;
@@ -300,7 +309,7 @@ private:
 			const Shape* previous = found == known.end() ? nullptr : found->second;
 			Shape shape;
 			if(!MakeShape(components, other, false, shape, previous)) continue;
-			if(compare && previous && previous->signature != shape.signature){
+			if(compare && previous && !previous->SamePlace(shape)){
 				lawn.movers.insert(other.GetPackedValue());
 				continue;
 			}
