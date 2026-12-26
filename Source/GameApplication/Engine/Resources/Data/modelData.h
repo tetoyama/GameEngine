@@ -6,6 +6,7 @@
 #pragma once
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 #include <unordered_map>
@@ -89,17 +90,30 @@ struct ModelPoseCache {
 	std::vector<aiVector3D> bindPositions;
 };
 
+namespace clipedit { struct ClipEdit; class BakedClip; }
+
 struct AnimationData {
 	std::string FilePath;
 	const aiScene* Scene = nullptr;
 	aiAnimation* Animation = nullptr;
 	bool isImported = true;
 
+	// `.clip` (ClipEdit.h) の時だけ。Animation は Baked の中を指し、EditSource は Scene の中の元の動き (無ければ null)。
+	std::shared_ptr<clipedit::BakedClip> Baked;
+	const aiAnimation* EditSource = nullptr;
+	std::string EditSourceName;
+	long long EditStamp = 0;             // 読んだ File の更新時刻
+
 	// Channel ごとの Bone 番号 (-1 = この Model に無い)。AnimationPoseEvaluator が最初の計算で作る。
 	mutable const aiAnimation* BoundAnimation = nullptr;
 	mutable std::vector<std::int32_t> ChannelBones;
 
 	void Release(){
+		if(Baked){
+			Animation = nullptr;
+			EditSource = nullptr;
+			Baked.reset();
+		}
 		if(isImported && Scene){
 			aiReleaseImport(Scene);
 			Scene = nullptr;
@@ -276,6 +290,14 @@ public:
 	// 各InstanceはこのKeyを自分のAnimationBlend::nameに入れる (旧来の固定名 "Idle" 等は共有ModelData上で
 	// 最初のInstanceのClipに固定されていた)。
 	std::string AcquireAnimationClip(const char* fileName);
+
+	// edit を焼き込んで key の動きにする。既にあれば中身だけ替えるので、再生中の物にもそのまま映る。
+	// 元の動きの File が読めない時は false (その場合も、初期姿勢からの動きとして使える)。
+	bool SetClipEdit(const std::string& key, const clipedit::ClipEdit& edit, const std::string& filePath);
+	static std::string ClipKey(const std::string& fileName);
+	void MarkClipSaved(const std::string& key);          // 今の中身が File と同じになった
+	void ReloadClip(const std::string& key);             // File の中身へ戻す
+	bool BindPose(const std::string& bone, aiQuaternion& rotation, aiVector3D& position) const;   // Skin の骨でなければ false
 
 	bool HasImportedAnimationSource(const std::string& filePath) const;
 

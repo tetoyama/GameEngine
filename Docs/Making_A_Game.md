@@ -74,6 +74,21 @@ Engine の `Script.dll` は構成ごとに `Script/Bin/Debug` と `Script/Bin/Re
   (Dynamic のカプセルを毎 Frame 自分の速度で動かすプレイヤーは、横には運ばれない)。
 - 再生中はスクリプトの後に値を書くので、同じ値をスクリプトが書いても Sequence が勝つ。
 
+### 動きを直す (骨のアニメーション)
+
+`Window` → `Clip Editor`。元の FBX / GLB は触らず、上に足した分だけを `.clip` に保存する。
+
+1. Scene に、その骨格のモデルを置いて選ぶ (下見に使う)。
+2. 一番上の欄に、直したい動きのファイル (`.glb` / `.fbx`) を Assets Browser から落とす。Animator の State にある `Edit Motion` からでも開ける。
+3. 骨を選ぶ (一覧か、Editor View の丸をクリック)。輪を回すと、赤い線の時刻に Key ができる。数字で入れてもよい。
+4. 手や足は `W` で移動に切り替えて引っぱる。`IK` が入っていれば、肘と膝が付いて来る。`E` で回転へ戻る。
+5. `Play` で確かめて `Save`。Animator の Clip に `.clip` を指定すると、普通のモーションと同じに使える。
+
+- 値は元の動きへの上乗せ。Key が 1 つだけなら、動きの最初から最後まで同じだけずれる。一瞬だけ直すなら `Only around here`。
+- `Start` / `End` で使う範囲を切り出し、`Speed` で速さを変え、`Loop blend` で終わりを初めへつなぐ。
+- `New` は、立ち姿から全部を自分で作る。長さは `Length`。
+- 元の動きが変わっても、上乗せはそのまま残る。
+
 ## 3. 見た目
 
 - 同梱のモデルは `Asset/Model/Basic`: 木、岩、茂み、生け垣の 1 区画 (`hedge_a.obj` と `hedge_b.obj`、1 x 1.3 x 1 m)。

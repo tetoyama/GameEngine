@@ -17,6 +17,7 @@
 #include "UI/SceneStorageSettingsPanel.h"
 #include "UI/ModuleManagerPanel.h"
 #include "UI/AnimatorEditorPanel.h"
+#include "UI/ClipEditorPanel.h"
 #include "UI/MaterialGraphPanel.h"
 #include "UI/AudioMixerPanel.h"
 #include "UI/ProfilerWindow.h"
@@ -63,6 +64,7 @@ void EditorService::Initialize(EditorServiceContext context) {
 	UIs.push_back({"SceneStorageSettings", new SceneStorageSettingsPanel()});
 	UIs.push_back({"ModuleManager", new ModuleManagerPanel()});
 	UIs.push_back({"AnimatorEditor", new AnimatorEditorPanel()});
+	UIs.push_back({"ClipEditor", new ClipEditorPanel()});
 	UIs.push_back({"MaterialGraph", new MaterialGraphPanel()});
 	UIs.push_back({"AudioMixer", new AudioMixerPanel()});
 	UIs.push_back({"Profiler", new ProfilerWindow()});

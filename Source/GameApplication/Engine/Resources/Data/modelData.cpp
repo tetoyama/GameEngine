@@ -12,6 +12,7 @@
 #include "Graphics/graphicsContext.h"
 #include "Project/ProjectAssetPaths.h"
 #include "modelImportCache.h"
+#include "Scene/System/Animation/ClipEditYaml.h"
 #include "Scene/System/Render/Animation/AnimationPoseEvaluator.h"
 
 aiQuaternion InterpolateRotation(
@@ -206,15 +207,49 @@ void ModelData::UpdateBoneMatrix(aiNode* node, aiMatrix4x4 Matrix) {
 	}
 }
 
+static long long FileStamp(const std::string& path){
+	std::error_code error;
+	const auto time = std::filesystem::last_write_time(project::PathFromEngineString(path), error);
+	return error ? 0 : static_cast<long long>(time.time_since_epoch().count());
+}
+
 std::string ModelData::AcquireAnimationClip(const char* fileName){
 	if(!fileName || fileName[0] == '\0'){
 		return {};
 	}
-	const std::string key = "clip:" + project::ResolveAssetPathWithFallback(fileName);
-	if(!m_Animation.contains(key)){
+	const std::string key = ClipKey(fileName);
+	const auto found = m_Animation.find(key);
+	if(found == m_Animation.end()){
 		LoadAnimation(fileName, key.c_str());
+	} else if(found->second.Baked && found->second.EditStamp != FileStamp(found->second.FilePath)){
+		ReloadClip(key);      // 編集画面で保存された
 	}
 	return m_Animation.contains(key) ? key : std::string{};
+}
+
+std::string ModelData::ClipKey(const std::string& fileName){
+	return "clip:" + project::ResolveAssetPathWithFallback(fileName);
+}
+
+void ModelData::MarkClipSaved(const std::string& key){
+	if(const auto found = m_Animation.find(key); found != m_Animation.end()) found->second.EditStamp = FileStamp(found->second.FilePath);
+}
+
+void ModelData::ReloadClip(const std::string& key){
+	const auto found = m_Animation.find(key);
+	if(found == m_Animation.end()) return;
+	const std::string path = found->second.FilePath;
+	LoadAnimation(path.c_str(), key.c_str());
+}
+
+bool ModelData::BindPose(const std::string& bone, aiQuaternion& rotation, aiVector3D& position) const {
+	const auto index = m_BoneIndexMap.find(bone);
+	if(!AiScene || index == m_BoneIndexMap.end()) return false;
+	const ModelPoseCache& cache = AnimationPoseEvaluator::PoseCache(*this);
+	if(index->second >= cache.isSkinBone.size() || !cache.isSkinBone[index->second]) return false;
+	rotation = cache.bindRotations[index->second];
+	position = cache.bindPositions[index->second];
+	return true;
 }
 
 bool ModelData::HasImportedAnimationSource(const std::string& filePath) const {
@@ -249,6 +284,37 @@ static void DropRestPositionKeys(const aiScene* scene, const std::string& path){
 	}
 }
 
+bool ModelData::SetClipEdit(const std::string& key, const clipedit::ClipEdit& edit, const std::string& filePath){
+	AnimationData& data = m_Animation[key];
+	data.FilePath = filePath;
+	data.isImported = true;
+	const std::string wanted = edit.source.empty() ? std::string() : edit.source + "|" + edit.sourceClip;
+	bool found = true;
+	if(!data.Baked || data.EditSourceName != wanted){
+		if(data.Scene) aiReleaseImport(data.Scene);
+		data.Scene = nullptr;
+		data.EditSource = nullptr;
+		data.EditSourceName = wanted;
+		// `.clip` を元にはできない (自分を指すと終わらない)。
+		if(!edit.source.empty() && !clipedit::IsClipFile(project::PathFromEngineString(edit.source))){
+			const std::string resolved = project::ResolveAssetPathWithFallback(edit.source);
+			data.Scene = model_import_cache::ImportScene(resolved.c_str(), aiProcess_ConvertToLeftHanded);
+			if(data.Scene){
+				DropRestPositionKeys(data.Scene, resolved);
+				for(unsigned int i = 0; i < data.Scene->mNumAnimations && !data.EditSource; ++i){
+					if(edit.sourceClip.empty() || edit.sourceClip == data.Scene->mAnimations[i]->mName.C_Str()) data.EditSource = data.Scene->mAnimations[i];
+				}
+			}
+		}
+	}
+	if(!edit.source.empty() && !data.EditSource) found = false;
+	if(!data.Baked) data.Baked = std::make_shared<clipedit::BakedClip>();
+	data.Baked->Bake(edit, data.EditSource, [&](const std::string& bone, clipedit::Pose& out){ return BindPose(bone, out.rotation, out.position); });
+	data.Animation = &data.Baked->animation;
+	data.BoundAnimation = nullptr;       // 骨の並びが変わったかもしれないので、結び直させる
+	return found;
+}
+
 void ModelData::LoadAnimation(const char* FileName, const char* Name){
 	if(!FileName || !Name || FileName[0] == '\0' || Name[0] == '\0'){
 		return;
@@ -262,6 +328,19 @@ void ModelData::LoadAnimation(const char* FileName, const char* Name){
 	// Project起動時は相対パスを Project → Engine の順に解決する (Model本体の resourceLoader と同じ)。
 	const std::string resolvedPath = project::ResolveAssetPathWithFallback(FileName);
 	FileName = resolvedPath.c_str();
+
+	if(clipedit::IsClipFile(project::PathFromEngineString(resolvedPath))){
+		clipedit::ClipEdit edit;
+		std::string error;
+		if(!clipedit::Load(project::PathFromEngineString(resolvedPath), edit, &error)){
+			OutputDebugStringA(("Failed to load clip: " + resolvedPath + ": " + error + "\n").c_str());
+		} else{
+			const std::string key = Name;
+			if(!SetClipEdit(key, edit, resolvedPath)) OutputDebugStringA(("The source of the clip was not found: " + resolvedPath + ": " + edit.source + "\n").c_str());
+			MarkClipSaved(key);
+		}
+		return;
+	}
 
 	const aiScene* primaryScene =
 		model_import_cache::ImportScene(FileName, aiProcess_ConvertToLeftHanded);

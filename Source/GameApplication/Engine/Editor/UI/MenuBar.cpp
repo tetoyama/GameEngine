@@ -8,6 +8,7 @@
 #include "MenuBar.h"
 #include "Graphics/ShaderCompileBatch.h"
 #include "AnimatorEditorPanel.h"
+#include "ClipEditorPanel.h"
 #include "CommandPalette.h"
 #include "MaterialGraphPanel.h"
 #include "ScriptEditorPanel.h"
@@ -88,6 +89,10 @@ void MenuBar::Draw(const EditorDrawContext ctx){
 			if(ImGui::MenuItem("Animator Editor", nullptr, AnimatorEditorPanel::IsOpen())){
 				if(AnimatorEditorPanel::IsOpen()) AnimatorEditorPanel::Close();
 				else AnimatorEditorPanel::Open("");
+			}
+			if(ImGui::MenuItem("Clip Editor", nullptr, ClipEditorPanel::IsOpen())){
+				if(ClipEditorPanel::IsOpen()) ClipEditorPanel::Close();
+				else ClipEditorPanel::Open("");
 			}
 			if(ImGui::MenuItem("Material Graph", nullptr, MaterialGraphPanel::IsOpen())){
 				if(MaterialGraphPanel::IsOpen()) MaterialGraphPanel::Close();

@@ -34,6 +34,8 @@
 #include "Editor/editorService.h"
 #include "Editor/Selection/MultiEdit.h"
 #include "Editor/Selection/SelectionOperations.h"
+#include "Editor/UI/ClipEditorPanel.h"
+#include "Editor/UI/CommandPalette.h"
 #include "Editor/UI/MenuBar.h"
 #include "Editor/UI/ScenePlacement.h"
 #include "Editor/UI/SceneViewTools.h"
@@ -627,6 +629,15 @@ const MethodSpec kEditorMethods[] = {
 	  R"json({"$ref": "#/$defs/selection", "properties": {"undo": {"type": "string"}}, "required": ["undo"]})json",
 	  R"json([{"code": -32000, "when": "the asset cannot be placed or read, or the play state is not stopped"},
 		{"code": -32602, "when": "a vector is malformed or the target / scene is not found"}])json" },
+	{ "editor.openAsset",
+	  "Open an asset in its own editor (scene, prefab, input actions, animator, clip, material graph), like clicking it in the Assets Browser. "
+	  "A motion (.glb, .fbx) with asClip starts a new .clip made from it in the Clip Editor.",
+	  R"json({"properties": {
+		"path": {"type": "string", "minLength": 1},
+		"asClip": {"type": "boolean"}
+	  }, "required": ["path"]})json",
+	  R"json({"type": "object", "properties": {"opened": {"type": "boolean", "description": "false: the asset has no editor and was only shown in the Assets Browser"}}, "required": ["opened"]})json",
+	  EDITOR_UNAVAILABLE_ERRORS },
 	{ "editor.snapToGround",
 	  "Move each selected entity up or down so its bounds rest on the collider below it (the End key), as one undoable command.",
 	  nullptr,
@@ -878,6 +889,17 @@ MethodResult DispatchEditor(SceneManager* scenes, const std::string& method, con
 		Json result = SelectionJson(scenes, editor);
 		result["undo"] = editor->commandManager.PeekUndoDescription();
 		return MethodResult::Ok(std::move(result));
+	}
+
+	if(method == "editor.openAsset"){
+		const std::string path = params["path"].get<std::string>();
+		if(params.value("asClip", false)){
+			ClipEditorPanel::Open(path);
+			return MethodResult::Ok(Json{ { "opened", true } });
+		}
+		CommandPalette* palette = editor->GetUI<CommandPalette>();
+		if(!palette) return MethodResult::AppError("the editor is unavailable");
+		return MethodResult::Ok(Json{ { "opened", palette->OpenAsset(path) } });
 	}
 
 	if(method == "editor.snapToGround"){

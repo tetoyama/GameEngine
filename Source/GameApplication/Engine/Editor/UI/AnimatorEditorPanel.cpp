@@ -20,6 +20,7 @@
 #include "Backends/ImGui/imgui.h"
 #include "Backends/ImGui/imnodes.h"
 #include "Backends/ImGui/imnodes_internal.h"
+#include "Editor/UI/ClipEditorPanel.h"
 #include "Editor/editorService.h"
 #include "Hierarchy.h"
 #include "Project/ProjectAssetPaths.h"
@@ -330,6 +331,8 @@ void DrawMotion(Motion& motion, bool& dirty){
 			}
 			ImGui::EndDragDropTarget();
 		}
+		if(!motion.clip.empty() && ImGui::Button("Edit Motion")) ClipEditorPanel::Open(motion.clip);
+		if(ImGui::IsItemHovered()) ImGui::SetTooltip("Open the motion in the Clip Editor. The original file is kept.");
 		return;
 	}
 	const bool twoD = motion.type == MotionType::BlendTree2DFreeformDirectional;

@@ -102,11 +102,12 @@ AssetGuid AssetGuid::FromSeed(std::string_view seed){
 
 std::string_view ImporterForPath(std::string_view path){
 	const std::string extension = AssetExtension(path);
-	static constexpr std::array<std::pair<std::string_view, std::string_view>, 34> kTable{ {
+	static constexpr std::array<std::pair<std::string_view, std::string_view>, 35> kTable{ {
 		{ ".png", "Texture" }, { ".jpg", "Texture" }, { ".jpeg", "Texture" }, { ".tga", "Texture" },
 		{ ".dds", "Texture" }, { ".bmp", "Texture" }, { ".hdr", "Texture" }, { ".exr", "Texture" },
 		{ ".fbx", "Model" }, { ".obj", "Model" }, { ".gltf", "Model" }, { ".glb", "Model" },
 		{ ".dae", "Model" }, { ".pmx", "Model" }, { ".vrm", "Model" }, { ".blend", "Model" },
+		{ ".clip", "Animation" },
 		{ ".mtl", "Material" }, { ".mat", "Material" },
 		{ ".wav", "Audio" }, { ".ogg", "Audio" }, { ".mp3", "Audio" },
 		{ ".scene", "Scene" }, { ".prefab", "Prefab" }, { ".yaml", "Data" },

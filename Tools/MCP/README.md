@@ -66,7 +66,7 @@ Method groups (`rpc.discover` has the exact params and results):
 | Group | Methods |
 |---|---|
 | core | `engine.info`, `engine.quit`, `rpc.discover`, `scene.list`, `scene.load`, `play.start`, `play.stop`, `play.state`, `entity.query`, `entity.get`, `entity.setTransform`, `capture.view`, `log.tail`, `perf.snapshot` |
-| editor (ISSUE-055) | `editor.selection.get/set/delete/duplicate/parent`, `editor.sceneView.get/set`, `editor.transformSelection`, `editor.frameSelected`, `editor.camera.get/set`, `editor.inspector.common/values/set`, `editor.undo/redo`, `editor.key` (tap a key with modifiers, e.g. Ctrl+S), `editor.mouse` (move / press / wheel / type over the editor UI, also when hidden) |
+| editor (ISSUE-055) | `editor.selection.get/set/delete/duplicate/parent`, `editor.sceneView.get/set`, `editor.transformSelection`, `editor.frameSelected`, `editor.placeAsset`, `editor.openAsset`, `editor.camera.get/set`, `editor.inspector.common/values/set`, `editor.undo/redo`, `editor.key` (tap a key with modifiers, e.g. Ctrl+S), `editor.mouse` (move / press / wheel / type over the editor UI, also when hidden) |
 | input (ISSUE-058) | `input.actions`, `input.action.read/press/hold/release`, `input.map.enable/switch`, `input.binding.set/reset`, `input.bindings.save/load` |
 | ui (ISSUE-059) | `ui.widgets`, `ui.click`, `ui.focus`, `ui.navigate`, `ui.selected`, `ui.value`, `ui.events`, `ui.pointer` |
 | physics (ISSUE-062) | `physics.joints`, `physics.characters` |

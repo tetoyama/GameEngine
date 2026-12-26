@@ -26,6 +26,8 @@
 #include "Hierarchy.h"
 #include "InputActionsInspector.h"
 #include "AnimatorEditorPanel.h"
+#include "ClipEditorPanel.h"
+#include "Scene/System/Animation/ClipEditYaml.h"
 #include "CommandPalette.h"
 #include "MaterialGraphPanel.h"
 #include "Graphics/graphicsContext.h"
@@ -491,6 +493,8 @@ void AssetsBrowser::DrawAssetsInDirectory(std::string& selectedPath){
 					// ISSUE-060: .animator は Node Editor で開く。
 					const std::u8string path = entry.path.u8string();
 					AnimatorEditorPanel::Open(std::string(path.begin(), path.end()));
+				} else if(clipedit::IsClipFile(entry.path)){
+					ClipEditorPanel::Open(ToUtf8(entry.path));
 				} else if(MaterialGraphPanel::IsGraphFile(entry.path)){
 					MaterialGraphPanel::Open(ToUtf8(entry.path));
 				}

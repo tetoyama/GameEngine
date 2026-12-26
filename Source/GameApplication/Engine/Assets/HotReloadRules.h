@@ -93,7 +93,7 @@ inline Category Classify(const std::filesystem::path& path, bool isShaderRoot, c
 	if(extension == L".mat") return Category::MaterialAsset;
 	if(extension == L".cso") return Category::CompiledShader;
 	if(extension == L".wav" || extension == L".ogg" || extension == L".mp3" || extension == L".scene" ||
-		extension == L".prefab" || extension == L".efk" || extension == L".efkefc" || extension == L".efkmodel" ||
+		extension == L".prefab" || extension == L".clip" || extension == L".efk" || extension == L".efkefc" || extension == L".efkmodel" ||
 		extension == L".efkmat" || extension == L".efkcurve" || extension == L".ttf" || extension == L".otf" ||
 		extension == L".ttc"){
 		return Category::OtherAsset;

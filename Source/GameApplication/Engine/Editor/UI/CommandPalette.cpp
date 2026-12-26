@@ -15,6 +15,8 @@
 #include "Editor/editorService.h"
 #include "Editor/Selection/SelectionOperations.h"
 #include "Editor/UI/AnimatorEditorPanel.h"
+#include "Editor/UI/ClipEditorPanel.h"
+#include "Scene/System/Animation/ClipEditYaml.h"
 #include "Editor/UI/AssetsBrowser.h"
 #include "Editor/UI/GameExportPanel.h"
 #include "Editor/UI/InputActionsInspector.h"
@@ -112,6 +114,7 @@ void CommandPalette::Collect(){
 		}
 	}
 	command("Animator Editor", "ウィンドウを開く", []{ AnimatorEditorPanel::Open(""); });
+	command("Clip Editor", "ウィンドウを開く", []{ ClipEditorPanel::Open(""); });
 	command("Material Graph", "ウィンドウを開く", []{ MaterialGraphPanel::Open(""); });
 	if(!editor->selection.Empty()){
 		command("Duplicate Selection", "Ctrl+D", [editor]{ SelectionOperations::DuplicateSelection(editor); });
@@ -258,6 +261,8 @@ bool CommandPalette::OpenAsset(const std::string& path){
 		m_editor->selection.Clear();
 	} else if(AnimatorEditorPanel::IsAnimatorFile(file)){
 		AnimatorEditorPanel::Open(path);
+	} else if(clipedit::IsClipFile(file)){
+		ClipEditorPanel::Open(path);
 	} else if(MaterialGraphPanel::IsGraphFile(file)){
 		MaterialGraphPanel::Open(path);
 	} else{

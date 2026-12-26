@@ -15,13 +15,13 @@
 namespace assets {
 namespace {
 
-constexpr std::array<std::string_view, 28> kAssetExtensions{
+constexpr std::array<std::string_view, 29> kAssetExtensions{
 	".png", ".jpg", ".jpeg", ".tga", ".dds", ".bmp", ".hdr", ".exr",
 	".fbx", ".obj", ".mtl", ".gltf", ".glb", ".dae", ".pmx", ".vrm",
 	".wav", ".ogg", ".mp3",
 	".scene", ".prefab", ".yaml", ".mat",
 	".efk", ".efkefc", ".ttf", ".otf",
-	".audiomixer",
+	".audiomixer", ".clip",
 };
 
 void Walk(const YAML::Node& node, std::vector<std::string>& out, const GuidToPath& resolver, ReferenceStats& stats){

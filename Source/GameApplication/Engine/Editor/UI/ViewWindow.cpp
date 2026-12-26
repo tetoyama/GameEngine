@@ -14,6 +14,7 @@
 #include "scene.h"
 #include "sceneManager.h"
 #include "Service/Graphics/graphicsContext.h"
+#include "Editor/UI/ClipEditorPanel.h"
 #include "Editor/UI/MenuBar.h"
 #include "Editor/UI/ModernImGui/EditorIconWidgets.h"
 #include <Component/RenderLayerComponent.h>
@@ -256,11 +257,20 @@ void ViewWindow::EditorView(const EditorDrawContext ctx){
 	HandleSceneViewShortcuts();
 
 	// --- ギズモおよび選択オブジェクトの更新 ---
-	UpdateGizmo(avail);
+	ClipEditorPanel::Used clip;
+	if(ClipEditorPanel::IsOpen() && !m_drag.active && imageSize.x > 0.0f && imageSize.y > 0.0f && m_editor->GetUI<MenuBar>()->showEditorView){
+		using namespace SceneViewTools;
+		const bool move = sceneView.operation == GizmoOperation::Translate;
+		clip = ClipEditorPanel::UpdateView({ m_viewportDrawList, imagePos, imageSize,
+			EditorViewMatrix(m_EditorCameraPosition, m_editorCameraRotation), EditorProjectionMatrix(imageSize.x / imageSize.y),
+			imagePressed, move, sceneView.space == GizmoSpace::Local,
+			sceneView.snapEnabled || ImGui::GetIO().KeyCtrl ? (move ? sceneView.translateSnap : sceneView.rotateSnap) : 0.0f });
+	}
+	if(!clip.gizmo) UpdateGizmo(avail);
 	DrawSelectionOverlay(imagePos, imageSize);
 
 	// --- ギズモ操作が確定した後に最終的な Pick / 矩形選択を行う ---
-	UpdatePicking(imagePressed, imagePos, imageSize);
+	UpdatePicking(imagePressed && !clip.press, imagePos, imageSize);
 }
 
 bool ViewWindow::FrameSelected(){
