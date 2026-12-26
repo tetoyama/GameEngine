@@ -1,4 +1,5 @@
 #include "voxelSystem.h"
+#include "VoxelBodies.h"
 
 #include <filesystem>
 #include <fstream>
@@ -47,6 +48,9 @@ std::uint64_t BuildStamp(){
 
 } // namespace
 
+VoxelWorldInstance::VoxelWorldInstance() = default;
+VoxelWorldInstance::~VoxelWorldInstance() = default;
+
 VoxelSystem::VoxelSystem(SceneManagerContext* context) : m_context(context) {}
 VoxelSystem::~VoxelSystem() = default;
 
@@ -80,7 +84,7 @@ void VoxelSystem::RegisterTasks(SystemScheduleBuilder& builder){
 		.WriteResource<PhysicsSceneQueryResource>();
 	// Script (OnFixedUpdate) が動かすより先に、足元を用意する。
 	builder.AddTask("VoxelSystem.Collision", SystemTaskDomain::Fixed, SystemPhase::Earliest, 0, std::move(access), ThreadAffinity::MainThread,
-		[this](const SystemTaskContext&){ UpdateCollision(); });
+		[this](const SystemTaskContext& context){ UpdateCollision(context.deltaTime); });
 }
 
 PhysicSystem* VoxelSystem::Physics() const {
@@ -145,6 +149,7 @@ VoxelWorldInstance* VoxelSystem::Resolve(SceneContext* scene, Entity entity, con
 			}
 			world->streamer = std::make_unique<voxel::Streamer>(std::move(rules), 0, std::move(cache));
 			world->renderer = std::make_unique<VoxelRenderer>(m_context, world->streamer->GetWorld().GetRules());
+			world->loose = std::make_unique<VoxelBodies>(*world);
 			world->streamer->SetCook([this](const std::vector<float>& vertices, const std::vector<std::uint32_t>& indices) -> std::shared_ptr<void> {
 				PhysicSystem* physics = Physics();
 				physx::PxTriangleMesh* mesh = physics ? physics->CookStaticMesh(vertices, indices) : nullptr;
@@ -215,6 +220,7 @@ std::vector<VoxelSystem::Visible> VoxelSystem::Prepare(const RenderPassContext& 
 			const bool wait = capture || !world->renderer->HasColumn(voxel::FloorDiv(static_cast<int>(std::floor(stream.x)), voxel::kChunk),
 				voxel::FloorDiv(static_cast<int>(std::floor(stream.z)), voxel::kChunk));
 			if(wait) world->streamer->Wait(false, capture ? 0.0 : 1.0);
+			world->loose->Present();
 			world->renderer->Upload(*world->streamer, world->originX, world->originY, world->originZ, wait);
 			if(viewId == 0) world->renderer->UpdateRain(*world->streamer, {view.CameraPosition.x, view.CameraPosition.y, view.CameraPosition.z, 0.0f});
 			visible.push_back({world, settings, context->contextID});
@@ -258,10 +264,23 @@ void VoxelSystem::ReleaseBodies(VoxelWorldInstance& world){
 	PhysicSystem* physics = Physics();
 	for(auto& [key, body] : world.bodies) if(physics && body) physics->RemoveStaticMesh(body);
 	world.bodies.clear();
+	if(world.loose) world.loose->Clear(physics);
 	if(world.streamer) world.streamer->RequestBodies({});
 }
 
-void VoxelSystem::UpdateCollision(){
+// 掘ったり置いたりした所の周りで、水を 0.2 秒に 1 段広げる。
+void VoxelSystem::Spread(VoxelWorldInstance& world, float dt){
+	constexpr float kEvery = 0.2f;
+	for(const auto& at : world.streamer->TakeWritten()) world.flow.Wake(at);
+	world.flowWait = (std::max)(world.flowWait - dt, 0.0f);
+	if(world.flow.Empty() || world.flowWait > 0.0f) return;
+	world.flowWait = kEvery;
+	voxel::Streamer& streamer = *world.streamer;
+	world.flow.Step(streamer.GetWorld().GetRules(), [&](int x, int y, int z){ return streamer.GetCell(x, y, z); }, [&](int x, int y, int z, const voxel::Cell& cell){ return streamer.SetCell(x, y, z, cell); });
+	streamer.TakeWritten();                                       // Step が自分で起こしている
+}
+
+void VoxelSystem::UpdateCollision(float dt){
 	PhysicSystem* physics = Physics();
 	if(!m_playing || !physics || !physics->GetScene() || !m_context->sceneManager) return;
 	for(const auto& [name, scene] : m_context->sceneManager->GetActiveScenes()){
@@ -270,6 +289,7 @@ void VoxelSystem::UpdateCollision(){
 		if(!world) continue;
 		ComponentRegistry& components = *context->component;
 		const VoxelWorldComponent* settings = components.GetComponent<VoxelWorldComponent>(world->entity);
+		Spread(*world, dt);
 		if(!settings || !settings->collision){ ReleaseBodies(*world); continue; }
 		if(!world->lifted){
 			LiftCharacters(context, *world);
@@ -295,6 +315,7 @@ void VoxelSystem::UpdateCollision(){
 			const ColliderComponent* collider = components.GetComponent<ColliderComponent>(entity);
 			if(collider && collider->isDynamic && !collider->isKinematic) mover(entity);
 		}
+		world->loose->Wanted(wanted);
 		// 行き来で作り直さないように、少し離れるまでは残す。
 		for(const auto& [key, body] : world->bodies){
 			if(wanted.contains(key)) continue;
@@ -304,7 +325,9 @@ void VoxelSystem::UpdateCollision(){
 		}
 		world->streamer->RequestBodies(wanted);
 		if(std::any_of(urgent.begin(), urgent.end(), [&](const auto& key){ return !world->bodies.contains(key); })) world->streamer->Wait(true);
+		const std::set<voxel::CubeKey> ready = world->streamer->BodiesReady();      // 取り出すより先に調べる
 		for(const voxel::BodyResult& result : world->streamer->TakeBodies()){
+			world->loose->GroundChanged(result.key);
 			physx::PxRigidStatic*& body = world->bodies[result.key];
 			if(body) physics->RemoveStaticMesh(body);
 			body = nullptr;
@@ -316,5 +339,6 @@ void VoxelSystem::UpdateCollision(){
 			if(it->second) physics->RemoveStaticMesh(it->second);
 			it = world->bodies.erase(it);
 		}
+		world->loose->Step(*physics, dt, ready);
 	}
 }

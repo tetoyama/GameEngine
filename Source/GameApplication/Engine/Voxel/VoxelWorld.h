@@ -22,6 +22,7 @@
 #include <compare>
 #include <map>
 #include <optional>
+#include <set>
 #include <unordered_map>
 #include <unordered_set>
 
@@ -190,7 +191,7 @@ public:
 				const Cell old = (cube ? *cube : *base).CellAt(x, y, z);
 				if(edit.mode == Edit::Mode::IntoAir && old != kAir && m_rules.Of(old).shape != BlockShape::Cross) continue;
 				if(edit.mode == Edit::Mode::Ground && !m_rules.Of(old).Opaque()) continue;
-				if(edit.mode == Edit::Mode::Clear && FormOf(old.state) != kSlab) continue;
+				if(edit.mode == Edit::Mode::Clear && (FormOf(old.state) != kSlab || !m_rules.Of(old).Solid())) continue;
 				if(old == m_rules.bedrock && edit.y <= BottomLevel()) continue;
 				const Cell next = edit.mode == Edit::Mode::Ground ? Cell{edit.block.block, old.state} : edit.mode == Edit::Mode::Clear ? m_rules.Drained(old) : m_rules.Soak(edit.block, old);
 				if(next.Same(old)) continue;
@@ -227,10 +228,25 @@ public:
 		return top;
 	}
 
+	// 生成されたままのマスか。生えた物 (MarkGrown) も入る。
+	bool Natural(int x, int y, int z) const {
+		const CubeKey key{CubeOf(x), CubeOf(y), CubeOf(z)};
+		const int index = (y & 15) << 8 | (z & 15) << 4 | (x & 15);
+		const auto has = [&](const auto& all){ const auto found = all.find(key); return found != all.end() && found->second.contains(index); };
+		std::shared_lock lock(m_changeMutex);
+		return !has(m_changes) || has(m_grown);
+	}
+	// 変えたマスのうち、人が置いたのではなく生えた物 (苗木から育った木)。そこを変えると消える。
+	using Grown = std::map<CubeKey, std::set<int>>;
+	void MarkGrown(int x, int y, int z){ std::unique_lock lock(m_changeMutex); m_grown[{CubeOf(x), CubeOf(y), CubeOf(z)}].insert((y & 15) << 8 | (z & 15) << 4 | (x & 15)); }
+	Grown AllGrown() const { std::shared_lock lock(m_changeMutex); return m_grown; }
+	void SetGrown(Grown grown){ std::unique_lock lock(m_changeMutex); m_grown = std::move(grown); }
+
 	// プレイヤーの変更。MakeCube の結果へ反映される。
 	void Change(int x, int y, int z, const Cell& block){
 		std::unique_lock lock(m_changeMutex);
 		m_changes[{CubeOf(x), CubeOf(y), CubeOf(z)}][(y & 15) << 8 | (z & 15) << 4 | (x & 15)] = block;
+		if(const auto grown = m_grown.find({CubeOf(x), CubeOf(y), CubeOf(z)}); grown != m_grown.end()){ grown->second.erase((y & 15) << 8 | (z & 15) << 4 | (x & 15)); if(grown->second.empty()) m_grown.erase(grown); }
 		m_changeColumns.insert({CubeOf(x), 0, CubeOf(z)});
 		++m_changeCount;
 		if(block != kAir){
@@ -243,6 +259,7 @@ public:
 	void SetChanges(Changes changes){
 		std::unique_lock lock(m_changeMutex);
 		m_changes = std::move(changes);
+		m_grown.clear();
 		m_changeTops.clear();
 		m_changeColumns.clear();
 		++m_changeCount;
@@ -510,6 +527,7 @@ private:
 			joined |= nextTop > top || (nextTop == top && Rising(next, amount));
 			filled |= nextTop <= top && floor(next.water) > top;
 		}
+		if(filled && DropOf(WaterState(land)) >= 4) filled = false;       // 水面が、スラブの上の面より低い
 		return !joined ? Columns::Slab::None : filled ? Columns::Slab::Filled : Columns::Slab::Dry;
 	}
 	float CliffNoise(int wx, int wz) const { return 0.18f * Noise(Seed(43), wx / 9.0, wz / 9.0); }
@@ -781,7 +799,7 @@ private:
 			}
 			if(y >= bottom && y < end && m_rules.Of(blocks.Get(x, y - bottom, z)).Opaque()) blocks.Set(x, y - bottom, z, block);
 		};
-		for(int y = (std::max)(top, bottom); y < (std::min)(water, end); ++y) blocks.Set(x, y - bottom, z, m_rules.water);
+		for(int y = (std::max)(top, bottom); y < (std::min)(water, end); ++y) blocks.Set(x, y - bottom, z, {m_rules.water, y == water - 1 ? WaterState(land) : State{0}});
 		if(water > top && water - 1 >= bottom && water - 1 < end && Frozen(land, wx, wz)) blocks.Set(x, water - 1 - bottom, z, m_rules.ice);
 		const float rough = CliffNoise(wx, wz);
 		if(biome.cliff && land.slope + rough > biome.cliffSlope){
@@ -815,6 +833,13 @@ public:
 		return RockOf(LayerAt(static_cast<int>(std::floor(y)), shift), region);
 	}
 	// 水面が凍っているか。
+	// 川は、高さのとおりに水面を下げておく。次の段へ、なだらかに続く。海と湖は満ちている。
+	State WaterState(const TerrainColumn& land) const {
+		const float level = std::floor(land.water);
+		if(land.river <= 0.0f || level <= std::floor(m_rules.terrain.seaLevel)) return 0;
+		return static_cast<State>(7 - std::clamp(static_cast<int>((land.water - level) * 8.0f), 0, 7));
+	}
+	float WaterSurface(const TerrainColumn& land) const { return std::floor(land.water) - 1.0f + LiquidHeight(WaterState(land)); }
 	bool Frozen(const TerrainColumn& land, double x, double z) const {
 		return land.temperature < -0.4f && m_rules.ice && land.river < 0.5f && Noise(Seed(47), x / 34.0, z / 34.0) < (-0.4f - land.temperature) * 5.0f;
 	}
@@ -1180,6 +1205,7 @@ private:
 	Cache<Plan> m_cavePlans{12000};
 	mutable std::shared_mutex m_changeMutex;
 	Changes m_changes;
+	Grown m_grown;
 	std::map<CubeKey, int> m_changeTops;
 	std::unordered_set<CubeKey, CubeHash> m_changeColumns;
 	std::uint64_t m_changeCount = 0;

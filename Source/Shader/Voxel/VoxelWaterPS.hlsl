@@ -36,9 +36,27 @@ float4 main(WaterVertex input) : SV_Target
     bool below = V.y < 0.0f && input.normal.y > 0.5f;     // 水の中から見上げている
 
     float3 N = input.normal;
+    float2 downhill = 0.0f, flow = 0.0f;
+    float rapid = 0.0f;                                  // 流れの速さ (0..1)
+    if (input.normal.y > 0.5f && input.far < 0.5f)
+    {
+        downhill = -input.normal.xz / input.normal.y;    // 高さの傾き
+        float fall = length(downhill);
+        rapid = saturate(fall * 2.5f);
+        flow = fall > 1.0e-3f ? -downhill / fall * (0.4f + rapid) : 0.0f;
+    }
     if (N.y > 0.5f)
     {
-        float2 slope = WaveSlope(VoxelLook.y > 0.0f && distance < 40.0f ? (floor(input.world.xz * VoxelLook.y) + 0.5f) / VoxelLook.y : input.world.xz, VoxelCamera.w, distance);
+        float2 at = VoxelLook.y > 0.0f && distance < 40.0f ? (floor(input.world.xz * VoxelLook.y) + 0.5f) / VoxelLook.y : input.world.xz;
+        float2 slope;
+        if (rapid > 0.0f)
+        {
+            // 流れ: 模様を下流へずらす。ずらし過ぎて歪む前に、半分ずれたもう 1 枚と入れ替える。
+            float phase = frac(VoxelCamera.w * 0.7f), other = frac(phase + 0.5f);
+            float2 a = WaveSlope(at - flow * phase * 2.2f, VoxelCamera.w * 0.4f, distance), b = WaveSlope(at - flow * other * 2.2f + 3.7f, VoxelCamera.w * 0.4f, distance);
+            slope = lerp(a, b, abs(phase * 2.0f - 1.0f)) * (1.0f + rapid * 1.5f) + downhill;
+        }
+        else slope = WaveSlope(at, VoxelCamera.w, distance);
         if (VoxelLook.w > 0.0f)
         {
             // 水面の雨粒の波紋。
@@ -50,8 +68,8 @@ float4 main(WaterVertex input) : SV_Target
     }
     else
     {
-        float2 flow = float2(dot(input.world.xz, float2(1.0f, 1.0f)) * 1.7f, input.world.y * 0.5f + VoxelCamera.w * 2.4f);   // 滝
-        N = normalize(N + float3(0.0f, VoxelNoise(flow) - 0.5f, VoxelNoise(flow + 9.0f) - 0.5f) * 0.5f);
+        float2 fallAt = float2(dot(input.world.xz, float2(1.0f, 1.0f)) * 1.7f, input.world.y * 0.5f + VoxelCamera.w * 2.4f);   // 滝
+        N = normalize(N + float3(0.0f, VoxelNoise(fallAt) - 0.5f, VoxelNoise(fallAt + 9.0f) - 0.5f) * 0.5f);
     }
     if (below) N = -N;
 
@@ -126,7 +144,19 @@ float4 main(WaterVertex input) : SV_Target
         float4 left = ScenePosition.SampleLevel(ClampSampler, uv - float2(wide, 0.0f), 0), right = ScenePosition.SampleLevel(ClampSampler, uv + float2(wide, 0.0f), 0);
         float deep = min(left.w > 0.5f ? length(left.xyz - input.world) : 400.0f, right.w > 0.5f ? length(right.xyz - input.world) : 400.0f);
         float foam = saturate(1.0f - max(thickness, deep) * 1.7f) * smoothstep(0.35f, 0.75f, VoxelNoise(input.world.xz * 3.1f + VoxelCamera.w * 0.35f)) * (1.0f - input.far);
-        if (input.normal.y < 0.5f) foam = smoothstep(0.45f, 0.8f, VoxelNoise(float2(dot(input.world.xz, 1.0f) * 3.0f, input.world.y * 0.9f + VoxelCamera.w * 5.0f))) * 0.8f;
+        // 急な流れの白い筋。
+        if (rapid > 0.25f)
+        {
+            float2 along = normalize(flow + 1.0e-5f), p = float2(dot(input.world.xz, float2(-along.y, along.x)) * 5.0f, dot(input.world.xz, along) * 1.1f - VoxelCamera.w * 1.8f);
+            foam = max(foam, smoothstep(0.55f, 0.85f, VoxelNoise(p)) * saturate(rapid * 1.4f - 0.3f));
+        }
+        if (input.normal.y < 0.5f)
+        {
+            // 滝の白い筋。ブロックの絵と同じ画素の細かさにそろえる。
+            float2 fall = float2(dot(input.world.xz, 1.0f), input.world.y + VoxelCamera.w * 4.0f);
+            if (VoxelLook.y > 0.0f) fall = (floor(fall * VoxelLook.y) + 0.5f) / VoxelLook.y;
+            foam = smoothstep(0.5f, 0.78f, VoxelNoise(fall * float2(8.0f, 1.3f)) * 0.65f + VoxelNoise(fall * float2(3.1f, 0.5f) + 5.0f) * 0.35f) * 0.75f;
+        }
         color = lerp(color, (ambient + SceneLookSunColor.rgb * daylight * 0.35f) * 0.75f, foam * 0.6f);
     }
     return float4(color, 1.0f);

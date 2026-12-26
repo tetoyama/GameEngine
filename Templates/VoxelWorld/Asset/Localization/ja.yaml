@@ -307,6 +307,10 @@ item:
   birch_log: 白樺の丸太
   spruce_log: トウヒの丸太
   palm_log: ヤシの丸太
+  oak_wood: 樹皮の丸太
+  birch_wood: 白樺の樹皮の丸太
+  spruce_wood: トウヒの樹皮の丸太
+  palm_wood: ヤシの樹皮の丸太
   oak_leaves: 葉
   autumn_leaves: 紅葉
   blossom_leaves: 花の枝

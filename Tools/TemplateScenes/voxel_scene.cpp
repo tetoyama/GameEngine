@@ -225,7 +225,7 @@ Scene Walk(bool check, const std::optional<std::string>& worlds = std::nullopt){
 	else PauseScreens(scene, {.camera = true, .language = true, .controls = 19}, !check);
 
 	scene.Add("BGM", {}, {Sound("Asset/Audio/Synth/Meadow.wav", 0.35, "BGM", true)});
-	const std::array<std::array<const char*, 2>, 10> sounds{{{"Jump Sound", "Jump"}, {"Landing Sound", "Landing"}, {"Step Left Sound", "StepLeft"}, {"Step Right Sound", "StepRight"}, {"Dig Sound", "Break"}, {"Place Sound", "Landing"}, {"Pick Sound", "Click"}, {"Tap Sound", "StepLeft"}, {"Hit Sound", "Break"}, {"Hurt Sound", "Landing"}}};
+	const std::array<std::array<const char*, 2>, 13> sounds{{{"Jump Sound", "Jump"}, {"Landing Sound", "Landing"}, {"Step Left Sound", "StepLeft"}, {"Step Right Sound", "StepRight"}, {"Dig Sound", "Break"}, {"Place Sound", "Landing"}, {"Pick Sound", "Click"}, {"Tap Sound", "StepLeft"}, {"Hit Sound", "Break"}, {"Hurt Sound", "Landing"}, {"Thud Sound", "Impact"}, {"Crack Sound", "Break"}, {"Splash Sound", "Landing"}}};
 	for(const auto& [name, file] : sounds) scene.Add(name, {}, {Sound(std::string("Asset/Audio/Synth/") + file + ".wav", 0.45, "SE")});
 	return scene;
 }

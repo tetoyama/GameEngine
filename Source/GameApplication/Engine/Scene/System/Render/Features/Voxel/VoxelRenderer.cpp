@@ -32,8 +32,8 @@ using voxel::kChunk;
 
 namespace {
 
-constexpr UINT kViewSlot = 8, kChunkSlot = 9;            // Voxel.hlsli
-constexpr UINT kMaxProps = 512, kRainDrops = 9000, kLeafDrops = 700, kRainSide = 64;     // VoxelRainVS.hlsl と同じ
+constexpr UINT kViewSlot = 8, kChunkSlot = 9, kBodySlot = 12;            // Voxel.hlsli
+constexpr UINT kMaxProps = 1400, kRainDrops = 9000, kLeafDrops = 700, kRainSide = 64;     // VoxelRainVS.hlsl と同じ
 constexpr UINT kBladeTiles = 4096, kBlades = 112;        // 1 つの輪に入る草の面の数、1 マスの葉の本数
 constexpr float kDarkDistance = 160.0f;                  // 日の届かない面を描く距離
 constexpr UINT kMaskSize = 256;
@@ -314,6 +314,8 @@ bool VoxelRenderer::EnsureResources(){
 		const CD3D11_BUFFER_DESC desc(kBladeTiles * sizeof(BladeTile), D3D11_BIND_SHADER_RESOURCE, D3D11_USAGE_DYNAMIC, D3D11_CPU_ACCESS_WRITE, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, sizeof(BladeTile));
 		if(FAILED(device->CreateBuffer(&desc, nullptr, ring.buffer.GetAddressOf())) || FAILED(device->CreateShaderResourceView(ring.buffer.Get(), nullptr, ring.view.GetAddressOf()))) return false;
 	}
+	const CD3D11_BUFFER_DESC bodyDesc(sizeof(Pose), D3D11_BIND_CONSTANT_BUFFER);
+	if(FAILED(device->CreateBuffer(&bodyDesc, nullptr, m_bodyBuffer.ReleaseAndGetAddressOf()))) return false;
 	const CD3D11_BUFFER_DESC propDesc(kMaxProps * sizeof(Prop), D3D11_BIND_SHADER_RESOURCE, D3D11_USAGE_DYNAMIC, D3D11_CPU_ACCESS_WRITE, D3D11_RESOURCE_MISC_BUFFER_STRUCTURED, sizeof(Prop));
 	if(FAILED(device->CreateBuffer(&propDesc, nullptr, m_propBuffer.GetAddressOf())) || FAILED(device->CreateShaderResourceView(m_propBuffer.Get(), nullptr, m_propView.GetAddressOf()))) return false;
 
@@ -419,6 +421,44 @@ void VoxelRenderer::BuildBatch(const voxel::CubeKey& key, Batch& batch){
 	}
 	EnsureIndices((std::max)(static_cast<UINT>(quads.size()), (batch.cards.start + batch.cards.count) * 2));
 	WriteBatchConstants(key, batch);
+}
+
+void VoxelRenderer::SetBody(std::uint32_t id, std::vector<std::pair<voxel::CubeKey, std::shared_ptr<const voxel::ChunkMesh>>> meshes, const voxel::Streamer& streamer){
+	if(!m_ready) return;
+	Body& body = m_bodies[id];
+	body.parts.clear();
+	for(auto& [key, mesh] : meshes) body.parts[BatchOf(key)].cubes[key] = std::move(mesh);
+	for(auto& [key, batch] : body.parts){
+		voxel::CubeResult tint;
+		streamer.Tint(key, tint);
+		batch.grass = tint.grass;
+		batch.foliage = tint.foliage;
+		batch.climate = tint.climate;
+		BuildBatch(key, batch);
+	}
+	MoveBody(id, body.pose);
+}
+
+void VoxelRenderer::MoveBody(std::uint32_t id, const Pose& pose){
+	const auto found = m_bodies.find(id);
+	if(found == m_bodies.end()) return;
+	Body& body = found->second;
+	body.pose = pose;
+	body.box = {{1.0e9f, 1.0e9f, 1.0e9f}, {-1.0e9f, -1.0e9f, -1.0e9f}};
+	for(const auto& [key, batch] : body.parts) for(int n = 0; n < 8; ++n){
+		const float x = (n & 1 ? batch.all.high.x : batch.all.low.x) - pose.pivot.x, y = (n & 2 ? batch.all.high.y : batch.all.low.y) - pose.pivot.y, z = (n & 4 ? batch.all.high.z : batch.all.low.z) - pose.pivot.z;
+		const auto turned = [&](std::size_t row, float at){ return pose.turn[row].x * x + pose.turn[row].y * y + pose.turn[row].z * z + at; };
+		const XMFLOAT3 p{turned(0, pose.at.x), turned(1, pose.at.y), turned(2, pose.at.z)};
+		body.box.low = {(std::min)(body.box.low.x, p.x), (std::min)(body.box.low.y, p.y), (std::min)(body.box.low.z, p.z)};
+		body.box.high = {(std::max)(body.box.high.x, p.x), (std::max)(body.box.high.y, p.y), (std::max)(body.box.high.z, p.z)};
+	}
+}
+
+void VoxelRenderer::UseBody(ID3D11DeviceContext* dc, const Pose* pose){
+	const Pose still;
+	dc->UpdateSubresource(m_bodyBuffer.Get(), 0, nullptr, pose ? pose : &still, 0, 0);
+	dc->VSSetConstantBuffers(kBodySlot, 1, m_bodyBuffer.GetAddressOf());
+	dc->PSSetConstantBuffers(kBodySlot, 1, m_bodyBuffer.GetAddressOf());
 }
 
 void VoxelRenderer::WriteFarConstants(const voxel::FarKey& key, Far& tile){
@@ -761,6 +801,7 @@ void VoxelRenderer::DrawGBuffer(ID3D11DeviceContext* dc, const ViewConstants& co
 		items.push_back({Distance(batch.all, constants.camera), &batch, !Outside(batch.lit, matrix)});
 	}
 	std::sort(items.begin(), items.end(), [](const Item& a, const Item& b){ return a.distance < b.distance; });
+	UseBody(dc, nullptr);
 	Use(dc, SolidVS, SolidPS);
 	for(const Item& item : items) if(item.lit && item.batch->opaque.count) DrawRange(dc, *item.batch, item.batch->opaque);
 	for(const Item& item : items) if(item.batch->dark.count && item.distance < kDarkDistance) DrawRange(dc, *item.batch, item.batch->dark);
@@ -769,6 +810,24 @@ void VoxelRenderer::DrawGBuffer(ID3D11DeviceContext* dc, const ViewConstants& co
 	dc->RSSetState(m_twoSided.Get());
 	Use(dc, CardVS, CardPS);
 	for(const Item& item : items) if(item.batch->cards.count && item.distance < constants.wind.w) DrawRange(dc, *item.batch, item.batch->cards, 2);
+
+	bool moved = false;
+	for(const auto& [id, body] : m_bodies){
+		if(body.parts.empty() || Outside(body.box, matrix)) continue;
+		moved = true;
+		Pose pose = body.pose;
+		if(id == m_marked) pose.mark = {static_cast<float>(m_markCell[0] + m_originX), static_cast<float>(m_markCell[1] + m_originY), static_cast<float>(m_markCell[2] + m_originZ), m_markProgress};
+		UseBody(dc, &pose);
+		dc->RSSetState(m_cull.Get());
+		Use(dc, SolidVS, SolidPS);
+		for(const auto& [key, part] : body.parts) for(const Range* range : {&part.opaque, &part.dark}) if(range->count) DrawRange(dc, part, *range);
+		Use(dc, SolidVS, LeafPS);
+		for(const auto& [key, part] : body.parts) if(part.leaves.count) DrawRange(dc, part, part.leaves);
+		dc->RSSetState(m_twoSided.Get());
+		Use(dc, CardVS, CardPS);
+		for(const auto& [key, part] : body.parts) if(part.cards.count && Distance(body.box, constants.camera) < constants.wind.w) DrawRange(dc, part, part.cards, 2);
+	}
+	if(moved) UseBody(dc, nullptr);
 
 	DrawBlades(dc, constants, matrix);
 	DrawProps(dc, false);
@@ -816,6 +875,7 @@ void VoxelRenderer::DrawShadow(ID3D11DeviceContext* dc, const RenderPassContext&
 	dc->PSGetSamplers(0, 1, sampler.GetAddressOf());
 	Bind(dc, constants);
 	dc->IASetIndexBuffer(m_indices.Get(), DXGI_FORMAT_R32_UINT, 0);
+	UseBody(dc, nullptr);
 	Use(dc, SolidVS, -1);
 	for(const Batch* chunk : chunks){
 		if(chunk->opaque.count) DrawRange(dc, *chunk, chunk->opaque);
@@ -838,6 +898,15 @@ void VoxelRenderer::DrawShadow(ID3D11DeviceContext* dc, const RenderPassContext&
 		Use(dc, CardVS, ShadowPS);
 		for(const Batch* chunk : chunks) if(chunk->cards.count) DrawRange(dc, *chunk, chunk->cards, 2);
 		DrawProps(dc, true);
+	}
+	for(const auto& [id, body] : m_bodies){
+		if(body.parts.empty() || Outside(body.box, matrix, !perspective)) continue;
+		UseBody(dc, &body.pose);
+		dc->RSSetState(rasterizer.Get());
+		Use(dc, SolidVS, -1);
+		for(const auto& [key, part] : body.parts) for(const Range* range : {&part.opaque, &part.dark}) if(range->count) DrawRange(dc, part, *range);
+		Use(dc, SolidVS, ShadowPS);
+		for(const auto& [key, part] : body.parts) if(part.leaves.count) DrawRange(dc, part, part.leaves);
 	}
 	dc->RSSetState(rasterizer.Get());
 	dc->IASetPrimitiveTopology(topology);

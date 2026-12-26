@@ -1,13 +1,13 @@
 SceneSettings:
   Storage:
-    ExpectedEntities: 1216
-    ExpectedTransforms: 1216
-    ExpectedRenderables: 1216
-    ExpectedCullingComponents: 1216
-    ExpectedStaticEntities: 1216
-    RenderPacketReserve: 1216
-    VisibleEntityReserve: 1216
-    StaticBatchReserve: 1216
+    ExpectedEntities: 1219
+    ExpectedTransforms: 1219
+    ExpectedRenderables: 1219
+    ExpectedCullingComponents: 1219
+    ExpectedStaticEntities: 1219
+    RenderPacketReserve: 1219
+    VisibleEntityReserve: 1219
+    StaticBatchReserve: 1219
     PreallocatedTransformPages: 0
     PreallocatedTagPages: 0
     AllowRuntimeGrowth: true
@@ -21511,6 +21511,54 @@ Entities:
     Components:
       - Component: NameComponent
         Name: Hurt Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Landing.wav
+        Loop: false
+        Volume: 0.45
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 960
+    Components:
+      - Component: NameComponent
+        Name: Thud Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Impact.wav
+        Loop: false
+        Volume: 0.45
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 961
+    Components:
+      - Component: NameComponent
+        Name: Crack Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Break.wav
+        Loop: false
+        Volume: 0.45
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 962
+    Components:
+      - Component: NameComponent
+        Name: Splash Sound
       - Component: TransformComponent
         Position: {x: 0, y: 0, z: 0}
         Rotation: [0, 0, 0, 1]

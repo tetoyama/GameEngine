@@ -141,3 +141,16 @@ Minecraft 1.20.1 の Mod のうち、遊びやすくする物を 1 つずつ、�
 | [Sophisticated Backpacks](https://modrinth.com/mod/sophisticated-backpacks) | 背に着けて、体に見える背負い袋。強化もできる | **入れた**: 背に着け、体に見える。強化は入れない | All Rights Reserved |
 | [Hands-On Vanilla](https://github.com/Pocky-l/handson-vanilla) | 画面を開かず台の上で作業する。扉・作物・箱へ手が伸びる | **入れた**: 台に寄るカメラ、台の上の材料、伸びる手、箱のふた | MIT |
 | [Cinematic Interactions](https://github.com/Okrekso/CinematicInteractions) | 台に寄るカメラと、材料を並べる手。離れても台に物が残る | **入れた**: 台に物が残る、いつもの画面との切り替え | MIT と All Rights Reserved の表示が食い違う |
+
+## 物理・水・粒・手応え (後から調べた物)
+
+ここも、説明を読んで仕組みだけを参考にした。コード・文章・絵は使っていない。
+
+| Mod | 何をするか | この Engine では |
+|---|---|---|
+| [Valkyrien Skies 2](https://github.com/valkyrienskies/valkyrien-skies-2) | ブロックの集まりを、世界から離れた別の格子にして物理で動かす。船などの土台 | **土台を入れた**: 物ごとの小さな格子、質量・重心・慣性、浮力、動いたまま掘れること。船は後で |
+| [VSplit](https://modrinth.com/mod/vsplit) | つながりの切れた塊を、別の物に分ける | **入れた**: 幹が切れると分かれる。世界から離れるのは、自然の木だけ |
+| [Tree Physics](https://www.curseforge.com/projects/1522010) | 切った木が物理で倒れる | **入れた**: 切った向きへ倒れ、地面に残り、掘って素材にする |
+| [Punchy](https://modrinth.com/mod/punchy-fpa) | 一人称の手の、遅れ・振り・手応え | **入れた**: 遅れて付いて来る手、道具の重さで変わる振り、着地の沈み、当たりの一瞬の停止。All Rights Reserved なので考え方だけ |
+| [Subtle Effects](https://modrinth.com/project/subtle-effects) | 足元の土、火の粉、蛍などの控えめな粒 | **入れた**: 足元、火の粉、蛍、水しぶき、洞窟のほこり |
+| [Particulate](https://modrinth.com/mod/particulate) | 環境に合わせた粒 | **入れた**: 滝つぼの粒。落ち葉は前からある |

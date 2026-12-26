@@ -16,6 +16,7 @@
 // =======================================================================
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -55,6 +56,7 @@ struct ScriptVoxelProp {
 	float cut = 0.0f;               // 画像の不透明度がこれより低い所を抜く。0 = 抜かない
 	float color[4]{1.0f, 1.0f, 1.0f, 0.0f};     // 掛ける色と、光る強さ
 	static constexpr uint32_t kCard = 1, kImage = 2, kNoShadow = 4;     // kCard: 厚みの無い札
+	static constexpr uint32_t Piece(int piece){ return piece < 0 ? 0u : 8u | static_cast<uint32_t>(piece & 15) << 8; }     // 絵の 1/16 (4 x 4 に分けた 1 つ) だけを貼る。上から照らされた粒として描く
 };
 // ある場所の、今の天気。季節・荒れ具合・雲の位置 (VoxelWorldComponent) と、その土地の気候で決まる。
 struct ScriptVoxelWeather {
@@ -63,6 +65,35 @@ struct ScriptVoxelWeather {
 	float rain = 0.0f;                      // 雨か雪の強さ (0..1)
 	float cloud = 0.0f;                     // 頭の上の雲の厚さ (0..1)
 	uint8_t snowing = 0;                    // rain が雪か
+};
+// ---- 切り離されて動くブロックの集まり (倒れた木など) ----
+struct ScriptVoxelBody {
+	uint32_t body = 0;              // 番号。0 = 無し
+	uint32_t blocks = 0, leaves = 0;
+	Vector3 position, velocity;     // 重心
+	float mass = 0.0f;              // kg
+	uint8_t held = 0, asleep = 0;   // held: 周りの地形を待って止まっている
+};
+struct ScriptVoxelBodyHit {
+	uint32_t body = 0, id = 0;      // 物とブロックの番号
+	int32_t cell[3]{};              // 物の中のマス
+	float distance = 0.0f;
+	Vector3 point, normal, centre;  // 今の Scene での位置
+	explicit operator bool() const { return body != 0; }
+};
+struct ScriptVoxelTouch { uint32_t body = 0, id = 0; Vector3 velocity; float mass = 0.0f; int32_t cell[3]{}; Vector3 centre; explicit operator bool() const { return body != 0; } };
+struct ScriptVoxelEvent {
+	enum : uint32_t { kLeaf = 1, kLand = 2, kDissolve = 3 };      // 葉が散った / ぶつかった / 物が多すぎて素材に戻った (1 ブロックずつ)
+	uint32_t kind = 0, id = 0, body = 0;
+	Vector3 position;
+	float strength = 0.0f, mass = 0.0f;                            // kLand: 変わった速さ (m/s) と重さ (kg)
+};
+// マスに入っている液体。
+struct ScriptVoxelFlow {
+	Vector3 velocity;               // 流れ (m/s)。落ちている水は下向き
+	float height = 0.0f;            // マスの底から水面まで
+	uint32_t id = 0;
+	uint8_t source = 0;             // 減らない水源か (0 = 水源から流れて来た水)
 };
 enum class VoxelBuild : uint32_t { Block, Slab, Stairs };
 
@@ -104,8 +135,20 @@ struct ScriptVoxelAPI {
 	uint8_t (*weather)(SceneContext* scene, float x, float z, ScriptVoxelWeather* out);
 	float (*aspect)(SceneContext* scene);                 // Player View の幅 ÷ 高さ
 
+	// ---- 版 6 ----
+	int32_t (*fell)(SceneContext* scene, const Vector3* position, const Vector3* push);
+	uint8_t (*grow)(SceneContext* scene, const Vector3* position, uint32_t id);
+	uint32_t (*bodies)(SceneContext* scene, ScriptVoxelBody* out, uint32_t capacity);
+	uint8_t (*castBody)(SceneContext* scene, const Vector3* origin, const Vector3* direction, float maxDistance, ScriptVoxelBodyHit* out);
+	uint8_t (*breakBody)(SceneContext* scene, uint32_t body, const int32_t* cell);
+	uint8_t (*pushBody)(SceneContext* scene, uint32_t body, const Vector3* point, const Vector3* impulse);
+	uint8_t (*touchBody)(SceneContext* scene, const Vector3* centre, float radius, ScriptVoxelTouch* out);
+	void (*markBody)(SceneContext* scene, uint32_t body, const int32_t* cell, float progress);
+	uint32_t (*events)(SceneContext* scene, ScriptVoxelEvent* out, uint32_t capacity);
+	uint8_t (*flow)(SceneContext* scene, const Vector3* position, ScriptVoxelFlow* out);
+
 	static constexpr const char* kTableId = "engine.voxel";
-	static constexpr uint32_t kTableVersion = 5;
+	static constexpr uint32_t kTableVersion = 6;
 
 	static const ScriptVoxelAPI* Table(); // Engine 側だけ
 };
@@ -129,6 +172,8 @@ public:
 	bool Break(const Vector3& position) const { return m && m->breakBlock(m_scene, &position); }
 	// その点を包む液体のブロックの番号。0 = 水の中ではない。泳ぎの判定に使う。
 	uint32_t LiquidAt(const Vector3& position) const { return m ? m->liquid(m_scene, &position) : 0; }
+	// 点のあるマスの液体の、流れと水源かどうか。液体が無ければ nullopt。
+	std::optional<ScriptVoxelFlow> FlowAt(const Vector3& position) const { ScriptVoxelFlow flow; return m && m->flow(m_scene, &position, &flow) ? std::optional(flow) : std::nullopt; }
 	// 掘ったり置いたりした所の全部。GameAPI::Save へそのまま渡せる。Load は今の変更と入れ替える。
 	std::string Save() const {
 		std::string data(m ? m->save(m_scene, nullptr, 0) : 0, '\0');
@@ -175,6 +220,31 @@ public:
 	}
 	std::optional<ScriptVoxelWeather> WeatherAt(float x, float z) const { ScriptVoxelWeather weather; return m && m->weather(m_scene, x, z, &weather) ? std::optional(weather) : std::nullopt; }
 	float ViewAspect() const { return m ? m->aspect(m_scene) : 16.0f / 9.0f; }
+
+	// ---- 切り離されて動く物 ----
+	// Break と同じように壊し、それで支えを失った自然の木 (Blocks.yaml の trunk) を、動く物にする。push は倒す向き。
+	// 壊せなければ -1、壊せたら倒れ始めた木の数。初めから浮いていた木と、人が置いた幹は倒れない。
+	int Fell(const Vector3& position, const Vector3& push) const { return m ? m->fell(m_scene, &position, &push) : -1; }
+	// SetBlock と同じ。ただし人が置いたのではなく、自然に生えた物として扱う (苗木から育った木)。
+	bool Grow(const Vector3& position, uint32_t id) const { return m && m->grow(m_scene, &position, id); }
+	std::vector<ScriptVoxelBody> Bodies() const {
+		std::vector<ScriptVoxelBody> all(m ? m->bodies(m_scene, nullptr, 0) : 0);
+		if(!all.empty()) all.resize((std::min)(all.size(), static_cast<size_t>(m->bodies(m_scene, all.data(), static_cast<uint32_t>(all.size())))));
+		return all;
+	}
+	ScriptVoxelBodyHit RaycastBody(const Vector3& origin, const Vector3& direction, float maxDistance) const { ScriptVoxelBodyHit hit; if(m) m->castBody(m_scene, &origin, &direction, maxDistance, &hit); return hit; }
+	bool BreakBody(const ScriptVoxelBodyHit& hit) const { return m && m->breakBody(m_scene, hit.body, hit.cell); }
+	bool PushBody(uint32_t body, const Vector3& point, const Vector3& impulse) const { return m && m->pushBody(m_scene, body, &point, &impulse); }
+	// centre から radius 以内にある、動く物の固い所。velocity はその点の速さ。
+	ScriptVoxelTouch TouchBody(const Vector3& centre, float radius) const { ScriptVoxelTouch touch; if(m) m->touchBody(m_scene, &centre, radius, &touch); return touch; }
+	// 物の中の 1 マスに、枠とひびを出す。渡さなければ消す。
+	void MarkBody(const ScriptVoxelBodyHit& hit = {}, float progress = 0.0f) const { if(m) m->markBody(m_scene, hit.body, hit.cell, progress); }
+	// 前に呼んでから起きた事。
+	std::vector<ScriptVoxelEvent> Events() const {
+		std::vector<ScriptVoxelEvent> all(m ? m->events(m_scene, nullptr, 0) : 0);
+		if(!all.empty()) all.resize(m->events(m_scene, all.data(), static_cast<uint32_t>(all.size())));
+		return all;
+	}
 	const char* Biome(float x, float z) const { return m ? m->biome(m_scene, x, z) : ""; }
 
 private:

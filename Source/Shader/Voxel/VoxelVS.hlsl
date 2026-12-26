@@ -59,7 +59,7 @@ VoxelVertex main(uint vertexId : SV_VertexID)
     result.uv = float2(u, 1.0f - v);
     if (h0 > 0.5f) result.uv.x = 1.0f - result.uv.x;
     float3 plane = float3(-along.y, 0.0f, along.x);
-    if (dot(plane, VoxelCamera.xyz - swayAt) < 0.0f) plane = -plane;
+    if (dot(BodyDirection(plane), VoxelCamera.xyz - BodyPlace(swayAt)) < 0.0f) plane = -plane;
     result.normal = leaf ? normalize(plane + float3(0.0f, 1.2f, 0.0f)) : normalize(plane * 0.35f + float3(0.0f, 1.0f, 0.0f));
     result.uv.y = clamp(result.uv.y, 0.002f, 0.998f);      // 反対側の縁がにじまないように
     uint surface = block * SURFACES + (leaf ? 1 : 0);
@@ -67,6 +67,10 @@ VoxelVertex main(uint vertexId : SV_VertexID)
     float ao = leaf ? 0.85f : hang ? 1.0f : lerp(0.55f, 1.0f, saturate(height));
     corner &= 2;
 #else
+    // 向きのある丸太 (QuadKind::Log)。印の bit は、樹皮か年輪かに使っている。
+    bool log = ((quad.b >> 24) & 3) == 3;
+    uint grain = (quad.b >> 26) & 3;
+    if (log) quad.b &= 0x03ffffff;
     uint axis = face >> 1, uAxis = axis == 0 ? 2 : 0, vAxis = axis == 1 ? 2 : 1;
     float2 start, size;
     QuadSpan(quad, start, size);
@@ -86,16 +90,18 @@ VoxelVertex main(uint vertexId : SV_VertexID)
     if ((axis == 2) != positive) corner = corner == 1 ? 2 : corner == 2 ? 1 : corner;
     local = cell + kAxis[axis] * QuadPlane(quad, positive) + kAxis[uAxis] * (start.x + ((corner & 1) ? size.x : 0.0f)) + kAxis[vAxis] * (start.y + ((corner & 2) ? size.y : 0.0f));
     uint surface = block * SURFACES + (axis == 1 ? (positive ? 1 : 2) : quad.a >> 31);      // 最上位の bit: 斜面のつながり
+    if (log) surface = block * SURFACES + (grain == 0 ? 1 : 0);
     if (connect == CONNECT_COLUMN && axis != 1 && (beside & 12)) surface = block * SURFACES + ((beside & 12) == 12 ? 4 : (beside & 4) ? 5 : 3);
     float ao = ((ao4 >> (corner * 2)) & 3) / 3.0f;
     result.uv = 0.0f;
     result.normal = kAxis[axis] * (positive ? 1.0f : -1.0f);
 #endif
     result.world = local + ChunkOrigin.xyz;
-    result.position = mul(float4(result.world, 1.0f), VoxelViewProjection);
+    float3 place = BodyPlace(result.world);
+    result.position = mul(float4(place, 1.0f), VoxelViewProjection);
 #ifndef VOXEL_CARDS
     // 同じ視線の上で少しだけ手前へ寄せる。見える位置は変わらず、下の面とちらつかない。
-    if (spill) result.position = mul(float4(lerp(result.world, VoxelCamera.xyz, 0.0008f), 1.0f), VoxelViewProjection);
+    if (spill) result.position = mul(float4(lerp(place, VoxelCamera.xyz, 0.0008f), 1.0f), VoxelViewProjection);
 #endif
     result.light = float4(ao, ((quad.c >> (corner * 4)) & 15) / 15.0f, ((quad.c >> (16 + corner * 4)) & 15) / 15.0f, 0.0f);
     uint tint = Surfaces[surface].tint;
@@ -109,6 +115,7 @@ VoxelVertex main(uint vertexId : SV_VertexID)
 #ifndef VOXEL_CARDS
     if (connect == CONNECT_FRAME) result.ids.w = beside | 256;
     if (spill) result.ids.w = beside | 512;
+    if (log && grain == 2) result.ids.w = 1024;
 #endif
     return result;
 }

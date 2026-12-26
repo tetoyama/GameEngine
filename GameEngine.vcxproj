@@ -2123,6 +2123,8 @@
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\grassComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelNoise.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelForm.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelBody.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelFlow.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelEdit.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelSave.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelStart.h" />
@@ -2134,6 +2136,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelWeather.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelStreamer.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Voxel\voxelSystem.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelBodies.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelScriptAPI.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\Voxel\VoxelRenderer.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\voxelWorldComponent.h" />
@@ -3035,6 +3038,12 @@
       <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
     </ClCompile>
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Voxel\voxelSystem.cpp">
+      <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
+      <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
+      <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>
+      <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
+    </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelBodies.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
       <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
       <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>

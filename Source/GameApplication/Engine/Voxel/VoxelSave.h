@@ -8,6 +8,7 @@
 //   "VXCH"  u16 版  u64 種
 //   u16 ブロックの数 { u8 長さ, 名前 }   u8 液体の数 { u8 長さ, 名前 }      (液体は版 2 から)
 //   u32 立方体の数 { i32 x, y, z  u16 マスの数 { u16 y << 8 | z << 4 | x, u16 ブロック, u8 状態 } }   (状態は版 2 から)
+//   u32 立方体の数 { i32 x, y, z  u16 マスの数 { u16 番号 } }   生えた物 (版 3 から)。この後ろに、ほかの物の保存を続けてよい
 //
 // 版 1 は形も液体も無い頃の並びで、読むだけ。数はどれもリトルエンディアン。
 //
@@ -21,9 +22,9 @@
 
 namespace voxel {
 
-inline constexpr std::uint16_t kSaveVersion = 2;
+inline constexpr std::uint16_t kSaveVersion = 3;
 
-inline std::string EncodeChanges(const Rules& rules, const World::Changes& changes, std::uint16_t version = kSaveVersion){
+inline std::string EncodeChanges(const Rules& rules, const World::Changes& changes, const World::Grown& grown = {}, std::uint16_t version = kSaveVersion){
 	std::string out = "VXCH";
 	const auto put = [&](std::uint64_t value, int bytes){ for(int n = 0; n < bytes; ++n) out.push_back(static_cast<char>(value >> (n * 8) & 255)); };
 	const auto name = [&](const std::string& text){ const std::size_t length = (std::min)(text.size(), std::size_t{255}); put(length, 1); out.append(text, 0, length); };
@@ -45,11 +46,21 @@ inline std::string EncodeChanges(const Rules& rules, const World::Changes& chang
 			if(version >= 2) put(cell.state, 1);
 		}
 	}
+	if(version >= 3){
+		put(grown.size(), 4);
+		for(const auto& [key, cells] : grown){
+			for(const int at : {key.x, key.y, key.z}) put(static_cast<std::uint32_t>(at), 4);
+			put(cells.size(), 2);
+			for(const int index : cells) put(static_cast<std::uint32_t>(index), 2);
+		}
+	}
 	return out;
 }
 
 struct SavedChanges {
 	World::Changes changes;
+	World::Grown grown;                      // 生えた物
+	std::string_view rest;                   // 続きに書かれていた物 (倒れた木など)。渡した data の中を指す
 	std::string error;                       // 空でなければ読めなかった。changes は空
 	std::vector<std::string> missing;        // 今の決まりに無いブロック。そのマスは元の地形のままになる
 };
@@ -71,7 +82,7 @@ inline SavedChanges DecodeChanges(const Rules& rules, std::string_view data){
 		data.remove_prefix(length);
 		return text;
 	};
-	const auto fail = [&](std::string why){ saved.changes.clear(); saved.error = std::move(why); return saved; };
+	const auto fail = [&](std::string why){ saved.changes.clear(); saved.grown.clear(); saved.error = std::move(why); return saved; };
 
 	if(!data.starts_with("VXCH")) return fail("not a voxel save");
 	data.remove_prefix(4);
@@ -103,7 +114,13 @@ inline SavedChanges DecodeChanges(const Rules& rules, std::string_view data){
 			saved.changes[{x, y, z}][index] = rules.Fix({static_cast<BlockId>(blocks[block]), WithLiquid(state, liquids[static_cast<std::size_t>(LiquidOf(state))])});
 		}
 	}
+	if(version >= 3) for(std::uint64_t cubes = get(4); cubes > 0 && !broken; --cubes){
+		const auto axis = [&]{ return static_cast<int>(static_cast<std::uint32_t>(get(4))); };
+		const int x = axis(), y = axis(), z = axis();
+		for(std::uint64_t count = get(2); count > 0 && !broken; --count) saved.grown[{x, y, z}].insert(static_cast<int>(get(2)));
+	}
 	if(broken) return fail("the data is cut off or damaged");
+	saved.rest = data;
 	for(std::size_t n = 0; n < lost.size(); ++n) if(lost[n]) saved.missing.push_back(names[n]);
 	return saved;
 }

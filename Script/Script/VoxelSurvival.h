@@ -6,12 +6,13 @@
 //   ・VoxelMenu が Begin で始め、State をセーブに入れる。クリエイティブの世界では動かず、VoxelBuilder が代わりに働く。
 //   ・画面は名前で探す (配置は Tools/TemplateScenes/voxel_scene.cpp): Slot 0 〜 83、Hot 1 〜 9、Recipe 1 〜 24、Look Name など。
 //
-// 実装は 4 つに分けてある: VoxelSurvival.cpp (操作と時間)、VoxelSurvivalWorld.cpp (ブロックと生き物)、VoxelSurvivalScreen.cpp (画面)、VoxelSurvivalStation.cpp (台の上の作業と、手)。
+// 実装は 6 つに分けてある: VoxelSurvival.cpp (操作と時間)、VoxelSurvivalWorld.cpp (ブロックと生き物)、VoxelSurvivalScreen.cpp (画面)、VoxelSurvivalStation.cpp (台の上の作業と、手)、VoxelSurvivalBodies.cpp (倒れた木)、VoxelSurvivalEffects.cpp (粒)。
 
 #include "Scene/Interface/IScriptComponent.h"
 #include "ScriptRegistry.h"
 
 #include "VoxelGame/Creatures.h"
+#include "VoxelGame/Effects.h"
 #include "VoxelGame/Screen.h"
 #include "VoxelGame/Sky.h"
 
@@ -43,9 +44,11 @@ class VoxelSurvival : public IScriptComponent {
 		SCRIPT_REFLECT_FIELD(bool, monsters, true)
 		SCRIPT_REFLECT_FIELD(bool, keepItems, false, ScriptTooltip("Keep everything after dying. Off = the things stay in a pack where you fell"))
 		SCRIPT_REFLECT_FIELD(bool, stationView, true, ScriptTooltip("Workbenches and furnaces are used in place: the camera moves close and the things lie in the world. The player can turn it off on the screen"))
+		SCRIPT_REFLECT_FIELD(float, particles, 1.0f, ScriptRange(0.0f, 2.0f), ScriptTooltip("How many chips, drops, sparks and fireflies fly around. 0 = none"))
+		SCRIPT_REFLECT_FIELD(float, handSway, 1.0f, ScriptRange(0.0f, 2.0f), ScriptTooltip("How far the held item lags behind the view in first person. 0 = it is fixed to the view"))
 		SCRIPT_REFLECT_FIELD(int, veinLimit, 64, ScriptRange(1, 512), ScriptTooltip("How many joined blocks are dug at once while Player/Vein is held"))
 		SCRIPT_REFLECT_FIELD(int, layerLimit, 32, ScriptRange(1, 256), ScriptTooltip("How many blocks are placed at once in the layer mode"))
-		SCRIPT_REFLECT_FIELD(std::string, check, "", ScriptHeader("Check"), ScriptTooltip("survival: plays by itself and checks the result. noon, evening, night, rain, storm, bag, craft, pack, chest, look, first, hand, table, stove, wear, spring, summer, autumn, winter: only shows it"))
+		SCRIPT_REFLECT_FIELD(std::string, check, "", ScriptHeader("Check"), ScriptTooltip("survival: plays by itself and checks the result. noon, evening, night, rain, storm, bag, craft, pack, chest, look, first, hand, table, stove, wear, fell, flow, chips, spring, summer, autumn, winter: only shows it"))
 
 public:
 	VoxelSurvival(){ SCRIPT_INSPECTOR_FIELDS(); }
@@ -74,7 +77,7 @@ private:
 	struct Grave { Place at; craft::Slots slots; };
 	struct Undo { std::vector<Place> placed; craft::ItemId item = 0; std::string block; };
 	struct Carried { std::string block; craft::Slots slots; craft::Furnace furnace; };
-	struct Target { Place at; ScriptVoxelHit hit; std::string block; bool found = false, plant = false; };
+	struct Target { Place at; ScriptVoxelHit hit; std::string block; bool found = false, plant = false; ScriptVoxelBodyHit body; };       // body: 倒れた木など、動く物のマス。その時の at は、世界のどのマスとも重ならない番号
 	// 見ている物の、画面の上に出す説明。
 	struct Seen { std::string name, icon, detail; craft::ItemId tool = 0; bool right = false; float bar = -1.0f; std::array<float, 3> color{}; std::vector<craft::Stack> items; };
 	struct Note { std::string text; craft::ItemId item = 0; int count = 0; float left = 0.0f; };
@@ -86,7 +89,8 @@ private:
 	bool Solid(const Place& at) const;                    // 体の通れないブロック。読み込み前の所も固い
 	bool Open(const Place& at) const;                     // 置けるマス (空気・水・草)
 	bool Put(const Place& at, const std::string& block);
-	bool Dig(const Place& at, craft::Stack* tool, bool drops);
+	bool Dig(const Place& at, craft::Stack* tool, bool drops, bool hold = false);      // hold: 支えを失う木があっても、まだ倒さない
+	void Spoils(const std::string& block, const Vector3& position, craft::Stack* tool);     // 掘った物を落とし、道具を減らす
 	void Changed(const Place& at);                        // となりの、支えの要る物と落ちる物を調べる
 	bool Supported(const Place& at, const std::string& block) const;
 	void Drop(const craft::Stack& stack, const Vector3& position, bool thrown = false);
@@ -97,7 +101,20 @@ private:
 	void MoveCreatures(float dt);
 	void Spawn();
 	void Strike(size_t creature, float damage);
+	void Slay(size_t creature);                           // 落とし物を残して消える
+	// ---- VoxelSurvivalBodies.cpp
+	Vector3 Ahead() const;
+	bool DigBody(const ScriptVoxelBodyHit& hit, craft::Stack* tool);
+	int ChopBody(const ScriptVoxelBodyHit& hit);
+	void MoveBodies(float dt);
 	void Draw();
+	// ---- VoxelSurvivalEffects.cpp
+	void Effects(float dt);
+	void Chips(const Vector3& at, const std::string& block, int count, const Vector3& away = {}, float force = 2.2f, float spread = 0.7f);     // ブロックのかけら
+	void Specks(const Vector3& at, int count, const std::array<float, 3>& color, float force, float size, float gravity, float glow, float spread);
+	void DrawParticles(std::vector<ScriptVoxelProp>& props) const;
+	void Swing(){ m_swing = 1.0f; m_hand.Begin(); }
+	craft::Feel HandFeel() const { return craft::FeelOf(m_rules.Of(Held().item).tool, Held().Empty()); }
 	int LightAt(const Place& at);
 	void BuildLight();
 	uint32_t Picture(const std::string& name) const;      // Item... の画像の番号
@@ -193,6 +210,17 @@ private:
 	float m_progress = 0.0f, m_needed = 0.0f, m_wait = 0.0f, m_swing = 0.0f, m_eating = 0.0f, m_strike = 0.0f;
 	float m_peak = 0.0f, m_walked = 0.0f, m_ran = 0.0f, m_walkedFor = 0.0f, m_time = 0.0f, m_spawn = 0.0f, m_second = 0.0f, m_lightAge = 0.0f, m_skyAge = 1.0f, m_dead = 0.0f, m_hurtShown = 0.0f, m_hitShown = 0.0f, m_hurtFrom = 0.0f;
 	int m_jumps = 0;
+	craft::Particles m_particles;
+	craft::HandMotion m_hand;
+	struct Spot { Place at{}; enum Kind { Torch, Furnace, Lava, Fall } kind = Torch; };
+	std::vector<Spot> m_spots;                            // 粒の出る所
+	int m_scan = 0;
+	Vector3 m_stepFrom;
+	float m_stepped = 0.0f, m_dropping = 0.0f, m_drift = 0.0f;
+	bool m_stood = true, m_soaked = false;
+	float m_blow = 0.0f, m_thud = 0.0f;                   // 動く物に、次に当たれるまで / 次の音まで
+	uint32_t m_checkBody = 0;
+	float m_checkHeight = 0.0f;
 	bool m_air = false, m_layer = false, m_overlay = false, m_hideHud = false, m_onlyPossible = true, m_dimmed = false, m_autoTool = false, m_searching = false, m_warned = false;
 	int m_toolBack = -1;                                  // 道具を自動で選ぶ前の番号
 	std::string m_query;

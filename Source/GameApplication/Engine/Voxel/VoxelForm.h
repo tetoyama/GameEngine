@@ -5,6 +5,8 @@
 // 1 つのマスの中身。何のブロックか (BlockId) と、状態 (形 + 液体) の 2 バイト。
 //
 //   状態の bit 0..5 : 形。0 = 丸ごと、1 = 下半分、2 = 上半分、3..42 = 階段 (向き 4 × 上下 2 × 角 5)
+//                    43..54 = 丸太 (Blocks.yaml の trunk だけ): 軸の向き 3 × 年輪の見える端。形は丸ごと (Log)
+//   液体のブロックだけは、bit 0..5 を形ではなく水面に使う: bit 0..2 = 水面の低さ (0 = 満ちている .. 7)、bit 3 = 水源から流れて来た水
 //   状態の bit 6..7 : 同じマスに入っている液体。0 = なし、1..3 = Rules::liquids の番号 (1 は water)
 //
 // 形はどれも、マスを 2 × 2 × 2 に分けた小さな箱の集まり (octants)。面・光・当たり判定・視線は、この 8 bit だけを見るので、
@@ -33,7 +35,7 @@ inline constexpr std::array<std::array<int, 2>, 4> kFacingStep{{{1, 0}, {0, 1}, 
 inline constexpr Facing Turn(Facing facing, int quarters) noexcept { return static_cast<Facing>((static_cast<int>(facing) + quarters) & 3); }
 
 inline constexpr State kFormMask = 63;
-inline constexpr State kFull = 0, kSlab = 1, kTopSlab = 2, kFirstStairs = 3, kForms = 43;
+inline constexpr State kFull = 0, kSlab = 1, kTopSlab = 2, kFirstStairs = 3, kForms = 43, kFirstLog = 43, kStates = 55;      // kForms までが、丸ごとでない形
 inline constexpr int kLiquidShift = 6;
 
 // 階段の角。Outer = 出っ張った角 (高い所が 1/4)、Inner = へこんだ角 (3/4)。A は向きの Turn(+1) 側、B は Turn(-1) 側。
@@ -53,6 +55,42 @@ inline constexpr Stairs StairsOf(State state) noexcept {
 	const int n = FormOf(state) - kFirstStairs;
 	return {static_cast<Facing>(n & 3), (n & 4) != 0, static_cast<Corner>(n / 8)};
 }
+// ---- 丸太の状態 ----
+// 軸の両端のうち、切られて年輪の見える所。ほかの面は樹皮。立っていて両端が見える物は kFull (人が置いた丸太)。
+struct Log {
+	int axis = 1;                            // 0 = x, 1 = y, 2 = z
+	bool low = true, high = true;            // 軸の - の端、+ の端
+};
+inline constexpr State MakeLog(const Log& log) noexcept {
+	return log.axis == 1 && log.low && log.high ? kFull : static_cast<State>(kFirstLog + log.axis * 4 + (log.low ? 1 : 0) + (log.high ? 2 : 0));
+}
+inline constexpr bool IsLog(State state) noexcept { return FormOf(state) >= kFirstLog && FormOf(state) < kStates; }
+inline constexpr Log LogOf(State state) noexcept {
+	if(!IsLog(state)) return {};
+	const int n = FormOf(state) - kFirstLog;
+	return {n / 4, (n & 1) != 0, (n & 2) != 0};
+}
+// 自然の木の中での向き。trunk(dx, dy, dz) は、そこも幹か。つながっている向きを軸にし、切り口は付けない。
+template<typename Trunk>
+constexpr State GrowLog(Trunk&& trunk){
+	float along[3]{};
+	for(int n = 0; n < 27; ++n){
+		const int d[3] = {n % 3 - 1, n / 9 - 1, n / 3 % 3 - 1};
+		const int far_ = d[0] * d[0] + d[1] * d[1] + d[2] * d[2];
+		if(far_ == 0 || !trunk(d[0], d[1], d[2])) continue;
+		for(int k = 0; k < 3; ++k) if(d[k]) along[k] += far_ == 1 ? 4.0f : 1.0f / static_cast<float>(far_);
+	}
+	const int side = along[0] >= along[2] ? 0 : 2;
+	return MakeLog({along[1] >= along[side] ? 1 : side, false, false});
+}
+
+// ---- 液体のブロックの状態 ----
+inline constexpr State kFlowing = 8, kLiquidMask = 15;
+inline constexpr float kLiquidLevel = 0.88f;       // 満ちている一番上のマスの、水面の高さ
+inline constexpr int DropOf(State state) noexcept { return state & 7; }
+inline constexpr bool IsFlowing(State state) noexcept { return (state & kFlowing) != 0; }
+inline constexpr float LiquidHeight(State state) noexcept { return kLiquidLevel * static_cast<float>(8 - DropOf(state)) / 8.0f; }
+
 inline constexpr int LiquidOf(State state) noexcept { return state >> kLiquidShift; }
 inline constexpr State WithLiquid(State state, int liquid) noexcept { return static_cast<State>((state & kFormMask) | liquid << kLiquidShift); }
 
@@ -63,7 +101,7 @@ struct Cell {
 	constexpr Cell() = default;
 	constexpr Cell(BlockId id, State with = 0) noexcept : block(id), state(with){}
 	constexpr operator BlockId() const noexcept { return block; }
-	constexpr bool Partial() const noexcept { return FormOf(state) != kFull; }
+	constexpr bool Partial() const noexcept { return FormOf(state) != kFull && FormOf(state) < kForms; }
 	constexpr bool Same(const Cell& other) const noexcept { return block == other.block && state == other.state; }
 };
 
@@ -124,6 +162,14 @@ inline constexpr const detail::FormSides& SidesOf(State state) noexcept { return
 
 // 縦の軸で 90 度ずつ回す ((x, z) → (-z, x))。
 inline constexpr State TurnState(State state, int quarters) noexcept {
+	if(IsLog(state)){
+		Log log = LogOf(state);
+		for(int n = quarters & 3; n > 0 && log.axis != 1; --n){
+			if(log.axis == 2) log = {0, log.high, log.low};
+			else log.axis = 2;
+		}
+		return MakeLog(log);
+	}
 	if(!IsStairs(state)) return state;
 	Stairs stairs = StairsOf(state);
 	stairs.facing = Turn(stairs.facing, quarters);
@@ -149,11 +195,15 @@ State SettleStairs(State state, At&& at){
 	return WithLiquid(MakeStairs(stairs), LiquidOf(state));
 }
 
-// YAML とスクリプトでの名前: full / slab / top_slab / stairs_east (north, west, south) / top_stairs_east …
+// YAML とスクリプトでの名前: full / slab / top_slab / stairs_east (north, west, south) / top_stairs_east … / log_x (y, z) = 両端が切り口の丸太 / bark_x (y, z) = 全面が樹皮の丸太
 inline std::optional<State> FormByName(std::string_view name){
 	if(name == "full") return kFull;
 	if(name == "slab") return kSlab;
 	if(name == "top_slab") return kTopSlab;
+	for(const bool cut : {true, false}) if(const std::string_view head = cut ? "log_" : "bark_"; name.starts_with(head)){
+		name.remove_prefix(head.size());
+		return name == "x" || name == "y" || name == "z" ? std::optional(MakeLog({name[0] - 'x', cut, cut})) : std::nullopt;
+	}
 	Stairs stairs;
 	if(name.starts_with("top_")){ stairs.top = true; name.remove_prefix(4); }
 	if(!name.starts_with("stairs_")) return std::nullopt;

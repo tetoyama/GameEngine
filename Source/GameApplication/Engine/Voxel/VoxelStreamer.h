@@ -63,6 +63,12 @@ public:
 	void SetCook(Cook cook);
 	void RequestBodies(const std::set<CubeKey>& bodies);             // 要る物の全部。ここに無い物は捨てる
 
+	// 当たり判定と面が、今の中身で作り終わっているか。頼まれていない立方体は数えない。
+	std::set<CubeKey> BodiesReady() const;
+	bool MeshesReady(const std::set<CubeKey>& cubes) const;
+	// まとまりの角の、気候と色 (grass, foliage, climate だけを埋める)。
+	void Tint(const CubeKey& batch, CubeResult& result) const;
+
 	StreamResults Take();
 	std::vector<BodyResult> TakeBodies();
 	// 遠景のうち、今の見る場所に要る物。これ以外は捨ててよい。
@@ -76,13 +82,17 @@ public:
 	std::optional<Cell> GetCell(int x, int y, int z) const;
 	std::optional<BlockId> GetBlock(int x, int y, int z) const { const auto cell = GetCell(x, y, z); return cell ? std::optional(cell->block) : std::nullopt; }
 	// そのマスを、渡した中身そのものにする。階段の角は、周りの階段に合わせて直る。奈落か、その列が無ければ false。
-	bool SetCell(int x, int y, int z, const Cell& cell);
+	bool SetCell(int x, int y, int z, const Cell& cell, bool cut = true);      // cut: 幹が無くなった時、隣の幹に切り口を付ける
 	bool SetBlock(int x, int y, int z, BlockId block){ return SetCell(x, y, z, block); }
 	bool Break(int x, int y, int z);                                 // 壊す。中の水は残り、支えの無くなった草花も消える
 	// 変更を全部入れ替える (読み込み・消去)。まだ読んでいない所の分も覚える。
 	void SetChanges(World::Changes changes);
+	void MarkGrown(int x, int y, int z){ m_world.MarkGrown(x, y, z); }        // SetCell で生やした物 (World::MarkGrown)
+	void SetGrown(World::Grown grown){ m_world.SetGrown(std::move(grown)); }      // SetChanges の後に呼ぶ
 	void ClearChanges(){ SetChanges({}); }
 	float SurfaceHeight(int x, int z) const;                         // 一番上の、立てるブロックの上面。読み込み前は生成時の高さ
+	// 前に呼んでから Write で変わったマス (Load では、流れている途中の水)。Flow へ渡す。
+	std::vector<std::array<int, 3>> TakeWritten(){ return std::exchange(m_written, {}); }
 	BlockId LiquidAt(const std::array<int, 3>& cell, float x, float y, float z) const;       // x, y, z はマスの中の位置 (0..1)
 
 	static constexpr int kNearWide = 8, kNearTall = 4;               // 地下も作る範囲 (立方体の数。横 / 縦)
@@ -122,6 +132,7 @@ private:
 	void AddFar(const StreamView& view, const FarKey& key, std::set<FarKey>& wanted) const;
 
 	static constexpr int kWarmWide = 3;                              // この数の立方体までは、中身も先に作る
+	std::vector<std::array<int, 3>> m_written;
 
 	World m_world;
 	std::unique_ptr<TerrainCache> m_cache;

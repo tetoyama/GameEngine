@@ -31,6 +31,13 @@ VoxelVertex main(uint vertexId : SV_VertexID)
     result.light = float4(1.0f, prop.light, prop.cut, prop.color.a);
     result.tint = float4(prop.color.rgb, 1.0f);
     result.uv = float2((axis == 0) == positive ? 1.0f - at.x : at.x, axis == 1 ? at.y : 1.0f - at.y);
+    if (prop.flags & 8)
+    {
+        // 飛び散るかけら: 絵の 1/16。いつも上から照らされた明るさにする。
+        uint piece = (prop.flags >> 8) & 15;
+        result.uv = (float2(piece & 3, piece >> 2) + result.uv * 0.998f + 0.001f) * 0.25f;
+        normal = float3(0, 1, 0);
+    }
     result.normal = normal;
     // flags の 2: surface は画像の番号そのもの。立方体のブロックは、面ごとの画像を選ぶ。
     result.ids = uint4(face, prop.surface + ((prop.flags & 2) || card ? 0u : axis == 1 ? (positive ? 1u : 2u) : 0u), 0, prop.flags);

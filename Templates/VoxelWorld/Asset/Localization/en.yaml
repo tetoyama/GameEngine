@@ -307,6 +307,10 @@ item:
   birch_log: Birch Log
   spruce_log: Spruce Log
   palm_log: Palm Log
+  oak_wood: Oak Wood
+  birch_wood: Birch Wood
+  spruce_wood: Spruce Wood
+  palm_wood: Palm Wood
   oak_leaves: Oak Leaves
   autumn_leaves: Autumn Leaves
   blossom_leaves: Blossom

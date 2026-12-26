@@ -251,6 +251,10 @@ public:
 	physx::PxTriangleMesh* CookStaticMesh(const std::vector<float>& vertices, const std::vector<uint32_t>& indices) const;
 	physx::PxRigidStatic* AddStaticMesh(physx::PxTriangleMesh* mesh, const Vector3& position, Entity entity, SceneContext* context, uint32_t layerBit = 1u);
 	void RemoveStaticMesh(physx::PxRigidStatic* actor);
+	// 1 つの動く物を、いくつもの箱から作る (切り離されたブロックの集まり)。質量と慣性は重心の周りで渡し、pose の原点が重心になる。
+	physx::PxRigidDynamic* AddBody(const std::vector<physx::PxTransform>& places, const std::vector<physx::PxVec3>& halves, const physx::PxTransform& pose, float mass, const physx::PxMat33& inertia,
+		Entity entity, SceneContext* context, uint32_t layerBit = 1u);
+	void RemoveBody(physx::PxRigidDynamic* actor);
 
 	// Joint / character gizmos for PhysXDebugPass (Edit and Play mode).
 	void CollectGizmoLines(std::vector<PhysicsGizmoLine>& out) const;

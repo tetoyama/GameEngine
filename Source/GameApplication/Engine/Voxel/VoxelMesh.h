@@ -34,8 +34,9 @@ struct Quad {
 	                       // 草花の ao は、根元から何段目で水面を越えるか:4 (0 = そこまでに越えない) | 根元が水の中 << 4。揺れをそこで引き継ぐ
 	std::uint32_t c = 0;   // sky:16 light:16 (角ごとに 4 bit)
 };
-enum class QuadKind : std::uint32_t { Face = 0, Plant = 1, LeafCard = 2, Water = 3 };
-// Face: 上の縁がマスの真ん中 (草の縁をそこへ合わせる)。Plant: スラブの上に立つので半分下げる。Water: 上に水が無いので、水面の分だけ下げる。
+enum class QuadKind : std::uint32_t { Face = 0, Plant = 1, LeafCard = 2, Water = 3, Log = 3 };      // Water は water の中、Log は opaque と dark の中だけ
+// Log: 向きのある丸太の面。印の 6 bit の代わりに、0 = 年輪、1 = 縦の樹皮、2 = 横 (面の u の向き) の樹皮。
+// Face: 上の縁がマスの真ん中 (草の縁をそこへ合わせる)。Plant: スラブの上に立つので半分下げる。Water: 光 (Quad::c の上半分) の代わりに、角の水面の高さ (WaterHeight) が入る。
 inline constexpr std::uint32_t kQuadMark = 1u << 26;
 inline constexpr std::uint32_t kQuadMiddle = 1u << 27;                          // 面がマスの境目ではなく真ん中にある
 inline constexpr std::uint32_t kQuadHalfU = 1u << 28, kQuadHalfV = 1u << 29;    // 始まりを半分ずらす
@@ -73,14 +74,14 @@ inline std::uint8_t SkyThrough(std::uint8_t level, BlockShape shape) noexcept {
 // 形と水中の草花も見る方。inside = そのマスの隙間の明るさ、返り値 = 下へ抜ける明るさ。どの形も、真上から見れば隙間が無い。
 inline std::uint8_t SkyThrough(std::uint8_t level, const Rules& rules, const Cell& cell, std::uint8_t& inside) noexcept {
 	const BlockShape shape = LiquidOf(cell.state) ? BlockShape::Liquid : rules.Of(cell.block).shape;
-	if(!cell.Partial()) return inside = SkyThrough(level, shape);
+	if(!cell.Partial() || rules.Of(cell.block).shape == BlockShape::Liquid) return inside = SkyThrough(level, shape);
 	inside = Octants(cell.state) >> 4 == 15 ? std::uint8_t{0} : shape == BlockShape::Liquid ? SkyThrough(level, shape) : level;
 	return 0;
 }
 
-// highest: 何かがある一番上の高さ (World::Highest)。cubeAt(cy) で立方体を読む。
+// highest: 何かがある一番上の高さ (World::Highest)。cubeAt(cy) で立方体を読む。地面が無い所では、lowest の立方体でやめる。
 template<typename CubeAt>
-SkyColumn MakeSkyColumn(const Rules& rules, int highest, CubeAt&& cubeAt){
+SkyColumn MakeSkyColumn(const Rules& rules, int highest, CubeAt&& cubeAt, int lowest = INT_MIN){
 	SkyColumn sky;
 	sky.top = CubeOf(highest - 1) + 1;
 	SkyLevels level;
@@ -96,7 +97,7 @@ SkyColumn MakeSkyColumn(const Rules& rules, int highest, CubeAt&& cubeAt){
 			any |= at != 0;
 		}
 		sky.levels.push_back(level);
-		if(!any) return sky;
+		if(!any || cy <= lowest) return sky;
 	}
 }
 
@@ -221,6 +222,10 @@ private:
 	std::array<Connection::Type, 256> m_connect{};
 	std::vector<BlockId> m_blocks;
 	std::vector<Cell> m_cells;              // 印のあるマスだけが正しい。印の無い時は触らない
+	std::vector<std::uint8_t> m_low;        // 液体の水面の低さ (0..7)。m_sloped の時だけ正しい
+	bool m_sloped = false;
+	std::vector<State> m_logs;              // 向きのある丸太の状態。m_logged の時だけ正しい
+	bool m_logged = false;
 	bool m_shaped = false, m_spills = false;       // m_spills: かぶさるブロックが 1 つでもあるか
 	std::array<std::uint8_t, 256> m_spill{};        // かぶさる順。0 = しない
 	std::vector<std::uint8_t> m_sky, m_light, m_emitter;
@@ -234,7 +239,7 @@ private:
 		m_sky.assign(size, 0);
 		m_light.assign(size, 0);
 		m_emitter.assign(size, 0);
-		m_shaped = false;
+		m_shaped = m_sloped = m_logged = false;
 		for(int cy = 0; cy < 3; ++cy) for(int cz = 0; cz < 3; ++cz) for(int cx = 0; cx < 3; ++cx){
 			const Cube& cube = *cubes[static_cast<std::size_t>((cy * 3 + cz) * 3 + cx)];
 			if(cube.Uniform() && cube.Get(0, 0, 0) == kAir) continue;
@@ -246,8 +251,21 @@ private:
 				const State* states = cube.States(y & 15, z & 15);
 				if(!states) continue;
 				for(int x = x0; x < x1; ++x) if(const State state = states[x & 15]){
-					if(m_cells.empty()) m_cells.resize(size);
 					const std::size_t at = At(x, y, z);
+					if(m_shape[m_blocks[at]] == BlockShape::Liquid){
+						if(!DropOf(state)) continue;
+						if(!m_sloped) m_low.assign(size, 0);
+						m_sloped = true;
+						m_low[at] = static_cast<std::uint8_t>(DropOf(state));
+						continue;
+					}
+					if(IsLog(state)){
+						if(!m_logged) m_logs.assign(size, 0);
+						m_logged = true;
+						m_logs[at] = state;
+						continue;
+					}
+					if(m_cells.empty()) m_cells.resize(size);
 					m_cells[at] = {m_blocks[at], state};
 					m_blocks[at] = m_cells[at].Partial() ? kShaped : kSoaked;
 					m_shaped = true;
@@ -365,10 +383,17 @@ private:
 		}
 	}
 
-	// まとめる前の面 1 枚: bit 0..39 角の値 (Corners)、40..43 区画 (丸ごとなら 0)、44 マスの真ん中の面、45 印 (kQuadMark)、46 斜面のつながり、48..55 ブロック、56..63 光の元。
+	// まとめる前の面 1 枚: bit 0..39 角の値 (Corners)、40..43 区画 (丸ごとなら 0)、44 マスの真ん中の面、45 印 (kQuadMark)、46 斜面のつながり、47 向きのある丸太 (44..45 が QuadKind::Log の印)、48..55 ブロック、56..63 光の元。
 	using Mask = std::array<std::uint64_t, kChunk * kChunk>;
 	static constexpr int kQuarterShift = 40;
-	static constexpr std::uint64_t kMiddleBit = 1ull << 44, kMarkBit = 1ull << 45, kSlopeBit = 1ull << 46;
+	static constexpr std::uint64_t kMiddleBit = 1ull << 44, kMarkBit = 1ull << 45, kSlopeBit = 1ull << 46, kLogBit = 1ull << 47;
+	std::uint64_t LogFace(std::size_t at, int face) const {
+		if(!m_logged || !m_logs[at]) return 0;
+		const Log log = LogOf(m_logs[at]);
+		const int axis = face / 2;
+		const std::uint64_t look = axis == log.axis ? (face % 2 ? log.low : log.high) ? 0 : 1 : log.axis == (axis == 0 ? 2 : 0) ? 2 : 1;
+		return kLogBit | look << 44;
+	}
 
 	void Emit(ChunkMesh& mesh, Mask& mask, int face, int slice) const {
 		Merge(mask, std::uint64_t{0}, [](std::uint64_t a, std::uint64_t b){ return a == b; },
@@ -384,7 +409,8 @@ private:
 		p[axis] = slice; p[u] = i; p[v] = j;
 		const auto block = static_cast<std::uint32_t>(value >> 48 & 255);
 		const BlockShape shape = m_shape[block];
-		std::uint32_t marks = value & kMarkBit ? kQuadMark : 0u;
+		const bool log = (value & kLogBit) != 0;
+		std::uint32_t marks = log ? static_cast<std::uint32_t>(value >> 44 & 3) << 26 : value & kMarkBit ? kQuadMark : 0u;
 		if(const auto part = static_cast<int>(value >> kQuarterShift & 15)){
 			// 区画の左右 (上下) のどちらか半分だけなら、そちらへ寄せて縮める。
 			if(!(part & 5)) marks |= kQuadHalfU;
@@ -392,12 +418,15 @@ private:
 			if(!(part & 5) || !(part & 10)) marks |= kQuadThinU;
 			if(!(part & 3) || !(part & 12)) marks |= kQuadThinV;
 		}
-		if(value & kMiddleBit) marks |= kQuadMiddle;
+		if(!log && value & kMiddleBit) marks |= kQuadMiddle;
 		const Quad quad{Pack(p[0], p[1], p[2], face, w, h) | static_cast<std::uint32_t>(beside) << 23 | (value & kSlopeBit ? 1u << 31 : 0u),
-			block | static_cast<std::uint32_t>(value & 255) << 8 | static_cast<std::uint32_t>(value >> 56) << 16 | static_cast<std::uint32_t>(shape == BlockShape::Liquid ? QuadKind::Water : QuadKind::Face) << 24 | marks,
+			block | static_cast<std::uint32_t>(value & 255) << 8 | static_cast<std::uint32_t>(value >> 56) << 16 | static_cast<std::uint32_t>(shape == BlockShape::Liquid ? QuadKind::Water : log ? QuadKind::Log : QuadKind::Face) << 24 | marks,
 			static_cast<std::uint32_t>(value >> 8 & 0xffff) | static_cast<std::uint32_t>(value >> 24 & 0xffff) << 16};
 		const bool lit = (quad.c & 0xffff) != 0;
-		if(shape == BlockShape::Liquid) mesh.water.push_back(quad);
+		if(shape == BlockShape::Liquid){
+			if(axis != 1 && h == 1 && !(value >> 32 & 255) && (value >> 24 & 255) == 255) return;      // 上の縁も下の縁も底: 高さの無い側面
+			mesh.water.push_back(quad);
+		}
 		else if(shape == BlockShape::Leaves) mesh.leaves.push_back(quad);
 		else (lit ? mesh.opaque : mesh.dark).push_back(quad);
 		if(lit){ mesh.low = (std::min)(mesh.low, p[1]); mesh.high = (std::max)(mesh.high, p[1] + (axis == 1 ? 1 : h)); }
@@ -500,16 +529,47 @@ private:
 					if(shape != BlockShape::Cube && next == block) continue;
 					if(shape == BlockShape::Leaves && m_shape[next] == BlockShape::Leaves) continue;
 					if(shape == BlockShape::Liquid && (face == 3 || (m_shape[next] != BlockShape::Air && m_shape[next] != BlockShape::Cross))) continue;
-					put(0, index, Corners<Shaped>(open, su, sv, at, face) | static_cast<std::uint64_t>(block) << 48 | static_cast<std::uint64_t>(m_light[open] ? m_emitter[open] : 0) << 56 |
-						(shape == BlockShape::Liquid ? (Liquid(at + kWide * kWide) ? 0 : kMarkBit) | (WaterFoot(open, face) ? kSlopeBit : 0) : 0));
+					const std::uint64_t corners = Corners<Shaped>(open, su, sv, at, face);
+					put(0, index, (shape == BlockShape::Liquid ? Watery(corners, at, face, true) : corners) | static_cast<std::uint64_t>(block) << 48 | static_cast<std::uint64_t>(m_light[open] ? m_emitter[open] : 0) << 56 | LogFace(at, face));
 				}
 				for(std::size_t layer = 0; layer < used; ++layer) Emit(mesh, masks[layer], face, slice);
 			}
 		}
 	}
 
-	// 段差の水の側面: 手前の 1 段下も水なら、その水面は少し低い。すき間が空かないように、側面の下の縁をそこまで延ばす (水では kSlopeBit をこれに使う)。
-	bool WaterFoot(std::size_t open, int face) const { return face / 2 != 1 && Liquid(open - kWide * kWide) != kAir; }
+	// マスの角 (dx, dz は 0 か 1) の水面の高さ。角を囲む 4 マスの平均なので、隣のマスと必ず同じ値になり、水面が坂としてつながる。
+	// 0..14 = 満ちた水面までの 14 段 (0 = 1 段下の水面へ下りる縁)、15 = マスの上の面まで (囲む 4 マスのどれかの上に、水がある)。
+	std::uint64_t WaterHeight(std::size_t at, int dx, int dz) const {
+		constexpr std::size_t layer = kWide * kWide;
+		float sum = 0.0f, weight = 0.0f;
+		bool falls = false;
+		for(int n = 0; n < 4; ++n){
+			const auto to = static_cast<std::size_t>(static_cast<std::ptrdiff_t>(at) + (n & 1) - 1 + dx + ((n >> 1) - 1 + dz) * kWide);
+			if(Liquid(to + layer)) return 15;
+			const BlockId block = m_blocks[to];
+			float height = 0.0f, share = 0.0f;
+			if(block == kAir && Liquid(to - layer)) falls = true;
+			if(block == kAir) share = 0.5f;                                                      // 開いた縁では、水面が下がる
+			else if(m_shape[block] == BlockShape::Liquid){ share = 1.0f; height = m_sloped ? static_cast<float>(8 - m_low[to]) / 8.0f : 1.0f; }
+			else if(Liquid(to)){ share = 0.01f; height = 1.0f; }                                  // 浸かったスラブや草は、隣の水に合わせる
+			sum += height * share;
+			weight += share;
+		}
+		if(falls) return 0;
+		return static_cast<std::uint64_t>(std::clamp(static_cast<int>(sum / (std::max)(weight, 1.0e-4f) * 14.0f + 0.5f), 1, 14));
+	}
+	// Corners の light (bit 24..39) を、水面の高さに替える。水は自分の明かりの影響を描かない。
+	std::uint64_t Watery(std::uint64_t corners, std::size_t at, int face, bool upper) const {
+		std::uint64_t result = corners & ~(std::uint64_t{0xffff} << 24);
+		for(int n = 0; n < 4; ++n){
+			const int side = face % 2 ? 0 : 1;
+			std::uint64_t height = 15;
+			if(face / 2 == 1) height = WaterHeight(at, n & 1, n >> 1);
+			else if(upper && n >> 1) height = face / 2 == 0 ? WaterHeight(at, side, n & 1) : WaterHeight(at, n & 1, side);
+			result |= height << (24 + n * 4);
+		}
+		return result;
+	}
 
 	// 自分か隣が、丸ごとでないか水に浸かっている時の面。
 	template<typename Put>
@@ -525,8 +585,7 @@ private:
 			const std::size_t air = middle ? at : open;
 			for(const std::uint8_t piece : pieces) if(piece){
 				bool mark = false;
-				if(water) mark = (face / 2 == 1 || (piece & 12)) && !Liquid(at + kWide * kWide);
-				else if(face / 2 != 1 && !(piece & 12) && cell.Partial()){
+				if(!water && face / 2 != 1 && !(piece & 12) && cell.Partial()){
 					// 上の縁がマスの真ん中で、その上が空いている側面。
 					const std::uint8_t octants = Octants(cell.state);
 					mark = true;
@@ -536,8 +595,9 @@ private:
 						mark &= !(octants >> (4 + x + z * 2) & 1);
 					}
 				}
-				put(Corners<true>(air, su, sv, at, face, piece, middle) | static_cast<std::uint64_t>(block) << 48 | static_cast<std::uint64_t>(m_light[air] ? m_emitter[air] : 0) << 56 |
-					static_cast<std::uint64_t>(piece == 15 ? 0 : piece) << kQuarterShift | (middle ? kMiddleBit : 0) | (mark ? kMarkBit : 0) | (water && (piece & 3) && WaterFoot(open, face) ? kSlopeBit : 0));
+				const std::uint64_t corners = Corners<true>(air, su, sv, at, face, piece, middle);
+				put((water ? Watery(corners, at, face, (piece & 12) != 0) : corners) | static_cast<std::uint64_t>(block) << 48 | static_cast<std::uint64_t>(m_light[air] ? m_emitter[air] : 0) << 56 |
+					static_cast<std::uint64_t>(piece == 15 ? 0 : piece) << kQuarterShift | (middle ? kMiddleBit : 0) | (mark ? kMarkBit : 0) | (water ? 0 : LogFace(at, face)));
 			}
 		};
 		std::uint8_t own = 0;
@@ -801,7 +861,7 @@ inline FarTile BuildFarTile(const World& world, int x0, int z0, int step){
 			continue;
 		}
 		// ブロックの上面は高さの切り捨てなので、1 m 下げて、近くのチャンクの下へ隠れるようにする。
-		made.points[n] = {column.height - 1.0f + lift, column.HasWater() ? std::floor(column.water) - 0.12f : column.height - 6.0f,
+		made.points[n] = {column.height - 1.0f + lift, column.HasWater() ? world.WaterSurface(column) : column.height - 6.0f,
 			PackTint(GrassTint(column.temperature, column.humidity, false)), PackTint(GrassTint(column.temperature, column.humidity, true)),
 			ground | static_cast<std::uint32_t>(leaf) << 8 | static_cast<std::uint32_t>(cover * 255.0f + 0.5f) << 16 | PackClimate(column.temperature) << 24};
 	}

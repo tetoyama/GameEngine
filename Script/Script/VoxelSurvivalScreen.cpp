@@ -322,7 +322,7 @@ VoxelSurvival::Seen VoxelSurvival::See() const {
 			const ItemId bucket = m_rules.Find(name == "lava" ? "lava_bucket" : "water_bucket");
 			seen.name = NameOf(m_rules.Find(name));
 			seen.icon = Icon(bucket);
-			seen.detail = Text("survival.scoop");
+			if(const auto flow = m_voxel->FlowAt({eye[0] + to[0] * t, eye[1] + to[1] * t, eye[2] + to[2] * t}); !flow || flow->source) seen.detail = Text("survival.scoop");
 			break;
 		}
 		return seen;

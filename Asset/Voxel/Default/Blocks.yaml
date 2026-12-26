@@ -95,36 +95,36 @@ textures:
   Wool: Asset/Voxel/Pixel/Wool.png
 
 blocks:
-  stone: {texture: Rock, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
-  deepslate: {texture: Deepslate, color: [0.42, 0.43, 0.48], mapColor: [0.16, 0.16, 0.18]}
+  stone: {density: 2600, texture: Rock, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
+  deepslate: {density: 2800, texture: Deepslate, color: [0.42, 0.43, 0.48], mapColor: [0.16, 0.16, 0.18]}
   bedrock: {texture: Rock, color: [0.2, 0.19, 0.2]}
-  granite: {texture: Granite, color: [1.0, 0.78, 0.7], mapColor: [0.42, 0.32, 0.28]}
-  basalt: {texture: Basalt, color: [0.36, 0.35, 0.37], mapColor: [0.14, 0.13, 0.14]}
-  limestone: {texture: Limestone, color: [1.25, 1.18, 1.02], mapColor: [0.55, 0.52, 0.45]}
-  andesite: {texture: Andesite, color: [0.66, 0.68, 0.66], mapColor: [0.27, 0.28, 0.27]}
-  marble: {texture: Marble, color: [1.62, 1.6, 1.58], mapColor: [0.68, 0.67, 0.65]}
-  slate: {turn: false, texture: Slate, color: [0.5, 0.58, 0.7], mapColor: [0.2, 0.23, 0.28]}
-  gravel: {spill: {rank: 30, width: 0.2}, texture: Gravel, mapColor: [0.36, 0.34, 0.32]}
-  dirt: {spill: {rank: 10, width: 0.2}, texture: Dirt, mapColor: [0.25, 0.17, 0.1]}
-  mud: {spill: {rank: 12, width: 0.2}, texture: Dirt, color: [0.55, 0.52, 0.5], mapColor: [0.13, 0.1, 0.08]}
-  clay: {texture: Sand, color: [0.62, 0.68, 0.76], mapColor: [0.36, 0.4, 0.45]}
-  grass: {blades: 0.13, spill: {rank: 60, width: 0.28}, sideTile: 1, top: Grass, side: GrassSide, bottom: Dirt, tint: grass, connect: {type: slope}, mapColor: [0.2, 0.3, 0.09]}
-  podzol: {spill: {rank: 55}, top: ForestFloor, side: Dirt, bottom: Dirt, mapColor: [0.2, 0.14, 0.07]}
-  moss: {blades: 0.07, spill: {rank: 70, sides: true}, texture: Moss, mapColor: [0.14, 0.23, 0.06]}
-  sand: {spill: {rank: 40}, texture: Sand, mapColor: [0.66, 0.54, 0.35]}
-  red_sand: {spill: {rank: 41}, texture: Sand, color: [1.05, 0.62, 0.38], mapColor: [0.6, 0.29, 0.13]}
+  granite: {density: 2700, texture: Granite, color: [1.0, 0.78, 0.7], mapColor: [0.42, 0.32, 0.28]}
+  basalt: {density: 3000, texture: Basalt, color: [0.36, 0.35, 0.37], mapColor: [0.14, 0.13, 0.14]}
+  limestone: {density: 2400, texture: Limestone, color: [1.25, 1.18, 1.02], mapColor: [0.55, 0.52, 0.45]}
+  andesite: {density: 2700, texture: Andesite, color: [0.66, 0.68, 0.66], mapColor: [0.27, 0.28, 0.27]}
+  marble: {density: 2700, texture: Marble, color: [1.62, 1.6, 1.58], mapColor: [0.68, 0.67, 0.65]}
+  slate: {density: 2700, turn: false, texture: Slate, color: [0.5, 0.58, 0.7], mapColor: [0.2, 0.23, 0.28]}
+  gravel: {density: 1700, spill: {rank: 30, width: 0.2}, texture: Gravel, mapColor: [0.36, 0.34, 0.32]}
+  dirt: {density: 1500, spill: {rank: 10, width: 0.2}, texture: Dirt, mapColor: [0.25, 0.17, 0.1]}
+  mud: {density: 1700, spill: {rank: 12, width: 0.2}, texture: Dirt, color: [0.55, 0.52, 0.5], mapColor: [0.13, 0.1, 0.08]}
+  clay: {density: 1800, texture: Sand, color: [0.62, 0.68, 0.76], mapColor: [0.36, 0.4, 0.45]}
+  grass: {density: 1400, blades: 0.13, spill: {rank: 60, width: 0.28}, sideTile: 1, top: Grass, side: GrassSide, bottom: Dirt, tint: grass, connect: {type: slope}, mapColor: [0.2, 0.3, 0.09]}
+  podzol: {density: 1300, spill: {rank: 55}, top: ForestFloor, side: Dirt, bottom: Dirt, mapColor: [0.2, 0.14, 0.07]}
+  moss: {density: 400, blades: 0.07, spill: {rank: 70, sides: true}, texture: Moss, mapColor: [0.14, 0.23, 0.06]}
+  sand: {density: 1600, spill: {rank: 40}, texture: Sand, mapColor: [0.66, 0.54, 0.35]}
+  red_sand: {density: 1600, spill: {rank: 41}, texture: Sand, color: [1.05, 0.62, 0.38], mapColor: [0.6, 0.29, 0.13]}
   sandstone: {turn: false, texture: Sandstone, mapColor: [0.6, 0.49, 0.32]}
   red_sandstone: {turn: false, texture: Sandstone, color: [1.05, 0.6, 0.4], mapColor: [0.52, 0.24, 0.12]}
   ochre_clay: {turn: false, texture: Sandstone, color: [1.1, 0.72, 0.38], mapColor: [0.56, 0.32, 0.12]}
   white_clay: {turn: false, texture: Sandstone, color: [1.2, 1.12, 1.05], mapColor: [0.62, 0.56, 0.48]}
   brown_clay: {turn: false, texture: Sandstone, color: [0.62, 0.42, 0.33], mapColor: [0.27, 0.15, 0.09]}
-  snow: {spill: {rank: 90, width: 0.3, sides: true}, texture: Snow, mapColor: [0.86, 0.89, 0.94]}
-  ice: {texture: Ice, tile: 4, sideTile: 4, color: [0.72, 0.8, 0.86], mapColor: [0.5, 0.68, 0.84]}
-  packed_ice: {texture: Ice, color: [0.8, 0.9, 1.05], mapColor: [0.42, 0.6, 0.82]}
+  snow: {density: 300, spill: {rank: 90, width: 0.3, sides: true}, texture: Snow, mapColor: [0.86, 0.89, 0.94]}
+  ice: {density: 917, texture: Ice, tile: 4, sideTile: 4, color: [0.72, 0.8, 0.86], mapColor: [0.5, 0.68, 0.84]}
+  packed_ice: {density: 917, texture: Ice, color: [0.8, 0.9, 1.05], mapColor: [0.42, 0.6, 0.82]}
   mossy_stone: {texture: MossyRock, mapColor: [0.24, 0.29, 0.17]}
   cobble: {tile: 2, sideTile: 2, texture: Cobblestone, mapColor: [0.3, 0.3, 0.3]}
   brick: {turn: false, tile: 2, sideTile: 2, texture: Bricks, mapColor: [0.4, 0.18, 0.12]}
-  planks: {turn: false, tile: 2, sideTile: 2, texture: WoodPlanks, mapColor: [0.36, 0.23, 0.12]}
+  planks: {density: 550, turn: false, tile: 2, sideTile: 2, texture: WoodPlanks, mapColor: [0.36, 0.23, 0.12]}
   framed_brick: {turn: false, tile: 2, sideTile: 2, texture: Bricks, connect: {type: frame, texture: Sandstone, width: 0.14}, mapColor: [0.4, 0.18, 0.12]}   # 並べると、外側にだけ縁が付く
   coal_ore: {texture: Rock, vein: VeinCoal, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
   iron_ore: {texture: Rock, vein: VeinIron, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34]}
@@ -132,12 +132,17 @@ blocks:
   crystal_ore: {texture: Rock, vein: VeinCrystal, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34], light: 0.4}
 
   water: {shape: liquid, texture: Sand, mapColor: [0.03, 0.11, 0.18]}
-  lava: {texture: Lava, light: 5.0, mapColor: [1.0, 0.3, 0.05]}
+  lava: {density: 2700, texture: Lava, light: 5.0, mapColor: [1.0, 0.3, 0.05]}
 
-  oak_log: {turn: false, tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, mapColor: [0.2, 0.14, 0.08]}
-  birch_log: {turn: false, tile: 1, sideTile: 1, side: BirchBark, top: LogTop, bottom: LogTop, mapColor: [0.6, 0.58, 0.52]}
-  spruce_log: {turn: false, tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, color: [0.7, 0.58, 0.5], mapColor: [0.14, 0.09, 0.06]}
-  palm_log: {turn: false, tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, color: [1.35, 1.12, 0.85], mapColor: [0.36, 0.27, 0.17]}
+  oak_log: {trunk: true, turn: false, tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, mapColor: [0.2, 0.14, 0.08]}
+  birch_log: {trunk: true, turn: false, tile: 1, sideTile: 1, side: BirchBark, top: LogTop, bottom: LogTop, mapColor: [0.6, 0.58, 0.52]}
+  spruce_log: {trunk: true, turn: false, tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, color: [0.7, 0.58, 0.5], mapColor: [0.14, 0.09, 0.06]}
+  palm_log: {trunk: true, turn: false, tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, color: [1.35, 1.12, 0.85], mapColor: [0.36, 0.27, 0.17]}
+  # どの面も樹皮。丸太と同じく、置いた面から伸びる向きになる
+  oak_wood: {trunk: true, turn: false, tile: 1, sideTile: 1, texture: Bark, mapColor: [0.2, 0.14, 0.08]}
+  birch_wood: {trunk: true, turn: false, tile: 1, sideTile: 1, texture: BirchBark, mapColor: [0.6, 0.58, 0.52]}
+  spruce_wood: {trunk: true, turn: false, tile: 1, sideTile: 1, texture: Bark, color: [0.7, 0.58, 0.5], mapColor: [0.14, 0.09, 0.06]}
+  palm_wood: {trunk: true, turn: false, tile: 1, sideTile: 1, texture: Bark, color: [1.35, 1.12, 0.85], mapColor: [0.36, 0.27, 0.17]}
   oak_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, tint: foliage, mapColor: [0.1, 0.19, 0.05]}
   autumn_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, color: [2.3, 0.95, 0.32], mapColor: [0.42, 0.16, 0.04]}
   blossom_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, color: [3.2, 1.7, 2.3], mapColor: [0.62, 0.34, 0.42]}
@@ -145,7 +150,7 @@ blocks:
   spruce_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Needles, mapColor: [0.05, 0.12, 0.06]}
   snowy_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: NeedlesSnow, mapColor: [0.55, 0.62, 0.64]}
   palm_leaves: {tile: 2, sideTile: 2, shape: leaves, texture: Leaves, color: [1.1, 1.25, 0.65], mapColor: [0.15, 0.27, 0.06]}
-  cactus: {turn: false, tile: 1, sideTile: 1, side: Cactus, top: Cactus, bottom: Cactus, mapColor: [0.12, 0.27, 0.09]}
+  cactus: {density: 800, turn: false, tile: 1, sideTile: 1, side: Cactus, top: Cactus, bottom: Cactus, mapColor: [0.12, 0.27, 0.09]}
 
   short_grass: {shape: cross, texture: PlantGrass, tint: grass}
   tall_grass: {shape: cross, texture: PlantTallGrass, tint: grass}
@@ -185,9 +190,9 @@ blocks:
   wheat_1: {shape: cross, texture: Wheat1}
   wheat_2: {shape: cross, texture: Wheat2}
   wheat_3: {shape: cross, texture: Wheat3}
-  wool: {tile: 1, sideTile: 1, texture: Wool}
-  iron_block: {turn: false, tile: 1, sideTile: 1, texture: IronBlock}
-  gold_block: {turn: false, tile: 1, sideTile: 1, texture: GoldBlock}
+  wool: {density: 120, tile: 1, sideTile: 1, texture: Wool}
+  iron_block: {density: 7800, turn: false, tile: 1, sideTile: 1, texture: IronBlock}
+  gold_block: {density: 19300, turn: false, tile: 1, sideTile: 1, texture: GoldBlock}
   crystal_block: {turn: false, tile: 1, sideTile: 1, texture: CrystalBlock, light: 0.6}
 
 # 岩の仲間。1 つ足すと、works の細工 (<岩>_<細工>) と、その岩の中の鉱石 (<岩>_<鉱石>) もできる。どの高さに出るかは Caves.yaml の strata。

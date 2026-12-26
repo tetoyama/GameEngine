@@ -769,6 +769,37 @@ physx::PxRigidStatic* PhysicSystem::AddStaticMesh(physx::PxTriangleMesh* mesh, c
 	return actor;
 }
 
+physx::PxRigidDynamic* PhysicSystem::AddBody(const std::vector<physx::PxTransform>& places, const std::vector<physx::PxVec3>& halves, const physx::PxTransform& pose, float mass, const physx::PxMat33& inertia,
+	Entity entity, SceneContext* context, uint32_t layerBit){
+	if(!g_pScene || !g_pPhysics || places.empty() || places.size() != halves.size() || !(mass > 0.0f)) return nullptr;
+	physx::PxRigidDynamic* actor = g_pPhysics->createRigidDynamic(pose);
+	physx::PxMaterial* material = g_pPhysics->createMaterial(0.7f, 0.65f, 0.0f);
+	physx::PxFilterData filter;
+	filter.word0 = layerBit;
+	for(std::size_t n = 0; n < places.size(); ++n) if(physx::PxShape* shape = physx::PxRigidActorExt::createExclusiveShape(*actor, physx::PxBoxGeometry(halves[n]), *material)){
+		shape->setLocalPose(places[n]);
+		shape->setSimulationFilterData(filter);
+		shape->setQueryFilterData(filter);
+	}
+	material->release();   // 形が参照を持つ
+	physx::PxQuat turn;
+	const physx::PxVec3 moments = physx::PxMassProperties::getMassSpaceInertia(inertia, turn);
+	actor->setMass(mass);
+	actor->setCMassLocalPose(physx::PxTransform(turn));
+	actor->setMassSpaceInertiaTensor(moments.maximum(physx::PxVec3(mass * 0.01f)));
+	AttachActorEntityInfo(*actor, entity, context);
+	physx::PxSceneWriteLock lock(*g_pScene);
+	g_pScene->addActor(*actor);
+	return actor;
+}
+
+void PhysicSystem::RemoveBody(physx::PxRigidDynamic* actor){
+	if(!g_pScene || !actor) return;
+	DetachActorEntityInfo(actor);
+	physx::PxSceneWriteLock lock(*g_pScene);
+	actor->release();
+}
+
 void PhysicSystem::RemoveStaticMesh(physx::PxRigidStatic* actor){
 	if(!g_pScene || !actor) return;
 	DetachActorEntityInfo(actor);

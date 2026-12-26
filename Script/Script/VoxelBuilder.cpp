@@ -84,10 +84,15 @@ void VoxelBuilder::OnUpdate(float dt){
 	const Vector3 forward(lens->Target.x - eye->position.x, lens->Target.y - eye->position.y, lens->Target.z - eye->position.z);
 	const float back = std::sqrt(forward.x * forward.x + forward.y * forward.y + forward.z * forward.z);
 	const ScriptVoxelHit hit = voxel.Raycast(eye->position, forward, back + reach);
+	if(const auto body = voxel.RaycastBody(eye->position, forward, hit ? hit.distance : back + reach)){      // 倒れた木
+		if(dig && voxel.BreakBody(body)){ AudioPlay("Dig Sound"); m_unsaved = 0.0f; ++m_edits; }
+		m_wait = repeat;
+		return;
+	}
 	if(!hit) return;
 	bool changed = false;
 	if(dig){
-		if(changed = voxel.Break(hit.block); changed) AudioPlay("Dig Sound");
+		if(changed = voxel.Fell(hit.block, forward) >= 0; changed) AudioPlay("Dig Sound");
 	}
 	else if(const auto cell = voxel.Aim(hit, forward, voxel.Find(blocks[static_cast<size_t>(m_selected)].c_str()), static_cast<VoxelBuild>(m_shape))){
 		// 自分の体と重なる所には置けない。足元のスラブを丸ごとにするのは、段差として上がれる。

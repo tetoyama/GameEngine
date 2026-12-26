@@ -71,7 +71,7 @@ textures:
 
 tags:
   found: [diver_mask, guard_pendant, heart_pendant, feather_cloak, miner_gloves, ember_gloves, magnet_ring, heal_ring, spring_belt, long_belt, runner_boots, spring_boots]
-  logs: [oak_log, birch_log, spruce_log, palm_log]
+  logs: [oak_log, birch_log, spruce_log, palm_log, oak_wood, birch_wood, spruce_wood, palm_wood]
   leaves: [oak_leaves, autumn_leaves, blossom_leaves, birch_leaves, spruce_leaves, snowy_leaves, palm_leaves]
   rocks: [stone, deepslate, granite, andesite, limestone, marble, slate, basalt]     # Blocks.yaml の stones
   cobbled: [deepslate, granite, andesite, limestone, marble, slate, basalt]
@@ -217,6 +217,10 @@ fuel:
 
 recipes:
   - {result: planks, count: 4, from: ["#logs"]}
+  - {result: oak_wood, count: 4, shape: ["ll", "ll"], key: {l: oak_log}}
+  - {result: birch_wood, count: 4, shape: ["ll", "ll"], key: {l: birch_log}}
+  - {result: spruce_wood, count: 4, shape: ["ll", "ll"], key: {l: spruce_log}}
+  - {result: palm_wood, count: 4, shape: ["ll", "ll"], key: {l: palm_log}}
   - {result: stick, count: 4, shape: ["p", "p"], key: {p: planks}}
   - {result: workbench, shape: ["pp", "pp"], key: {p: planks}}
   - {result: torch, count: 4, shape: ["c", "s"], key: {c: "#coals", s: stick}}

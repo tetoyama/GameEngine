@@ -27,6 +27,17 @@ cbuffer CbVoxelChunk : register(b9)
     float4 ChunkFoliage[4];  // 葉の色の倍率。w: 湿り気
 };
 
+// 切り離されて動く物の姿勢。面は切り離した時の世界の座標で作り、画像の並びもその座標で決めて、最後に動かす。
+cbuffer CbVoxelBody : register(b12)
+{
+    float4 BodyTurn[3];      // 回転の行
+    float4 BodyPivot;        // xyz: 重心の元の位置, w: 1 = 動く物
+    float4 BodyAt;           // xyz: 重心の今の位置
+    float4 BodyMark;         // xyz: 掘っているマス, w: 掘った割合 (負 = 無し)
+};
+float3 BodyDirection(float3 v) { return BodyPivot.w > 0.0f ? float3(dot(BodyTurn[0].xyz, v), dot(BodyTurn[1].xyz, v), dot(BodyTurn[2].xyz, v)) : v; }
+float3 BodyPlace(float3 p) { return BodyPivot.w > 0.0f ? BodyDirection(p - BodyPivot.xyz) + BodyAt.xyz : p; }
+
 struct VoxelQuad { uint a, b, c; };
 // VoxelMesh.h の kQuad...。スラブや階段の、半分の面。
 #define QUAD_MARK (1u << 26)

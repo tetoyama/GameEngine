@@ -20,9 +20,11 @@
 #include "Interface/ISystem.h"
 #include "Backends/myVector3.h"
 #include "Scene/Entity/Entity.h"
+#include "Voxel/VoxelFlow.h"
 #include "Voxel/VoxelStreamer.h"
 
 class PhysicSystem;
+class VoxelBodies;
 class VoxelRenderer;
 struct RenderPassContext;
 struct SceneContext;
@@ -36,11 +38,16 @@ struct VoxelWorldInstance {
 	int originX = 0, originY = 0, originZ = 0;          // 世界の座標 0 の、Scene での位置
 	SceneContext* scene = nullptr;                      // 今使っている Scene (無ければ nullptr)
 	Entity entity{};
+	std::unique_ptr<VoxelBodies> loose;                 // 切り離されて動く物 (倒れた木など)
 	std::uint64_t lastUsed = 0, driftFrame = 0;
 	float driftTime = 0.0f;
 	std::map<voxel::CubeKey, physx::PxRigidStatic*> bodies;
 	std::map<int, std::uint64_t> views;                 // 見る場所の番号 → 最後に使った Frame
+	voxel::Flow flow;                                   // 広がる途中の水
+	float flowWait = 0.0f;
 	bool lifted = false;                                // 埋まったキャラクターを上げたか
+	VoxelWorldInstance();
+	~VoxelWorldInstance();
 };
 
 class VoxelSystem final : public ISystem {
@@ -66,7 +73,8 @@ public:
 
 private:
 	VoxelWorldInstance* Resolve(SceneContext* scene, Entity entity, const VoxelWorldComponent& settings);
-	void UpdateCollision();
+	void UpdateCollision(float dt);
+	static void Spread(VoxelWorldInstance& world, float dt);
 	void LiftCharacters(SceneContext* scene, VoxelWorldInstance& world) const;
 	void ReleaseBodies(VoxelWorldInstance& world);
 	PhysicSystem* Physics() const;

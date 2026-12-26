@@ -209,6 +209,7 @@ void VoxelSurvival::OnUpdate(float dt){
 	Grow(dt);
 	MoveThings(dt);
 	MoveCreatures(dt);
+	MoveBodies(dt);
 	Body(dt);
 	if(m_life.Dead()){
 		m_dead += dt;
@@ -225,6 +226,12 @@ void VoxelSurvival::OnUpdate(float dt){
 	DrawStation(dt);
 	// 開いている間に容れ物が壊されたら、閉じる。
 	if(ScreenOpen() && ((m_screen->Open() == Screen::Kind::Chest && !m_chests.contains(m_openAt)) || (m_screen->Open() == Screen::Kind::Furnace && !m_furnaces.contains(m_openAt)) || (m_screen->OnTable() && BlockAt(m_openAt) != "workbench"))) CloseScreen();
+	if(const ThirdPersonCharacter* player = Player()){
+		const auto pose = player->GetPose();
+		const Feel feel = HandFeel();
+		m_hand.Tick(dt, pose.yaw, pose.pitch, m_walkedFor, std::hypot(m_feet.x - m_stepFrom.x, m_feet.z - m_stepFrom.z) / dt, (m_stepFrom.y - m_feet.y) / dt, player->IsGrounded() || player->IsFlying(), m_carried ? ~0u : static_cast<uint32_t>(Held().item), feel);
+	}
+	Effects(dt);
 	Draw();
 	ShowHud(dt);
 	if(ScreenOpen()) ShowScreen();
@@ -278,6 +285,7 @@ void VoxelSurvival::Body(float dt){
 	if(!player || m_life.Dead()) return;
 	const bool wet = m_voxel->LiquidAt({m_feet.x, m_feet.y + 0.9f, m_feet.z}) != 0, under = m_voxel->LiquidAt({m_feet.x, m_feet.y + 1.6f, m_feet.z}) != 0;
 	player->Swim(wet);
+	if(!player->IsFlying()) if(const auto flow = m_voxel->FlowAt({m_feet.x, m_feet.y + 0.2f, m_feet.z}); flow && std::hypot(flow->velocity.x, flow->velocity.z) > 0.05f) player->Push({flow->velocity.x * dt * 5.0f, 0.0f, flow->velocity.z * dt * 5.0f});
 	const float before = m_life.health;
 	if(player->IsGrounded() || wet || player->IsFlying()){
 		if(m_air && !wet && m_peak - m_feet.y > 3.0f) m_life.Fall(m_peak - m_feet.y, m_gifts.Less("fall"));
@@ -366,6 +374,15 @@ VoxelSurvival::Target VoxelSurvival::Aim(float back) const {
 	const float length = (std::max)(std::hypot(forward.x, forward.y, forward.z), 1.0e-4f);
 	forward = Vector3(forward.x / length, forward.y / length, forward.z / length);
 	target.hit = m_voxel->Raycast({eye[0], eye[1], eye[2]}, forward, length + back);
+	if(const auto body = m_voxel->RaycastBody({eye[0], eye[1], eye[2]}, forward, target.hit ? target.hit.distance : length + back); body && body.id < m_blockNames.size()){
+		target.body = body;
+		target.at = {body.cell[0], body.cell[1] + (1 << 22), body.cell[2]};
+		target.block = m_blockNames[body.id];
+		target.found = true;
+		target.hit = {};
+		target.hit.distance = body.distance;               // 当たりは無いが、手前の物を隠す距離には使う
+		return target;
+	}
 	const float end = target.hit ? target.hit.distance : length + back;
 	std::optional<Place> last;
 	for(float t = (std::max)(length - 0.6f, 0.0f); t < end; t += 0.08f){
@@ -391,7 +408,15 @@ void VoxelSurvival::AfterUse(const Stack& used){
 void VoxelSurvival::Hands(float dt){
 	m_wait -= dt;
 	m_strike -= dt;
-	m_swing = (std::max)(m_swing - dt * 4.0f, 0.0f);
+	m_swing = m_hand.Left();
+	if(m_hand.Struck() && m_mining && m_target.found && m_progress > 0.0f){
+		// 当たった所から、かけら。重い道具ほど、手が一瞬止まる。
+		const ScriptVoxelBodyHit& body = m_target.body;
+		const Vector3 at = body ? body.point : m_target.hit.point, away = body ? body.normal : m_target.hit.normal;
+		if(body || m_target.hit) Chips({at.x + away.x * 0.06f, at.y + away.y * 0.06f, at.z + away.z * 0.06f}, m_target.block, 3, away, 1.7f, 0.12f);
+		m_hand.Stop(0.035f + 0.03f * HandFeel().weight, 0.5f + 0.7f * HandFeel().weight);
+		AudioPlay("Tap Sound");
+	}
 	for(int n = 0; n < kHotbar; ++n) if(WasPressed(("Player/Hot" + std::to_string(n + 1)).c_str())){ m_hot = n; m_toolBack = -1; m_eating = 0.0f; }
 	if(WasPressed("Player/NextBlock")){ m_hot = (m_hot + 1) % kHotbar; m_eating = 0.0f; }
 	if(WasPressed("Player/PreviousBlock")){ m_hot = (m_hot + kHotbar - 1) % kHotbar; m_eating = 0.0f; }
@@ -462,7 +487,7 @@ void VoxelSurvival::Hands(float dt){
 			const Stack used = Held();
 			Strike(best, m_rules.Of(used.item).damage * (1.0f + m_gifts["damage"]));
 			m_strike = 0.45f;
-			m_swing = 1.0f;
+			Swing();
 			if(Wear(m_rules, Held())) AfterUse(used);
 			m_before = m_screen->bag;
 			m_mining.reset();
@@ -476,7 +501,14 @@ void VoxelSurvival::Hands(float dt){
 	if(!use){ if(!dig) m_wait = (std::min)(m_wait, 0.0f); return; }
 	if(m_wait > 0.0f || m_eating > 0.0f) return;
 	m_wait = 0.22f;
-	if(WasPressed("Player/Place") && Use(m_target)){ m_swing = 1.0f; return; }
+	if(m_target.body){
+		// 空の手なら押す。重い物は、少ししか動かない。
+		const Vector3 way = Ahead();
+		const float length = (std::max)(std::hypot(way.x, way.z), 1.0e-4f);
+		if(Held().Empty() && m_voxel->PushBody(m_target.body.body, m_target.body.point, {way.x / length * 700.0f, 120.0f, way.z / length * 700.0f})){ Swing(); AudioPlay("Tap Sound"); m_wait = 0.4f; }
+		return;
+	}
+	if(WasPressed("Player/Place") && Use(m_target)){ Swing(); return; }
 	PlaceBlock(m_target);
 }
 
@@ -489,16 +521,25 @@ void VoxelSurvival::Mine(float dt, const Target& target){
 	const float needed = DigSeconds(target.block);
 	m_needed = needed;
 	if(needed < 0.0f) return;
-	if(m_swing <= 0.0f){ m_swing = 1.0f; if(m_progress > 0.0f) AudioPlay("Tap Sound"); }
+	if(m_swing <= 0.0f){ Swing(); }
 	if(m_wait > 0.0f) return;
 	m_progress += dt;
 	if(m_progress < needed) return;
 	const std::string block = target.block;
 	const Stack used = Held();
+	if(target.body){
+		const bool all = IsHeld("Player/Vein") && m_rules.Harvests(block, used);
+		if(all ? ChopBody(target.body) > 0 : DigBody(target.body, &Held())) AudioPlay("Dig Sound");
+		AfterUse(used);
+		m_mining.reset();
+		m_progress = 0.0f;
+		m_wait = 0.06f;
+		return;
+	}
 	std::vector<Around> vein;
 	// つながった同じ物をまとめて。道具が合う時だけ。
 	if(IsHeld("Player/Vein") && m_rules.Harvests(block, used)) vein = Vein(target.at, veinLimit, [&](const Place& at){ return m_rules.Kin(BlockAt(at), block); });
-	if(Dig(target.at, &Held(), true)) AudioPlay("Dig Sound");
+	if(Dig(target.at, &Held(), true, vein.size() > 1)) AudioPlay("Dig Sound");
 	for(size_t n = 1; n < vein.size(); ++n) m_later.push_back({vein[n].at, 0.05f * static_cast<float>(vein[n].step), block, 0});
 	AfterUse(used);
 	m_mining.reset();
@@ -571,6 +612,7 @@ bool VoxelSurvival::Use(const Target& target){
 				const Vector3 point(eye[0] + to[0] / length * t, eye[1] + to[1] / length * t, eye[2] + to[2] / length * t);
 				const uint32_t liquid = m_voxel->LiquidAt(point);
 				if(!liquid) continue;
+				if(const auto flow = m_voxel->FlowAt(point); flow && !flow->source) continue;      // くめるのは水源だけ
 				const std::string full = m_blockNames[liquid] == "lava" ? "lava_bucket" : "water_bucket";
 				auto cell = m_voxel->GetCell(point);
 				if(!cell) return false;
@@ -668,7 +710,7 @@ void VoxelSurvival::PlaceBlock(const Target& target){
 			if(!Take(std::span(m_screen->bag).subspan(kHotbar), used.item, 1)) Take(m_screen->bag, used.item, 1);
 			undo.placed.push_back(at);
 		}
-		if(!undo.placed.empty()){ m_undo.push_back(std::move(undo)); if(m_undo.size() > 3) m_undo.erase(m_undo.begin()); AudioPlay("Place Sound"); m_swing = 1.0f; }
+		if(!undo.placed.empty()){ m_undo.push_back(std::move(undo)); if(m_undo.size() > 3) m_undo.erase(m_undo.begin()); AudioPlay("Place Sound"); Swing(); }
 		AfterUse(used);
 		m_before = m_screen->bag;
 		m_wait = 0.4f;
@@ -697,7 +739,7 @@ void VoxelSurvival::PlaceBlock(const Target& target){
 	if(m_voxel->ShapeOf(id) == VoxelAPI::Shape::Liquid){ cell->liquid = 0; cell->form = 0; }
 	if(!m_voxel->SetCell(*cell)) return;
 	AudioPlay("Place Sound");
-	m_swing = 1.0f;
+	Swing();
 	Touch(at);
 	++m_edits;
 	if(m_carried){
@@ -755,7 +797,54 @@ void VoxelSurvival::Check(float dt){
 	const auto give = [&](const char* name, int amount){ Stack stack{m_rules.Find(name), amount}; Add(m_rules, m_screen->bag, stack); };
 	const auto have = [&](const char* name){ return Count(m_screen->bag, m_rules.Find(name)); };
 	if(check != "survival"){                               // 写真用
-		if(m_step > 0) return;
+		if(m_step > 0){
+			if(check == "chips" && m_target.hit){             // 目の前を掘り続けているように見せる
+				if(!m_hand.Swinging()) Swing();
+				const Vector3 at = m_target.hit.point, away = m_target.hit.normal;
+				if(m_checkTime > 0.3f){ m_checkTime = 0.0f; Chips({at.x + away.x * 0.06f, at.y, at.z + away.z * 0.06f}, m_target.block, 10, away, 2.0f, 0.4f); }
+				return;
+			}
+			// 近くの木を横へ倒す。
+			if(check != "fell" || m_step > 1 || m_checkTime < 0.8f) return;
+			const Vector3 way = Ahead();
+			if(m_voxel->Fell(Centre(m_checkAt), {way.z, 0.0f, -way.x}) < 1) Say("check: wrong: no tree fell");
+			next();
+			return;
+		}
+		if(check == "flow"){                              // 石の段の上に水源を 1 つ置く
+			const Vector3 way = Ahead();
+			const float yaw = std::atan2(way.x, way.z);
+			const Place at = PlaceOf({m_feet.x + std::sin(yaw) * 9.0f, m_feet.y + 0.5f, m_feet.z + std::cos(yaw) * 9.0f});
+			const bool alongX = std::abs(way.x) > std::abs(way.z);
+			const int sign = (alongX ? way.x : way.z) > 0.0f ? 1 : -1;
+			for(int side = -6; side <= 6; ++side) for(int deep = -5; deep <= 5; ++deep) for(int y = -2; y < 9; ++y){
+				const int tall = deep < -2 ? 0 : deep < 1 ? 2 : 4;
+				m_voxel->SetBlock(Centre({at[0] + (alongX ? deep * sign : side), at[1] + y, at[2] + (alongX ? side : deep * sign)}), y < tall ? BlockId("stone") : 0u);
+			}
+			m_voxel->SetBlock(Centre({at[0] + (alongX ? 3 * sign : 0), at[1] + 4, at[2] + (alongX ? 0 : 3 * sign)}), BlockId("water"));
+		}
+		if(check == "chips"){
+			const Vector3 way = Ahead();
+			const float yaw = std::atan2(way.x, way.z);
+			const Place at = PlaceOf({m_feet.x + std::sin(yaw) * 2.6f, m_feet.y + 0.5f, m_feet.z + std::cos(yaw) * 2.6f});
+			for(int z = -1; z <= 1; ++z) for(int x = -1; x <= 1; ++x) for(int y = 0; y < 3; ++y) m_voxel->SetBlock(Centre({at[0] + x, at[1] + y, at[2] + z}), BlockId(y == 2 ? "grass" : "stone"));
+		}
+		if(check == "fell"){
+			// 太い枝の無い、まっすぐな幹を探す。
+			const Place here = PlaceOf(m_feet);
+			float best = 1.0e9f;
+			for(int x = -24; x <= 24; ++x) for(int z = -24; z <= 24; ++z){
+				const Vector3 at(m_feet.x + static_cast<float>(x), 0.0f, m_feet.z + static_cast<float>(z));
+				const Place top = PlaceOf({at.x, m_voxel->SurfaceHeight(at.x, at.z) - 0.5f, at.z});
+				for(int y = top[1]; y > top[1] - 24; --y) if(m_rules.Is(BlockAt({top[0], y, top[2]}), "#logs") && !m_rules.Is(BlockAt({top[0], y - 1, top[2]}), "#logs") && Solid({top[0], y - 1, top[2]}) && !m_rules.Is(BlockAt({top[0], y - 1, top[2]}), "#leaves")){
+					const float score = std::abs(std::hypot(static_cast<float>(x), static_cast<float>(z)) - 14.0f) + std::abs(static_cast<float>(y - here[1])) * 3.0f;
+					if(score < best){ best = score; m_checkAt = {top[0], y, top[2]}; }
+				}
+			}
+			const Vector3 tree = Centre(m_checkAt);
+			const float yaw = std::atan2(tree.x - m_feet.x, tree.z - m_feet.z), x = tree.x - std::sin(yaw) * 11.0f, z = tree.z - std::cos(yaw) * 11.0f;
+			if(ThirdPersonCharacter* player = Player()) player->SetPose({Vector3(x, m_voxel->SurfaceHeight(x, z) + 0.05f, z), yaw, -0.05f, false});
+		}
 		m_clock.days = check == "noon" ? 0.2 : check == "evening" ? 0.47 : check == "night" ? 0.72 : check == "morning" ? 0.03 : 0.14;
 		if(check == "rain" || check == "winter" || check == "storm"){ m_rain.falling = true; m_rain.amount = check == "storm" ? 0.55f : 1.0f; m_rain.wet = check == "rain" ? 1.0f : 0.0f; m_rain.left = 1000.0f; }
 		// 雲を、写したい所で降る位置まで流す。storm は、見ている先の遠くで降らせる。
@@ -812,7 +901,7 @@ void VoxelSurvival::Check(float dt){
 			for(int y = 0; y < 3; ++y){ m_chests[{at[0], at[1] + y, at[2]}].resize(kChestSize); fill(m_chests[{at[0], at[1] + y, at[2]}]); }
 			if(check == "chest") OpenScreen(Screen::Kind::Chest, at);
 		}
-		if((check == "first" || check == "hand") && Player()) Player()->SetFirstPerson(true);
+		if((check == "first" || check == "hand" || check == "chips") && Player()) Player()->SetFirstPerson(true);
 		if(check == "beasts" || check == "night") for(int n = 0; n < 3; ++n) m_beasts.push_back(Born(check == "night" ? Beast::Shade : n == 1 ? Beast::Boar : Beast::Sheep, {m_feet.x + 3.0f + static_cast<float>(n) * 1.5f, m_feet.y + 1.5f, m_feet.z - 5.5f + static_cast<float>(n) * 1.8f}));
 		next();
 		return;
@@ -834,7 +923,7 @@ void VoxelSurvival::Check(float dt){
 	case 1: {
 		const Place tree{m_checkAt[0], m_checkAt[1] + 1, m_checkAt[2]};
 		count(BlockAt(tree) == "oak_log", "a sapling grows into a tree");
-		for(int y = 0; y < 8; ++y) if(BlockAt({tree[0], tree[1] + y, tree[2]}) == "oak_log") Dig({tree[0], tree[1] + y, tree[2]}, &Held(), true);
+		for(int y = 7; y >= 0; --y) if(BlockAt({tree[0], tree[1] + y, tree[2]}) == "oak_log") Dig({tree[0], tree[1] + y, tree[2]}, &Held(), true);
 		int logs = 0;
 		for(const Dropped& one : m_drops) if(m_rules.Of(one.stack.item).name == "oak_log") logs += one.stack.count;
 		count(logs >= 4, "logs drop and pile up");
@@ -931,6 +1020,74 @@ void VoxelSurvival::Check(float dt){
 		m_beasts.clear();
 		Sleep(feet);
 		count(!m_clock.Night(), "sleeping skips the night");
+		// 育った木を、根元で切って倒す。
+		m_checkAt = {feet[0] + 3, m_checkAt[1], feet[2]};
+		for(int x = -14; x <= 14; ++x) for(int z = -14; z <= 14; ++z) for(int y = 0; y < 12; ++y) m_voxel->SetBlock(Centre({m_checkAt[0] + x, m_checkAt[1] + y, m_checkAt[2] + z}), y ? 0u : BlockId("stone"));
+		m_drops.clear();
+		for(int n = 0; n < 20 && !GrowTree({m_checkAt[0], m_checkAt[1] + 1, m_checkAt[2]}); ++n){}
+		next();
+		break;
+	case 6: {
+		if(m_checkTime < 1.0f) return;
+		const Place trunk{m_checkAt[0], m_checkAt[1] + 1, m_checkAt[2]};
+		count(Dig(trunk, nullptr, true) && BlockAt({trunk[0], trunk[1] + 1, trunk[2]}).empty(), "a felled tree leaves the world");
+		const auto bodies = m_voxel->Bodies();
+		count(bodies.size() == 1 && bodies[0].blocks >= 3 && bodies[0].leaves > 20 && std::abs(bodies[0].mass - 600.0f * static_cast<float>(bodies[0].blocks) - 20.0f * static_cast<float>(bodies[0].leaves)) < 5.0f, "the tree becomes one body with the mass of its blocks");
+		if(!bodies.empty()){ m_checkBody = bodies[0].body; m_checkHeight = bodies[0].position.y; }
+		next();
+		break;
+	}
+	case 7: {                                              // 倒れて、床の上に横たわる
+		const auto bodies = m_voxel->Bodies();
+		if(!bodies.empty() && !bodies[0].asleep && m_checkTime < 20.0f) return;
+		if(!bodies.empty() && !bodies[0].asleep) Say("check: the tree still moves: held " + std::to_string(bodies[0].held) + " height " + std::to_string(bodies[0].position.y - m_checkHeight) + " speed " + std::to_string(std::hypot(bodies[0].velocity.x, bodies[0].velocity.y, bodies[0].velocity.z)));
+		const float floor_ = Centre(m_checkAt).y + 0.5f;
+		count(bodies.size() == 1 && bodies[0].asleep && !bodies[0].held && bodies[0].position.y < m_checkHeight - 1.5f && bodies[0].position.y > floor_, "the tree falls over and lies on the ground");
+		if(bodies.empty()){ next(); break; }
+		// 保存して読み直しても、同じ所にある。
+		const std::string saved = m_voxel->Save();
+		count(m_voxel->Load(saved) && m_voxel->Bodies().size() == 1 && std::abs(m_voxel->Bodies()[0].position.y - bodies[0].position.y) < 0.01f && m_voxel->Bodies()[0].blocks == bodies[0].blocks, "a lying tree is saved");
+		next();
+		break;
+	}
+	case 8: {
+		if(m_checkTime < 2.0f) return;
+		const auto bodies = m_voxel->Bodies();
+		if(bodies.empty()){ next(); break; }
+		// 真上から視線を下ろして、幹を掘る。
+		const auto hit = m_voxel->RaycastBody({bodies[0].position.x, bodies[0].position.y + 6.0f, bodies[0].position.z}, {0.0f, -1.0f, 0.0f}, 12.0f);
+		count(static_cast<bool>(hit), "a lying tree can be aimed at");
+		const ScriptVoxelTouch touch = m_voxel->TouchBody(bodies[0].position, 1.5f);
+		ScriptVoxelBodyHit log;
+		log.body = touch.body; log.id = touch.id; log.centre = touch.centre;
+		std::copy(std::begin(touch.cell), std::end(touch.cell), log.cell);
+		m_drops.clear();
+		count(touch && DigBody(log, nullptr) && !m_drops.empty(), "a log is dug out of a lying tree");
+		uint32_t left = 0;
+		for(const auto& one : m_voxel->Bodies()) left += one.blocks;
+		count(left == bodies[0].blocks - 1, "the rest stays in one or two bodies");
+		const ScriptVoxelTouch more = m_voxel->TouchBody(touch.centre, 1.6f);
+		log.body = more.body; log.id = more.id; log.centre = more.centre;
+		std::copy(std::begin(more.cell), std::end(more.cell), log.cell);
+		if(more) ChopBody(log);
+		count(more && m_voxel->Bodies().size() < 2, "a trunk is chopped up at once");
+		// 丸太は置いた面から伸びる向き。切ると、隣に年輪が出る。
+		{
+			const uint32_t wood = BlockId("oak_log");
+			const Vector3 at{m_feet.x, m_feet.y + 14.0f, m_feet.z}, beside{at.x + 1.0f, at.y, at.z};
+			ScriptVoxelCell cell{at, wood, voxel::MakeLog({0, false, false}), 0}, other = cell;
+			other.position = beside;
+			m_voxel->SetCell(cell);
+			m_voxel->SetCell(other);
+			m_voxel->SetBlock(at, 0u);
+			const auto left = m_voxel->GetCell(beside);
+			count(left && left->id == wood && left->form == voxel::MakeLog({0, true, false}), "cut wood shows its rings");
+			m_voxel->SetBlock(beside, 0u);
+		}
+		next();
+		break;
+	}
+	case 9:
 		Say("check: survival " + std::to_string(m_right) + " right " + std::to_string(m_wrong) + " wrong");
 		next();
 		break;

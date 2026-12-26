@@ -49,6 +49,12 @@ public:
 	// 草の葉を生やす、草の面 1 m 分。VoxelBladeVS.hlsl の BladeTile と同じ並び。
 	struct BladeTile { DirectX::XMFLOAT3 at; std::uint32_t info, tint; float temperature; std::uint32_t segments; float density; };
 	std::vector<Prop> props;
+	// 切り離されて動く物 (Scene/System/Voxel/VoxelBodies.h)。面は切り離した時の世界の座標のままで、pose が動かす。Voxel.hlsli の CbVoxelBody と同じ並び。
+	struct Pose { std::array<DirectX::XMFLOAT4, 3> turn{{{1, 0, 0, 0}, {0, 1, 0, 0}, {0, 0, 1, 0}}}; DirectX::XMFLOAT4 pivot{}, at{}, mark{0, 0, 0, -1}; };
+	void SetBody(std::uint32_t id, std::vector<std::pair<voxel::CubeKey, std::shared_ptr<const voxel::ChunkMesh>>> meshes, const voxel::Streamer& streamer);
+	void MoveBody(std::uint32_t id, const Pose& pose);
+	void RemoveBody(std::uint32_t id){ m_bodies.erase(id); }
+	void MarkBody(std::uint32_t id, const std::array<int, 3>& cell, float progress){ m_marked = id; m_markCell = cell; m_markProgress = progress; }
 	// 画像の名前 → 番号。無ければ -1。
 	int LayerOf(const std::string& name) const { const auto found = m_layers.find(name); return found == m_layers.end() ? -1 : found->second; }
 	// 雨の当たる高さを、見る場所の周りから少しずつ調べる。
@@ -113,6 +119,7 @@ private:
 
 	bool CreateTextures(Pixels& pixels);
 	void EnsureIndices(UINT quads);
+	void UseBody(ID3D11DeviceContext* dc, const Pose* pose);       // nullptr = 動かない物
 	void BuildBatch(const voxel::CubeKey& key, Batch& batch);
 	void UploadFar(voxel::FarResult&& result);
 	void WriteBatchConstants(const voxel::CubeKey& key, Batch& batch);
@@ -132,6 +139,12 @@ private:
 	bool m_originChanged = true, m_ready = false, m_failed = false, m_anyWater = false, m_maskChanged = true;
 
 	std::map<voxel::CubeKey, Batch> m_batches;
+	struct Body { std::map<voxel::CubeKey, Batch> parts; Pose pose; Box box{}; };
+	std::map<std::uint32_t, Body> m_bodies;
+	std::uint32_t m_marked = 0;                          // 目立たせるマス
+	std::array<int, 3> m_markCell{};
+	float m_markProgress = 0.0f;
+	ComPtr<ID3D11Buffer> m_bodyBuffer;
 	std::set<voxel::ColumnKey> m_columns;                // 外から見える立方体が全部そろった列。遠景はここを抜く
 	std::map<voxel::FarKey, Far> m_far;
 	std::vector<voxel::CubeResult> m_waiting;

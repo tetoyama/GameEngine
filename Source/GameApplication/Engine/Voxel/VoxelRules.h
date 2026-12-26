@@ -70,6 +70,8 @@ struct Block {
 	float light = 0.0f;                     // 光る強さ
 	float blades = 0.0f;                    // 上の面に生やす草の葉の高さ (m)。0 = 生やさない
 	bool fringe = true;                     // leaves: 面からはみ出す葉の房を付けるか (ガラスでは切る)
+	bool trunk = false;                     // 木の幹。支えを失うと倒れる (VoxelBody.h)
+	float density = 0.0f;                   // 1 m³ の重さ (kg)。書かなければ、形ごとの普通の値
 	bool turn = true;                       // 向きを変えた絵を混ぜて繰り返しを隠す。レンガや板のように向きのある絵では切る
 	std::array<float, 3> mapColor{0.5f, 0.5f, 0.5f};   // 遠景と地図の色
 	Connection connect;
@@ -241,10 +243,13 @@ struct Rules {
 		for(std::size_t n = 1; n < liquids.size(); ++n) if(liquids[n] == liquid) return static_cast<int>(n);
 		return 0;
 	}
+	// 階段か。液体の状態は同じ bit を水面の低さに使うので、番号だけでは決められない。
+	bool Steps(const Cell& cell) const { return IsStairs(cell.state) && Of(cell.block).shape == BlockShape::Cube; }
 	// 使えない組み合わせを直す: 形があるのは cube だけ、液体が同居できるのは丸ごとでない形と草花だけ。
 	Cell Fix(Cell cell) const {
 		const BlockShape shape = Of(cell.block).shape;
-		if(shape != BlockShape::Cube || FormOf(cell.state) >= kForms) cell.state = WithLiquid(kFull, LiquidOf(cell.state));
+		if(shape == BlockShape::Liquid){ cell.state &= kLiquidMask; return cell; }
+		if(shape != BlockShape::Cube || FormOf(cell.state) >= kStates || (IsLog(cell.state) && !Of(cell.block).trunk)) cell.state = WithLiquid(kFull, LiquidOf(cell.state));
 		if((!cell.Partial() && shape != BlockShape::Cross) || static_cast<std::size_t>(LiquidOf(cell.state)) >= liquids.size()) cell.state = WithLiquid(cell.state, 0);
 		return cell;
 	}
@@ -252,6 +257,7 @@ struct Rules {
 	Cell Soak(Cell next, const Cell& old) const {
 		next = Fix(next);
 		if(!next.Partial() && Of(next.block).shape != BlockShape::Cross) return next;
+		if(Of(old.block).shape == BlockShape::Liquid && IsFlowing(old.state)) return next;      // 流れて来ただけの水は、置いた物が押しのける
 		if(const int liquid = LiquidIndex(LiquidIn(old))) next.state = WithLiquid(next.state, liquid);
 		return next;
 	}
@@ -502,7 +508,10 @@ private:
 		if(block.shape == BlockShape::Cube && shape != "cube") Error("unknown shape '" + shape + "'");
 		block.tint = tint == "grass" ? BlockTint::Grass : tint == "foliage" ? BlockTint::Foliage : BlockTint::None;
 		block.top = block.side = block.bottom = node["texture"].as<std::string>(std::string{});
-		Get(node, "top", block.top); Get(node, "side", block.side); Get(node, "bottom", block.bottom); Get(node, "light", block.light); Get(node, "blades", block.blades); Get(node, "turn", block.turn); Get(node, "fringe", block.fringe);
+		Get(node, "top", block.top); Get(node, "side", block.side); Get(node, "bottom", block.bottom); Get(node, "light", block.light); Get(node, "blades", block.blades); Get(node, "turn", block.turn); Get(node, "fringe", block.fringe); Get(node, "trunk", block.trunk);
+		block.density = node["density"].as<float>(block.trunk ? 600.0f : block.shape == BlockShape::Leaves ? 20.0f : block.shape == BlockShape::Cross ? 2.0f : block.shape == BlockShape::Liquid ? 1000.0f : 2000.0f);
+		if(!(block.density > 0.0f)){ Error("density must be positive"); block.density = 1.0f; }
+		if(block.trunk && block.shape != BlockShape::Cube){ Error("trunk needs a cube"); block.trunk = false; }
 		Get(node, "tile", block.tile); Get(node, "sideTile", block.sideTile);
 		Get(node, "vein", block.vein);
 		if(!block.vein.empty()) block.veinIn = node["in"].as<std::string>("stone");
@@ -616,8 +625,15 @@ private:
 		for(int y = 0; y < pattern.height; ++y) for(int z = 0; z < pattern.depth; ++z) for(int x = 0; x < pattern.width; ++x){
 			const auto index = [&](int px, int pz){ return static_cast<std::size_t>((y * pattern.depth + pz) * pattern.width + px); };
 			Cell& cell = pattern.cells[index(x, z)];
-			if(IsStairs(cell.state)) cell.state = SettleStairs(cell.state, [&](int dx, int dz){
-				return x + dx < 0 || z + dz < 0 || x + dx >= pattern.width || z + dz >= pattern.depth ? Cell{} : placed[index(x + dx, z + dz)];
+			if(m_rules.Steps(cell)) cell.state = SettleStairs(cell.state, [&](int dx, int dz){
+				const Cell other = x + dx < 0 || z + dz < 0 || x + dx >= pattern.width || z + dz >= pattern.depth ? Cell{} : placed[index(x + dx, z + dz)];
+				return m_rules.Steps(other) ? other : Cell{};
+			});
+			// 木の幹と枝は、つながっている向きへ樹皮を通す。
+			else if(pattern.category == "tree" && cell.block != kKeep && m_rules.Of(cell.block).trunk && cell.state == kFull) cell.state = GrowLog([&](int dx, int dy, int dz){
+				if(x + dx < 0 || y + dy < 0 || z + dz < 0 || x + dx >= pattern.width || y + dy >= pattern.height || z + dz >= pattern.depth) return false;
+				const Cell& other = placed[static_cast<std::size_t>(((y + dy) * pattern.depth + z + dz) * pattern.width + x + dx)];
+				return other.block != kKeep && m_rules.Of(other.block).trunk;
 			});
 		}
 		Finish(std::move(pattern));
@@ -627,6 +643,7 @@ private:
 		const std::optional<State> form = FormByName(name);
 		if(!form) Error("unknown form '" + name + "'");
 		else if(*form != kFull && (block == kKeep || !m_rules.Of(block).Opaque())) Error("form '" + name + "' needs a cube block");
+		else if(IsLog(*form) && !m_rules.Of(block).trunk) Error("form '" + name + "' needs a trunk block");
 		else return *form;
 		return kFull;
 	}

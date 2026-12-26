@@ -19,6 +19,8 @@
 #include <fstream>
 #include <future>
 
+#include "Engine/Voxel/VoxelBody.h"
+#include "Engine/Voxel/VoxelFlow.h"
 #include "Engine/Voxel/VoxelWeather.h"
 #include "Engine/Voxel/VoxelSave.h"
 #include "Engine/Voxel/VoxelStart.h"
@@ -212,7 +214,7 @@ void TestForms(const Rules& rules){
 		Count(surface, rules, mesh.water);
 		Check(surface.size() == 32 * 32 && std::all_of(surface.begin(), surface.end(), [](const auto& item){ return item.first[0] == 2 && item.second == 1; }), "the water surface runs on over a filled slab without a wall between them");
 	}
-	// 段差のある水面: 高い側の側面は、低い側の水面 (マスの上端より少し下) まで延びる。底の岩に面する側面は延びない。
+	// 段差のある水面: 高い側の水面は縁で自分のマスの底まで下り、低い側の水面はマスの上の面まで上がって、壁を作らずにつながる。
 	{
 		Yard yard;
 		for(int z = -4; z < 20; ++z) for(int x = -4; x < 20; ++x){
@@ -220,12 +222,15 @@ void TestForms(const Rules& rules){
 			if(x < 12) yard.Set(x, 4, z, x < 8 && z >= 8 ? rules.Soak({stone, kSlab}, water) : Cell{water}); else yard.Set(x, 4, z, stone);
 			if(x < 8 || x >= 12) yard.Set(x, 5, z, water);
 		}
-		int long_ = 0, short_ = 0;
-		for(const Quad& quad : yard.Mesh(rules).water) if((quad.a >> 20 & 7) / 2 == 0){
-			const int width = static_cast<int>(quad.a >> 23 & 15) + 1;
-			(quad.a >> 31 ? long_ : short_) += width;
+		int sides = 0, joined = 0, edge = 0;
+		for(const Quad& quad : yard.Mesh(rules).water){
+			const int face = quad.a >> 20 & 7, x = quad.a & 31, y = quad.a >> 5 & 1023, wide = (quad.a >> 23 & 15) + 1, deep = (quad.a >> 27 & 15) + 1;
+			const auto code = [&](int corner){ return quad.c >> (16 + corner * 4) & 15; };
+			if(face / 2 != 1) sides += wide;
+			if(face == 2 && y == 4 && x == 8 && code(0) == 15 && code(2) == 15) joined += deep;
+			if(face == 2 && y == 5 && x + wide == 8 && code(1) == 0 && code(3) == 0) edge += deep;
 		}
-		Check(long_ == 32 && short_ == 0, "the side of a higher water level reaches down to the lower one");
+		Check(sides == 0 && joined == 16 && edge == 16, "two water levels meet without a wall between them");
 	}
 	// 光: スラブの上の隙間は明るいまま、下には日が差さない。
 	{
@@ -327,7 +332,7 @@ void TestSave(const Rules& rules){
 	Check(Same(DecodeChanges(rules, data).changes, changes), "forms and liquids survive saving");
 	World::Changes plain = changes;
 	for(auto& [key, cells] : plain) for(auto& [index, cell] : cells) cell.state = 0;
-	const SavedChanges old = DecodeChanges(rules, EncodeChanges(rules, changes, 1));
+	const SavedChanges old = DecodeChanges(rules, EncodeChanges(rules, changes, {}, 1));
 	Check(old.error.empty() && Same(old.changes, plain), "saves from before forms existed still load");
 	Rules other = rules;
 	std::swap(other.blocks[stone], other.blocks[planks]);
@@ -342,6 +347,260 @@ void TestSave(const Rules& rules){
 	other = rules;
 	other.terrain.seed = 99;
 	Check(refused && !DecodeChanges(other, data).error.empty(), "damaged saves and saves of another world are refused");
+}
+
+// 切り離された木: 倒れる・倒れないの決まり、葉の持ち主、質量、分割、箱、面、保存。
+void TestFlow(const Rules& rules){
+	const BlockId stone = rules.Find("stone"), water = rules.water;
+	std::map<std::array<int, 3>, Cell> land;
+	for(int x = -14; x <= 14; ++x) for(int z = -14; z <= 14; ++z) land[{x, 0, z}] = stone;
+	const auto read = [&](int x, int y, int z) -> std::optional<Cell> { const auto at = land.find({x, y, z}); return at == land.end() ? Cell{} : at->second; };
+	Flow flow;
+	const auto put = [&](int x, int y, int z, Cell cell){ land[{x, y, z}] = cell; flow.Wake({x, y, z}); return true; };
+	const auto run = [&]{ int steps = 0; for(; !flow.Empty() && steps < 400; ++steps) flow.Step(rules, read, put); return steps; };
+	const auto count = [&]{ int found = 0; for(const auto& [at, cell] : land) found += cell.block == water; return found; };
+	put(0, 1, 0, water);
+	const int steps = run();
+	bool rings = true;
+	for(int x = -9; x <= 9; ++x) for(int z = -9; z <= 9; ++z){
+		const int away = std::abs(x) + std::abs(z);
+		const Cell cell = *read(x, 1, z);
+		rings &= away > 7 ? cell == kAir : cell == water && DropOf(cell.state) == away && IsFlowing(cell.state) == (away > 0);
+	}
+	Check(steps < 400 && rings && count() == 113, "water spreads seven cells from its source and gets lower");
+	put(0, 1, 0, kAir);
+	run();
+	Check(count() == 0, "water dries up without its source");
+	land.erase({3, 0, 0});                                       // 近くの穴へだけ流れる
+	put(0, 1, 0, water);
+	flow.Step(rules, read, put);
+	for(int n = 0; n < 12; ++n) flow.Step(rules, read, put);
+	Check(read(2, 1, 0)->block == water && read(3, -4, 0)->block == water && read(-1, 1, 0)->block == kAir && read(0, 1, 2)->block == kAir, "water runs towards a hole nearby and falls");
+	put(0, 1, 0, kAir);
+	for(int n = 0; n < 40; ++n) flow.Step(rules, read, put);
+	flow.Clear();
+	std::erase_if(land, [&](const auto& one){ return one.second.block == water; });
+	put(3, 0, 0, stone);
+	put(-1, 1, 0, water);
+	put(1, 1, 0, water);
+	run();
+	Check(read(0, 1, 0)->Same(water), "a cell between two sources becomes a source");
+	const auto speed = CurrentAt(rules, {3, 1, 0}, read);
+	// 段の上の 1 つの水源は、下へ落ちて広がり、終わる。水源は増えない。
+	{
+		std::map<std::array<int, 3>, Cell> steps_;
+		const auto look = [&](int x, int y, int z) -> std::optional<Cell> { if(y <= 0) return Cell{stone}; const auto at = steps_.find({x, y, z}); return at == steps_.end() ? Cell{} : at->second; };
+		Flow fall;
+		const auto set = [&](int x, int y, int z, Cell cell){ steps_[{x, y, z}] = cell; fall.Wake({x, y, z}); return true; };
+		for(int z = -6; z <= 6; ++z) for(int x = -5; x <= 5; ++x) for(int y = 1; y < (x < -2 ? 1 : x < 1 ? 3 : 5); ++y) set(x, y, z, stone);
+		set(3, 5, 0, water);
+		int turns = 0, sources = 0, wet = 0, far_ = 0;
+		for(; !fall.Empty() && turns < 600; ++turns) fall.Step(rules, look, set);
+		for(const auto& [at, cell] : steps_) if(cell.block == water){ ++wet; sources += !IsFlowing(cell.state); far_ = (std::max)({far_, std::abs(at[0]), std::abs(at[2])}); }
+		Check(turns < 600 && sources == 1 && far_ < 24, "one source on a step falls, spreads and comes to rest");
+	}
+	Check(speed[0] > 0.2f && std::abs(speed[2]) < 0.01f, "the current runs away from the source");
+	// 水面は、隣どうしの角で同じ高さになる。
+	Yard yard;
+	for(int x = 0; x < 6; ++x) for(int z = 0; z < 3; ++z){ yard.Set(x, 2, z, stone); yard.Set(x, 3, z, {water, static_cast<State>(x)}); }
+	const ChunkMesh mesh = yard.Mesh(rules);
+	std::map<int, std::set<std::uint32_t>> corners;
+	for(const Quad& quad : mesh.water) if((quad.a >> 20 & 7) == 2 && (quad.a >> 15 & 31) == 1){ corners[static_cast<int>(quad.a & 31)].insert(quad.c >> 16 & 15); corners[static_cast<int>(quad.a & 31) + 1].insert(quad.c >> 20 & 15); }
+	bool joined = corners.size() == 7;
+	for(int x = 1; x < 6; ++x) joined &= corners[x].size() == 1 && *corners[x].begin() < 14 && (x == 1 || *corners[x].begin() < *corners[x - 1].begin());
+	Check(joined, "the water surface slopes without gaps between cells");
+	Check(rules.Fix({water, 13}).state == 13 && LiquidAt(rules, {water, 4}, {}, 0.5f, 0.3f, 0.5f) == water && LiquidAt(rules, {water, 4}, {}, 0.5f, 0.6f, 0.5f) == kAir && !IsFlowing(rules.Soak({stone, kSlab}, {water, 9}).state) && rules.LiquidIn(rules.Soak({stone, kSlab}, {water, 9})) == kAir, "lowered water keeps its level");
+}
+
+// 丸太の向きと切り口。
+void TestLogs(const Rules& rules){
+	const BlockId log = rules.Find("oak_log"), stone = rules.Find("stone"), water = rules.water;
+	bool turned = true;
+	for(int form = 0; form < kStates; ++form) turned &= TurnState(TurnState(static_cast<State>(form), 1), 3) == form || !IsStairs(static_cast<State>(form));
+	const State east = MakeLog({0, false, true});
+	Check(turned && LogOf(TurnState(east, 1)).axis == 2 && LogOf(TurnState(east, 1)).high && LogOf(TurnState(east, 2)).axis == 0 && LogOf(TurnState(east, 2)).low && TurnState(TurnState(east, 1), 3) == east, "logs turn with a structure");
+	Check(!rules.Steps({water, 11}) && rules.Fix({stone, east}).state == kFull && rules.Fix({log, east}).state == east && !Cell(log, east).Partial() && rules.Opaque({log, east}), "only trunks have a direction, and running water is not a stair");
+	// 立つ幹 (y 0..4) と、2 段目から東へ伸びる枝。
+	const std::set<std::array<int, 3>> wood{{0, 0, 0}, {0, 1, 0}, {0, 2, 0}, {0, 3, 0}, {0, 4, 0}, {1, 2, 0}, {2, 2, 0}, {3, 2, 0}};
+	Yard yard;
+	std::map<std::array<int, 3>, Cell> tree;
+	for(const auto& [x, y, z] : wood) tree[{x, y, z}] = Cell{log, GrowLog([&](int dx, int dy, int dz){ return wood.contains({x + dx, y + dy, z + dz}); })};
+	bool grown = true;
+	for(const auto& [at, cell] : tree) grown &= LogOf(cell.state).axis == (at[0] ? 0 : 1) && !LogOf(cell.state).low && !LogOf(cell.state).high;
+	Check(grown, "bark runs along the trunk and the branches");
+	const auto rings = [&]{
+		Yard yard_;
+		for(const auto& [at, cell] : tree) yard_.Set(at[0] + 4, at[1] + 4, at[2] + 4, cell);
+		int ends = 0, lying = 0;
+		for(const Quad& quad : yard_.Mesh(rules).opaque) if((quad.b & 255) == log){ const int size = static_cast<int>(((quad.a >> 23 & 15) + 1) * ((quad.a >> 27 & 15) + 1)); if((quad.b >> 24 & 3) != 3) ends += 100; else if((quad.b >> 26 & 3) == 0) ends += size; else if((quad.b >> 26 & 3) == 2) lying += size; }
+		return std::pair{ends, lying};
+	};
+	const auto whole = rings();
+	const auto dig = [&](const std::array<int, 3>& at){
+		tree.erase(at);
+		CutLogs(rules, at, [&](const std::array<int, 3>& to){ const auto found = tree.find(to); return std::optional<Cell>(found == tree.end() ? Cell{} : found->second); }, [&](const std::array<int, 3>& to, const Cell& cell){ tree[to] = cell; });
+	};
+	dig({2, 2, 0});
+	const auto branch = rings();
+	dig({0, 1, 0});
+	const auto trunk = rings();
+	Check(whole == std::pair{0, 12} && branch.first == 2 && trunk.first == 4, "rings show only where the wood was cut");
+	RayHit hit;
+	hit.cell = {0, 0, 0}; hit.before = {1, 0, 0}; hit.normal = {1, 0, 0}; hit.point = {1.0f, 0.5f, 0.5f}; hit.block = Cell{stone};
+	const auto placed = Aim(rules, hit, log, Build::Block, 1.0f, 0.0f, [](int, int, int){ return std::optional<Cell>(Cell{}); });
+	Check(placed && placed->block.state == MakeLog({0}) && FormByName("log_x") == MakeLog({0}) && FormByName("bark_z") == MakeLog({2, false, false}) && FormByName("log_y") == kFull, "a log is placed along the face it was put on");
+	int trees = 0, stiff = 0;
+	for(const Pattern& pattern : rules.patterns) if(pattern.category == "tree") for(const Cell& cell : pattern.cells) if(cell.block != kKeep && rules.Of(cell.block).trunk){ ++trees; stiff += cell.state == kFull; }
+	Check(trees > 100 && stiff == 0, "every tree of the default world has bark all around");
+}
+
+void TestBodies(const Rules& rules){
+	const BlockId stone = rules.Find("stone"), dirt = rules.Find("dirt"), log = rules.Find("oak_log"), leaves = rules.Find("oak_leaves"), planks = rules.Find("planks"), vine = rules.Find("vine");
+	std::map<Place, Cell> land;
+	std::set<Place> placed;
+	const auto read = [&](const Place& at){ const auto found = land.find(at); return std::optional<Cell>(found != land.end() ? found->second : at[1] < 0 ? Cell{dirt} : Cell{}); };
+	const auto natural = [&](const Place& at){ return !placed.contains(at); };
+	const auto cut = [&](const Place& at){
+		const Cell old = *read(at);
+		const bool wild = natural(at);
+		land[at] = {};
+		placed.insert(at);
+		return FindFallen(rules, at, old, wild, read, natural);
+	};
+	const auto count = [&](const std::vector<Placed>& all, BlockId block){ return std::count_if(all.begin(), all.end(), [&](const Placed& one){ return one.second.block == block; }); };
+	// 高さ 6 の幹と、上の葉。x に立つ。
+	const auto tree = [&](int x, int y = 0){
+		for(int n = 0; n < 6; ++n) land[{x, y + n, 0}] = log;
+		for(int h = 4; h < 8; ++h) for(int dz = -2; dz <= 2; ++dz) for(int dx = -2; dx <= 2; ++dx) if(dx || dz || h > 5) land.try_emplace({x + dx, y + h, dz}, leaves);
+	};
+	const auto start = [&]{ land.clear(); placed.clear(); };
+
+	tree(0);
+	Check(cut({1, 5, 0}).empty() && cut({0, -5, 0}).empty(), "digging leaves or far below a tree does not fell it");
+	auto fallen = cut({0, 1, 0});
+	Check(fallen.size() == 1 && count(fallen[0], log) == 4 && count(fallen[0], leaves) == 97 && fallen[0].size() == 101, "cutting the trunk drops everything above it");
+	start();
+	tree(0);
+	land[{0, 0, 1}] = dirt;
+	land[{0, 1, 1}] = dirt;
+	land[{0, 2, 1}] = dirt;
+	Check(cut({0, 1, 0}).size() == 1, "natural ground beside the trunk does not hold it");
+	start();
+	tree(0);
+	land[{0, 3, 1}] = planks;
+	placed.insert({0, 3, 1});
+	Check(cut({0, 1, 0}).empty() && cut({0, 3, 1}).size() == 1, "a placed block holds the tree until it is removed");
+	start();
+	tree(0, 20);
+	Check(cut({0, 21, 0}).empty() && cut({0, 23, 0}).empty(), "a tree that floated from the start stays");
+	start();
+	tree(0);
+	Check(cut({0, -1, 0}).size() == 1, "digging the ground from under a tree fells it");
+	start();
+	tree(0);
+	for(int n = 0; n < 6; ++n) placed.insert({0, n, 0});
+	Check(cut({0, 1, 0}).empty(), "a trunk built by hand does not fall");
+	start();
+	tree(0);
+	tree(4);
+	fallen = cut({0, 0, 0});
+	Check(fallen.size() == 1 && count(fallen[0], log) == 5 && std::all_of(fallen[0].begin(), fallen[0].end(), [](const Placed& one){ return one.first[0] < 2; }), "a neighbour keeps its own leaves and does not hold the tree");
+	start();
+	tree(0);
+	if(vine != kAir) for(int n = 1; n <= 3; ++n) land[{2, 4 - n, 0}] = vine;
+	fallen = cut({0, 0, 0});
+	Check(vine != kAir && count(fallen[0], vine) == 3, "hanging vines go with the leaves");
+
+	// 付属のどの木も、根元を切れば丸ごと倒れる。
+	int trees = 0, whole = 0;
+	for(const Pattern& pattern : rules.patterns){
+		if(pattern.category != "tree") continue;
+		start();
+		std::vector<Place> foot;
+		int logs = 0;
+		for(int y = 0; y < pattern.height; ++y) for(int z = 0; z < pattern.depth; ++z) for(int x = 0; x < pattern.width; ++x){
+			const Cell cell = pattern.At(x, y, z);
+			if(cell.block == kKeep || cell.block == kAir) continue;
+			const int h = y - pattern.sink;
+			land[{x, h, z}] = cell;
+			if(rules.Of(cell.block).trunk && h >= 0) ++logs;
+			if(rules.Of(cell.block).trunk && h == 0) foot.push_back({x, h, z});
+		}
+		if(foot.empty()) continue;
+		++trees;
+		std::size_t gone = 0;
+		for(const Place& at : foot){
+			++gone;
+			for(const auto& one : cut(at)){
+				for(const Placed& each : one) land[each.first] = {};
+				gone += static_cast<std::size_t>(std::count_if(one.begin(), one.end(), [&](const Placed& each){ return rules.Of(each.second.block).trunk; }));
+			}
+		}
+		if(static_cast<int>(gone) == logs) ++whole;
+		else std::printf("     %s: %d of %d logs\n", pattern.name.c_str(), static_cast<int>(gone), logs);
+	}
+	std::printf("     %d kinds of tree\n", trees);
+	Check(trees > 5 && whole == trees, "every kind of tree falls whole when its foot is cut");
+
+	// 質量: 幹 4 本分の重さと、式で分かる棒の慣性。
+	const auto near = [](float a, float b){ return std::abs(a - b) <= 1.0e-3f * (std::max)(1.0f, std::abs(b)); };
+	std::vector<Placed> pole;
+	for(int n = 0; n < 4; ++n) pole.push_back({{10, 5 + n, -3}, log});
+	const BodyMass mass = MassOf(rules, BodyGrid::Of(pole));
+	const float each = rules.Of(log).density;
+	Check(near(mass.mass, each * 4.0f) && near(mass.centre[0], 10.5f) && near(mass.centre[1], 7.0f) && near(mass.centre[2], -2.5f), "mass and its centre follow the blocks");
+	Check(near(mass.inertia[0], each * 4.0f * (16.0f + 1.0f) / 12.0f) && near(mass.inertia[1], each * 4.0f / 6.0f) && near(mass.inertia[3], 0.0f), "the inertia is that of a solid bar");
+	pole[3].second = {stone, kSlab};
+	const BodyMass uneven = MassOf(rules, BodyGrid::Of(pole));
+	Check(near(uneven.mass, each * 3.0f + rules.Of(stone).density * 0.5f) && uneven.centre[1] > 7.0f, "a slab weighs half and pulls the centre towards it");
+	pole[3].second = log;
+	Check(rules.Of(log).density < 1000.0f && rules.Of(stone).density > 2000.0f && rules.Of(leaves).density < 100.0f, "wood floats, stone sinks, leaves are light");
+
+	// 分割。
+	start();
+	tree(0);
+	BodyGrid grid = BodyGrid::Of(cut({0, 0, 0})[0]);
+	const auto total = grid.All().size();
+	Check(SolidBoxes(rules, grid).size() == 1, "a straight trunk collides as one box");
+	grid.Set({0, 2, 0}, {});
+	const Pieces pieces = Split(rules, grid);
+	Check(pieces.bodies.size() == 2 && pieces.loose.empty() && pieces.bodies[0].All().size() + pieces.bodies[1].All().size() == total - 1, "cutting a lying trunk makes two bodies");
+	for(int n = 0; n < 6; ++n) grid.Set({0, n, 0}, {});
+	Check(Split(rules, grid).bodies.empty() && Split(rules, grid).loose.size() == total - 5, "leaves without a trunk come loose");
+
+	// 面: 世界に立っていた時と同じ形で、切り口が足される。
+	Mesher mesher(rules);
+	grid = BodyGrid::Of(pole);
+	std::size_t area = 0;
+	for(const auto& [key, mesh] : MeshBody(mesher, rules, grid)) for(const Quad& quad : mesh->opaque) area += static_cast<std::size_t>(((quad.a >> 23 & 15) + 1) * ((quad.a >> 27 & 15) + 1));
+	Check(area == 18, "a body has all of its faces");
+
+	BodyState state;
+	start();
+	tree(0);
+	state.grid = BodyGrid::Of(cut({0, 0, 0})[0]);
+	state.position = {1.5f, -2.0f, 1.0e5f};
+	state.turn = {0.0f, 0.6f, 0.0f, 0.8f};
+	state.velocity = {0.0f, -3.0f, 0.0f};
+	const std::string data = EncodeBodies(rules, {state, state});
+	const auto back = DecodeBodies(rules, data);
+	Check(back && back->size() == 2 && (*back)[1].position == state.position && (*back)[1].turn == state.turn && (*back)[1].velocity == state.velocity && (*back)[1].grid.low == state.grid.low &&
+		std::equal(state.grid.cells.begin(), state.grid.cells.end(), (*back)[1].grid.cells.begin(), (*back)[1].grid.cells.end(), [](const Cell& a, const Cell& b){ return a.Same(b); }), "bodies survive saving");
+	bool refused = true;
+	for(std::size_t size = 0; size < data.size(); size += 7) refused &= !DecodeBodies(rules, std::string_view(data).substr(0, size));
+	Check(refused, "damaged bodies are refused");
+
+	// 生えた木は自然の物で、そこを人が変えると違ってくる。保存にも残り、後ろに物を続けられる。
+	World world(rules);
+	Check(world.Natural(3, 4, 5), "an untouched cell is natural");
+	world.Change(3, 4, 5, log);
+	const bool made = world.Natural(3, 4, 5);
+	world.MarkGrown(3, 4, 5);
+	const std::string saved = EncodeChanges(rules, world.AllChanges(), world.AllGrown()) + data;
+	const SavedChanges loaded = DecodeChanges(rules, saved);
+	const bool grown = world.Natural(3, 4, 5);
+	world.Change(3, 4, 5, stone);
+	Check(!made && grown && !world.Natural(3, 4, 5) && loaded.grown.size() == 1 && loaded.rest == data, "grown trees count as natural and are saved with the bodies");
 }
 
 // 自然の斜面と岸辺のスラブ。cx, cz から 6 × 6 列。
@@ -681,7 +940,7 @@ void TestStones(const Rules& rules){
 }
 } // namespace
 
-int main(){
+int main(int argc, char** argv){
 	const Rules rules = RulesLoader::LoadFile(RulesPath());
 	for(const std::string& error : rules.errors) std::printf("     %s\n", error.c_str());
 	Check(rules.errors.empty() && rules.biomes.size() > 5, "the default rules load without errors");
@@ -693,6 +952,10 @@ int main(){
 	TestWeather();
 	TestStones(rules);
 	// 残りの確かめと同時に走らせ、最後に待つ。
+	TestFlow(rules);
+	TestLogs(rules);
+	TestBodies(rules);
+	if(argc > 1 && std::string_view(argv[1]) == "quick") return g_failed ? 1 : 0;       // 作っている間の、短い確かめ
 	std::vector<std::future<void>> apart;
 	apart.push_back(std::async(std::launch::async, [&]{ TestCache(rules); }));
 	apart.push_back(std::async(std::launch::async, [&]{ TestSlabs(rules, -156, 82, "shore"); }));

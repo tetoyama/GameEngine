@@ -28,7 +28,7 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
     }
     // cut: 不透明度がこれより低い所は抜く。0 は、丸ごとのブロックなので抜かない。
     if (color.a < input.light.z) discard;
-    float3 albedo = VoxelToLinear(color.rgb) * tint, normal = normalize(front ? input.normal : -input.normal);
+    float3 albedo = VoxelToLinear(color.rgb) * tint, normal = normalize(front || (input.ids.w & 8) ? input.normal : -input.normal);
     float sky = input.light.y * input.light.y;
     VoxelOutput output;
     output.Albedo = float4(VoxelToDisplay(saturate(albedo)), 1.0f);

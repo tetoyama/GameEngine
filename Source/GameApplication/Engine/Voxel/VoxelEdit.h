@@ -17,7 +17,6 @@
 
 namespace voxel {
 
-inline constexpr float kLiquidLevel = 0.88f;       // 一番上の液体のマスの、水面の高さ
 
 struct RayHit {
 	std::array<int, 3> cell{}, before{};           // 当たったマスと、その面の向こうの空いたマス
@@ -105,15 +104,39 @@ std::optional<Placing> Aim(const Rules& rules, const RayHit& hit, BlockId block,
 	Cell cell{block};
 	if(cube && build == Build::Slab) cell.state = top ? kTopSlab : kSlab;
 	if(cube && build == Build::Stairs) cell.state = MakeStairs({std::abs(lookX) >= std::abs(lookZ) ? (lookX >= 0.0f ? Facing::East : Facing::West) : (lookZ >= 0.0f ? Facing::North : Facing::South), top});
+	if(rules.Of(block).trunk && build == Build::Block) cell.state = MakeLog({hit.normal[0] ? 0 : hit.normal[2] ? 2 : 1});      // 丸太は、置いた面から伸びる向き
 	return Placing{hit.before, rules.Soak(cell, *old)};
+}
+
+// at の幹が無くなった。そこへ端を向けていた幹に、年輪の見える切り口を付ける。斜めにつながっていた枝は、端の先が空いている時だけ。
+// read(place) → std::optional<Cell>、write(place, cell)。
+template<typename Read, typename Write>
+void CutLogs(const Rules& rules, const std::array<int, 3>& at, Read&& read, Write&& write){
+	for(int n = 0; n < 27; ++n){
+		const std::array<int, 3> d{n % 3 - 1, n / 9 - 1, n / 3 % 3 - 1};
+		const std::array<int, 3> place{at[0] + d[0], at[1] + d[1], at[2] + d[2]};
+		const std::optional<Cell> cell = n == 13 ? std::nullopt : read(place);
+		if(!cell || !rules.Of(cell->block).trunk || !IsLog(cell->state)) continue;
+		Log log = LogOf(cell->state);
+		const int side = d[static_cast<std::size_t>(log.axis)];
+		if(side == 0 || (side > 0 ? log.low : log.high)) continue;
+		if(std::abs(d[0]) + std::abs(d[1]) + std::abs(d[2]) > 1){
+			std::array<int, 3> front = place;
+			front[static_cast<std::size_t>(log.axis)] -= side;
+			if(const std::optional<Cell> next = read(front); !next || rules.Of(next->block).Opaque()) continue;
+		}
+		(side > 0 ? log.low : log.high) = true;
+		write(place, Cell{cell->block, MakeLog(log)});
+	}
 }
 
 // x, y, z はマスの中の位置 (0..1)。above はその真上のマス。
 inline BlockId LiquidAt(const Rules& rules, const Cell& cell, const Cell& above, float x, float y, float z){
 	const BlockId liquid = rules.LiquidIn(cell);
 	if(!liquid) return kAir;
-	if(cell.Partial() && Octants(cell.state) >> ((x >= 0.5f ? 1 : 0) + (z >= 0.5f ? 2 : 0) + (y >= 0.5f ? 4 : 0)) & 1) return kAir;
-	return y < kLiquidLevel || rules.LiquidIn(above) ? liquid : kAir;
+	const bool whole = rules.Of(cell.block).shape == BlockShape::Liquid;
+	if(!whole && cell.Partial() && Octants(cell.state) >> ((x >= 0.5f ? 1 : 0) + (z >= 0.5f ? 2 : 0) + (y >= 0.5f ? 4 : 0)) & 1) return kAir;
+	return y < (whole ? LiquidHeight(cell.state) : kLiquidLevel) || rules.LiquidIn(above) ? liquid : kAir;
 }
 
 } // namespace voxel

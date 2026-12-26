@@ -149,7 +149,7 @@ public:
 	};
 
 private:
-	static constexpr std::uint32_t kMagic = 0x31435856, kVersion = 1;       // "VXC1"。中身の並べ方を変えたら kVersion を上げる
+	static constexpr std::uint32_t kMagic = 0x31435856, kVersion = 3;       // "VXC1"。中身の並べ方を変えたら kVersion を上げる
 	static constexpr std::size_t kOpen = 48;                                // 同時に開いておくファイルの数
 	struct Record { std::uint32_t magic = 0, size = 0; std::int32_t x = 0, y = 0, z = 0; std::uint32_t reserved = 0; std::uint64_t sum = 0; };
 	struct Place { std::int64_t offset = 0; std::uint32_t size = 0; };

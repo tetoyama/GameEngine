@@ -17,6 +17,7 @@
 #include "Voxel/VoxelStart.h"
 #include "Voxel/VoxelWeather.h"
 #include "System/Render/Features/Voxel/VoxelRenderer.h"
+#include "VoxelBodies.h"
 #include "voxelSystem.h"
 
 namespace {
@@ -84,7 +85,7 @@ voxel::Cell Pack(const VoxelWorldInstance& world, const ScriptVoxelCell& cell){
 
 uint8_t SetCell(SceneContext* scene, const ScriptVoxelCell* cell){
 	const VoxelWorldInstance* world = World(scene);
-	if(!world || !cell || cell->id > 253 || cell->form >= voxel::kForms || cell->liquid > 253) return 0;
+	if(!world || !cell || cell->id > 253 || cell->form >= voxel::kStates || cell->liquid > 253) return 0;
 	const Place at = CellOf(*world, cell->position);
 	return world->streamer->SetCell(at.x, at.y, at.z, Pack(*world, *cell)) ? 1 : 0;
 }
@@ -125,7 +126,7 @@ uint32_t Liquid(SceneContext* scene, const Vector3* position){
 size_t Save(SceneContext* scene, char* buffer, size_t capacity){
 	const VoxelWorldInstance* world = World(scene);
 	if(!world) return 0;
-	const std::string data = voxel::EncodeChanges(world->streamer->GetWorld().GetRules(), world->streamer->GetWorld().AllChanges());
+	const std::string data = voxel::EncodeChanges(world->streamer->GetWorld().GetRules(), world->streamer->GetWorld().AllChanges(), world->streamer->GetWorld().AllGrown()) + world->loose->Save();
 	if(buffer && capacity >= data.size()) std::copy(data.begin(), data.end(), buffer);
 	return data.size();
 }
@@ -139,6 +140,8 @@ uint8_t Load(SceneContext* scene, const char* data, size_t size){
 	if(debug) for(const std::string& name : saved.missing) debug->LOG_WARNING("[Voxel] saved changes: no block named '" + name + "'");
 	if(!saved.error.empty()) return 0;
 	world->streamer->SetChanges(std::move(saved.changes));
+	world->streamer->SetGrown(std::move(saved.grown));
+	if(!world->loose->Load(saved.rest) && debug) debug->LOG_WARNING("[Voxel] saved bodies are damaged and were left out");
 	return 1;
 }
 
@@ -257,6 +260,86 @@ float Aspect(SceneContext* scene){
 	return world && world->renderer ? world->renderer->Aspect() : 16.0f / 9.0f;
 }
 
+VoxelBodies* Loose(SceneContext* scene){ const VoxelWorldInstance* world = World(scene); return world ? world->loose.get() : nullptr; }
+
+int32_t Fell(SceneContext* scene, const Vector3* position, const Vector3* push){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !position || !push) return -1;
+	const Place at = CellOf(*world, *position);
+	return world->loose->Fell({at.x, at.y, at.z}, *push);
+}
+uint8_t Grow(SceneContext* scene, const Vector3* position, uint32_t id){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !position || id > 254) return 0;
+	const Place at = CellOf(*world, *position);
+	voxel::Cell cell{static_cast<voxel::BlockId>(id)};
+	if(world->streamer->GetWorld().GetRules().Of(cell.block).trunk) cell.state = voxel::MakeLog({1, false, false});
+	if(!world->streamer->SetCell(at.x, at.y, at.z, cell)) return 0;
+	world->streamer->MarkGrown(at.x, at.y, at.z);
+	return 1;
+}
+uint32_t Bodies(SceneContext* scene, ScriptVoxelBody* out, uint32_t capacity){
+	const VoxelBodies* loose = Loose(scene);
+	if(!loose) return 0;
+	const auto all = loose->List();
+	if(out) for(uint32_t n = 0; n < (std::min)(capacity, static_cast<uint32_t>(all.size())); ++n){
+		const auto& from = all[n];
+		out[n] = {from.body, static_cast<uint32_t>(from.hard), static_cast<uint32_t>(from.soft), from.position, from.velocity, from.mass, from.held, from.asleep};
+	}
+	return static_cast<uint32_t>(all.size());
+}
+uint8_t CastBody(SceneContext* scene, const Vector3* origin, const Vector3* direction, float maxDistance, ScriptVoxelBodyHit* out){
+	const VoxelBodies* loose = Loose(scene);
+	if(!loose || !origin || !direction || !out) return 0;
+	const float length = std::sqrt(direction->x * direction->x + direction->y * direction->y + direction->z * direction->z);
+	VoxelBodies::Hit hit;
+	if(length < 1.0e-6f || !loose->Raycast(*origin, Vector3(direction->x / length, direction->y / length, direction->z / length), (std::min)(maxDistance, 200.0f), hit)) return 0;
+	*out = {hit.body, hit.block.block, {hit.cell[0], hit.cell[1], hit.cell[2]}, hit.distance, hit.point, hit.normal, hit.centre};
+	return 1;
+}
+uint8_t BreakBody(SceneContext* scene, uint32_t body, const int32_t* cell){
+	VoxelBodies* loose = Loose(scene);
+	voxel::BlockId block = voxel::kAir;
+	return loose && cell && loose->Break(body, {cell[0], cell[1], cell[2]}, block) ? 1 : 0;
+}
+uint8_t PushBody(SceneContext* scene, uint32_t body, const Vector3* point, const Vector3* impulse){
+	VoxelBodies* loose = Loose(scene);
+	return loose && point && impulse && loose->Push(body, *point, *impulse) ? 1 : 0;
+}
+uint8_t TouchBody(SceneContext* scene, const Vector3* centre, float radius, ScriptVoxelTouch* out){
+	const VoxelBodies* loose = Loose(scene);
+	VoxelBodies::Touch touch;
+	if(!loose || !centre || !out || !loose->TouchAt(*centre, std::clamp(radius, 0.0f, 4.0f), touch)) return 0;
+	*out = {touch.body, touch.block, touch.velocity, touch.mass, {touch.cell[0], touch.cell[1], touch.cell[2]}, touch.centre};
+	return 1;
+}
+void MarkBody(SceneContext* scene, uint32_t body, const int32_t* cell, float progress){
+	if(VoxelBodies* loose = Loose(scene); loose && cell) loose->Mark(body, {cell[0], cell[1], cell[2]}, progress);
+}
+uint32_t Events(SceneContext* scene, ScriptVoxelEvent* out, uint32_t capacity){
+	VoxelBodies* loose = Loose(scene);
+	if(!loose) return 0;
+	if(!out) return static_cast<uint32_t>(loose->EventCount());
+	const auto all = loose->TakeEvents();
+	const uint32_t count = (std::min)(capacity, static_cast<uint32_t>(all.size()));
+	for(uint32_t n = 0; n < count; ++n) out[n] = {static_cast<uint32_t>(all[n].kind), all[n].block, all[n].body, all[n].position, all[n].strength, all[n].mass};
+	return count;
+}
+
+uint8_t FlowAt(SceneContext* scene, const Vector3* position, ScriptVoxelFlow* out){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !position || !out) return 0;
+	const voxel::Rules& rules = world->streamer->GetWorld().GetRules();
+	const Place at = CellOf(*world, *position);
+	const auto read = [&](int x, int y, int z){ return world->streamer->GetCell(x, y, z); };
+	const voxel::Cell cell = read(at.x, at.y, at.z).value_or(voxel::Cell{});
+	const voxel::BlockId liquid = rules.LiquidIn(cell);
+	if(!liquid) return 0;
+	const auto speed = voxel::CurrentAt(rules, {at.x, at.y, at.z}, read);
+	*out = {Vector3(speed[0], speed[1], speed[2]), voxel::Flow::IsLiquid(rules, cell) ? voxel::LiquidHeight(cell.state) : voxel::kLiquidLevel, liquid, static_cast<uint8_t>(!(voxel::Flow::IsLiquid(rules, cell) && voxel::IsFlowing(cell.state)))};
+	return 1;
+}
+
 } // namespace
 
 const ScriptVoxelAPI* ScriptVoxelAPI::Table(){
@@ -264,6 +347,7 @@ const ScriptVoxelAPI* ScriptVoxelAPI::Table(){
 		&GetCell, &SetCell, &Aim, &Break, &Liquid, &Save, &Load,
 		&Open, &Current, &FindStart, &SeedOf,
 		&Draw, &ImageNumber, &ShapeNumber, &Light, &Glow, &ReadRules, &Picture,
-		&WeatherAt, &Aspect};
+		&WeatherAt, &Aspect,
+		&Fell, &Grow, &Bodies, &CastBody, &BreakBody, &PushBody, &TouchBody, &MarkBody, &Events, &FlowAt};
 	return &table;
 }

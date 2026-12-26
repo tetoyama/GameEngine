@@ -36,7 +36,7 @@ decorations:
     category: wood
     rarity: 4
     rotation: true
-    blocks: [{id: 0, block: air}, {id: 1, block: oak_log}, {id: 2, block: moss}]
+    blocks: [{id: 0, block: air}, {id: 1, block: oak_log, form: log_x}, {id: 2, block: moss}]
     data:
       - ["11111"]
   - name: bush

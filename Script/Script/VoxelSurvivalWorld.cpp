@@ -41,27 +41,36 @@ bool VoxelSurvival::Put(const Place& at, const std::string& block){
 }
 
 // 壊して、中身と落とす物を散らす。tool があれば使った分だけ減らす。
-bool VoxelSurvival::Dig(const Place& at, Stack* tool, bool drops){
+bool VoxelSurvival::Dig(const Place& at, Stack* tool, bool drops, bool hold){
 	const std::string block = BlockAt(at);
 	const Mining& mining = m_rules.MiningOf(block);
 	const Vector3 centre = Centre(at);
-	if(block.empty() || mining.hardness < 0.0f || !m_voxel->Break(centre)) return false;
+	if(block.empty() || mining.hardness < 0.0f) return false;
+	const int fallen = hold ? (m_voxel->Break(centre) ? 0 : -1) : m_voxel->Fell(centre, Ahead());
+	if(fallen < 0) return false;
 	if(const auto found = m_chests.find(at); found != m_chests.end()){ for(const Stack& stack : found->second) if(!stack.Empty()) Drop(stack, centre); m_chests.erase(found); }
 	if(const auto found = m_tables.find(at); found != m_tables.end()){ for(const Stack& stack : found->second) if(!stack.Empty()) Drop(stack, centre); m_tables.erase(found); }
 	if(const auto found = m_furnaces.find(at); found != m_furnaces.end()){ for(const Stack& stack : {found->second.input, found->second.fuel, found->second.output}) if(!stack.Empty()) Drop(stack, centre); m_furnaces.erase(found); }
 	m_growing.erase(at);
 	if(m_bed && *m_bed == at) m_bed.reset();
-	if(drops) for(Stack stack : m_rules.Drops(block, tool ? *tool : Stack{}, [this]{ return Random(); })){
-		// 掘った原石が、焼けて出る。石や丸太のように、置ける物はそのまま。
-		if(tool && m_gifts["smelt"] > 0.0f && m_rules.Of(stack.item).block.empty()) if(const auto* baked = m_rules.Smelt(stack.item)) stack = {baked->result.item, stack.count * baked->result.count};
-		Drop(stack, centre);
-	}
-	if(tool && mining.hardness > 0.0f && m_rules.Of(tool->item).uses > 0) Wear(m_rules, *tool, m_rules.Of(tool->item).tool == "sword" ? 2 : 1);
+	if(drops) Spoils(block, centre, tool);
+	else if(tool && mining.hardness > 0.0f && m_rules.Of(tool->item).uses > 0) Wear(m_rules, *tool, 1);
 	m_life.tired += 0.005f;
 	++m_edits;
 	Changed(at);
-	if(m_rules.Is(block, "#logs")) ScatterLeaves(at);
+	if(tool || drops) Chips(centre, block, 16);
+	if(fallen > 0) AudioPlay("Crack Sound");
+	else if(m_rules.Is(block, "#logs")) ScatterLeaves(at);
 	return true;
+}
+
+void VoxelSurvival::Spoils(const std::string& block, const Vector3& position, Stack* tool){
+	for(Stack stack : m_rules.Drops(block, tool ? *tool : Stack{}, [this]{ return Random(); })){
+		// 掘った原石が、焼けて出る。石や丸太のように、置ける物はそのまま。
+		if(tool && m_gifts["smelt"] > 0.0f && m_rules.Of(stack.item).block.empty()) if(const auto* baked = m_rules.Smelt(stack.item)) stack = {baked->result.item, stack.count * baked->result.count};
+		Drop(stack, position);
+	}
+	if(tool && m_rules.MiningOf(block).hardness > 0.0f && m_rules.Of(tool->item).uses > 0) Wear(m_rules, *tool, m_rules.Of(tool->item).tool == "sword" ? 2 : 1);
 }
 
 bool VoxelSurvival::Supported(const Place& at, const std::string& block) const {
@@ -142,7 +151,10 @@ void VoxelSurvival::MoveThings(float dt){
 			const auto solid = [this](float x, float y, float z){ return Solid(PlaceOf({x, y, z})); };
 			if(!one.still || std::fmod(one.age, 0.5f) < dt){
 				one.speed[1] = (std::max)(one.speed[1] - 16.0f * dt, -20.0f);
-				if(m_voxel->LiquidAt({one.at[0], one.at[1], one.at[2]})) one.speed[1] = 0.6f;
+				if(m_voxel->LiquidAt({one.at[0], one.at[1], one.at[2]})){
+					one.speed[1] = 0.6f;
+					if(const auto flow = m_voxel->FlowAt({one.at[0], one.at[1], one.at[2]})){ one.speed[0] += (flow->velocity.x - one.speed[0]) * (std::min)(dt * 3.0f, 1.0f); one.speed[2] += (flow->velocity.z - one.speed[2]) * (std::min)(dt * 3.0f, 1.0f); }
+				}
 				Point next{one.at[0] + one.speed[0] * dt, one.at[1], one.at[2] + one.speed[2] * dt};
 				if(solid(next[0], next[1], next[2])){ next[0] = one.at[0]; next[2] = one.at[2]; one.speed[0] = one.speed[2] = 0.0f; }
 				next[1] += one.speed[1] * dt;
@@ -188,7 +200,7 @@ void VoxelSurvival::MoveThings(float dt){
 		const Stack used = Held();
 		if(one.what == 0){
 			if(!m_rules.Harvests(one.block, used)){ m_later.clear(); break; }   // 道具が壊れた、持ち替えた
-			if(Dig(one.at, &Held(), true) && !sounds++) AudioPlay("Dig Sound");
+			if(Dig(one.at, &Held(), true, std::any_of(m_later.begin(), m_later.end(), [](const Later& other){ return other.what == 0; }) || &one != &due.back()) && !sounds++) AudioPlay("Dig Sound");
 			AfterUse(used);
 		}
 		else Dig(one.at, nullptr, true);
@@ -240,10 +252,10 @@ bool VoxelSurvival::GrowTree(const Place& at){
 			const Place leaf{at[0] + x, at[1] + y, at[2] + z};
 			const bool corner = std::abs(x) == radius && std::abs(z) == radius;
 			if((corner && (y > height || Random() < 0.6f)) || !Open(leaf)) continue;
-			m_voxel->SetBlock(Centre(leaf), leaves);
+			m_voxel->Grow(Centre(leaf), leaves);
 		}
 	}
-	for(int y = 0; y < height; ++y) m_voxel->SetBlock(Centre({at[0], at[1] + y, at[2]}), log);
+	for(int y = 0; y < height; ++y) m_voxel->Grow(Centre({at[0], at[1] + y, at[2]}), log);
 	++m_edits;
 	return true;
 }
@@ -321,7 +333,11 @@ void VoxelSurvival::Strike(size_t index, float damage){
 	beast.speed = {dx / length * 6.0f, 4.5f, dz / length * 6.0f};
 	AudioPlay("Hit Sound");
 	m_life.tired += 0.1f;
-	if(beast.health > 0.0f) return;
+	if(beast.health <= 0.0f) Slay(index);
+}
+
+void VoxelSurvival::Slay(size_t index){
+	const Creature& beast = m_beasts[index];
 	const Vector3 at(beast.at[0], beast.at[1] + 0.5f, beast.at[2]);
 	const auto drop = [&](const char* name, int count){ if(count > 0) Drop({m_rules.Find(name), count}, at); };
 	if(beast.kind == Beast::Sheep){ drop("wool", 1); drop("meat", 1 + static_cast<int>(Random() * 2.0f)); }
@@ -362,9 +378,10 @@ void VoxelSurvival::Draw(){
 	if(!m_hideHud && !ScreenOpen()){
 		const auto frame = [&](const Place& at, const std::array<float, 4>& color){ box(Centre(at), {1.006f, 1.006f, 1.006f}, outline, color, 0, 0, 1, 0.5f, ScriptVoxelProp::kNoShadow); };
 		if(!m_preview.empty()) for(const Place& at : m_preview) frame(at, {0.4f, 0.9f, 1.0f, 0.5f});
-		else if(m_target.found && !m_target.plant) frame(m_target.at, {0.03f, 0.03f, 0.03f, 0.0f});
+		else if(m_target.found && !m_target.plant && !m_target.body) frame(m_target.at, {0.03f, 0.03f, 0.03f, 0.0f});
 	}
-	if(m_mining && m_needed > 0.0f && m_progress > 0.0f) box(Centre(*m_mining), {1.008f, 1.008f, 1.008f}, crack, {1, 1, 1, 0}, 0, 0, 1, std::clamp(1.0f - m_progress / m_needed, 0.05f, 0.99f), ScriptVoxelProp::kNoShadow);
+	m_voxel->MarkBody(m_hideHud || ScreenOpen() ? ScriptVoxelBodyHit{} : m_target.body, m_mining && m_needed > 0.0f ? std::clamp(m_progress / m_needed, 0.0f, 1.0f) : 0.0f);
+	if(m_mining && !m_target.body && m_needed > 0.0f && m_progress > 0.0f) box(Centre(*m_mining), {1.008f, 1.008f, 1.008f}, crack, {1, 1, 1, 0}, 0, 0, 1, std::clamp(1.0f - m_progress / m_needed, 0.05f, 0.99f), ScriptVoxelProp::kNoShadow);
 	for(const Falling& one : m_falling){ ScriptVoxelProp prop; prop.position = {one.at[0], one.at[1], one.at[2]}; prop.picture = BlockId(one.block); props.push_back(prop); }
 	for(const Dropped& one : m_drops){
 		const float left = kKeep - one.age;
@@ -393,14 +410,18 @@ void VoxelSurvival::Draw(){
 		// 一人称: 画面の右下に見える腕と、持っている物。
 		const auto pose = player->GetPose();
 		const Point eye = Eye();
-		const float sy = std::sin(pose.yaw), cy = std::cos(pose.yaw), sp = std::sin(pose.pitch), cp = std::cos(pose.pitch), swing = std::sin(m_swing * 3.14f), bob = std::sin(m_walkedFor * 5.0f) * 0.012f;
+		const float sy = std::sin(pose.yaw), cy = std::cos(pose.yaw), sp = std::sin(pose.pitch), cp = std::cos(pose.pitch);
+		const HandMotion::Pose hand = m_hand.Now(HandFeel());
+		const float way = handSway;
 		const float sky = m_voxel->SkyAt({eye[0], eye[1], eye[2]});
 		// 右・上・前 → Scene。
 		const auto at = [&](float x, float y, float z){ const float flat = z * cp + y * sp; return Vector3(eye[0] + cy * x + sy * flat, eye[1] + y * cp - z * sp, eye[2] - sy * x + cy * flat); };
-		if(m_carried){ ScriptVoxelProp prop; prop.position = at(0.0f, -0.62f + bob, 0.95f); prop.size = {0.7f, 0.7f, 0.7f}; prop.yaw = pose.yaw; prop.light = sky; prop.picture = BlockId(m_carried->block); prop.flags = ScriptVoxelProp::kNoShadow; props.push_back(prop); }
-		else if(Held().Empty()) box(at(0.27f - swing * 0.1f, -0.25f + bob + swing * 0.06f, 0.42f + swing * 0.16f), {0.1f, 0.1f, 0.42f}, white, {0.78f, 0.52f, 0.38f, 0.0f}, pose.yaw - 0.2f, pose.pitch - 0.35f + swing * 0.5f, sky, 0.0f, ScriptVoxelProp::kNoShadow);
+		if(m_carried){ ScriptVoxelProp prop; prop.position = at(hand.x * way, -0.62f + hand.y * way, 0.95f); prop.size = {0.7f, 0.7f, 0.7f}; prop.yaw = pose.yaw; prop.light = sky; prop.picture = BlockId(m_carried->block); prop.flags = ScriptVoxelProp::kNoShadow; props.push_back(prop); }
+		else if(Held().Empty()) box(at(0.27f + hand.x * way, -0.25f + hand.y * way, 0.42f + hand.z * way), {0.1f, 0.1f, 0.42f}, white, {0.78f, 0.52f, 0.38f, 0.0f}, pose.yaw - 0.2f + hand.yaw * way, pose.pitch - 0.35f + hand.pitch * way, sky, 0.0f, ScriptVoxelProp::kNoShadow);
 		else{
-			thing(Held().item, m_eating > 0.0f ? at(0.06f, -0.16f + std::sin(m_time * 24.0f) * 0.015f, 0.4f) : at(0.3f - swing * 0.12f, -0.2f + bob - swing * 0.05f, 0.5f + swing * 0.12f), 0.15f, pose.yaw + (m_eating > 0.0f ? 0.0f : 1.15f), sky, swing * 0.8f);
+			// 握っている手と、その先の物。
+			if(m_eating <= 0.0f){ box(at(0.36f + hand.x * way, -0.33f + hand.y * way, 0.36f + hand.z * way), {0.09f, 0.09f, 0.34f}, white, {0.78f, 0.52f, 0.38f, 0.0f}, pose.yaw - 0.25f + hand.yaw * way * 0.6f, pose.pitch - 0.45f + hand.pitch * way * 0.4f, sky, 0.0f, ScriptVoxelProp::kNoShadow); }
+			thing(Held().item, m_eating > 0.0f ? at(0.06f, -0.16f + std::sin(m_time * 24.0f) * 0.015f, 0.4f) : at(0.3f + hand.x * way, -0.2f + hand.y * way, 0.5f + hand.z * way), 0.15f, pose.yaw + (m_eating > 0.0f ? 0.0f : 1.15f + hand.yaw * way), sky, m_eating > 0.0f ? 0.0f : hand.pitch * way);
 			props.back().flags |= ScriptVoxelProp::kNoShadow;
 		}
 	}
@@ -439,5 +460,6 @@ void VoxelSurvival::Draw(){
 		}
 	}
 	props.insert(props.end(), m_props.begin(), m_props.end());          // 台の上の物と手
+	DrawParticles(props);
 	m_voxel->Draw(props);
 }

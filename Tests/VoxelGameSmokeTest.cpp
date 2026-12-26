@@ -6,6 +6,7 @@
 
 #include "../Script/Script/VoxelGame/Area.h"
 #include "../Script/Script/VoxelGame/Creatures.h"
+#include "../Script/Script/VoxelGame/Effects.h"
 #include "Engine/Voxel/VoxelRules.h"
 #include "../Script/Script/VoxelGame/Screen.h"
 #include "../Script/Script/VoxelGame/Sky.h"
@@ -348,6 +349,40 @@ int main(){
 		for(int n = 0; n < 100; ++n) Live(sheep, 0.02f, {before + 3, 0, sheep.at[2]}, false, solid, half);
 		Check(sheep.at[0] < before - 3, "a hit animal runs away");
 		Check(PartsOf(shade).size() == 8 && PartsOf(sheep).size() == 7, "bodies");
+	}
+	{	// 粒: 床で弾んで止まり、時間が来たら消える
+		const auto solid = [](float, float y, float){ return y < 0.0f; };
+		Particles all;
+		unsigned seed = 1;
+		const auto random = [&]{ seed = seed * 1103515245u + 12345u; return static_cast<float>(seed >> 16 & 32767) / 32768.0f; };
+		for(int n = 0; n < 2000; ++n) all.Add(Chip(3, {0, 1, 0}, {0, 1, 0}, 2.0f, random));
+		Check(all.All().size() == Particles::kMost, "particles are limited");
+		bool above = true;
+		int resting = 0;
+		for(int n = 0; n < 55; ++n){ all.Step(0.02f, solid); for(const Particle& one : all.All()) above &= one.at[1] >= 0.0f; }
+		for(const Particle& one : all.All()) resting += one.resting;
+		Check(above && resting > 20, "chips bounce and come to rest on the ground");
+		for(int n = 0; n < 100; ++n) all.Step(0.02f, solid);
+		Check(all.All().empty(), "particles disappear");
+	}
+	{	// 手: 振り向くと遅れて、止まれば戻る。1 回の振りで、当たるのは 1 度
+		const Feel axe = FeelOf("axe", false), light = FeelOf("", false);
+		Check(axe.seconds > light.seconds && FeelOf("", true).kind == Swing::Fist, "heavy tools swing slowly");
+		HandMotion hand;
+		float yaw = 3.0f, most = 0;
+		for(int n = 0; n < 60; ++n){ yaw += 0.04f; hand.Tick(0.016f, yaw > 3.14159f ? yaw - 6.28319f : yaw, 0, 0, 0, 0, true, 1, axe); most = (std::max)(most, std::abs(hand.Now(axe).x)); }
+		Check(hand.Now(axe).x < -0.03f && most < 0.2f, "the hand lags behind a turn");
+		for(int n = 0; n < 120; ++n) hand.Tick(0.016f, yaw - 6.28319f, 0, 0, 0, 0, true, 1, axe);
+		Check(std::abs(hand.Now(axe).x) < 0.005f && std::abs(hand.Now(axe).pitch) < 0.01f, "the hand comes back");
+		int struck = 0;
+		float low = 0, high = 0;
+		hand.Begin();
+		for(int n = 0; n < 60; ++n){ hand.Tick(0.016f, yaw - 6.28319f, 0, 0, 0, 0, true, 1, axe); if(hand.Struck()){ ++struck; hand.Stop(0.05f, 1.0f); } low = (std::min)(low, hand.Now(axe).pitch); high = (std::max)(high, hand.Now(axe).pitch); }
+		Check(struck == 1 && !hand.Swinging() && low < -0.3f && high > 0.8f, "a swing draws back and strikes once");
+		hand.Tick(0.016f, yaw - 6.28319f, 0, 0, 0, 9.0f, false, 1, axe);
+		float dip = 0;
+		for(int n = 0; n < 40; ++n){ hand.Tick(0.016f, yaw - 6.28319f, 0, 0, 0, 0, true, 1, axe); dip = (std::min)(dip, hand.Now(axe).y); }
+		Check(dip < -0.04f, "landing pushes the hand down");
 	}
 	std::printf(g_failed ? "%d failed\n" : "[PASS] voxel game rules\n", g_failed);
 	return g_failed ? 1 : 0;

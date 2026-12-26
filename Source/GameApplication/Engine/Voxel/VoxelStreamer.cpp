@@ -364,6 +364,28 @@ FarResult Streamer::MakeFar(const FarKey& key){
 	return result;
 }
 
+void Streamer::Tint(const CubeKey& batch, CubeResult& result) const {
+	for(int n = 0; n < 4; ++n){
+		const std::shared_ptr<const Columns> columns = m_world.ColumnsAt((batch.x + (n & 1)) * kBatchWide, (batch.z + (n >> 1)) * kBatchWide);
+		const TerrainColumn& land = columns->At(0, 0);
+		result.grass[static_cast<std::size_t>(n)] = GrassTint(land.temperature, land.humidity, false);
+		result.foliage[static_cast<std::size_t>(n)] = GrassTint(land.temperature, land.humidity, true);
+		result.climate[static_cast<std::size_t>(n)] = {land.temperature, land.humidity};
+	}
+}
+
+std::set<CubeKey> Streamer::BodiesReady() const {
+	std::scoped_lock lock(m_mutex);
+	std::set<CubeKey> ready;
+	for(const auto& [key, state] : m_bodies) if(!state.Waiting()) ready.insert(key);
+	return ready;
+}
+
+bool Streamer::MeshesReady(const std::set<CubeKey>& cubes) const {
+	std::scoped_lock lock(m_mutex);
+	return std::none_of(cubes.begin(), cubes.end(), [&](const CubeKey& key){ const auto found = m_cubes.find(key); return found != m_cubes.end() && found->second.Waiting(); });
+}
+
 CubeResult Streamer::MakeMesh(const CubeKey& key, Mesher& mesher){
 	CubeResult result;
 	result.key = key;
@@ -398,14 +420,7 @@ CubeResult Streamer::MakeMesh(const CubeKey& key, Mesher& mesher){
 		Mesher::Skies skies;
 		for(int n = 0; n < 9; ++n) skies[static_cast<std::size_t>(n)] = SkyAt(key.x + n % 3 - 1, key.z + n / 3 - 1);
 		result.mesh = std::make_shared<ChunkMesh>(mesher.Build(cubes, skies, key.y));
-		const int bx = FloorDiv(key.x, kBatchWide), bz = FloorDiv(key.z, kBatchWide);
-		for(int n = 0; n < 4; ++n){
-			const std::shared_ptr<const Columns> columns = m_world.ColumnsAt((bx + (n & 1)) * kBatchWide, (bz + (n >> 1)) * kBatchWide);
-			const TerrainColumn& land = columns->At(0, 0);
-			result.grass[static_cast<std::size_t>(n)] = GrassTint(land.temperature, land.humidity, false);
-			result.foliage[static_cast<std::size_t>(n)] = GrassTint(land.temperature, land.humidity, true);
-			result.climate[static_cast<std::size_t>(n)] = {land.temperature, land.humidity};
-		}
+		Tint({FloorDiv(key.x, kBatchWide), 0, FloorDiv(key.z, kBatchWide)}, result);
 	}
 	if(untouched && m_world.Untouched(key.x, key.z, 1) == untouched){
 		TerrainCache::Writer writer;                                 // 何も無い立方体は、空のまま入れる
@@ -567,14 +582,19 @@ std::optional<Cell> Streamer::GetCell(int x, int y, int z) const {
 	return CubeAt(key)->CellAt(x & 15, y & 15, z & 15);
 }
 
-bool Streamer::SetCell(int x, int y, int z, const Cell& cell){
+bool Streamer::SetCell(int x, int y, int z, const Cell& cell, bool cut){
 	const std::optional<Cell> old = GetCell(x, y, z);
 	if(cell.block >= m_world.GetRules().blocks.size() || !Write(x, y, z, m_world.GetRules().Fix(cell))) return false;
-	if(!IsStairs(cell.state) && !(old && IsStairs(old->state))) return true;
+	const Rules& rules = m_world.GetRules();
+	if(cut && old && rules.Of(old->block).trunk && !rules.Of(cell.block).trunk) CutLogs(rules, {x, y, z}, [this](const std::array<int, 3>& at){ return GetCell(at[0], at[1], at[2]); }, [this](const std::array<int, 3>& at, const Cell& log){
+		const bool natural = m_world.Natural(at[0], at[1], at[2]);
+		if(Write(at[0], at[1], at[2], log) && natural) m_world.MarkGrown(at[0], at[1], at[2]);      // 切り口が見えただけで、自然の木のまま
+	});
+	if(!rules.Steps(cell) && !(old && rules.Steps(*old))) return true;
 	for(const auto& [dx, dz] : {std::pair{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}){
 		const std::optional<Cell> stairs = GetCell(x + dx, y, z + dz);
-		if(!stairs || !IsStairs(stairs->state)) continue;
-		const State state = SettleStairs(stairs->state, [&](int sx, int sz){ return GetCell(x + dx + sx, y, z + dz + sz).value_or(Cell{}); });
+		if(!stairs || !rules.Steps(*stairs)) continue;
+		const State state = SettleStairs(stairs->state, [&](int sx, int sz){ const Cell other = GetCell(x + dx + sx, y, z + dz + sz).value_or(Cell{}); return rules.Steps(other) ? other : Cell{}; });
 		if(state != stairs->state) Write(x + dx, y, z + dz, {stairs->block, state});
 	}
 	return true;
@@ -607,7 +627,10 @@ bool Streamer::Write(int x, int y, int z, const Cell& block){
 		if(column == m_columns.end() || !column->second.built) return false;
 	}
 	auto changed = std::make_shared<Cube>(*CubeAt(key));
-	if(changed->CellAt(x & 15, y & 15, z & 15).Same(block)) return true;
+	const Cell old = changed->CellAt(x & 15, y & 15, z & 15);
+	if(old.Same(block)) return true;
+	if(m_written.size() < 65536) m_written.push_back({x, y, z});
+	const bool solid = m_world.GetRules().Of(old.block).Solid() || m_world.GetRules().Of(block.block).Solid();       // 水だけが変わったなら、当たり判定は同じ
 	changed->Set(x & 15, y & 15, z & 15, block);
 	changed->Compact();
 	std::shared_ptr<const SkyColumn> before;
@@ -652,7 +675,7 @@ bool Streamer::Write(int x, int y, int z, const Cell& block){
 	for(int cy = CubeOf(y - 14); cy <= CubeOf(y + 14); ++cy) heights.insert(cy);
 	for(int cy = key.y; cy >= bottom; --cy) if(differs(cy)) for(int n = -2; n <= 1; ++n) heights.insert(cy + n);
 	for(int cx = CubeOf(x - 14); cx <= CubeOf(x + 14); ++cx) for(int cz = CubeOf(z - 14); cz <= CubeOf(z + 14); ++cz) for(const int cy : heights) Touch({cx, cy, cz});
-	for(auto& [body, state] : m_bodies){
+	if(solid) for(auto& [body, state] : m_bodies){
 		const int dx = x - body.x * kChunk, dy = y - body.y * kChunk, dz = z - body.z * kChunk;
 		if(dx < -1 || dy < -1 || dz < -1 || dx > kChunk || dy > kChunk || dz > kChunk) continue;
 		++state.wanted;
@@ -666,6 +689,9 @@ void Streamer::SetChanges(World::Changes next){
 	World::Changes changes = m_world.AllChanges();
 	if(changes.empty() && next.empty()) return;
 	m_world.SetChanges(next);
+	m_written.clear();
+	for(const auto& [key, cells] : next) for(const auto& [index, cell] : cells) if(m_world.GetRules().Of(cell.block).shape == BlockShape::Liquid && IsFlowing(cell.state))
+		m_written.push_back({key.x * kChunk + (index & 15), key.y * kChunk + (index >> 8), key.z * kChunk + (index >> 4 & 15)});
 	changes.merge(next);                 // 前と後のどちらかで変わる立方体
 	std::set<ColumnKey> own, around;
 	for(const auto& [key, cells] : changes) own.insert({key.x, key.z});

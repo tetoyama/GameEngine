@@ -29,6 +29,8 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
     else if (axis == 1) { uv = input.world.xz; tangent = float3(1, 0, 0); up = float3(0, 0, -1); }
     else { uv = float2(input.world.x, -input.world.y - input.light.w); tangent = float3(1, 0, 0); up = float3(0, 1, 0); }
     float2 plane = uv;
+    bool lying = (input.ids.w & 1024) != 0;          // 横に寝た丸太の樹皮
+    if (lying) uv = uv.yx;
     uv /= surface.tile;
     float groove = 1.0f;
     if (VoxelLook.y > 0.0f)
@@ -68,7 +70,7 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
         if (reach <= 0.0f) discard;
         relief = saturate(1.0f - reach * grid);
     }
-    else if (input.ids.w)
+    else if (input.ids.w & 256)
     {
         // 仲間のいない側の縁だけを、枠の絵にする。両隣はいて斜めだけいない角にも、四角く付ける。
         float2 at = frac(axis == 0 ? input.world.zy : axis == 1 ? input.world.xz : input.world.xy);
@@ -106,6 +108,9 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
         color.rgb = lerp(color.rgb, ore.rgb, vein);
         detail = lerp(detail, VoxelSample(BlockDetail, uv, surface.vein, dx, dy), vein);
     }
+#endif
+#ifndef VOXEL_CARDS
+    if (lying) detail.xy = 1.0f - detail.yx;
 #endif
     if (turned & 2) detail.xy = 1.0f - detail.xy;
     if (turned & 1) detail.xy = float2(1.0f - detail.y, detail.x);
@@ -186,10 +191,22 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
 #ifdef VOXEL_CARDS
     bump.xy *= 0.4f;
 #endif
+    float3 place = BodyPlace(input.world);
     // 影の画像が届かない遠くでは、日の届かない所を色で暗くする。
-    albedo *= lerp(1.0f, lerp(0.12f, 1.0f, saturate(input.light.y * 1.5f)), saturate((length(input.world - VoxelCamera.xyz) - 60.0f) / 40.0f));
+    albedo *= lerp(1.0f, lerp(0.12f, 1.0f, saturate(input.light.y * 1.5f)), saturate((length(place - VoxelCamera.xyz) - 60.0f) / 40.0f));
 
     normal = normalize(tangent * bump.x + up * bump.y + normal * bump.z);
+#ifndef VOXEL_CARDS
+    normal = BodyDirection(normal);                  // 草花と葉の房は、倒れても上を向いた明るさのまま
+    if (BodyMark.w >= 0.0f && BodyPivot.w > 0.0f && all(floor(input.world - input.normal * 0.25f) == BodyMark.xyz))
+    {
+        // 掘っているマスの枠と、進むほど増えるひび。
+        float grid = VoxelLook.x > 0.0f ? VoxelLook.x : 32.0f;
+        float2 at = floor(frac(axis == 0 ? input.world.zy : axis == 1 ? input.world.xz : input.world.xy) * grid);
+        if (any(at < 0.5f) || any(at > grid - 1.5f)) albedo *= 0.25f;
+        else if (VoxelNoise(at * 0.45f + 7.0f) < BodyMark.w * 0.6f && VoxelNoise(at * 0.8f) > 0.45f) albedo *= 0.35f;
+    }
+#endif
 
     // 空の届かない所は暗い。目が慣れた分の、わずかな明るさは残す。
     float sky = input.light.y * input.light.y * (0.35f + 0.65f * input.light.y);
@@ -206,7 +223,7 @@ VoxelOutput main(VoxelVertex input, bool front : SV_IsFrontFace)
     VoxelOutput output;
     output.Albedo = float4(VoxelToDisplay(saturate(albedo)), 1.0f);
     output.Normal = float4(normal * 0.5f + 0.5f, 1.0f);
-    output.Position = float4(input.world, 1.0f);
+    output.Position = float4(place, 1.0f);
     output.Material = float4(0.0f, detail.z, max(ao, 0.004f), 0.0f);
     output.Emissive = EncodeEmissive(glow);
     output.Param = MakeGBufferParameter(VoxelObject.x, VoxelObject.y, VoxelObject.z, VoxelObject.w | (input.light.y < 0.02f ? MATERIAL_FLAG_NO_SUNLIGHT : 0u));

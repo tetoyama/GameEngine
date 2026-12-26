@@ -78,6 +78,9 @@
     <ClInclude Include="Script\VoxelGame\Creatures.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
+    <ClInclude Include="Script\VoxelGame\Effects.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
     <ClInclude Include="Script\VoxelGame\Inventory.h">
       <Filter>ヘッダー ファイル</Filter>
     </ClInclude>
@@ -156,6 +159,12 @@
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Script\VoxelSurvivalScreen.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Script\VoxelSurvivalBodies.cpp">
+      <Filter>ソース ファイル</Filter>
+    </ClCompile>
+    <ClCompile Include="Script\VoxelSurvivalEffects.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
     <ClCompile Include="Script\VoxelSurvivalStation.cpp">

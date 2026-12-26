@@ -182,6 +182,7 @@
     <ClInclude Include="Script\VoxelBuilder.h" />
     <ClInclude Include="Script\VoxelGame\Area.h" />
     <ClInclude Include="Script\VoxelGame\Creatures.h" />
+    <ClInclude Include="Script\VoxelGame\Effects.h" />
     <ClInclude Include="Script\VoxelGame\Inventory.h" />
     <ClInclude Include="Script\VoxelGame\Items.h" />
     <ClInclude Include="Script\VoxelGame\Living.h" />
@@ -213,6 +214,8 @@
     <ClCompile Include="Script\VoxelMenu.cpp" />
     <ClCompile Include="Script\VoxelSurvival.cpp" />
     <ClCompile Include="Script\VoxelSurvivalScreen.cpp" />
+    <ClCompile Include="Script\VoxelSurvivalBodies.cpp" />
+    <ClCompile Include="Script\VoxelSurvivalEffects.cpp" />
     <ClCompile Include="Script\VoxelSurvivalStation.cpp" />
     <ClCompile Include="Script\VoxelSurvivalWorld.cpp" />
     <ClCompile Include="Script\ReflectionShowcase.cpp" />
