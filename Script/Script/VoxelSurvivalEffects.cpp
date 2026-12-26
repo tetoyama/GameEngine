@@ -53,7 +53,17 @@ void VoxelSurvival::Specks(const Vector3& at, int count, const std::array<float,
 	}
 }
 
+// 熱い物に水がかかった湯気。
+void VoxelSurvival::Steam(const Vector3& at, int count){
+	Specks({at.x, at.y + 0.3f, at.z}, count, {0.82f, 0.85f, 0.88f}, 1.1f, 0.15f, -1.6f, 0.0f, 0.9f);
+	if(m_hiss > 0.0f || std::hypot(at.x - m_feet.x, at.y - m_feet.y, at.z - m_feet.z) > 24.0f) return;
+	m_hiss = 0.35f;
+	AudioPlay("Hiss Sound");
+}
+
 void VoxelSurvival::Effects(float dt){
+	m_hiss -= dt;
+	if(m_burning > 0.0f && Random() < dt * 24.0f) Specks({m_feet.x, m_feet.y + 0.2f + Random() * 1.3f, m_feet.z}, 1, {1.0f, 0.45f, 0.1f}, 0.5f, 0.06f, -2.0f, 4.0f, 0.6f);
 	m_particles.Step(dt, [this](float x, float y, float z){ return Solid(PlaceOf({x, y, z})); });
 	const Place feet = PlaceOf(m_feet);
 	const ThirdPersonCharacter* player = Player();
@@ -77,7 +87,7 @@ void VoxelSurvival::Effects(float dt){
 		const std::string& name = m_blockNames[cell->id];
 		if(name == "torch") m_spots.push_back({{x, y, z}, Spot::Torch});
 		else if(name == "furnace_lit") m_spots.push_back({{x, y, z}, Spot::Furnace});
-		else if(name == "lava" && !Solid({x, y + 1, z})) m_spots.push_back({{x, y, z}, Spot::Lava});
+		else if(name == "lava" && Open({x, y + 1, z}) && BlockAt({x, y + 1, z}) != "lava") m_spots.push_back({{x, y, z}, Spot::Lava});
 	}
 	const auto often = [&](float perSecond){ return Random() < perSecond * dt; };
 	for(const Spot& spot : m_spots){
@@ -101,13 +111,16 @@ void VoxelSurvival::Effects(float dt){
 	const bool grounded = player->IsGrounded(), wet = m_voxel->LiquidAt({m_feet.x, m_feet.y + 0.35f, m_feet.z}) != 0;
 	if(grounded && !m_stood && m_dropping > 6.0f && !wet) Chips({m_feet.x, m_feet.y + 0.08f, m_feet.z}, ground, static_cast<int>((std::min)(m_dropping * 1.2f, 18.0f)), {0.0f, 0.2f, 0.0f}, 2.6f, 0.7f);
 	if(moved < 2.0f) m_stepped += moved;
+	const bool hot = wet && Hot({m_feet.x, m_feet.y + 0.35f, m_feet.z});
+	const std::array<float, 3> splash = hot ? std::array{1.0f, 0.4f, 0.08f} : std::array{0.77f, 0.87f, 0.95f};
+	const float shine = hot ? 4.0f : 0.0f;
 	if(m_stepped > 1.5f){
 		m_stepped = 0.0f;
-		if(wet) Specks({m_feet.x, std::floor(m_feet.y + 0.35f) + 0.9f, m_feet.z}, 4, {0.75f, 0.86f, 0.94f}, 2.2f, 0.06f, 9.0f, 0.0f, 0.6f);
+		if(wet) Specks({m_feet.x, std::floor(m_feet.y + 0.35f) + 0.9f, m_feet.z}, 4, splash, 2.2f, 0.06f, 9.0f, shine, 0.6f);
 		else if(grounded && moved / dt > 3.5f) Chips({m_feet.x, m_feet.y + 0.05f, m_feet.z}, ground, 3, {0.0f, 0.15f, 0.0f}, 1.5f, 0.35f);
 	}
 	if(wet && !m_soaked && (std::max)(fall, m_dropping) > 2.0f){
-		Specks({m_feet.x, m_feet.y + 0.6f, m_feet.z}, static_cast<int>((std::min)(12.0f + m_dropping * 2.0f, 40.0f)), {0.78f, 0.88f, 0.95f}, 3.0f + (std::min)(m_dropping, 14.0f) * 0.3f, 0.08f, 10.0f, 0.0f, 0.9f);
+		Specks({m_feet.x, m_feet.y + 0.6f, m_feet.z}, static_cast<int>((std::min)(12.0f + m_dropping * 2.0f, 40.0f)), splash, 3.0f + (std::min)(m_dropping, 14.0f) * 0.3f, 0.08f, 10.0f, shine, 0.9f);
 		AudioPlay("Splash Sound");
 	}
 	m_soaked = wet;

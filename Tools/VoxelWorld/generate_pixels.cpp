@@ -279,6 +279,17 @@ Tile Basalt(){
 	for(int n = 0; n < 14; ++n){ const int x = static_cast<int>(Hash(n, 0, 332) % N), y = static_cast<int>(Hash(n, 1, 332) % N); t.At(x, y).color = Hex(0x38373a); t.At(x, y).height = 0.05f; t.At(x, y + 1).color = Hex(0xa09fa3); t.At(x, y + 1).height = 0.8f; }
 	return t;
 }
+// 冷えて固まったガラス。黒に、紫の細い割れ目と、つやのある面。
+Tile Obsidian(){
+	Tile t = Ground({Hex(0x0d0a14), Hex(0x15101f), Hex(0x1d162b), Hex(0x2a203d)}, 334, 0.35f, 0.16f, 5);
+	for(int n = 0; n < 5; ++n){
+		int x = static_cast<int>(Hash(n, 0, 335) % N), y = static_cast<int>(Hash(n, 1, 335) % N);
+		for(int step = 0; step < 5; ++step){ Pixel& p = t.At(x, y); p.color = Hex(step == 2 ? 0x7a62a8 : 0x4a3a6c); p.height = 0.9f; p.rough = 0.1f; x += 1; if(Chance(n, step, 336) < 0.6f) y += n % 2 ? 1 : -1; }
+	}
+	t.keepColor = true;
+	t.bump = 0.7f;
+	return t;
+}
 // ---- 細工した石。灰色で描き、岩の色を掛ける ----
 const Palette kWork{Hex(0x8f8f8f), Hex(0xa2a2a2), Hex(0xadadad), Hex(0xb8b8b8), Hex(0xc8c8c8)};
 const Rgb kSeam = Hex(0x666666);
@@ -618,7 +629,7 @@ std::vector<Entry> Entries(){
 		{"VeinCoal", []{ return Vein(kCoal, 0, 0.5f, 0); }}, {"VeinIron", []{ return Vein({Hex(0x8a5a42), Hex(0xa9755a), Hex(0xc59174), Hex(0xdeb196)}, 0.5f, 0.45f, 0); }},
 		{"VeinGold", []{ return Vein(kGold, 1, 0.3f, 0); }}, {"VeinCrystal", []{ return Vein(kCrystal, 0, 0.15f, 0.9f); }},
 		{"Granite", []{ return Speckled({Hex(0x9a7a6c), Hex(0xa88878), Hex(0xb49686)}, {Hex(0x4c4440), Hex(0xd9c9bc), Hex(0xc87c66), Hex(0xe6dcd2)}, 0.34f, 311); }}, {"Andesite", []{ return Speckled({Hex(0x757876), Hex(0x808381), Hex(0x8a8d8b)}, {Hex(0x4e514f), Hex(0xb2b6b2), Hex(0x9ea29e)}, 0.2f, 315); }},
-		{"Marble", Marble}, {"Basalt", Basalt}, {"Limestone", []{ return Layered({Hex(0x757371), Hex(0x82807d), Hex(0x8d8b87), Hex(0x979590)}, 325, 3.0f, 4, 0.88f); }}, {"Slate", []{ return Layered({Hex(0x5a5c60), Hex(0x707276), Hex(0x808286), Hex(0x909296)}, 327, 1.6f, 7, 0.6f); }}, {"Deepslate", []{ return Layered({Hex(0x5e5e60), Hex(0x6f6f71), Hex(0x7d7d80), Hex(0x8c8c8f)}, 329, 5.0f, 5, 0.8f); }},
+		{"Marble", Marble}, {"Basalt", Basalt}, {"Obsidian", Obsidian}, {"Limestone", []{ return Layered({Hex(0x757371), Hex(0x82807d), Hex(0x8d8b87), Hex(0x979590)}, 325, 3.0f, 4, 0.88f); }}, {"Slate", []{ return Layered({Hex(0x5a5c60), Hex(0x707276), Hex(0x808286), Hex(0x909296)}, 327, 1.6f, 7, 0.6f); }}, {"Deepslate", []{ return Layered({Hex(0x5e5e60), Hex(0x6f6f71), Hex(0x7d7d80), Hex(0x8c8c8f)}, 329, 5.0f, 5, 0.8f); }},
 		{"WorkCobble", WorkCobble}, {"WorkPolished", WorkPolished}, {"WorkBricks", WorkBricks}, {"WorkTiles", WorkTiles}, {"WorkPillar", []{ return WorkPillar(false); }}, {"WorkPillarTop", []{ return WorkPillar(true); }},
 		{"Lava", Lava}, {"Crystal", CrystalBlock}, {"Dripstone", Dripstone}, {"Bark", []{ return Bark(false); }}, {"BirchBark", []{ return Bark(true); }}, {"LogTop", LogTop}, {"Cactus", Cactus}, {"Coral", Coral},
 		{"Leaves", []{ return Leaves({Hex(0x34521b), Hex(0x456824), Hex(0x587d2e), Hex(0x6d9339), Hex(0x86a948)}, 0, 261); }},
@@ -750,7 +761,7 @@ int Icons(const std::filesystem::path& repo, const std::map<std::string, Tile>& 
 	for(std::size_t id = 1; id < rules.blocks.size(); ++id){
 		const voxel::Block& block = rules.blocks[id];
 		std::string top = block.top, side = block.side;
-		if(block.shape == voxel::BlockShape::Liquid) top = side = "Ice";
+		if(block.shape == voxel::BlockShape::Liquid && block.light <= 0.0f) top = side = "Ice";
 		if(top.empty()) top = side;
 		if(side.empty()) side = top;
 		const Rgb tint{block.color[0], block.color[1], block.color[2]};

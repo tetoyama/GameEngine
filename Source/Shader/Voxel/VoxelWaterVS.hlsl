@@ -30,5 +30,6 @@ WaterVertex main(uint vertexId : SV_VertexID)
         result.normal = normalize(float3((height.x + height.z - height.y - height.w) * 0.5f / size.x, 1.0f, (height.x + height.y - height.z - height.w) * 0.5f / size.y));
     }
     result.far = 0.0f;
+    result.block = quad.b & 255;
     return result;
 }

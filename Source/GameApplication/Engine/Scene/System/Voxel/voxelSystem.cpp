@@ -268,16 +268,16 @@ void VoxelSystem::ReleaseBodies(VoxelWorldInstance& world){
 	if(world.streamer) world.streamer->RequestBodies({});
 }
 
-// 掘ったり置いたりした所の周りで、水を 0.2 秒に 1 段広げる。
+// 掘ったり置いたりした所の周りで、液体を 0.2 秒に 1 段広げる。
 void VoxelSystem::Spread(VoxelWorldInstance& world, float dt){
-	constexpr float kEvery = 0.2f;
 	for(const auto& at : world.streamer->TakeWritten()) world.flow.Wake(at);
 	world.flowWait = (std::max)(world.flowWait - dt, 0.0f);
 	if(world.flow.Empty() || world.flowWait > 0.0f) return;
-	world.flowWait = kEvery;
+	world.flowWait = voxel::Flow::kStep;
 	voxel::Streamer& streamer = *world.streamer;
 	world.flow.Step(streamer.GetWorld().GetRules(), [&](int x, int y, int z){ return streamer.GetCell(x, y, z); }, [&](int x, int y, int z, const voxel::Cell& cell){ return streamer.SetCell(x, y, z, cell); });
 	streamer.TakeWritten();                                       // Step が自分で起こしている
+	for(const voxel::Flow::Met& met : world.flow.TakeMet()) if(world.loose) world.loose->Met(met.at, met.before.block, met.after.block);
 }
 
 void VoxelSystem::UpdateCollision(float dt){

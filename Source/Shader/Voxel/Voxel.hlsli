@@ -11,7 +11,7 @@ cbuffer CbVoxelView : register(b8)
     float4 VoxelScreen;      // xy: 1 / 解像度, z: 遠景を抜く範囲の中心 (チャンク) x, w: z
     uint4 VoxelObject;       // Scene, Object, Shader, MaterialFlags
     float4 VoxelWater;       // xyz: 水に吸われる光 (1/m), w: 波の高さ
-    float4 VoxelWaterColor;  // rgb: 水の濁りの色, w: 1 = カメラが水の中
+    float4 VoxelWaterColor;  // rgb: 水の濁りの色, w: 1 = カメラが水の中, 2 = 光る液体の中 (rgb はその光)
     float4 VoxelLook;        // x: 画像の 1 辺の画素数 (ドット絵の時だけ。0 = なめらか), y: 光と影をドットにそろえる, z: 地面のぬれ具合, w: カメラの所の雨の強さ
     float4 VoxelDrift;       // 流れた距離 (m)。xy: 風, zw: 雲
     float4 VoxelSeason;      // x: 季節 (0 = 春, 0.25 = 夏, 0.5 = 秋, 0.75 = 冬), y: 荒れ具合, z: 草の葉を生やす距離, w: その本数の倍率

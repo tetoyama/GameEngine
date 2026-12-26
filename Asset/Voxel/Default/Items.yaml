@@ -169,6 +169,7 @@ mining:
   ice: {hardness: 0.5, tool: pickaxe, drops: []}
   packed_ice: {hardness: 0.5, tool: pickaxe}
   cobble: {hardness: 2, tool: pickaxe, tier: 1}
+  obsidian: {hardness: 20, tool: pickaxe, tier: 4}      # 溶岩の水源が水に触れるとできる
   brick: {hardness: 2, tool: pickaxe, tier: 1}
   framed_brick: {hardness: 2, tool: pickaxe, tier: 1}
   planks: {hardness: 2, tool: axe}

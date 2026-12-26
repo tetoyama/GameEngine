@@ -27,6 +27,32 @@ float2 WaveSlope(float2 p, float time, float distance)
     return slope * VoxelWater.w;
 }
 
+// 光る液体 (溶岩): ブロックの絵がゆっくり流れ、冷えた所は黒い皮になる。透けない。
+float3 Molten(WaterVertex input, VoxelSurface surface, float2 downhill)
+{
+    float texels = VoxelLook.x > 0.0f ? VoxelLook.x : 32.0f, time = VoxelCamera.w;
+    float2 at = input.world.xz, flow = 0.0f;
+    float fall = length(downhill), crust = 1.0f;
+    if (input.normal.y < 0.5f) { at = float2(dot(input.world.xz, 1.0f), -input.world.y); flow = float2(0.0f, -0.55f); crust = 0.55f; }
+    else if (fall > 1.0e-3f) { flow = -downhill / fall * (0.12f + 0.3f * saturate(fall * 2.0f)); crust = 0.8f; }
+    float2 snapped = (floor(at * texels) + 0.5f) / texels;
+    float lod = log2(max(length(fwidth(at)) * texels, 1.0f));
+    float3 sum = 0.0f;
+    // 流れる絵を 2 枚、半分ずらして入れ替える。
+    [unroll] for (int i = 0; i < 2; ++i)
+    {
+        float phase = frac(time * 0.25f + i * 0.5f), weight = 1.0f - abs(phase * 2.0f - 1.0f);
+        float2 place = (floor((snapped - flow * (phase - 0.5f) * 4.0f) * texels) + 0.5f) / texels + i * 5.0f;
+        float3 color = VoxelToLinear(BlockColor.SampleLevel(BlockSampler, float3(place / surface.tile, surface.layer), lod).rgb) * surface.color;
+        float shine = BlockDetail.SampleLevel(BlockSampler, float3(place / surface.tile, surface.layer), lod).w;
+        float drift = VoxelNoise(place * 0.55f + time * 0.05f) * 0.65f + VoxelNoise(place * 1.7f - time * 0.08f) * 0.35f;
+        float heat = smoothstep(0.30f, 0.68f, drift + (shine - 0.6f) * 0.35f + (1.0f - crust) * 0.35f);
+        float3 cold = float3(0.055f, 0.022f, 0.016f) + color * 0.05f;
+        sum += lerp(cold, color * shine * surface.light * 0.75f, heat) * weight;
+    }
+    return sum;
+}
+
 float4 main(WaterVertex input) : SV_Target
 {
     if (input.far > 0.5f && FarHidden(input.world.xz)) discard;
@@ -45,6 +71,8 @@ float4 main(WaterVertex input) : SV_Target
         rapid = saturate(fall * 2.5f);
         flow = fall > 1.0e-3f ? -downhill / fall * (0.4f + rapid) : 0.0f;
     }
+    VoxelSurface surface = Surfaces[input.block * SURFACES + (input.normal.y > 0.5f ? 1 : 0)];
+    if (input.far < 0.5f && surface.light > 0.0f) return float4(Molten(input, surface, downhill), 1.0f);
     if (N.y > 0.5f)
     {
         float2 at = VoxelLook.y > 0.0f && distance < 40.0f ? (floor(input.world.xz * VoxelLook.y) + 0.5f) / VoxelLook.y : input.world.xz;

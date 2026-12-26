@@ -1,13 +1,13 @@
 SceneSettings:
   Storage:
-    ExpectedEntities: 1219
-    ExpectedTransforms: 1219
-    ExpectedRenderables: 1219
-    ExpectedCullingComponents: 1219
-    ExpectedStaticEntities: 1219
-    RenderPacketReserve: 1219
-    VisibleEntityReserve: 1219
-    StaticBatchReserve: 1219
+    ExpectedEntities: 1220
+    ExpectedTransforms: 1220
+    ExpectedRenderables: 1220
+    ExpectedCullingComponents: 1220
+    ExpectedStaticEntities: 1220
+    RenderPacketReserve: 1220
+    VisibleEntityReserve: 1220
+    StaticBatchReserve: 1220
     PreallocatedTransformPages: 0
     PreallocatedTagPages: 0
     AllowRuntimeGrowth: true
@@ -21566,6 +21566,22 @@ Entities:
         Parent: 0
       - Component: AudioComponent
         FilePath: Asset/Audio/Synth/Landing.wav
+        Loop: false
+        Volume: 0.45
+        Pitch: 1
+        PlayOnStart: false
+        Group: SE
+  - Entity: 963
+    Components:
+      - Component: NameComponent
+        Name: Hiss Sound
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 0
+      - Component: AudioComponent
+        FilePath: Asset/Audio/Synth/Hiss.wav
         Loop: false
         Volume: 0.45
         Pitch: 1

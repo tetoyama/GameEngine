@@ -297,8 +297,18 @@ void VoxelSurvival::Body(float dt){
 	m_last = m_feet;
 	if(moved < 2.0f && player->IsGrounded()) m_walkedFor = std::fmod(m_walkedFor + moved, 1000.0f);
 	if(moved < 2.0f) (IsHeld("Player/Walk") ? m_walked : m_ran) += moved;
-	const std::string inside = BlockAt(PlaceOf({m_feet.x, m_feet.y + 0.3f, m_feet.z}));
-	if(inside == "lava") m_life.Hurt(4.0f);
+	// 溶岩: 触れている間は大けが。出ても 4 秒は燃え、水か雨で消える。
+	if(Hot({m_feet.x, m_feet.y + 0.15f, m_feet.z}) || Hot({m_feet.x, m_feet.y + 0.9f, m_feet.z})){ m_life.Hurt(4.0f); m_burning = 4.0f; }
+	else if(m_burning > 0.0f){
+		if(m_voxel->LiquidAt({m_feet.x, m_feet.y + 0.3f, m_feet.z}) || (m_rain.here > 0.3f && m_warmth > 0.0f && m_voxel->SkyAt({m_feet.x, m_feet.y + 1.9f, m_feet.z}) > 0.95f)){
+			m_burning = 0.0f;
+			Steam({m_feet.x, m_feet.y + 0.6f, m_feet.z}, 10);
+		}
+		else{
+			if(std::floor(m_burning) != std::floor(m_burning - dt)) m_life.Hurt(1.0f);
+			m_burning -= dt;
+		}
+	}
 	for(const Vector3 side : {Vector3(0.45f, 0, 0), Vector3(-0.45f, 0, 0), Vector3(0, 0, 0.45f), Vector3(0, 0, -0.45f)}) if(BlockAt(PlaceOf({m_feet.x + side.x, m_feet.y + 0.6f, m_feet.z + side.z})) == "cactus"){ m_life.Hurt(1.0f); break; }
 	m_life.Tick(dt, {m_walked, m_ran * 0.35f, m_jumps, under, 1.0f + m_gifts["breath"], 1.0f + m_gifts["heal"]});
 	m_walked = m_ran = 0.0f;
@@ -313,6 +323,7 @@ void VoxelSurvival::Body(float dt){
 
 void VoxelSurvival::Die(){
 	Say("died");
+	m_burning = 0.0f;
 	CloseScreen();
 	SetVisible("Dead Heading", true);
 	if(!keepItems){
@@ -718,7 +729,24 @@ void VoxelSurvival::PlaceBlock(const Target& target){
 	}
 
 	std::optional<ScriptVoxelCell> cell;
-	if(target.found && target.plant && m_rules.MiningOf(target.block).hardness <= 0.0f && target.block.rfind("wheat", 0) != 0 && target.block != "torch" && target.block != "sapling"){
+	if(m_voxel->ShapeOf(id) == VoxelAPI::Shape::Liquid){
+		// 違う液体の面へは、その手前のマスに注ぐ。
+		const float length = (std::max)(std::hypot(look.x, look.y, look.z), 1.0e-4f), end = target.hit ? target.hit.distance : length + Reach();
+		std::optional<Place> last;
+		for(float t = length; t < end; t += 0.1f){
+			const Vector3 point(eye[0] + look.x / length * t, eye[1] + look.y / length * t, eye[2] + look.z / length * t);
+			const Place at = PlaceOf(point);
+			const uint32_t liquid = m_voxel->LiquidAt(point);
+			if(!liquid){ last = at; continue; }
+			if(liquid == id || !last) break;
+			if(*last == at) ++(*last)[1];
+			if(Open(*last) && !m_voxel->LiquidAt(Centre(*last))) cell = m_voxel->GetCell(Centre(*last));
+			if(cell){ cell->id = id; cell->form = 0; }
+			break;
+		}
+	}
+	if(cell){}
+	else if(target.found && target.plant && m_rules.MiningOf(target.block).hardness <= 0.0f && target.block.rfind("wheat", 0) != 0 && target.block != "torch" && target.block != "sapling"){
 		// 草は、置く物に場所をゆずる。
 		cell = m_voxel->GetCell(Centre(target.at));
 		if(cell){ cell->id = id; cell->form = 0; }
@@ -804,6 +832,10 @@ void VoxelSurvival::Check(float dt){
 				if(m_checkTime > 0.3f){ m_checkTime = 0.0f; Chips({at.x + away.x * 0.06f, at.y, at.z + away.z * 0.06f}, m_target.block, 10, away, 2.0f, 0.4f); }
 				return;
 			}
+			if(check == "meet"){                              // 溶岩が広がった後で、隣に水源を置く
+				if(m_step == 1 && m_checkTime > 5.0f){ m_voxel->SetBlock(Centre(m_checkAt), BlockId("water")); next(); }
+				return;
+			}
 			// 近くの木を横へ倒す。
 			if(check != "fell" || m_step > 1 || m_checkTime < 0.8f) return;
 			const Vector3 way = Ahead();
@@ -811,7 +843,7 @@ void VoxelSurvival::Check(float dt){
 			next();
 			return;
 		}
-		if(check == "flow"){                              // 石の段の上に水源を 1 つ置く
+		if(check == "flow" || check == "lava" || check == "meet"){                              // 石の段の上に水源を 1 つ置く
 			const Vector3 way = Ahead();
 			const float yaw = std::atan2(way.x, way.z);
 			const Place at = PlaceOf({m_feet.x + std::sin(yaw) * 9.0f, m_feet.y + 0.5f, m_feet.z + std::cos(yaw) * 9.0f});
@@ -821,7 +853,9 @@ void VoxelSurvival::Check(float dt){
 				const int tall = deep < -2 ? 0 : deep < 1 ? 2 : 4;
 				m_voxel->SetBlock(Centre({at[0] + (alongX ? deep * sign : side), at[1] + y, at[2] + (alongX ? side : deep * sign)}), y < tall ? BlockId("stone") : 0u);
 			}
-			m_voxel->SetBlock(Centre({at[0] + (alongX ? 3 * sign : 0), at[1] + 4, at[2] + (alongX ? 0 : 3 * sign)}), BlockId("water"));
+			const auto top = [&](int side){ return Place{at[0] + (alongX ? 3 * sign : side), at[1] + 4, at[2] + (alongX ? side : 3 * sign)}; };
+			m_voxel->SetBlock(Centre(top(check == "meet" ? -3 : 0)), BlockId(check == "flow" ? "water" : "lava"));
+			m_checkAt = top(1);
 		}
 		if(check == "chips"){
 			const Vector3 way = Ahead();
@@ -1087,7 +1121,38 @@ void VoxelSurvival::Check(float dt){
 		next();
 		break;
 	}
-	case 9:
+	case 9: {                                              // 溶岩を流し、水と氷に触れさせる
+		m_checkAt = {feet[0], feet[1] + 24, feet[2]};
+		for(int x = -7; x <= 7; ++x) for(int z = -2; z <= 2; ++z) for(int y = 0; y < 4; ++y) m_voxel->SetBlock(Centre({m_checkAt[0] + x, m_checkAt[1] + y, m_checkAt[2] + z}), y == 0 || std::abs(x) == 7 || std::abs(z) == 2 ? BlockId("stone") : 0u);
+		const auto put = [&](int x, int y, const char* name){ m_voxel->SetBlock(Centre({m_checkAt[0] + x, m_checkAt[1] + y, m_checkAt[2]}), BlockId(name)); };
+		put(-6, 1, "lava");
+		put(3, 1, "stone");                                // 仕切り。右の部屋には溶岩と氷
+		for(const int z : {-1, 1}) m_voxel->SetBlock(Centre({m_checkAt[0] + 3, m_checkAt[1] + 1, m_checkAt[2] + z}), BlockId("stone"));
+		put(6, 1, "lava");
+		put(6, 2, "ice");
+		m_wentHot = false;
+		next();
+		break;
+	}
+	case 10: {
+		const auto at = [&](int x, int y){ return BlockAt({m_checkAt[0] + x, m_checkAt[1] + y, m_checkAt[2]}); };
+		if(!m_wentHot){
+			if(at(-3, 1) != "lava" && m_checkTime < 60.0f) return;
+			count(at(-3, 1) == "lava" && at(-2, 1).empty(), "lava spreads three cells");
+			count(at(6, 1) == "obsidian" && at(6, 2) == "water", "ice melts on lava, and the lava hardens");
+			m_voxel->SetBlock(Centre({m_checkAt[0] + 1, m_checkAt[1] + 1, m_checkAt[2]}), BlockId("water"));
+			m_wentHot = true;
+			m_checkTime = 0.0f;
+			return;
+		}
+		if(at(-3, 1) != "cobble" && m_checkTime < 40.0f) return;
+		count(at(-3, 1) == "cobble" && at(-6, 1) == "lava", "water turns flowing lava into cobblestone");
+		m_voxel->SetBlock(Centre({m_checkAt[0] - 6, m_checkAt[1] + 1, m_checkAt[2]}), 0u);
+		for(int x = -7; x <= 7; ++x) for(int z = -2; z <= 2; ++z) for(int y = 3; y >= 0; --y) m_voxel->SetBlock(Centre({m_checkAt[0] + x, m_checkAt[1] + y, m_checkAt[2] + z}), 0u);
+		next();
+		break;
+	}
+	case 11:
 		Say("check: survival " + std::to_string(m_right) + " right " + std::to_string(m_wrong) + " wrong");
 		next();
 		break;

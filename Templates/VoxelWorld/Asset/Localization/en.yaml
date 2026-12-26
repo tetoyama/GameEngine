@@ -95,6 +95,7 @@ block:
   brick: Bricks
   framed_brick: Framed bricks
   cobble: Cobblestone
+  obsidian: Obsidian
   planks: Planks
   stone: Stone
   grass: Grass
@@ -294,6 +295,7 @@ item:
   packed_ice: Packed Ice
   mossy_stone: Mossy Stone
   cobble: Cobblestone
+  obsidian: Obsidian
   brick: Bricks
   planks: Planks
   framed_brick: Framed Bricks

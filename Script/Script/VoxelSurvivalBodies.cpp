@@ -68,6 +68,14 @@ void VoxelSurvival::MoveBodies(float dt){
 			for(const Stack& stack : m_rules.Drops(block, {}, [this]{ return Random(); })) Drop(stack, event.position);
 		}
 		else if(event.kind == ScriptVoxelEvent::kDissolve) Drop({m_rules.Find(block), 1}, event.position);
+		else if(event.kind == ScriptVoxelEvent::kContact){      // 液体が触れて変わった
+			++m_edits;
+			const std::string before = event.body < m_blockNames.size() ? m_blockNames[event.body] : std::string();
+			const uint32_t old = BlockId(before);
+			if((old && m_voxel->ShapeOf(old) == VoxelAPI::Shape::Liquid) || (event.id && m_voxel->ShapeOf(event.id) == VoxelAPI::Shape::Liquid)) Steam(event.position, 7);
+			else Specks({event.position.x, event.position.y + 0.5f, event.position.z}, 3, {0.25f, 0.23f, 0.22f}, 0.5f, 0.1f, -1.2f, 0.0f, 0.8f);      // 焦げる
+			Changed(PlaceOf(event.position));
+		}
 		else if(event.strength > 1.5f) Chips(event.position, BlockAt(PlaceOf({event.position.x, event.position.y - 0.6f, event.position.z})), static_cast<int>((std::min)(4.0f + event.strength * 2.0f, 22.0f)), {0.0f, 0.4f, 0.0f}, 2.6f, 1.6f);
 		if(event.kind == ScriptVoxelEvent::kLand && m_thud <= 0.0f && event.strength > 1.5f){
 			m_thud = 0.18f;

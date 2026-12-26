@@ -5,4 +5,5 @@ struct WaterVertex
     float3 normal : NORMAL0;
     float sky : TEXCOORD1;
     float far : TEXCOORD2;          // 1 = 遠景の水
+    nointerpolation uint block : TEXCOORD3;   // 液体のブロック
 };

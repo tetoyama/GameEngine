@@ -528,7 +528,7 @@ private:
 					if(shape == BlockShape::Air || shape == BlockShape::Cross || m_opaque[next]) continue;
 					if(shape != BlockShape::Cube && next == block) continue;
 					if(shape == BlockShape::Leaves && m_shape[next] == BlockShape::Leaves) continue;
-					if(shape == BlockShape::Liquid && (face == 3 || (m_shape[next] != BlockShape::Air && m_shape[next] != BlockShape::Cross))) continue;
+					if(shape == BlockShape::Liquid && (face == 3 || (m_shape[next] != BlockShape::Air && m_shape[next] != BlockShape::Cross && !(m_shape[next] == BlockShape::Liquid && m_emit[block])))) continue;     // 水の中から見える溶岩の面は作る
 					const std::uint64_t corners = Corners<Shaped>(open, su, sv, at, face);
 					put(0, index, (shape == BlockShape::Liquid ? Watery(corners, at, face, true) : corners) | static_cast<std::uint64_t>(block) << 48 | static_cast<std::uint64_t>(m_light[open] ? m_emitter[open] : 0) << 56 | LogFace(at, face));
 				}

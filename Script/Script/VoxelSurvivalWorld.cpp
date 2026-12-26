@@ -147,6 +147,10 @@ void VoxelSurvival::MoveThings(float dt){
 				else { const float pull = (std::min)(dt * 9.0f, 1.0f) / away * 0.9f; one.at = {one.at[0] + dx * pull, one.at[1] + dy * pull, one.at[2] + dz * pull}; one.still = false; }
 			}
 		}
+		if(!gone && Hot({one.at[0], one.at[1], one.at[2]})){      // 溶岩に落ちた物は燃える
+			gone = true;
+			Specks({one.at[0], one.at[1] + 0.2f, one.at[2]}, 6, {1.0f, 0.45f, 0.1f}, 1.6f, 0.06f, -0.5f, 4.0f, 0.3f);
+		}
 		if(!gone){
 			const auto solid = [this](float x, float y, float z){ return Solid(PlaceOf({x, y, z})); };
 			if(!one.still || std::fmod(one.age, 0.5f) < dt){
@@ -315,6 +319,7 @@ void VoxelSurvival::MoveCreatures(float dt){
 		}
 		// 影は日の光に当たると消えていく。
 		if(beast.Hostile() && day && m_voxel->SkyAt({beast.at[0], beast.at[1] + 1.5f, beast.at[2]}) > 0.9f) beast.health -= dt * 5.0f;
+		if(Hot({beast.at[0], beast.at[1] + 0.2f, beast.at[2]})) beast.health -= dt * 8.0f;
 		const float away = std::hypot(beast.at[0] - m_feet.x, beast.at[2] - m_feet.z);
 		if(beast.health <= 0.0f || away > 70.0f || beast.at[1] < -300.0f){ m_beasts.erase(m_beasts.begin() + static_cast<std::ptrdiff_t>(n)); continue; }
 		++n;

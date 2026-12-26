@@ -412,6 +412,58 @@ void TestFlow(const Rules& rules){
 	Check(rules.Fix({water, 13}).state == 13 && LiquidAt(rules, {water, 4}, {}, 0.5f, 0.3f, 0.5f) == water && LiquidAt(rules, {water, 4}, {}, 0.5f, 0.6f, 0.5f) == kAir && !IsFlowing(rules.Soak({stone, kSlab}, {water, 9}).state) && rules.LiquidIn(rules.Soak({stone, kSlab}, {water, 9})) == kAir, "lowered water keeps its level");
 }
 
+// 溶岩の広がり方と、液体が触れた時の反応。
+void TestLava(const Rules& rules){
+	const BlockId stone = rules.stone, water = rules.water, lava = rules.lava, obsidian = rules.Find("obsidian"), cobble = rules.Find("cobble"), ice = rules.Find("ice"), grass = rules.Find("grass"), dirt = rules.Find("dirt"), snow = rules.Find("snow");
+	Check(lava && rules.Of(lava).shape == BlockShape::Liquid && rules.Of(lava).flow.loss == 2 && !rules.Of(lava).flow.refill && rules.Of(water).flow.refill && !rules.LiquidIndex(lava) && LiquidOf(rules.Soak({stone, kSlab}, {lava}).state) == 0, "lava is a liquid that slabs do not hold");
+	std::map<Flow::Place, Cell> land;
+	Flow flow;
+	const auto read = [&](int x, int y, int z) -> std::optional<Cell> { const auto at = land.find({x, y, z}); return at != land.end() ? at->second : Cell{y <= 0 ? stone : kAir}; };
+	const auto put = [&](int x, int y, int z, Cell cell){ land[{x, y, z}] = cell; flow.Wake({x, y, z}); return true; };
+	const auto run = [&]{ int steps = 0; for(; !flow.Empty() && steps < 600; ++steps) flow.Step(rules, read, put); return steps; };
+	const auto count = [&](BlockId block){ int found = 0; for(const auto& [at, cell] : land) found += cell.block == block; return found; };
+	const auto clear = [&]{ land.clear(); flow.Clear(); flow.TakeMet(); };
+	put(0, 1, 0, lava);
+	const int slow = run();
+	Check(slow >= 12 && slow < 40 && count(lava) == 25 && read(3, 1, 0)->Same({lava, static_cast<State>(kFlowing | 6)}) && read(4, 1, 0)->block == kAir, "lava creeps three cells from its source");
+	put(0, 1, 0, kAir);
+	run();
+	Check(count(lava) == 0, "lava drains without its source");
+	put(-1, 1, 0, lava); put(1, 1, 0, lava);
+	run();
+	Check(IsFlowing(read(0, 1, 0)->state), "lava between two sources is not a source");
+	clear();
+	put(0, 1, 0, lava); run();
+	put(5, 1, 0, water);
+	Check(run() < 600 && read(3, 1, 0)->block == cobble && read(0, 1, 0)->Same(lava) && count(obsidian) == 0 && !flow.TakeMet().empty() && flow.TakeMet().empty(), "flowing lava becomes cobblestone where water reaches it");
+	clear();
+	put(0, 1, 0, lava); put(1, 1, 0, water); run();
+	Check(read(0, 1, 0)->Same(obsidian), "a lava source becomes obsidian");
+	clear();
+	for(int x = -2; x <= 2; ++x) for(int z = -2; z <= 2; ++z) land[{x, 1, z}] = water;
+	put(0, 4, 0, lava);
+	Check(run() < 600 && read(0, 1, 0)->Same(stone) && count(water) >= 8, "lava falling on water makes stone");
+	clear();
+	land[{1, 1, 0}] = {water, 0};
+	land[{2, 1, 0}] = {stone, WithLiquid(kSlab, 1)};
+	put(3, 1, 0, lava); run();
+	Check(read(3, 1, 0)->Same(obsidian) && read(2, 1, 0)->Same({stone, WithLiquid(kSlab, 1)}), "water inside a slab cools lava too");
+	clear();
+	land[{1, 1, 0}] = snow; land[{-1, 1, 0}] = {grass, kSlab}; land[{0, 1, 1}] = ice;
+	put(0, 1, 0, lava); run();
+	Check(read(1, 1, 0)->block != snow && read(-1, 1, 0)->Same({dirt, kSlab}) && read(0, 1, 1)->Same(water) && read(0, 1, 0)->Same(obsidian), "lava melts snow and ice, and burns grass");
+	clear();
+	land[{5, 1, 0}] = lava; land[{6, 1, 0}] = water;             // もとからある物は、触っていなければそのまま
+	put(-9, 1, 0, stone); run();
+	Check(read(5, 1, 0)->Same(lava), "untouched places do not react");
+	// 溶岩と水の境の面が作られる。
+	Yard yard;
+	yard.Set(5, 5, 5, lava); yard.Set(6, 5, 5, water);
+	int sides = 0;
+	for(const Quad& quad : yard.Mesh(rules).water) sides += (quad.a >> 20 & 7) == 0 && (quad.b & 255) == lava;
+	Check(sides == 1, "lava can be seen from inside the water");
+}
+
 // 丸太の向きと切り口。
 void TestLogs(const Rules& rules){
 	const BlockId log = rules.Find("oak_log"), stone = rules.Find("stone"), water = rules.water;
@@ -953,6 +1005,7 @@ int main(int argc, char** argv){
 	TestStones(rules);
 	// 残りの確かめと同時に走らせ、最後に待つ。
 	TestFlow(rules);
+	TestLava(rules);
 	TestLogs(rules);
 	TestBodies(rules);
 	if(argc > 1 && std::string_view(argv[1]) == "quick") return g_failed ? 1 : 0;       // 作っている間の、短い確かめ

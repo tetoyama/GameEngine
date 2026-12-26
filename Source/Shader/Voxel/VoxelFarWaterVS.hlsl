@@ -19,5 +19,6 @@ WaterVertex main(uint vertexId : SV_VertexID)
     result.sky = 1.0f;
     result.normal = float3(0.0f, 1.0f, 0.0f);
     result.far = 1.0f;
+    result.block = 0;
     return result;
 }

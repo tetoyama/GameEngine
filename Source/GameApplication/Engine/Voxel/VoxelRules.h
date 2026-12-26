@@ -77,9 +77,20 @@ struct Block {
 	Connection connect;
 	// はみ出し: 隣り合う面の、rank の低い方の上へ、不ぞろいな縁で少しかぶさる。0 = しない。
 	struct Spill { int rank = 0; float width = 0.25f; bool sides = false; } spill;   // width: かぶさる幅 (m)、sides: 横の面でも
+	// 液体の広がり方。loss: 1 マス進むごとに下がる水位 (8 段のうち。1 = 7 マス、2 = 3 マス届く)、every: 1 マス進む秒数、
+	// refill: 水源に挟まれたマスが水源になるか、soaks: スラブや草花と同じマスに入れるか
+	struct Stream { int loss = 1; float every = 0.2f; bool refill = false, soaks = true; } flow;
 	std::string vein, veinIn;               // 岩の画像の上に重ねる鉱脈の画像と、その岩。vein の light は、鉱脈の所だけに効く
 	bool Opaque() const noexcept { return shape == BlockShape::Cube; }
 	bool Solid() const noexcept { return shape == BlockShape::Cube || shape == BlockShape::Leaves; }
+};
+
+// 液体が別の液体やブロックに触れた時の反応。kKeep = 変えない。
+struct Contact {
+	BlockId liquid = kAir, with = kAir;     // liquid が with に触れたら
+	BlockId source = kKeep, flowing = kKeep; // 触れた liquid が変わる物 (水源の時 / 流れて来た物の時)。横か上から触れた時だけ
+	BlockId under = kKeep;                  // liquid が真上から落ちて来た with の水が変わる物 (with も液体の時)
+	BlockId other = kKeep;                  // with が変わる物 (どの向きから触れても)
 };
 
 // アルゴリズムへ渡す数値と名前。
@@ -227,6 +238,8 @@ struct Rules {
 	std::vector<BlockId> hosts;                          // 岩の仲間 (stones)。鉱石はこの中のどれにも出る
 	BlockId stone = kAir, deepStone = kAir, bedrock = kAir, water = kAir, lava = kAir, ice = kAir;
 	std::vector<BlockId> liquids{kAir};                  // 状態の液体の番号 (1..3) → ブロック。1 は water
+	std::vector<Contact> contacts;
+	std::array<bool, 256> reacts{};                      // contacts のどれかに出るブロックか
 	std::vector<std::string> errors;
 
 	BlockId Find(const std::string& name) const { const auto found = blockIds.find(name); return found == blockIds.end() ? kAir : found->second; }
@@ -410,9 +423,14 @@ private:
 		m_rules.lava = m_rules.Find("lava");
 		m_rules.ice = m_rules.Find("ice");
 		m_rules.liquids.push_back(m_rules.water);
-		for(std::size_t id = 0; id < m_rules.blocks.size(); ++id) if(m_rules.blocks[id].shape == BlockShape::Liquid && id != m_rules.water){
+		for(std::size_t id = 0; id < m_rules.blocks.size(); ++id) if(m_rules.blocks[id].shape == BlockShape::Liquid && m_rules.blocks[id].flow.soaks && id != m_rules.water){
 			if(m_rules.liquids.size() < 4) m_rules.liquids.push_back(static_cast<BlockId>(id));
 			else{ m_where = "blocks"; Error("'" + m_rules.blocks[id].name + "' cannot share a cell with other blocks (max 3 liquids)"); }
+		}
+		for(const Source& source : m_sources) if(const YAML::Node list = source.node["contacts"]){
+			m_where = source.file + " contacts";
+			try{ for(const YAML::Node& item : list) ReadContact(item); }
+			catch(const YAML::Exception& exception){ Error(exception.what()); }
 		}
 		for(const char* key : {"structures", "trees", "plants", "decorations"}) Each(key, [&](const std::string& name, const YAML::Node& node){ ReadPattern(name, node); });
 		Each("biomes", [&](const std::string& name, const YAML::Node& node){ ReadBiome(name, node); });
@@ -518,6 +536,12 @@ private:
 		block.tile = (std::max)(block.tile, 0.25f);
 		block.sideTile = (std::max)(block.sideTile, 0.25f);
 		if(m_oneBlock) block.tile = block.sideTile = 1.0f;
+		const YAML::Node flow = node["flow"];
+		if(flow && block.shape != BlockShape::Liquid) Error("flow needs a liquid");
+		block.flow.refill = name == "water";
+		Get(flow, "loss", block.flow.loss); Get(flow, "every", block.flow.every); Get(flow, "refill", block.flow.refill); Get(flow, "soaks", block.flow.soaks);
+		block.flow.loss = (std::clamp)(block.flow.loss, 1, 7);
+		block.flow.every = (std::clamp)(block.flow.every, 0.2f, 10.0f);
 		if(const YAML::Node connect = node["connect"]) ReadConnection(connect, block);
 		if(const YAML::Node spill = node["spill"]){
 			if(spill.IsScalar()) block.spill.rank = spill.as<int>();
@@ -534,6 +558,25 @@ private:
 		color("mapColor", block.mapColor);
 		m_rules.blockIds[name] = static_cast<BlockId>(m_rules.blocks.size());
 		m_rules.blocks.push_back(std::move(block));
+	}
+
+	void ReadContact(const YAML::Node& node){
+		Contact contact;
+		contact.liquid = BlockOf(node, "liquid");
+		if(m_rules.Of(contact.liquid).shape != BlockShape::Liquid){ Error("'liquid' must name a liquid"); return; }
+		contact.source = BlockOf(node, "source", kKeep);
+		contact.flowing = BlockOf(node, "flowing", kKeep);
+		contact.under = BlockOf(node, "under", kKeep);
+		contact.other = BlockOf(node, "other", kKeep);
+		if(!node["with"]){ Error("'with' is missing"); return; }
+		const std::vector<std::string> names = node["with"].IsScalar() ? std::vector<std::string>{node["with"].as<std::string>()} : Names(node["with"]);
+		for(const std::string& name : names){
+			contact.with = m_rules.Find(name);
+			if(!contact.with || contact.with == contact.liquid){ Error("unknown block '" + name + "' in 'with'"); continue; }
+			if(contact.source == contact.liquid || contact.flowing == contact.liquid || contact.under == contact.with || contact.other == contact.with){ Error("a contact must change the block"); continue; }
+			m_rules.contacts.push_back(contact);
+			m_rules.reacts[contact.liquid] = m_rules.reacts[contact.with] = true;
+		}
 	}
 
 	void ReadConnection(const YAML::Node& node, Block& block){

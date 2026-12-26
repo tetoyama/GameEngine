@@ -34,7 +34,7 @@ public:
 	static constexpr std::size_t kMost = 32;             // これを超えたら、古い物から素材に戻す
 
 	struct Event {
-		enum class Kind : std::uint32_t { Leaf = 1, Land = 2, Dissolve = 3 } kind;     // Leaf: 葉が散った、Land: ぶつかった、Dissolve: 古い物が素材に戻った (ブロックごと)
+		enum class Kind : std::uint32_t { Leaf = 1, Land = 2, Dissolve = 3, Contact = 4 } kind;     // Leaf: 葉が散った、Land: ぶつかった、Dissolve: 古い物が素材に戻った (ブロックごと)、Contact: 液体が触れて変わった (block: できた物、body: 前のブロック)
 		Vector3 position;
 		voxel::BlockId block = voxel::kAir;
 		float strength = 0.0f, mass = 0.0f;               // Land: 変わった速さ (m/s) と重さ (kg)
@@ -56,6 +56,7 @@ public:
 	bool TouchAt(const Vector3& centre, float radius, Touch& out) const;
 	std::vector<Info> List() const;
 	std::vector<Event> TakeEvents();
+	void Met(const voxel::Place& at, voxel::BlockId before, voxel::BlockId after);      // 液体の反応を知らせる
 	std::size_t EventCount() const noexcept { return m_events.size(); }
 	// 1 マスを目立たせる。body 0 で消す。progress は掘った割合。
 	void Mark(std::uint32_t body, const voxel::Place& cell, float progress);

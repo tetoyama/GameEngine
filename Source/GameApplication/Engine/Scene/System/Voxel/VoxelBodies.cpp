@@ -223,6 +223,10 @@ std::vector<VoxelBodies::Info> VoxelBodies::List() const {
 	for(const auto& body : m_bodies) list.push_back({body->id, Out(body->pose.p), Out(body->held ? PxVec3(0.0f) : body->velocity), body->mass.mass, static_cast<int>(body->hard.size()), static_cast<int>(body->soft.size()), body->held, body->asleep});
 	return list;
 }
+void VoxelBodies::Met(const Place& at, voxel::BlockId before, voxel::BlockId after){
+	Tell({Event::Kind::Contact, Vector3(static_cast<float>(at[0] + m_world.originX) + 0.5f, static_cast<float>(at[1] + m_world.originY) + 0.5f, static_cast<float>(at[2] + m_world.originZ) + 0.5f), after, 0.0f, 0.0f, before});
+}
+
 std::vector<VoxelBodies::Event> VoxelBodies::TakeEvents(){ return std::exchange(m_events, {}); }
 
 void VoxelBodies::Mark(std::uint32_t body, const Place& cell, float progress){ if(m_world.renderer) m_world.renderer->MarkBody(body, cell, progress); }
@@ -317,7 +321,7 @@ void VoxelBodies::Float(Body& body) const {
 		while(top < y + 2 && liquid(top + 1)) ++top;
 		const voxel::Cell surface = streamer.GetCell(x, top, z).value_or(voxel::Cell{});
 		const float level = static_cast<float>(top + m_world.originY) + (voxel::Flow::IsLiquid(rules, surface) ? voxel::LiquidHeight(surface.state) : voxel::kLiquidLevel), under = std::clamp(level - (at.y - 0.5f), 0.0f, 1.0f) * static_cast<float>(step);
-		const PxVec3 lift(0.0f, under * kWater * 9.0f, 0.0f), drag = body.SpeedAt(at) * (-900.0f * under);
+		const PxVec3 lift(0.0f, under * (std::min)(rules.Of(rules.LiquidIn(surface)).density, 1.5f * kWater) * 9.0f, 0.0f), drag = body.SpeedAt(at) * (-900.0f * under);
 		PxRigidBodyExt::addForceAtPos(*body.actor, lift + drag, at, PxForceMode::eFORCE, false);
 	}
 }

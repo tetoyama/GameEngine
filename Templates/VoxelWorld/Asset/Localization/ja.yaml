@@ -95,6 +95,7 @@ block:
   brick: レンガ
   framed_brick: 縁付きレンガ
   cobble: 丸石
+  obsidian: 黒曜石
   planks: 板
   stone: 石
   grass: 草の土
@@ -294,6 +295,7 @@ item:
   packed_ice: 固い氷
   mossy_stone: こけむした石
   cobble: 丸石
+  obsidian: 黒曜石
   brick: レンガ
   planks: 板
   framed_brick: 縁付きレンガ

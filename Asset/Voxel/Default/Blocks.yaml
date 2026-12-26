@@ -4,6 +4,8 @@
 # tile / sideTile: 画像 1 枚を何ブロックに広げるか (上下 / 横)   light: 光る強さ
 # vein: 岩 (in、既定は stone) の画像の上に重ねる鉱脈の画像。下の stones のどの岩にも、<岩>_<この名前> が自動でできる。light は鉱脈だけが光る
 # spill: 隣り合う面の、rank の低い方へ縁がかぶさる。{rank, width: 幅 (m), sides: 横の面でも}。色・法線・粗さ・光る所の全部が替わる
+# flow: 液体の広がり方。loss: 1 マスごとに下がる水位 (8 段のうち。1 = 7 マス、2 = 3 マス届く)   every: 1 マス進む秒数
+#       refill: 水源 2 つに挟まれたマスが水源になる   soaks: スラブや草花と同じマスに入る
 textures:
   Bark: Asset/Voxel/Texture/Bark.png
   BirchBark: Asset/Voxel/Texture/BirchBark.png
@@ -73,6 +75,7 @@ textures:
   WoodPlanks: Asset/Texture/Surface/WoodPlanks.png
   WorkbenchTop: Asset/Voxel/Pixel/WorkbenchTop.png
   WorkbenchSide: Asset/Voxel/Pixel/WorkbenchSide.png
+  Obsidian: Asset/Voxel/Pixel/Obsidian.png
   FurnaceSide: Asset/Voxel/Pixel/FurnaceSide.png
   FurnaceFront: Asset/Voxel/Pixel/FurnaceFront.png
   FurnaceLit: Asset/Voxel/Pixel/FurnaceLit.png
@@ -121,6 +124,7 @@ blocks:
   snow: {density: 300, spill: {rank: 90, width: 0.3, sides: true}, texture: Snow, mapColor: [0.86, 0.89, 0.94]}
   ice: {density: 917, texture: Ice, tile: 4, sideTile: 4, color: [0.72, 0.8, 0.86], mapColor: [0.5, 0.68, 0.84]}
   packed_ice: {density: 917, texture: Ice, color: [0.8, 0.9, 1.05], mapColor: [0.42, 0.6, 0.82]}
+  obsidian: {density: 2400, turn: false, texture: Obsidian, mapColor: [0.03, 0.02, 0.05]}
   mossy_stone: {texture: MossyRock, mapColor: [0.24, 0.29, 0.17]}
   cobble: {tile: 2, sideTile: 2, texture: Cobblestone, mapColor: [0.3, 0.3, 0.3]}
   brick: {turn: false, tile: 2, sideTile: 2, texture: Bricks, mapColor: [0.4, 0.18, 0.12]}
@@ -132,7 +136,7 @@ blocks:
   crystal_ore: {texture: Rock, vein: VeinCrystal, color: [0.86, 0.86, 0.88], mapColor: [0.36, 0.35, 0.34], light: 0.4}
 
   water: {shape: liquid, texture: Sand, mapColor: [0.03, 0.11, 0.18]}
-  lava: {density: 2700, texture: Lava, light: 5.0, mapColor: [1.0, 0.3, 0.05]}
+  lava: {shape: liquid, flow: {loss: 2, every: 0.8, soaks: false}, density: 2700, texture: Lava, light: 5.0, mapColor: [1.0, 0.3, 0.05]}
 
   oak_log: {trunk: true, turn: false, tile: 1, sideTile: 1, side: Bark, top: LogTop, bottom: LogTop, mapColor: [0.2, 0.14, 0.08]}
   birch_log: {trunk: true, turn: false, tile: 1, sideTile: 1, side: BirchBark, top: LogTop, bottom: LogTop, mapColor: [0.6, 0.58, 0.52]}
@@ -214,3 +218,14 @@ works:
   bricks: {texture: WorkBricks}
   tiles: {texture: WorkTiles}
   pillar: {side: WorkPillar, top: WorkPillarTop}
+
+# 液体が触れた時の反応。liquid が with (液体かブロック。並べてもよい) に触れたら、
+#   source / flowing : 触れた liquid の方が変わる物 (水源の時 / 流れて来た物の時)。with が横か上にある時
+#   under            : liquid が真上から落ちて来た時に、下の with (液体) が変わる物
+#   other            : with の方が変わる物。どの向きからでも
+# 書かない所は変わらない。air で消える。手を加えた所と、液体が動いた所の周りだけで起きる。
+contacts:
+  - {liquid: lava, with: water, source: obsidian, flowing: cobble, under: stone}
+  - {liquid: lava, with: [ice, packed_ice], other: water}
+  - {liquid: lava, with: snow, other: air}
+  - {liquid: lava, with: [grass, podzol, farmland], other: dirt}

@@ -412,6 +412,14 @@ Sound Break(){
 		return v;
 	});
 }
+// 熱い物に水がかかる。
+Sound Hiss(){
+	Noise noise; LowPass low, body;
+	return Effect(1.1f, 0.6f, [=](float t, float) mutable {
+		const float n = noise(), dark = low(n, 1500.0f, 44100.0f), crackle = 0.75f + 0.25f * std::sin(kTau * (23.0f * t + 9.0f * std::sin(t * 31.0f)));
+		return ((n - dark) * 0.55f * std::exp(-t * 4.0f) * crackle + body(n, 420.0f, 44100.0f) * std::exp(-t * 14.0f)) * (std::min)(1.0f, t * 60.0f);
+	});
+}
 Sound Charge(){
 	Oscillator a, b; LowPass low;
 	return Effect(0.8f, 0.7f, [=](float t, float dt) mutable {
@@ -425,7 +433,7 @@ Sound Click(){
 
 const std::map<std::string, std::function<Sound()>> kSounds = {
 	{"Night", Night}, {"Meadow", Meadow}, {"Drive", Drive}, {"Focus", Focus},
-	{"Click", Click}, {"Jump", Jump}, {"Landing", Landing}, {"StepLeft", []{ return Step(1.0f); }}, {"StepRight", []{ return Step(1.12f); }}, {"Impact", Impact}, {"Shot", Shot}, {"Break", Break}, {"Charge", Charge},
+	{"Click", Click}, {"Jump", Jump}, {"Landing", Landing}, {"StepLeft", []{ return Step(1.0f); }}, {"StepRight", []{ return Step(1.12f); }}, {"Impact", Impact}, {"Shot", Shot}, {"Break", Break}, {"Hiss", Hiss}, {"Charge", Charge},
 	{"Coin", []{ return Chime(0.5f, 0.6f, {{0.0f, 83}, {0.07f, 88}}, 9.0f, 0.8f); }},
 	{"Light", []{ return Chime(1.3f, 0.6f, {{0.0f, 76}, {0.06f, 81}, {0.12f, 85}, {0.18f, 88}}, 3.6f, 1.0f); }},
 	{"Checkpoint", []{ return Chime(1.0f, 0.65f, {{0.0f, 72}, {0.09f, 76}, {0.18f, 79}}, 4.5f, 1.2f); }},

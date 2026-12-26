@@ -580,8 +580,9 @@ VoxelRenderer::ViewConstants VoxelRenderer::MakeConstants(const RenderPassContex
 	c.water = {absorb * 2.1f, absorb, absorb * 0.85f, settings.waves};
 	// 水に浸かったスラブや階段の隙間も、水の中になる。
 	const float ex = std::floor(c.camera.x), ey = std::floor(c.camera.y), ez = std::floor(c.camera.z);
-	const bool wet = streamer.LiquidAt({static_cast<int>(ex) - m_originX, static_cast<int>(ey) - m_originY, static_cast<int>(ez) - m_originZ}, c.camera.x - ex, c.camera.y - ey, c.camera.z - ez) != voxel::kAir;
-	c.waterColor = {settings.waterColor[0], settings.waterColor[1], settings.waterColor[2], wet ? 1.0f : 0.0f};
+	const voxel::BlockId around = streamer.LiquidAt({static_cast<int>(ex) - m_originX, static_cast<int>(ey) - m_originY, static_cast<int>(ez) - m_originZ}, c.camera.x - ex, c.camera.y - ey, c.camera.z - ez);
+	c.waterColor = {settings.waterColor[0], settings.waterColor[1], settings.waterColor[2], around ? 1.0f : 0.0f};
+	if(const voxel::Block& liquid = m_rules.Of(around); around && liquid.light > 0.0f) c.waterColor = {liquid.mapColor[0] * liquid.light * 0.4f, liquid.mapColor[1] * liquid.light * 0.4f, liquid.mapColor[2] * liquid.light * 0.4f, 2.0f};
 	const float texels = m_rules.texels <= 64 ? static_cast<float>(m_rules.texels) : 0.0f;
 	c.drift = {settings.drift[0], settings.drift[1], settings.cloudDrift[0], settings.cloudDrift[1]};
 	c.season = {settings.season - std::floor(settings.season), std::clamp(settings.rain, 0.0f, 1.0f), settings.bladeDistance * (render::CurrentQuality().ambientOcclusion ? 1.0f : 0.6f), std::clamp(settings.bladeDensity, 0.0f, 1.0f)};

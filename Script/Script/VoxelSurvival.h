@@ -217,7 +217,10 @@ private:
 	int m_scan = 0;
 	Vector3 m_stepFrom;
 	float m_stepped = 0.0f, m_dropping = 0.0f, m_drift = 0.0f;
-	bool m_stood = true, m_soaked = false;
+	bool m_stood = true, m_soaked = false, m_wentHot = false;
+	float m_burning = 0.0f, m_hiss = 0.0f;                // 燃えている残り (秒)、次の音まで
+	bool Hot(const Vector3& at) const { const uint32_t liquid = m_voxel->LiquidAt(at); return liquid && m_voxel->GlowOf(liquid) > 0.0f; }     // 溶岩の中か
+	void Steam(const Vector3& at, int count);
 	float m_blow = 0.0f, m_thud = 0.0f;                   // 動く物に、次に当たれるまで / 次の音まで
 	uint32_t m_checkBody = 0;
 	float m_checkHeight = 0.0f;

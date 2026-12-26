@@ -83,7 +83,7 @@ struct ScriptVoxelBodyHit {
 };
 struct ScriptVoxelTouch { uint32_t body = 0, id = 0; Vector3 velocity; float mass = 0.0f; int32_t cell[3]{}; Vector3 centre; explicit operator bool() const { return body != 0; } };
 struct ScriptVoxelEvent {
-	enum : uint32_t { kLeaf = 1, kLand = 2, kDissolve = 3 };      // 葉が散った / ぶつかった / 物が多すぎて素材に戻った (1 ブロックずつ)
+	enum : uint32_t { kLeaf = 1, kLand = 2, kDissolve = 3, kContact = 4 };      // 葉が散った / ぶつかった / 物が多すぎて素材に戻った (1 ブロックずつ) / 液体が触れて変わった (id: できた物、body: 前のブロック)
 	uint32_t kind = 0, id = 0, body = 0;
 	Vector3 position;
 	float strength = 0.0f, mass = 0.0f;                            // kLand: 変わった速さ (m/s) と重さ (kg)
