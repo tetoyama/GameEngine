@@ -1,5 +1,5 @@
 FormatVersion: 1
-Name: Mirage
+Name: YBot
 ApplyRootMotion: false
 RootMotionBone: hips
 Parameters:
@@ -30,10 +30,10 @@ Layers:
           Type: BlendTree1D
           ParameterX: Speed
           Children:
-            - {Clip: Asset/Model/MIRAGE/Motion/Idle.glb, Threshold: 0, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/Walk.glb, Threshold: 2.5, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/Jog.glb, Threshold: 6, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/Sprint.glb, Threshold: 10, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/Idle.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/Walk.glb, Threshold: 2.5, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/Jog.glb, Threshold: 6, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/Sprint.glb, Threshold: 10, Speed: 1}
         Events:
           - {Name: Footstep, Time: 0.02, Float: 0, Int: 0, String: left}
           - {Name: Footstep, Time: 0.52, Float: 0, Int: 1, String: right}
@@ -45,7 +45,7 @@ Layers:
         Loop: false
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/Rise.glb
+          Clip: Asset/Model/YBot/Motion/Rise.glb
         Events: []
       - Name: Fall
         Position: [440, -320]
@@ -55,7 +55,7 @@ Layers:
         Loop: false
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/Fall.glb
+          Clip: Asset/Model/YBot/Motion/Fall.glb
         Events: []
       - Name: Slide
         Position: [660, -320]
@@ -66,8 +66,8 @@ Layers:
           Type: BlendTree1D
           ParameterX: Side
           Children:
-            - {Clip: Asset/Model/MIRAGE/Motion/Slide.glb, Threshold: 0, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/Slide_Left.glb, Threshold: 1, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/Slide.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/Slide_Left.glb, Threshold: 1, Speed: 1}
         Events: []
       - Name: Roll
         Position: [0, -210]
@@ -79,12 +79,12 @@ Layers:
           Type: BlendTree1D
           ParameterX: Roll
           Children:
-            - {Clip: Asset/Model/MIRAGE/Motion/LandingRoll.glb, Threshold: 0, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/LandingRoll_Front.glb, Threshold: 1, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/LandingRoll_Left.glb, Threshold: 2, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/VaultRoll.glb, Threshold: 3, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/VaultRoll_Front.glb, Threshold: 4, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/VaultRoll_Left.glb, Threshold: 5, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/LandingRoll.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/LandingRoll_Front.glb, Threshold: 1, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/LandingRoll_Left.glb, Threshold: 2, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/VaultRoll.glb, Threshold: 3, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/VaultRoll_Front.glb, Threshold: 4, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/VaultRoll_Left.glb, Threshold: 5, Speed: 1}
         Events: []
       - Name: HardLanding
         Position: [220, -210]
@@ -94,7 +94,7 @@ Layers:
         Loop: false
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/HardLanding.glb
+          Clip: Asset/Model/YBot/Motion/HardLanding.glb
         Events: []
       - Name: WallRunLeft
         Position: [440, -210]
@@ -104,7 +104,7 @@ Layers:
         Loop: true
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/WallRunLeft.glb
+          Clip: Asset/Model/YBot/Motion/WallRunLeft.glb
         Events:
           - {Name: Footstep, Time: 0.02, Float: 0, Int: 0, String: left}
           - {Name: Footstep, Time: 0.52, Float: 0, Int: 1, String: right}
@@ -116,7 +116,7 @@ Layers:
         Loop: true
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/WallRunRight.glb
+          Clip: Asset/Model/YBot/Motion/WallRunRight.glb
         Events:
           - {Name: Footstep, Time: 0.02, Float: 0, Int: 0, String: left}
           - {Name: Footstep, Time: 0.52, Float: 0, Int: 1, String: right}
@@ -127,7 +127,7 @@ Layers:
         Loop: false
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/WallSlide.glb
+          Clip: Asset/Model/YBot/Motion/WallSlide.glb
         Events: []
       - Name: Vault
         Position: [220, -100]
@@ -139,9 +139,9 @@ Layers:
           Type: BlendTree1D
           ParameterX: Style
           Children:
-            - {Clip: Asset/Model/MIRAGE/Motion/Vault.glb, Threshold: 0, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/Hurdle.glb, Threshold: 1, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/Mantle.glb, Threshold: 2, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/Vault.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/Hurdle.glb, Threshold: 1, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/Mantle.glb, Threshold: 2, Speed: 1}
         Events: []
       - Name: Hang
         Position: [440, -100]
@@ -153,9 +153,9 @@ Layers:
           Type: BlendTree1D
           ParameterX: Style
           Children:
-            - {Clip: Asset/Model/MIRAGE/Motion/LedgeShimmy_Left.glb, Threshold: -1, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/LedgeHang.glb, Threshold: 0, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/LedgeShimmy_Right.glb, Threshold: 1, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/LedgeShimmy_Left.glb, Threshold: -1, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/LedgeHang.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/LedgeShimmy_Right.glb, Threshold: 1, Speed: 1}
         Events: []
       - Name: Climb
         Position: [660, -100]
@@ -165,7 +165,7 @@ Layers:
         Loop: false
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/LedgeClimb.glb
+          Clip: Asset/Model/YBot/Motion/LedgeClimb.glb
         Events: []
       - Name: Swing
         Position: [0, 10]
@@ -175,7 +175,7 @@ Layers:
         Loop: true
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/PoleSwing.glb
+          Clip: Asset/Model/YBot/Motion/PoleSwing.glb
         Events: []
       - Name: PoleClimb
         Position: [220, 10]
@@ -187,9 +187,9 @@ Layers:
           Type: BlendTree1D
           ParameterX: Style
           Children:
-            - {Clip: Asset/Model/MIRAGE/Motion/VerticalPoleDescend.glb, Threshold: -1, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/VerticalPoleHold.glb, Threshold: 0, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/VerticalPoleClimb.glb, Threshold: 1, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/VerticalPoleDescend.glb, Threshold: -1, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/VerticalPoleHold.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/VerticalPoleClimb.glb, Threshold: 1, Speed: 1}
         Events: []
       - Name: Rail
         Position: [440, 10]
@@ -198,7 +198,7 @@ Layers:
         Loop: true
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/RailSlide.glb
+          Clip: Asset/Model/YBot/Motion/RailSlide.glb
         Events: []
       - Name: Crouch
         Position: [660, 10]
@@ -209,8 +209,8 @@ Layers:
           Type: BlendTree1D
           ParameterX: Style
           Children:
-            - {Clip: Asset/Model/MIRAGE/Motion/CrouchIdle.glb, Threshold: 0, Speed: 1}
-            - {Clip: Asset/Model/MIRAGE/Motion/CrouchWalk.glb, Threshold: 1, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/CrouchIdle.glb, Threshold: 0, Speed: 1}
+            - {Clip: Asset/Model/YBot/Motion/CrouchWalk.glb, Threshold: 1, Speed: 1}
         Events: []
       - Name: WireShoot
         Position: [0, 120]
@@ -220,7 +220,7 @@ Layers:
         Loop: false
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/WireShoot.glb
+          Clip: Asset/Model/YBot/Motion/WireShoot.glb
         Events: []
       - Name: WallCling
         Position: [220, 120]
@@ -230,7 +230,7 @@ Layers:
         Loop: false
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/WallScramble.glb
+          Clip: Asset/Model/YBot/Motion/WallScramble.glb
         Events: []
       - Name: Stomp
         Position: [440, 120]
@@ -240,7 +240,7 @@ Layers:
         Loop: false
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/Stomp.glb
+          Clip: Asset/Model/YBot/Motion/Stomp.glb
         Events: []
       - Name: Idle
         Position: [660, 120]
@@ -249,7 +249,7 @@ Layers:
         Loop: true
         Motion:
           Type: Clip
-          Clip: Asset/Model/MIRAGE/Motion/Idle.glb
+          Clip: Asset/Model/YBot/Motion/Idle.glb
         Events: []
     Transitions:
       - From: AnyState

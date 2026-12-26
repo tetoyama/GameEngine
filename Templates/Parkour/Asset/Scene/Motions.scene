@@ -121,11 +121,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -133,11 +133,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 0}
@@ -154,11 +154,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -166,11 +166,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 1}
@@ -187,11 +187,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -199,11 +199,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 2}
@@ -220,11 +220,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -232,11 +232,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 3}
@@ -253,11 +253,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -265,11 +265,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 4}
@@ -286,11 +286,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -298,11 +298,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 5}
@@ -319,11 +319,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -331,11 +331,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 6}
@@ -352,11 +352,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -364,11 +364,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 7}
@@ -385,11 +385,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -397,11 +397,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 8}
@@ -418,11 +418,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -430,11 +430,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 9}
@@ -451,11 +451,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -463,11 +463,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 10}
@@ -484,11 +484,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -496,11 +496,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 11}
@@ -517,11 +517,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -529,11 +529,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 12}
@@ -550,11 +550,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -562,11 +562,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 13}
@@ -583,11 +583,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -595,11 +595,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 14}
@@ -616,11 +616,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -628,11 +628,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 15}
@@ -649,11 +649,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -661,11 +661,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 16}
@@ -682,11 +682,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -694,11 +694,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 17}
@@ -715,11 +715,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -727,11 +727,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 18}
@@ -748,11 +748,11 @@ Entities:
         Scale: {x: 1, y: 1, z: 1}
         Parent: 0
       - Component: MaterialComponent
-        ShaderID: 5
+        ShaderID: 4
         Material:
           BaseColor: {x: 1, y: 1, z: 1, w: 1}
-          Metallic: 0.5
-          Roughness: 0.06
+          Metallic: 0
+          Roughness: 0.5
           AO: 0
           EmissiveColor: {x: 0, y: 0, z: 0}
           EmissiveIntensity: 0
@@ -760,11 +760,11 @@ Entities:
           UseNormalTexture: false
           UseEnvironmentMap: true
       - Component: ModelRendererComponent
-        FilePath: Asset/Model/MIRAGE/MIRAGE.glb
+        FilePath: Asset/Model/YBot/YBot.glb
         isBlender: false
         AnimationTime: 0
       - Component: AnimatorComponent
-        controller: Asset/Animator/Mirage.animator
+        controller: Asset/Animator/YBot.animator
       - Component: AnimatorTimelineDriver
         Timeline:
           - {Time: 0.1, Op: SetInt, Parameter: Move, Value: 19}

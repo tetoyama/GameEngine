@@ -1,6 +1,6 @@
 # Parkour
 
-屋上を止まらずに走り抜けるパルクール。動きの決まりと数値、キャラクターの MIRAGE は VIBE-RUSH から移した物。
+屋上を止まらずに走り抜けるパルクール。動きの決まりと数値、モーションは VIBE-RUSH から移した物。キャラクターは Mixamo の Y Bot。
 
 | 操作 | キーボード / マウス | ゲームパッド |
 |---|---|---|
@@ -34,17 +34,17 @@
 - "Player": `ParkourCharacter` (`Script/Script/ParkourCharacter.cpp` が入力とカメラ、`ParkourMoves.cpp` が動き)。速さや跳ぶ高さは Inspector で変えられる。
 - 壁と縁は、当たり判定から自分で見つける。箱を置くだけで、越えたり走ったりできる。
 - 鉄棒・登り棒・レール・ワイヤーの場所は `ParkourSpot` で決める。見た目の Entity とは別。
-- キャラクターは `Asset/Model/MIRAGE/MIRAGE.glb`。VIBE-RUSH の `avatar_RoundedSleeves.vrm` そのもの (拡張子だけ変えた物) で、骨組みと体型は元のまま。
-- 動きの絵は `Asset/Animator/Mirage.animator` と `Asset/Model/MIRAGE/Motion`。VIBE-RUSH で使っているモーションを、MIRAGE の骨の動きに直して移した。`Motions.scene` で全部を並べて見られる。
+- キャラクターは `Asset/Model/YBot/YBot.glb`。`Asset/Model/Y Bot.fbx` を `Tools/Characters/fit_mixamo.ps1` で動きの骨組みに合わせた物。腰・脚・背骨・腕の関節は動きと同じ所にあり、肩幅・手・頭は Y Bot の比率のまま。
+- 動きの絵は `Asset/Animator/YBot.animator` と `Asset/Model/YBot/Motion`。VIBE-RUSH で使っているモーションを、骨の動きに直して移した。`Motions.scene` で全部を並べて見られる。
 - 登る・越える・壁を走る・棒で回るなどは、時間ではなく体の動いた分で再生位置を決める (Animator の `TimeParameter`)。`ParkourCharacter::FollowBody` が、縁までの距離や棒の周りの角度から求める。
 - 乗り越えの高さは `ParkourVaultPath.h` の道すじ (元のモーションの体の軌道) に合わせる。当たり判定の体とは別に、見せる体だけを `PoseAdjustComponent` の `shift` で動かす。高い台 (`TickHighVault`) は、掴まっている間は前へ進まないので、時間で進める。
 - 縁にぶら下がった体の揺れは `ParkourCharacter::SwingBody`。手を支点に腰が、腰を支点に足が、それぞれ重りとして振れる。掴んだ時の速さを持ち込み、横へ伝うと遅れて付いて来る。鉄棒では、回る勢いに腰から下が遅れる。胸から下だけを回す所は `PoseAdjustComponent` の `Sway`。
 - 滑りは左足・右足のどちらを前に出すかを、倒した向きと流れている向きで決める。右足の絵は `Tools/Characters/mirror_motion.ps1` で左右を反転した物。体は坂や階段の並びに沿い、腰とかかとが床に着く。
 - 縁・壁・棒に触れる手足は `ParkourCharacter::PlaceLimbs` が、触れる場所と指の向きを毎フレーム決めて置く。横へ伝う時や棒を登る時は、片方ずつ持ち替える。
-- MIRAGE の材質は `MToonShader` (`ShaderID: 5`)。VRM の MToon と同じ 2 色のトゥーンで、`Metallic` が影の色の濃さ、`Roughness` が境目のぼかし。
+- 材質は `RimToonShader` (`ShaderID: 4`)。網点の影と縁の光が付くトゥーンで、色はモデルの頂点の色。
 - 歩き・早足・走り・全力は 0 / 2.5 / 6 / 10 m/s で混ぜ、足の運び (`Stride`) は共通にする。動き出しの足は、今の足の位置と曲がる向きから選ぶ (`ChooseStride`)。
 - 体ごとの回転は `ParkourCharacter::AdjustBody`: 空中スピン、レールでの横向き、鉄棒から離れた後の起き上がり、加速と曲がりの傾き、着地の沈み込み、頭の向き、ワイヤーへ伸ばす腕。骨は `PoseAdjustComponent`、足は `FootIKComponent` (着いた足を留める) が動かす。当たり判定とカメラは回らない。
-- 別のキャラクターに替えるには、VRM 1.0 を `Tools/Characters/import_vrm.ps1` で直し、Animator を `Asset/Animator/Parkour.animator` (見本の動き) にする。`AdjustBody` が使う骨の名前は `OnStart` に書いてある。
+- 別のキャラクターに替えるには、Mixamo の骨組みのモデルを `Tools/Characters/fit_mixamo.ps1` に渡す (`-Motions` は今の `Asset/Model/YBot/Motion`)。できたモデルと動きを使う。スクリプトが使う骨の名前は `OnStart` に書いてある。
 
 `Autopilot.scene` はコースを自動で走り抜ける検証用 (街は置いていない)。`Runway.scene` は平らな床で、歩き・走り・スピン・踏み付け・ロール・急停止を順に見せる。`Grips.scene` は鉄棒の向き直り、壁、縁、登り棒の掴まり方を順に見せる。`Vaults.scene` は 1 m から 2.4 m の台へ順に登る。`Slides.scene` は低い通路、坂と階段の滑り、落ちながらの縁つかみ、乗り越えからのロールを順に見せる。`cameraTurn` を 90 にすると横から見られる。シーンは `Tools/TemplateScenes/parkour_scene.cpp` が書き出す。
 
@@ -55,7 +55,7 @@
 - 乗り越えとよじ登りは、決まった道筋を動く簡単な物。
 - 1.5 m 以下の乗り越えと壁走りの手足は、元のゲームと同じくクリップのまま (手を合わせる補正は無い)。
 - 登り棒の手足の位置と速さは作り直した物で、元のゲームとは違う (元は足が腰の高さ、毎秒 3 m)。
-- 走る速さやコンボで光る輪郭 (リムライト) と、体の外側の線は入れていない。
+- 縁の光は常に付く。走る速さやコンボで強さは変わらず、体の外側の線も無い。
 - 入れていない物: スケート、動く足場、ジャンプ台と加速床、向きの変わる重力、ワイヤーから縁や棒への直接の乗り移り、コンボと技、表情。
 
 ## モーションの出どころ
