@@ -164,6 +164,7 @@ private:
 struct UdpOptions {
 	bool localOnly = false;                                   // この PC の中だけ (試験用。ファイアウォールの確認も出ない)
 	bool broadcast = false;                                   // LAN 全体への問い合わせを送れる
+	int lag = 0;                                              // 試験用: 届いた物をこの半分 (ミリ秒) だけ遅らせ、揺らし、2 % を捨てる
 };
 std::unique_ptr<ITransport> OpenUdp(uint16_t port, const UdpOptions& options = {}, std::string* error = nullptr);
 // 「192.168.0.5」「192.168.0.5:27960」「example.com:27960」。名前を引くと待つことがある。

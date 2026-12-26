@@ -82,6 +82,8 @@ struct ProjectLaunchOptions {
 	// `--net-local`: この PC の中だけで話す (試験用。ファイアウォールの確認が出ない)。
 	bool netHost = false, netLocal = false;
 	std::string netJoin, netName;
+	// `--net-lag <ミリ秒>`: 往復がこれだけ掛かる回線のまねをする (試験用。揺れと 2 % の抜けも付く。両方の側で指定する)。
+	int netLag = 0;
 	// 非対話起動でも、ウィンドウに届いたマウスで UI を操作する (--window-mouse。Tools/Verify/Test-GameInput.ps1 用)。
 	bool windowMouse = false;
 

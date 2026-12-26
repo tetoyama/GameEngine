@@ -18,6 +18,11 @@
 
 #include <charconv>
 
+#include <algorithm>
+#include <chrono>
+#include <map>
+#include <random>
+
 #pragma comment(lib, "ws2_32.lib")
 
 namespace net {
@@ -66,6 +71,36 @@ private:
 	uint16_t m_port;
 };
 
+// 遠い回線のまね (--net-lag)。
+class SlowTransport final : public ITransport {
+public:
+	SlowTransport(std::unique_ptr<ITransport> line, int lag) : m_line(std::move(line)), m_oneWay(lag * 0.0005) {}
+	bool Send(const Address& to, std::span<const uint8_t> packet) override { return m_line->Send(to, packet); }
+	uint16_t Port() const override { return m_line->Port(); }
+	size_t Receive(Address& from, std::span<uint8_t> buffer) override {
+		const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+		const auto chance = [&]{ return m_random() / 4294967296.0; };
+		while(const size_t size = m_line->Receive(from, buffer)){
+			if(chance() < 0.02) continue;
+			const double wait = m_oneWay * (chance() < 0.03 ? 2.0 : 0.85 + 0.3 * chance());
+			m_waiting.emplace(now + wait, Packet{ from, { buffer.begin(), buffer.begin() + size } });
+		}
+		if(m_waiting.empty() || m_waiting.begin()->first > now) return 0;
+		const Packet packet = std::move(m_waiting.begin()->second);
+		m_waiting.erase(m_waiting.begin());
+		from = packet.from;
+		std::copy(packet.data.begin(), packet.data.end(), buffer.begin());
+		return packet.data.size();
+	}
+
+private:
+	struct Packet { Address from; std::vector<uint8_t> data; };
+	std::unique_ptr<ITransport> m_line;
+	double m_oneWay;
+	std::multimap<double, Packet> m_waiting;
+	std::mt19937 m_random{ 20261226 };
+};
+
 } // namespace
 
 std::unique_ptr<ITransport> OpenUdp(uint16_t port, const UdpOptions& options, std::string* error){
@@ -95,7 +130,9 @@ std::unique_ptr<ITransport> OpenUdp(uint16_t port, const UdpOptions& options, st
 	sockaddr_in bound{};
 	int length = sizeof(bound);
 	getsockname(handle, reinterpret_cast<sockaddr*>(&bound), &length);
-	return std::make_unique<UdpTransport>(handle, ntohs(bound.sin_port));
+	std::unique_ptr<ITransport> line = std::make_unique<UdpTransport>(handle, ntohs(bound.sin_port));
+	if(options.lag > 0) return std::make_unique<SlowTransport>(std::move(line), options.lag);
+	return line;
 }
 
 std::optional<Address> ResolveAddress(const std::string& text, uint16_t defaultPort){

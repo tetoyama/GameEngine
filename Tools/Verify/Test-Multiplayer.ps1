@@ -21,6 +21,8 @@ param(
     [int]$Seconds = 40,
     [int]$JoinAfter = 6,
     [double]$MaxDistance = 1.5,
+    # 往復がこのミリ秒掛かる回線のまね (揺れと 2 % の抜け付き)。
+    [int]$Lag = 0,
     # Release は速さを含めた実測用。合否は Debug で見る。
     [ValidateSet('Debug', 'Release')][string]$Configuration = 'Debug',
     [string]$OutputDirectory = (Join-Path $env:LOCALAPPDATA 'GameEngineVerify/multiplayer')
@@ -36,7 +38,7 @@ function Start-Player([string]$name, [string]$net, [int]$life){
     $log = Join-Path $OutputDirectory "$name.log"
     $user = Join-Path $OutputDirectory "$name-user"
     $picture = Join-Path $OutputDirectory "$name.png"
-    $arguments = "--engine-root `"$root`" --project `"$projectPath`" --scene $Scene --hidden --game --net-local --net-name $name $net --user-data `"$user`" " +
+    $arguments = "--engine-root `"$root`" --project `"$projectPath`" --scene $Scene --hidden --game --net-local --net-lag $Lag --net-name $name $net --user-data `"$user`" " +
         "--capture-frame $([int]($life * 60 * 0.3)) --capture-path `"$picture`" --capture-view final --disable-module engine.audio.xaudio2 --disable-module engine.llm.llama"
     $process = Start-Process -FilePath $exe -ArgumentList $arguments -WorkingDirectory $root -WindowStyle Hidden -PassThru -RedirectStandardOutput $log -RedirectStandardError "$log.err"
     $null = $process.Handle        # これが無いと ExitCode が読めない
@@ -49,6 +51,7 @@ function Read-Positions([string]$name){
     foreach($line in Get-Content -LiteralPath $files -Encoding UTF8){
         if($line -notmatch "\[$LogTag\] t=(\d+\.\d+)(.*)"){ continue }
         $second = [int][math]::Floor([double]$Matches[1])
+        if([double]$Matches[1] - $second -gt 0.3){ continue }       # PC が固まっていた間の記録
         $players = @{}
         foreach($m in [regex]::Matches($Matches[2], "p(\d+)\($number $number $number\)=(-?\d+)")){
             $players[$m.Groups[1].Value] = @([double]$m.Groups[2].Value, [double]$m.Groups[3].Value, [double]$m.Groups[4].Value, [int]$m.Groups[5].Value)
@@ -73,6 +76,7 @@ try{
 $a = Read-Positions 'Alice'
 $b = Read-Positions 'Bob'
 $compared = 0; $worst = 0.0; $scores = 0; $moved = 0.0; $previous = $null
+$all = @()
 $settled = ($b.Keys | Measure-Object -Minimum).Minimum + 3      # 入った直後の、まだ最初の姿が届いていない間は比べない
 foreach($second in ($a.Keys | Sort-Object)){
     if($second -lt $settled -or -not $b.ContainsKey($second)){ continue }
@@ -80,6 +84,7 @@ foreach($second in ($a.Keys | Sort-Object)){
         if(-not $b[$second].ContainsKey($player)){ continue }
         $p = $a[$second][$player]; $q = $b[$second][$player]
         $distance = [math]::Sqrt([math]::Pow($p[0] - $q[0], 2) + [math]::Pow($p[1] - $q[1], 2) + [math]::Pow($p[2] - $q[2], 2))
+        $all += $distance
         if($distance -gt $worst){ $worst = $distance; $worstAt = "t=$second p$player" }
         if([math]::Abs($p[3] - $q[3]) -gt 1){ $scores++ }
         if($player -eq '2'){ if($previous){ $moved += [math]::Sqrt([math]::Pow($p[0] - $previous[0], 2) + [math]::Pow($p[2] - $previous[2], 2)) }; $previous = $p }
@@ -93,6 +98,7 @@ if($worst -gt $MaxDistance){ $failures += "the two pictures differ by $([math]::
 if($scores -gt $compared * 0.05){       # 点が変わる瞬間をまたいだ 1 秒は食い違ってよい
      $failures += "$scores scores differ" }
 if($moved -lt 5){ $failures += "the host saw the guest move only $([math]::Round($moved, 1)) m" }
-"[multiplayer] compared=$compared worst=$([math]::Round($worst, 2))m ($worstAt) guest moved=$([math]::Round($moved, 1))m logs=$OutputDirectory"
+$typical = if($all.Count){ ($all | Sort-Object)[[int][math]::Floor($all.Count / 2)] } else { 0 }
+"[multiplayer] compared=$compared typical=$([math]::Round($typical, 2))m worst=$([math]::Round($worst, 2))m ($worstAt) guest moved=$([math]::Round($moved, 1))m logs=$OutputDirectory"
 if($failures.Count){ $failures | ForEach-Object { "[multiplayer] FAIL: $_" }; exit 1 }
 '[multiplayer] PASS'

@@ -223,7 +223,7 @@ bool NetworkSystem::Host(const std::string& name, const std::string& room, const
 	const NetworkRoomComponent* settings = RoomSettings();
 	const project::ProjectLaunchOptions& launch = project::LaunchOptions();
 	std::string error;
-	auto transport = net::OpenUdp(static_cast<uint16_t>(settings ? settings->port : net::kDefaultPort), { .localOnly = launch.netLocal }, &error);
+	auto transport = net::OpenUdp(static_cast<uint16_t>(settings ? settings->port : net::kDefaultPort), { .localOnly = launch.netLocal, .lag = launch.netLag }, &error);
 	if(!transport){ Problem("Could not open the room: " + error); return false; }
 	auto session = std::make_unique<net::Session>();
 	net::Settings options{ .gameId = project::ActiveManifest().name, .name = name.substr(0, kMaxName), .password = password, .room = room.substr(0, kMaxName) };
@@ -322,7 +322,7 @@ void NetworkSystem::Receive(float dt){
 	if(m_resolving.valid() && m_resolving.wait_for(std::chrono::seconds(0)) == std::future_status::ready){
 		const std::optional<net::Address> address = m_resolving.get();
 		std::string error;
-		auto transport = address ? net::OpenUdp(0, { .localOnly = project::LaunchOptions().netLocal }, &error) : nullptr;
+		auto transport = address ? net::OpenUdp(0, { .localOnly = project::LaunchOptions().netLocal, .lag = project::LaunchOptions().netLag }, &error) : nullptr;
 		auto session = std::make_unique<net::Session>();
 		if(!address) Problem("The address was not found.");
 		else if(!transport) Problem("Could not connect: " + error);

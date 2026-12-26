@@ -182,6 +182,8 @@ bool ApplyOption(ProjectLaunchOptions& options, StringView option, NextValue&& n
 		if(auto value = next()) options.netName = toNarrow(*value);
 	} else if(is("--net-local")){
 		options.netLocal = true;
+	} else if(is("--net-lag")){
+		if(auto value = next()) options.netLag = std::atoi(toNarrow(*value).c_str());
 	} else if(is("--window-mouse")){
 		options.windowMouse = true;
 	} else if(is("--language")){
