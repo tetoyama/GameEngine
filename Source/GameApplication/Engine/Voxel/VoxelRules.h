@@ -26,8 +26,10 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <set>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -139,7 +141,16 @@ struct Ground {
 };
 
 // 構造物・植物・装飾の形。
+// 構造物が自分で名乗る、出る場所。バイオームの structures に書くのと同じ働き。
+struct Spawn { std::vector<std::string> biomes; std::string algorithm = "grid"; Params params; };      // biomes が空なら、陸のバイオームの全部
+
+inline constexpr int kPatternWide = 48, kPatternTall = 128;     // 1 つの構造物の大きさの限り
+inline constexpr std::string_view kPatternDigits = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ";     // data の 1 文字 = blocks の番号
+inline constexpr std::array<const char*, 6> kFitNames{"none", "cut", "raise", "blend", "follow", "stilts"};
+inline constexpr std::array<const char*, 5> kLevelNames{"auto", "centre", "low", "average", "high"};
+
 struct Pattern {
+	std::string section;                    // 書いてあった所: structures / trees / plants / decorations
 	std::string name, category;
 	int width = 1, height = 1, depth = 1;
 	std::vector<Cell> cells;                // [y][z][x]。kKeep = 何もしない
@@ -152,6 +163,7 @@ struct Pattern {
 	std::string positionType = "ground";    // ground / water / ceiling / underground
 	std::vector<std::string> biomes;        // 空なら、参照したどのバイオームでも
 	std::vector<Algorithm> algorithms;      // 構造物だけ
+	std::vector<Spawn> spawn;               // 構造物だけ
 	Ground ground;                          // 構造物だけ
 	std::vector<std::string> decorations, spawnEntities, lootTables, substructures;
 	Cell At(int x, int y, int z) const { return cells[static_cast<std::size_t>((y * depth + z) * width + x)]; }
@@ -283,12 +295,38 @@ public:
 	// 読む手段。Engine からは Asset の探し方を渡す。
 	using Reader = std::function<bool(const std::string& path, std::string& text)>;
 
+	// folder の中の .yaml を、名前の順に 1 行ずつ text へ足す。include の "フォルダ/*" を読む物が使う。
+	static void ListFolder(const std::filesystem::path& root, const std::string& pattern, std::string& text){
+		const std::string folder = pattern.substr(0, pattern.size() - 2);
+		std::set<std::string> names;
+		std::error_code error;
+		for(std::filesystem::directory_iterator it(root / folder, error), end; !error && it != end; it.increment(error)) if(it->path().extension() == ".yaml"){
+			const std::u8string name = it->path().filename().u8string();
+			names.insert(std::string(name.begin(), name.end()));
+		}
+		for(const std::string& name : names) if(("\n" + text).find("\n" + folder + "/" + name + "\n") == std::string::npos) text += folder + "/" + name + "\n";
+	}
+	static bool IsFolder(const std::string& path){ return path.size() > 2 && path.ends_with("/*"); }
+
+	// 1 つの構造物だけの文章 (WriteStructure の結果) を読む。ブロックの名前は rules の物。読めなければ nullopt。
+	static std::optional<Pattern> ReadStructure(const Rules& rules, const std::string& text, std::vector<std::string>* errors = nullptr){
+		RulesLoader loader;
+		loader.m_rules = rules;
+		loader.m_rules.errors.clear(); loader.m_rules.patterns.clear(); loader.m_rules.patternIds.clear();
+		loader.Read("structure", [&](const std::string&, std::string& into){ into = text; return true; }, 4);
+		loader.ReadPatterns();
+		if(errors) *errors = loader.m_rules.errors;
+		if(!loader.m_rules.errors.empty() || loader.m_rules.patterns.empty()) return std::nullopt;
+		return std::move(loader.m_rules.patterns.front());
+	}
+
 	static Rules LoadFile(const std::filesystem::path& path){
 		// "Asset/..." は、そのファイル自身の Asset フォルダから探す。
 		std::filesystem::path root = std::filesystem::absolute(path).parent_path();
 		while(root.has_relative_path() && root.filename() != "Asset") root = root.parent_path();
 		root = root.parent_path();
 		return Load(std::filesystem::absolute(path).string(), [root](const std::string& name, std::string& text){
+			if(IsFolder(name)){ ListFolder(root, name, text); return true; }
 			std::ifstream file(root / name, std::ios::binary);
 			if(!file) return false;
 			std::stringstream stream;
@@ -320,6 +358,11 @@ private:
 	void Read(const std::string& path, const Reader& reader, int depth){
 		m_where = path;
 		std::string text;
+		if(IsFolder(path)){                      // フォルダの中の全部。無いフォルダは空と同じ
+			reader(path, text);
+			for(std::size_t from = 0, to; (to = text.find('\n', from)) != std::string::npos; from = to + 1) Read(text.substr(from, to - from), reader, depth);
+			return;
+		}
 		if(!reader(path, text)){ Error("cannot be read"); return; }
 		YAML::Node node;
 		try{ node = YAML::Load(text); }
@@ -432,8 +475,14 @@ private:
 			try{ for(const YAML::Node& item : list) ReadContact(item); }
 			catch(const YAML::Exception& exception){ Error(exception.what()); }
 		}
-		for(const char* key : {"structures", "trees", "plants", "decorations"}) Each(key, [&](const std::string& name, const YAML::Node& node){ ReadPattern(name, node); });
+		ReadPatterns();
 		Each("biomes", [&](const std::string& name, const YAML::Node& node){ ReadBiome(name, node); });
+		for(std::size_t n = 0; n < m_rules.patterns.size(); ++n) for(const Spawn& spawn : m_rules.patterns[n].spawn){
+			m_where = "structures/" + m_rules.patterns[n].name + " spawn";
+			for(const std::string& name : spawn.biomes) if(std::none_of(m_rules.biomes.begin(), m_rules.biomes.end(), [&](const Biome& biome){ return biome.name == name; })) Error("unknown biome '" + name + "'");
+			for(Biome& biome : m_rules.biomes) if(spawn.biomes.empty() ? biome.water == Biome::Water::No : std::find(spawn.biomes.begin(), spawn.biomes.end(), biome.name) != spawn.biomes.end())
+				AddPlacement(biome, static_cast<int>(n), spawn.algorithm, spawn.params, {});
+		}
 		Each("caveBiomes", [&](const std::string& name, const YAML::Node& node){ ReadCaveBiome(name, node); });
 		Each("ores", [&](const std::string&, const YAML::Node& node){
 			Ore ore;
@@ -602,9 +651,13 @@ private:
 		c.group = m_groups.try_emplace(group, static_cast<std::uint8_t>(m_groups.size() + 1)).first->second;
 	}
 
-	void ReadPattern(const std::string& name, const YAML::Node& node){
-		if(m_rules.patternIds.contains(name)){ Error("defined twice"); return; }
+	void ReadPatterns(){
+		for(const char* key : {"structures", "trees", "plants", "decorations"}) Each(key, [&](const std::string& name, const YAML::Node& node){ ReadPattern(key, name, node); });
+	}
+	void ReadPattern(const char* section, const std::string& name, const YAML::Node& node){
+		if(m_rules.patternIds.contains(name) && !node["replace"].as<bool>(false)){ Error("defined twice ('replace: true' takes the place of the earlier one)"); return; }
 		Pattern pattern;
+		pattern.section = section;
 		pattern.name = name;
 		Get(node, "category", pattern.category);
 		Get(node, "sink", pattern.sink); Get(node, "minY", pattern.minY); Get(node, "maxY", pattern.maxY);
@@ -618,15 +671,27 @@ private:
 		pattern.substructures = Names(node["substructures"]);
 		pattern.algorithms = ReadAlgorithms(node["algorithms"]);
 		pattern.ground = ReadGround(node["ground"], {});
+		if(node["spawn"]) for(const YAML::Node& item : node["spawn"]){
+			Spawn spawn;
+			spawn.biomes = item["biomes"] && item["biomes"].IsScalar() ? std::vector<std::string>{item["biomes"].as<std::string>()} : Names(item["biomes"]);
+			Get(item, "algorithm", spawn.algorithm);
+			spawn.params = ReadParams(item["params"]);
+			pattern.spawn.push_back(std::move(spawn));
+		}
 
-		std::array<Cell, 36> palette;
+		std::array<Cell, 256> palette;
 		palette.fill(kKeep);
 		if(node["blocks"]) for(const YAML::Node& item : node["blocks"]){
 			const int id = item["id"].as<int>();
-			if(id < 0 || id >= static_cast<int>(palette.size())){ Error("block id must be 0..35"); continue; }
+			if(id < 0 || id >= static_cast<int>(palette.size())){ Error("block id must be 0..255"); continue; }
 			const BlockId block = BlockOf(item, "block");
 			Cell cell = block == kAir && item["block"].as<std::string>() == "air" && !node["carve"].as<bool>(false) ? kKeep : block;
 			if(item["form"]) cell.state = ReadForm(item, block);
+			if(item["liquid"]){
+				const BlockId liquid = BlockOf(item, "liquid");
+				if(const int index = m_rules.LiquidIndex(liquid); index && block != kKeep) cell.state = WithLiquid(cell.state, index);
+				else Error("'" + m_rules.Of(liquid).name + "' cannot share a cell with other blocks");
+			}
 			palette[static_cast<std::size_t>(id)] = cell;
 		}
 		if(node["block"]){   // 単一ブロック
@@ -638,14 +703,15 @@ private:
 		const YAML::Node data = node["data"];
 		if(!data || !data.IsSequence() || data.size() == 0){ Error("needs 'block' or 'data'"); return; }
 		// 大きさは data から決める。size が書いてあれば食い違いを知らせる。
+		constexpr int kNothing = -2;             // . か -1 = 何もしない
 		std::vector<std::vector<std::vector<int>>> cells;
 		std::size_t depth = 0, width = 0;
 		for(const YAML::Node& level : data){
 			auto& rows = cells.emplace_back();
 			for(const YAML::Node& row : level){
 				auto& line = rows.emplace_back();
-				if(row.IsScalar()) for(const char c : row.Scalar()) line.push_back(c >= '0' && c <= '9' ? c - '0' : c >= 'a' && c <= 'z' ? c - 'a' + 10 : -1);
-				else for(const YAML::Node& cell : row) line.push_back(cell.as<int>());
+				if(row.IsScalar()) for(const char c : row.Scalar()){ const std::size_t id = kPatternDigits.find(c); line.push_back(c == '.' ? kNothing : id == std::string_view::npos ? -1 : static_cast<int>(id)); }
+				else for(const YAML::Node& cell : row) { const int id = cell.as<int>(); line.push_back(id == -1 ? kNothing : id); }
 				width = (std::max)(width, line.size());
 			}
 			depth = (std::max)(depth, rows.size());
@@ -653,13 +719,14 @@ private:
 		pattern.width = static_cast<int>(width);
 		pattern.height = static_cast<int>(cells.size());
 		pattern.depth = static_cast<int>(depth);
-		if(pattern.width > 48 || pattern.depth > 48 || pattern.height > 128){ Error("is larger than 48 x 128 x 48"); return; }
+		if(pattern.width > kPatternWide || pattern.depth > kPatternWide || pattern.height > kPatternTall){ Error("is larger than 48 x 128 x 48"); return; }
 		if(const YAML::Node size = node["size"]; size && (size["width"].as<int>(pattern.width) != pattern.width || size["depth"].as<int>(pattern.depth) != pattern.depth || size["height"].as<int>(pattern.height) != pattern.height)){
 			Error("'size' does not match 'data' (" + std::to_string(pattern.width) + " x " + std::to_string(pattern.height) + " x " + std::to_string(pattern.depth) + "); data is used");
 		}
 		pattern.cells.assign(width * depth * cells.size(), kKeep);
 		for(std::size_t y = 0; y < cells.size(); ++y) for(std::size_t z = 0; z < cells[y].size(); ++z) for(std::size_t x = 0; x < cells[y][z].size(); ++x){
 			const int id = cells[y][z][x];
+			if(id == kNothing) continue;
 			if(id < 0 || id >= static_cast<int>(palette.size())){ Error("unknown block id in data"); return; }
 			pattern.cells[(y * depth + z) * width + x] = palette[static_cast<std::size_t>(id)];
 		}
@@ -692,8 +759,8 @@ private:
 	}
 	// `ground: blend` のように合わせ方だけでも、{fit: blend, ...} でもよい。書いていない物は base のまま。
 	Ground ReadGround(const YAML::Node& node, Ground base){
-		if(!node) return base;
-		const auto pick = [&](const std::string& text, const char* what, const std::initializer_list<const char*> names, auto& value){
+		if(!node || node.IsNull()) return base;
+		const auto pick = [&](const std::string& text, const char* what, const auto& names, auto& value){
 			int index = 0;
 			for(const char* name : names){
 				if(text == name){ value = static_cast<std::remove_reference_t<decltype(value)>>(index); return; }
@@ -701,7 +768,7 @@ private:
 			}
 			Error(std::string("ground: unknown ") + what + " '" + text + "'");
 		};
-		const auto fit = [&](const std::string& text){ pick(text, "fit", {"none", "cut", "raise", "blend", "follow", "stilts"}, base.fit); };
+		const auto fit = [&](const std::string& text){ pick(text, "fit", kFitNames, base.fit); };
 		if(node.IsScalar()){ fit(node.Scalar()); return base; }
 		if(!node.IsMap()){ Error("ground: needs a name or a map"); return base; }
 		for(const auto& item : node){
@@ -709,7 +776,7 @@ private:
 			if(std::find(known.begin(), known.end(), item.first.Scalar()) == known.end()) Error("ground: unknown key '" + item.first.Scalar() + "'");
 		}
 		if(node["fit"]) fit(node["fit"].as<std::string>());
-		if(node["level"]) pick(node["level"].as<std::string>(), "level", {"auto", "centre", "low", "average", "high"}, base.level);
+		if(node["level"]) pick(node["level"].as<std::string>(), "level", kLevelNames, base.level);
 		if(const YAML::Node area = node["area"]){
 			base.areaRows.clear();
 			if(area.IsSequence()){ base.area = "mask"; for(const YAML::Node& row : area) base.areaRows.push_back(row.Scalar()); }
@@ -735,6 +802,10 @@ private:
 			Error("ground: area must be " + std::to_string(pattern.depth) + " rows of " + std::to_string(pattern.width) + " characters");
 			ground.area = "base";
 		}
+		// base = 何かが置いてある一番下の段。掘るだけの段 (床の無い地下室など) は数えない。
+		const auto filled = [](const Cell& cell){ return cell.block != kKeep && cell.block != kAir; };
+		const auto first = std::find_if(pattern.cells.begin(), pattern.cells.end(), filled);
+		const int bottom = first == pattern.cells.end() ? 0 : static_cast<int>(first - pattern.cells.begin()) / (pattern.width * pattern.depth);
 		bool any = false;
 		for(int z = 0; z < pattern.depth; ++z) for(int x = 0; x < pattern.width; ++x){
 			bool in = ground.area == "box";
@@ -743,7 +814,7 @@ private:
 				const float dx = (static_cast<float>(x) + 0.5f) / static_cast<float>(pattern.width) * 2.0f - 1.0f, dz = (static_cast<float>(z) + 0.5f) / static_cast<float>(pattern.depth) * 2.0f - 1.0f;
 				in = dx * dx + dz * dz <= 1.0f;
 			}
-			else if(ground.area != "box") for(int y = 0; y < (ground.area == "all" ? pattern.height : 1); ++y){
+			else if(ground.area != "box") for(int y = ground.area == "all" ? 0 : bottom; y < (ground.area == "all" ? pattern.height : bottom + 1); ++y){
 				const Cell cell = pattern.At(x, y, z);
 				in |= cell.block != kKeep && cell.block != kAir;
 			}
@@ -753,6 +824,7 @@ private:
 		if(!any && (ground.fit != Ground::Fit::None)){ Error("ground: the area is empty"); ground.fit = Ground::Fit::None; }
 	}
 	void Finish(Pattern&& pattern){
+		if(const auto old = m_rules.patternIds.find(pattern.name); old != m_rules.patternIds.end()){ m_rules.patterns[static_cast<std::size_t>(old->second)] = std::move(pattern); return; }
 		m_rules.patternIds[pattern.name] = static_cast<int>(m_rules.patterns.size());
 		m_rules.patterns.push_back(std::move(pattern));
 	}
@@ -766,6 +838,19 @@ private:
 			else Error("'" + name + "' does not allow this biome (biomeConstraints)");
 		}
 		return found;
+	}
+
+	void AddPlacement(Biome& biome, int index, const std::string& algorithm, const Params& params, const YAML::Node& ground){
+		const Pattern& pattern = m_rules.patterns[static_cast<std::size_t>(index)];
+		Placement placement;
+		placement.pattern = index;
+		placement.algorithm = algorithm;
+		placement.params = params;
+		placement.ground = ReadGround(ground, pattern.ground);
+		if(algorithm != "scatter" && algorithm != "grid" && algorithm != "random_cluster") Error("'" + pattern.name + "': unknown algorithm '" + algorithm + "'");
+		MakePad(placement.ground, pattern);
+		if(placement.ground.fit != Ground::Fit::None && pattern.positionType != "ground"){ Error("ground: '" + pattern.name + "' is not placed on the ground"); placement.ground.fit = Ground::Fit::None; }
+		biome.structures.push_back(std::move(placement));
 	}
 
 	void ReadBiome(const std::string& name, const YAML::Node& node){
@@ -802,18 +887,10 @@ private:
 		if(biome.layers.empty()) Error("needs blocks/layers");
 		biome.algorithms = ReadAlgorithms(node["algorithms"]);
 		if(node["structures"]) for(const YAML::Node& item : node["structures"]){
-			Placement placement;
 			const std::string structure = item["structureName"].as<std::string>(std::string{});
 			const auto found = m_rules.patternIds.find(structure);
 			if(found == m_rules.patternIds.end()){ Error("unknown structure '" + structure + "'"); continue; }
-			placement.pattern = found->second;
-			Get(item, "algorithm", placement.algorithm);
-			placement.params = ReadParams(item["params"]);
-			const Pattern& pattern = m_rules.patterns[static_cast<std::size_t>(placement.pattern)];
-			placement.ground = ReadGround(item["ground"], pattern.ground);
-			MakePad(placement.ground, pattern);
-			if(placement.ground.fit != Ground::Fit::None && pattern.positionType != "ground"){ Error("ground: '" + structure + "' is not placed on the ground"); placement.ground.fit = Ground::Fit::None; }
-			biome.structures.push_back(std::move(placement));
+			AddPlacement(biome, found->second, item["algorithm"].as<std::string>("scatter"), ReadParams(item["params"]), item["ground"]);
 		}
 		biome.trees = PatternsOf(node["trees"], name);
 		biome.plants = PatternsOf(node["plants"], name);

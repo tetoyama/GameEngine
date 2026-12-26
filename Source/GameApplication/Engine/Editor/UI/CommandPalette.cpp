@@ -21,6 +21,7 @@
 #include "Editor/UI/GameExportPanel.h"
 #include "Editor/UI/InputActionsInspector.h"
 #include "Editor/UI/MaterialGraphPanel.h"
+#include "Editor/UI/VoxelStructurePanel.h"
 #include "Editor/UI/MenuBar.h"
 #include "Editor/UI/ModernImGui/ModernImGui.h"
 #include "Editor/UI/PrefabInspectorPanel.h"
@@ -116,6 +117,7 @@ void CommandPalette::Collect(){
 	command("Animator Editor", "ウィンドウを開く", []{ AnimatorEditorPanel::Open(""); });
 	command("Clip Editor", "ウィンドウを開く", []{ ClipEditorPanel::Open(""); });
 	command("Material Graph", "ウィンドウを開く", []{ MaterialGraphPanel::Open(""); });
+	command("Voxel Structures", "ブロックの世界の構造物を作る", []{ VoxelStructurePanel::Open(); });
 	if(!editor->selection.Empty()){
 		command("Duplicate Selection", "Ctrl+D", [editor]{ SelectionOperations::DuplicateSelection(editor); });
 		command("Delete Selection", "Delete", [editor]{ SelectionOperations::DeleteSelection(editor); });

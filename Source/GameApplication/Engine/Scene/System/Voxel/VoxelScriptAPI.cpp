@@ -18,6 +18,7 @@
 #include "Voxel/VoxelWeather.h"
 #include "System/Render/Features/Voxel/VoxelRenderer.h"
 #include "VoxelBodies.h"
+#include "VoxelPlans.h"
 #include "voxelSystem.h"
 
 namespace {
@@ -340,6 +341,74 @@ uint8_t FlowAt(SceneContext* scene, const Vector3* position, ScriptVoxelFlow* ou
 	return 1;
 }
 
+std::array<int, 3> PlaceOf(const VoxelWorldInstance& world, const Vector3& position){ const Place at = CellOf(world, position); return {at.x, at.y, at.z}; }
+
+uint32_t KeepPlan(SceneContext* scene, const Vector3* a, const Vector3* b, const char* name, char* text, size_t capacity){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !a || !b) return 0;
+	voxel::Captured made = world->plans->Capture(PlaceOf(*world, *a), PlaceOf(*world, *b), {});
+	std::string say = made.error;
+	bool kept = false;
+	if(made){
+		made.pattern.name = name && *name ? name : world->plans->FreeName("build");
+		made.pattern.ground.fit = voxel::Ground::Fit::Blend;       // 後で世界に出す時の、おすすめの合わせ方
+		kept = world->plans->Keep(made.pattern, say);
+		if(kept) say = made.pattern.name;
+	}
+	if(text && capacity){ const size_t length = (std::min)(say.size(), capacity - 1); std::copy_n(say.data(), length, text); text[length] = 0; }
+	return kept ? static_cast<uint32_t>(made.blocks) : 0;
+}
+uint32_t Plans(SceneContext* scene, ScriptVoxelPlan* out, uint32_t capacity){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world) return 0;
+	const auto all = world->plans->All();
+	if(!out) return static_cast<uint32_t>(all.size());
+	const uint32_t count = (std::min)(capacity, static_cast<uint32_t>(all.size()));
+	for(uint32_t n = 0; n < count; ++n){
+		const voxel::Pattern& from = *all[n];
+		out[n] = {};
+		std::copy_n(from.name.data(), (std::min)(from.name.size(), sizeof(out[n].name) - 1), out[n].name);
+		std::copy_n(from.category.data(), (std::min)(from.category.size(), sizeof(out[n].category) - 1), out[n].category);
+		out[n].size[0] = from.width; out[n].size[1] = from.height; out[n].size[2] = from.depth;
+		out[n].blocks = static_cast<uint32_t>(std::count_if(from.cells.begin(), from.cells.end(), [](const voxel::Cell& cell){ return cell.block != voxel::kKeep && cell.block != voxel::kAir; }));
+	}
+	return count;
+}
+uint32_t PlanCells(SceneContext* scene, const char* name, const Vector3* at, int32_t turn, ScriptVoxelCell* out, uint32_t capacity){
+	const VoxelWorldInstance* world = World(scene);
+	const voxel::Pattern* pattern = world && name && at ? world->plans->Find(name) : nullptr;
+	if(!pattern) return 0;
+	const voxel::Rules& rules = world->streamer->GetWorld().GetRules();
+	uint32_t count = 0;
+	voxel::ForEachPlaced(*pattern, PlaceOf(*world, *at), turn, [&](const std::array<int, 3>& place, const voxel::Cell& cell){
+		if(out && count < capacity) out[count] = {Centre({place[0] + world->originX, place[1] + world->originY, place[2] + world->originZ}), cell.block, voxel::FormOf(cell.state), rules.LiquidIn(cell)};
+		++count;
+	});
+	return out ? (std::min)(count, capacity) : count;
+}
+uint32_t PutPlan(SceneContext* scene, const char* name, const Vector3* at, int32_t turn){
+	const VoxelWorldInstance* world = World(scene);
+	const voxel::Pattern* pattern = world && name && at ? world->plans->Find(name) : nullptr;
+	return pattern ? static_cast<uint32_t>(world->plans->Put(*pattern, PlaceOf(*world, *at), turn)) : 0;
+}
+uint8_t UndoPlan(SceneContext* scene){
+	const VoxelWorldInstance* world = World(scene);
+	return world && world->plans->Undo() ? 1 : 0;
+}
+uint8_t DropPlan(SceneContext* scene, const char* name){
+	const VoxelWorldInstance* world = World(scene);
+	return world && name && world->plans->Drop(name) ? 1 : 0;
+}
+uint32_t Extend(SceneContext* scene, const Vector3* block, const Vector3* normal, int32_t count){
+	const VoxelWorldInstance* world = World(scene);
+	if(!world || !block || !normal || !count) return 0;
+	const voxel::World& land = world->streamer->GetWorld();
+	const auto read = [&](int x, int y, int z){ return world->streamer->GetCell(x, y, z); };
+	const std::array<int, 3> out{static_cast<int>(std::lround(normal->x)), static_cast<int>(std::lround(normal->y)), static_cast<int>(std::lround(normal->z))};
+	const auto face = voxel::FaceOf(land.GetRules(), PlaceOf(*world, *block), out, true, {}, 1024, read, [&](int x, int y, int z){ return land.Natural(x, y, z); });
+	return static_cast<uint32_t>(world->plans->Apply(voxel::Extrude(land.GetRules(), face, out, std::clamp(count, -64, 64), read), "Extend"));
+}
+
 } // namespace
 
 const ScriptVoxelAPI* ScriptVoxelAPI::Table(){
@@ -348,6 +417,7 @@ const ScriptVoxelAPI* ScriptVoxelAPI::Table(){
 		&Open, &Current, &FindStart, &SeedOf,
 		&Draw, &ImageNumber, &ShapeNumber, &Light, &Glow, &ReadRules, &Picture,
 		&WeatherAt, &Aspect,
-		&Fell, &Grow, &Bodies, &CastBody, &BreakBody, &PushBody, &TouchBody, &MarkBody, &Events, &FlowAt};
+		&Fell, &Grow, &Bodies, &CastBody, &BreakBody, &PushBody, &TouchBody, &MarkBody, &Events, &FlowAt,
+		&KeepPlan, &Plans, &PlanCells, &PutPlan, &UndoPlan, &DropPlan, &Extend};
 	return &table;
 }

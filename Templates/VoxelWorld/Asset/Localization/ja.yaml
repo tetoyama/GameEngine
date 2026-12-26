@@ -75,6 +75,8 @@ action:
     Pack: 背中の荷物
     Pick: 見ている物を持つ
     AutoTool: 道具を自動で選ぶ
+    Plan: 設計図の道具
+    Keep: 設計図を保存
     Hot1: 持ち物 1
     Hot2: 持ち物 2
     Hot3: 持ち物 3
@@ -85,11 +87,13 @@ action:
     Hot8: 持ち物 8
     Hot9: 持ち物 9
 hud:
-  help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   {Player/Fly} 飛ぶ   マウス 見回す   Esc ポーズ"
+  help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   {Player/Fly} 飛ぶ   {Player/Plan} 設計図   マウス 見回す   Esc ポーズ"
   help_pad: "左スティック 走る   {Player/Walk} 歩く   {Player/Jump} 跳ぶ   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   {Player/Fly} 飛ぶ   右スティック 見回す   Menu ポーズ"
   survival: "{Player/Dig} 掘る / たたく   {Player/Place} 置く / 使う   {Player/Bag} 持ち物   {Player/Vein} まとめて掘る   {Player/Layer} 面に置く   {Player/Stow} しまう   {Player/Pack} 背中の荷物   {Player/View} 視点   Esc ポーズ"
   survival_pad: "{Player/Dig} 掘る / たたく   {Player/Place} 置く / 使う   {Player/Bag} 持ち物   {Player/Vein} まとめて掘る   {Player/Layer} 面に置く   {Player/Stow} しまう   {Player/Zoom} 遠くを見る   {Player/View} 視点   Esc ポーズ"
-  fly: "{Player/Jump} 上へ   {Player/Walk} 下へ   {Player/Fast} 速く   {Player/Fly} 降りる   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   Esc ポーズ"
+  plan: "{Player/NextShape} 道具を替える   {Player/Dig} 角 1 / 向き / 引っ込める   {Player/Place} 角 2 / 置く / 伸ばす   ホイール 高さ / 選ぶ   {Player/Keep} 保存   {Player/Undo} 戻す   {Player/Plan} やめる"
+  plan_pad: "{Player/NextShape} 道具を替える   {Player/Dig} 角 1 / 向き / 引っ込める   {Player/Place} 角 2 / 置く / 伸ばす"
+  fly: "{Player/Jump} 上へ   {Player/Walk} 下へ   {Player/Fast} 速く   {Player/Fly} 降りる   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   {Player/Plan} 設計図   Esc ポーズ"
   fly_pad: "{Player/Jump} 上へ   {Player/Walk} 下へ   {Player/Fast} 速く   {Player/Fly} 降りる   {Player/Dig} 掘る   {Player/Place} 置く   {Player/NextShape} 形   Menu ポーズ"
 block:
   brick: レンガ
@@ -109,6 +113,21 @@ shape:
   block: ブロック
   slab: スラブ
   stairs: 階段
+plan:
+  range: "設計図: 範囲を写す"
+  place: "設計図: 置く"
+  extend: "設計図: 面を伸ばす"
+  corners: "建物の角を選ぶ"
+  size: "{0} x {1} x {2}"
+  face: "伸ばす面をねらう"
+  kept: "{0} を保存した ({1} 個)"
+  none: "設計図がない"
+  empty: "箱の中に、置いた物がない"
+  too_large: "大きすぎる (48 x 128 x 48 まで)"
+  too_far: "遠すぎて読めない所がある"
+  failed: "保存できなかった"
+  cannot: "ここには置けない"
+  nothing_to_undo: "戻す物がない"
 biome:
   deep_ocean: 深い海
   ocean: 海

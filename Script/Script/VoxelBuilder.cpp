@@ -30,6 +30,13 @@ void VoxelBuilder::Select(int step){
 	UISetText("Block", ("@block." + blocks[static_cast<size_t>(m_selected)]).c_str());
 }
 
+void VoxelBuilder::Plan(bool planning){
+	m_planning = planning;
+	if(planning) return;
+	Select(0);
+	NextShape(0);
+}
+
 void VoxelBuilder::NextShape(int step){
 	constexpr const char* kNames[3] = {"@shape.block", "@shape.slab", "@shape.stairs"};
 	m_shape = (m_shape + step) % 3;
@@ -68,6 +75,7 @@ void VoxelBuilder::OnUpdate(float dt){
 	m_time += dt;
 	if(checkAt > 0.0f && !m_checked && m_time >= checkAt && Loaded(voxel, checkPit) && Loaded(voxel, checkTower)) Check(voxel);
 	Save(voxel, dt);
+	if(m_planning) return;
 
 	if(WasPressed("Player/NextBlock")) Select(1);
 	if(WasPressed("Player/PreviousBlock")) Select(-1);

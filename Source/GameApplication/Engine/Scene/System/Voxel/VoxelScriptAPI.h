@@ -95,6 +95,12 @@ struct ScriptVoxelFlow {
 	uint32_t id = 0;
 	uint8_t source = 0;             // 減らない水源か (0 = 水源から流れて来た水)
 };
+// ---- 設計図 (構造物) ----
+struct ScriptVoxelPlan {
+	char name[48]{}, category[32]{};
+	int32_t size[3]{};              // 幅 (x)、高さ、奥行き (z)
+	uint32_t blocks = 0;
+};
 enum class VoxelBuild : uint32_t { Block, Slab, Stairs };
 
 struct ScriptVoxelAPI {
@@ -147,8 +153,17 @@ struct ScriptVoxelAPI {
 	uint32_t (*events)(SceneContext* scene, ScriptVoxelEvent* out, uint32_t capacity);
 	uint8_t (*flow)(SceneContext* scene, const Vector3* position, ScriptVoxelFlow* out);
 
+	// ---- 版 7 ----
+	uint32_t (*keepPlan)(SceneContext* scene, const Vector3* a, const Vector3* b, const char* name, char* text, size_t capacity);
+	uint32_t (*plans)(SceneContext* scene, ScriptVoxelPlan* out, uint32_t capacity);
+	uint32_t (*planCells)(SceneContext* scene, const char* name, const Vector3* at, int32_t turn, ScriptVoxelCell* out, uint32_t capacity);
+	uint32_t (*putPlan)(SceneContext* scene, const char* name, const Vector3* at, int32_t turn);
+	uint8_t (*undoPlan)(SceneContext* scene);
+	uint8_t (*dropPlan)(SceneContext* scene, const char* name);
+	uint32_t (*extend)(SceneContext* scene, const Vector3* block, const Vector3* normal, int32_t count);
+
 	static constexpr const char* kTableId = "engine.voxel";
-	static constexpr uint32_t kTableVersion = 6;
+	static constexpr uint32_t kTableVersion = 7;
 
 	static const ScriptVoxelAPI* Table(); // Engine 側だけ
 };
@@ -245,6 +260,32 @@ public:
 		if(!all.empty()) all.resize(m->events(m_scene, all.data(), static_cast<uint32_t>(all.size())));
 		return all;
 	}
+
+	// ---- 設計図 ----
+	// a と b を角とする箱の中の、人が置いた物を、構造物として書く (docs: Docs/Voxel_World.md)。name が空なら空いた名前。
+	// 書けたらマスの数 (text は名前)、書けなければ 0 (text は訳)。
+	uint32_t KeepPlan(const Vector3& a, const Vector3& b, const std::string& name, std::string& text) const {
+		char buffer[256]{};
+		const uint32_t blocks = m ? m->keepPlan(m_scene, &a, &b, name.c_str(), buffer, sizeof(buffer)) : 0;
+		text = buffer;
+		return blocks;
+	}
+	std::vector<ScriptVoxelPlan> Plans() const {        // 置ける物の全部。木も入る
+		std::vector<ScriptVoxelPlan> all(m ? m->plans(m_scene, nullptr, 0) : 0);
+		if(!all.empty()) all.resize(m->plans(m_scene, all.data(), static_cast<uint32_t>(all.size())));
+		return all;
+	}
+	// at (地面のすぐ上のマス) に置いた時の、マスごとの中身。turn は 90 度ごと。まだ置かない。
+	std::vector<ScriptVoxelCell> PlanCells(const std::string& name, const Vector3& at, int turn) const {
+		std::vector<ScriptVoxelCell> all(m ? m->planCells(m_scene, name.c_str(), &at, turn, nullptr, 0) : 0);
+		if(!all.empty()) all.resize(m->planCells(m_scene, name.c_str(), &at, turn, all.data(), static_cast<uint32_t>(all.size())));
+		return all;
+	}
+	uint32_t PutPlan(const std::string& name, const Vector3& at, int turn) const { return m ? m->putPlan(m_scene, name.c_str(), &at, turn) : 0; }      // 置いたマスの数
+	bool DropPlan(const std::string& name) const { return m && m->dropPlan(m_scene, name.c_str()); }      // KeepPlan で書いたファイルを消す
+	// ねらった面を、同じブロックがつながっている分だけ (1024 マスまで) まとめて count マス伸ばす。負なら引っ込める。変えたマスの数を返す。
+	uint32_t Extend(const Vector3& block, const Vector3& normal, int count) const { return m ? m->extend(m_scene, &block, &normal, count) : 0; }
+	bool UndoPlan() const { return m && m->undoPlan(m_scene); }      // 前の PutPlan か Extend を戻す
 	const char* Biome(float x, float z) const { return m ? m->biome(m_scene, x, z) : ""; }
 
 private:

@@ -20,6 +20,7 @@
 #include "UI/ClipEditorPanel.h"
 #include "UI/MaterialGraphPanel.h"
 #include "UI/AudioMixerPanel.h"
+#include "UI/VoxelStructurePanel.h"
 #include "UI/ProfilerWindow.h"
 #include "UI/ScriptEditorPanel.h"
 #include "UI/BRAIN/BRAIN.h"
@@ -67,6 +68,7 @@ void EditorService::Initialize(EditorServiceContext context) {
 	UIs.push_back({"ClipEditor", new ClipEditorPanel()});
 	UIs.push_back({"MaterialGraph", new MaterialGraphPanel()});
 	UIs.push_back({"AudioMixer", new AudioMixerPanel()});
+	UIs.push_back({"VoxelStructures", new VoxelStructurePanel()});
 	UIs.push_back({"Profiler", new ProfilerWindow()});
 	// Script.dll の Editor ウィンドウ (ISSUE-069。メニューは MenuBar が ScriptEditorPanel::DrawMenu で出す)。
 	UIs.push_back({"ScriptEditor", new ScriptEditorPanel()});

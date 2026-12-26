@@ -75,6 +75,8 @@ action:
     Pack: Backpack
     Pick: Take what you look at
     AutoTool: Choose tools by itself
+    Plan: Blueprint tools
+    Keep: Save a blueprint
     Hot1: Slot 1
     Hot2: Slot 2
     Hot3: Slot 3
@@ -85,11 +87,13 @@ action:
     Hot8: Slot 8
     Hot9: Slot 9
 hud:
-  help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   {Player/Fly} fly   Mouse Look   Esc Pause"
+  help: "{Player/Move/Up} {Player/Move/Left} {Player/Move/Down} {Player/Move/Right} Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   {Player/Fly} fly   {Player/Plan} blueprints   Mouse Look   Esc Pause"
   help_pad: "Left stick Run   {Player/Walk} Walk   {Player/Jump} Jump   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   {Player/Fly} fly   Right stick Look   Menu Pause"
   survival: "{Player/Dig} dig / hit   {Player/Place} place / use   {Player/Bag} inventory   {Player/Vein} dig a vein   {Player/Layer} layer   {Player/Stow} store   {Player/Pack} Backpack   {Player/View} View   Esc pause"
   survival_pad: "{Player/Dig} dig / hit   {Player/Place} place / use   {Player/Bag} inventory   {Player/Vein} dig a vein   {Player/Layer} layer   {Player/Stow} store   {Player/Zoom} zoom   {Player/View} View   Esc pause"
-  fly: "{Player/Jump} Up   {Player/Walk} Down   {Player/Fast} Fast   {Player/Fly} land   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   Esc Pause"
+  plan: "{Player/NextShape} tool   {Player/Dig} corner 1 / turn / push in   {Player/Place} corner 2 / place / pull out   Wheel height / choose   {Player/Keep} save   {Player/Undo} undo   {Player/Plan} close"
+  plan_pad: "{Player/NextShape} tool   {Player/Dig} corner 1 / turn / push in   {Player/Place} corner 2 / place / pull out"
+  fly: "{Player/Jump} Up   {Player/Walk} Down   {Player/Fast} Fast   {Player/Fly} land   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   {Player/Plan} blueprints   Esc Pause"
   fly_pad: "{Player/Jump} Up   {Player/Walk} Down   {Player/Fast} Fast   {Player/Fly} land   {Player/Dig} dig   {Player/Place} place   {Player/NextShape} shape   Menu Pause"
 block:
   brick: Bricks
@@ -109,6 +113,21 @@ shape:
   block: Block
   slab: Slab
   stairs: Stairs
+plan:
+  range: "Blueprint: copy a box"
+  place: "Blueprint: place"
+  extend: "Blueprint: extend a face"
+  corners: "Choose the corners of the building"
+  size: "{0} x {1} x {2}"
+  face: "Aim at a face to extend"
+  kept: "Saved {0} ({1} blocks)"
+  none: "No blueprints"
+  empty: "Nothing you placed is in the box"
+  too_large: "Too large (up to 48 x 128 x 48)"
+  too_far: "Part of the box is too far away"
+  failed: "Could not save"
+  cannot: "It cannot be placed here"
+  nothing_to_undo: "Nothing to undo"
 biome:
   deep_ocean: Deep ocean
   ocean: Ocean

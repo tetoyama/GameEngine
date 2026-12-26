@@ -31,6 +31,7 @@ enum class MenuEvent
 
 class MenuBar : public IEditorUI {
 public:
+	bool IsVisible() const { return showMenuBar; }      // F3 で、窓と一緒に隠れる
 	MenuBar() = default;
 	~MenuBar() override = default;
 

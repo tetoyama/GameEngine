@@ -467,6 +467,7 @@ bool Scene::Save(){
 	SceneName = project::PathToUtf8(filepath.stem());  // 拡張子を除いたファイル名
 
 	m_SceneManagerContext->debug->LOG_INFO(("Scene[" + SceneName + "]を保存します").c_str());
+	if(m_SceneManagerContext->systemRegistry) for(const auto& system : m_SceneManagerContext->systemRegistry->GetSystems()) if(system) system->BeforeSave(&m_SceneContext);
 	size_t prefabEntries = 0;
 	const YAML::Node root = Encode(&prefabEntries);
 	m_SceneManagerContext->debug->LOG_INFO(("保存したエンティティ数: " + std::to_string(root["Entities"].size())).c_str());

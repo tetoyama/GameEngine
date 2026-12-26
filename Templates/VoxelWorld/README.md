@@ -21,6 +21,8 @@
 
 ## 遊び方: 暮らす / 自由に作る
 
+**設計図 (自由に作る)**: P で出し入れ、R で道具を替える。建てた物を箱で囲んで Enter でファイルに書き、別の所へ回して置ける。面をまとめて伸ばすこともできる。Z で戻す。
+
 「新しい世界」で選ぶ。**暮らす** は、採って、作って、生きのびる。**自由に作る** は、上の表のとおり何でも置けて飛べる。前の版で作った世界は、自由に作る世界として開く。
 
 暮らす世界では、木を切って板にし、作業台を作り、ツルハシで石と鉱石を掘り、かまどで焼く。体力とおなかがあり、夜と暗い洞窟には影が出る。
@@ -46,7 +48,7 @@
 - "World": `VoxelWorldComponent`。位置を動かすと、世界の別の場所から始められる。`Seed` を変えると別の世界になる。
 - "Menu": `VoxelMenu` (`Script/Script/VoxelMenu.cpp`)。世界の一覧、新しい世界、ポーズ、セーブ。1 つの世界が 1 つのセーブ (`world-1` 〜) で、
   種、変えたブロック、居場所と向き、飛んでいるか、選んだブロックと形、遊んだ時間が入る。
-- "Player": `ThirdPersonCharacter` (`flySpeed` を 0 にすると飛べなくなる) と `VoxelBuilder` (`Script/Script/VoxelBuilder.cpp`)。置けるブロックは `VoxelBuilder` の `blocks`。
+- "Player": `ThirdPersonCharacter` (`flySpeed` を 0 にすると飛べなくなる) と `VoxelBuilder` (`Script/Script/VoxelBuilder.cpp`)。置けるブロックは `VoxelBuilder` の `blocks`。設計図の道具は `VoxelBlueprint` (外せば無くなる)。
   スラブはねらった高さで上下が決まり、2 枚で丸ごとになる。階段は見ている向きへ上る。水の中へ置くと、水に浸かったブロックになる。
 - `VoxelSurvival` ("Player" の中): 暮らす遊び。持ち物・道具・レシピ・精錬・燃料・落とす物は `Asset/Voxel/Default/Items.yaml`。`dayLength`、`monsters`、`keepItems` などで難しさを変えられる。
 - 地形・バイオーム・ブロック・構造物の決まりは `Asset/Voxel/Default` の YAML。書き方は `Docs/Voxel_World.md`。

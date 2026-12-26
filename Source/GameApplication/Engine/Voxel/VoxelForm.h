@@ -195,14 +195,16 @@ State SettleStairs(State state, At&& at){
 	return WithLiquid(MakeStairs(stairs), LiquidOf(state));
 }
 
-// YAML とスクリプトでの名前: full / slab / top_slab / stairs_east (north, west, south) / top_stairs_east … / log_x (y, z) = 両端が切り口の丸太 / bark_x (y, z) = 全面が樹皮の丸太
+// YAML とスクリプトでの名前: full / slab / top_slab / stairs_east (north, west, south) / top_stairs_east … / log_x (y, z) = 両端が切り口の丸太 / bark_x (y, z) = 全面が樹皮の丸太 / log_x_low, log_x_high … = 片方の端だけが切り口
 inline std::optional<State> FormByName(std::string_view name){
 	if(name == "full") return kFull;
 	if(name == "slab") return kSlab;
 	if(name == "top_slab") return kTopSlab;
 	for(const bool cut : {true, false}) if(const std::string_view head = cut ? "log_" : "bark_"; name.starts_with(head)){
 		name.remove_prefix(head.size());
-		return name == "x" || name == "y" || name == "z" ? std::optional(MakeLog({name[0] - 'x', cut, cut})) : std::nullopt;
+		const bool low = cut && name.ends_with("_low"), high = cut && name.ends_with("_high");
+		if(low || high) name = name.substr(0, 1);
+		return name == "x" || name == "y" || name == "z" ? std::optional(MakeLog({name[0] - 'x', cut && !high, cut && !low})) : std::nullopt;
 	}
 	Stairs stairs;
 	if(name.starts_with("top_")){ stairs.top = true; name.remove_prefix(4); }
@@ -211,6 +213,20 @@ inline std::optional<State> FormByName(std::string_view name){
 	constexpr std::string_view kNames[4] = {"east", "north", "west", "south"};
 	for(int n = 0; n < 4; ++n) if(name == kNames[n]){ stairs.facing = static_cast<Facing>(n); return MakeStairs(stairs); }
 	return std::nullopt;
+}
+// FormByName の逆。階段の角は名前に出ない (周りの階段で決まる)。
+inline std::string FormName(State state){
+	const State form = FormOf(state);
+	if(form == kSlab) return "slab";
+	if(form == kTopSlab) return "top_slab";
+	if(IsLog(state)){
+		const Log log = LogOf(state);
+		return std::string(log.low || log.high ? "log_" : "bark_") + static_cast<char>('x' + log.axis) + (log.low == log.high ? "" : log.low ? "_low" : "_high");
+	}
+	if(!IsStairs(state)) return "full";
+	constexpr const char* kNames[4] = {"east", "north", "west", "south"};
+	const Stairs stairs = StairsOf(state);
+	return std::string(stairs.top ? "top_stairs_" : "stairs_") + kNames[static_cast<int>(stairs.facing)];
 }
 
 } // namespace voxel

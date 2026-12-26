@@ -26,6 +26,9 @@ public:
 	virtual void Start() {}
 	virtual void Stop() {}
 
+	// Scene をファイルに書く直前。System が持つ Scene の中身を、部品やほかのファイルへ書き出す。
+	virtual void BeforeSave(struct SceneContext*) {}
+
 	virtual void SystemSetting() {}
 
 	// SystemSetting() に有効なUI実装があるかどうかを返す。

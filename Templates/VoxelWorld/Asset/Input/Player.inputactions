@@ -131,6 +131,14 @@ Maps:
         Type: Button
         Bindings:
           - Path: <Keyboard>/t
+      - Name: Plan
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/p
+      - Name: Keep
+        Type: Button
+        Bindings:
+          - Path: <Keyboard>/enter
       - Name: Hot1
         Type: Button
         Bindings:

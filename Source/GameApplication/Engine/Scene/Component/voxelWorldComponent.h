@@ -8,6 +8,7 @@
 //   ・世界の座標 0 が Entity の位置に来る。Entity を動かすと、世界の別の場所から始められる (x と z は 16 m 単位)。
 //   ・遊んでいる間、キャラクターと Dynamic な Collider の周りに当たり判定ができる。
 //     地面に埋まっているキャラクターは、始めに地表へ上げる。
+//   ・Edits は、エディタの Voxel Structures で世界を変えた所のファイル。Scene はいつもそれを入れた所から始まる。
 //   ・ブロックを読む / 変えるのは Script の VoxelAPI (System/Voxel/VoxelScriptAPI.h)。変更は遊び終えると元に戻る (Save と Load で残せる)。
 //
 // =======================================================================
@@ -23,6 +24,7 @@
 struct VoxelWorldComponent {
 	bool enabled = true;
 	std::string worldPath = "Asset/Voxel/Default/World.yaml";
+	std::string edits;                          // エディタで変えた所 (Asset/Voxel/Edits/*.voxels)。空 = 無し
 	int seed = 0;                               // 0 = World の YAML の種
 	float viewDistance = 208.0f;                // ブロックを描く距離 (m)
 	float farDistance = 6000.0f;                // その先の、形だけの景色を描く距離 (m)。0 = 描かない
@@ -50,6 +52,7 @@ struct VoxelWorldComponent {
 		YAML::Node node;
 		node["Enabled"] = enabled;
 		node["World"] = worldPath;
+		if(!edits.empty()) node["Edits"] = edits;
 		node["Seed"] = seed;
 		node["ViewDistance"] = viewDistance;
 		node["FarDistance"] = farDistance;
@@ -78,6 +81,7 @@ struct VoxelWorldComponent {
 		const auto number = [&](const char* key, float& value){ if(node[key]) value = node[key].as<float>(); };
 		if(node["Enabled"]) enabled = node["Enabled"].as<bool>();
 		if(node["World"]) worldPath = node["World"].as<std::string>();
+		edits = node["Edits"] ? node["Edits"].as<std::string>() : std::string{};
 		if(node["Seed"]) seed = node["Seed"].as<int>();
 		number("ViewDistance", viewDistance);
 		number("FarDistance", farDistance);
@@ -106,6 +110,8 @@ struct VoxelWorldComponent {
 			if(const ImGuiPayload* payload = ImGui::AcceptDragDropPayload("ASSET_PATH")) worldPath = static_cast<const char*>(payload->Data);
 			ImGui::EndDragDropTarget();
 		}
+		ImGui::UndoInputText("Edits", &edits);
+		ImGui::SetItemTooltip("Blocks changed in the editor (Tool > Voxel Structures). Empty = the world as generated");
 		ImGui::UndoDragInt("Seed", &seed);
 		ImGui::UndoSliderFloat("View Distance", &viewDistance, 48.0f, 512.0f, "%.0f m");
 		ImGui::UndoSliderFloat("Far Distance", &farDistance, 0.0f, 16000.0f, "%.0f m");
@@ -142,6 +148,7 @@ inline void DescribeComponentSchema(schema::Tag<VoxelWorldComponent>, schema::Co
 	desc.Add({
 		sc::Bool("Enabled"),
 		sc::AssetRef("World", "voxelWorld", "Rules file (terrain, blocks, biomes, structures)."),
+		sc::String("Edits", "Blocks changed in the editor (.voxels), applied when the scene starts. Empty = the world as generated.").Conditional(),
 		sc::Int("Seed", "0 = the seed in the rules file."),
 		sc::Float("ViewDistance", "Blocks are drawn up to here.").Min(0).Units("m"),
 		sc::Float("FarDistance", "Simplified landscape is drawn up to here. 0 = none.").Min(0).Units("m"),

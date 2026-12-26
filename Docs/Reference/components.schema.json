@@ -8047,6 +8047,10 @@
         "Component": {
           "const": "VoxelWorldComponent"
         },
+        "Edits": {
+          "description": "Blocks changed in the editor (.voxels), applied when the scene starts. Empty = the world as generated.",
+          "type": "string"
+        },
         "Enabled": {
           "default": true,
           "type": "boolean"

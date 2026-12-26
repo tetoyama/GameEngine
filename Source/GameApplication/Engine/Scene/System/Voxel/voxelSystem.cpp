@@ -1,5 +1,7 @@
 #include "voxelSystem.h"
+#include "Voxel/VoxelSave.h"
 #include "VoxelBodies.h"
+#include "VoxelPlans.h"
 
 #include <filesystem>
 #include <fstream>
@@ -46,6 +48,11 @@ std::uint64_t BuildStamp(){
 	return voxel::Hash(static_cast<std::uint64_t>(std::filesystem::last_write_time(path, error).time_since_epoch().count()), static_cast<std::int64_t>(std::filesystem::file_size(path, error)), 0);
 }
 
+std::string SceneName(const SceneManagerContext* context, const SceneContext* scene){
+	for(const auto& [name, active] : context->sceneManager->GetActiveScenes()) if(active && active->GetSceneContext() == scene) return active->SceneName.empty() ? name : active->SceneName;
+	return "World";
+}
+
 } // namespace
 
 VoxelWorldInstance::VoxelWorldInstance() = default;
@@ -62,14 +69,21 @@ void VoxelSystem::Finalize(){
 
 void VoxelSystem::Start(){
 	m_playing = true;
-	for(auto& [key, world] : m_worlds) world->lifted = false;
+	m_before.clear();
+	for(auto& [key, world] : m_worlds){
+		world->lifted = false;
+		if(world->streamer && !world->streamer->GetWorld().AllChanges().empty()) m_before[key] = Changes(*world);
+	}
 }
 
 void VoxelSystem::Stop(){
 	m_playing = false;
 	for(auto& [key, world] : m_worlds){
 		ReleaseBodies(*world);
-		world->streamer->ClearChanges();
+		if(!world->streamer) continue;
+		// 遊んでいる間の変更は捨て、エディタで変えた所だけに戻す。
+		const auto before = m_before.find(key);
+		SetChanges(*world, before == m_before.end() ? std::string{} : before->second);
 		if(world->renderer) world->renderer->props.clear();
 	}
 }
@@ -114,21 +128,109 @@ bool VoxelSystem::Open(SceneContext* scene, int seed, const Vector3& origin){
 		std::erase_if(m_worlds, [&](const auto& item){ return item.second.get() == world; });
 		settings->seed = seed;
 	}
+	settings->edits.clear();                       // 手つかずの世界なので、エディタで変えた所は出さない (遊び終えると Scene の設定に戻る)
 	const auto snap = [](float value){ return std::round(value / voxel::kChunk) * voxel::kChunk; };
 	transform->position = Vector3(snap(origin.x), std::round(origin.y), snap(origin.z));
 	world = Resolve(scene, entity, *settings);
 	if(!world) return false;
 	world->streamer->ClearChanges();
+	world->plans->Forget();
 	world->lifted = true;
 	return true;
 }
 
-VoxelWorldInstance* VoxelSystem::Resolve(SceneContext* scene, Entity entity, const VoxelWorldComponent& settings){
-	std::unique_ptr<VoxelWorldInstance>& world = m_worlds[settings.worldPath + "|" + std::to_string(settings.seed)];
-	if(!world){
-		world = std::make_unique<VoxelWorldInstance>();
+bool VoxelSystem::Reload(SceneContext* scene){
+	VoxelWorldInstance* old = Find(scene);
+	if(!old) return false;
+	const Entity entity = old->entity;
+	const VoxelWorldComponent* settings = scene->component->GetComponent<VoxelWorldComponent>(entity);
+	std::unique_ptr<VoxelWorldInstance> fresh = settings ? Make(*settings) : nullptr;
+	if(!fresh || !fresh->streamer) return false;
+	const std::string data = Changes(*old);
+	const bool unsaved = old->plans->Revision() != old->savedRevision;
+	fresh->lifted = old->lifted;
+	fresh->edits = old->edits;
+	fresh->savedRevision = unsaved ? ~std::uint64_t{0} : 0;
+	ReleaseBodies(*old);
+	std::erase_if(m_visible, [&](const Visible& item){ return item.world == old; });
+	for(auto& [key, world] : m_worlds) if(world.get() == old){ world = std::move(fresh); break; }      // old はここで消える
+	VoxelWorldInstance* world = Resolve(scene, entity, *settings);
+	if(!world) return false;
+	SetChanges(*world, data);
+	return true;
+}
+
+void VoxelSystem::BeforeSave(SceneContext* scene){
+	for(const auto& [key, world] : m_worlds){
+		if(m_playing || !world->streamer || world->scene != scene || world->plans->Revision() == world->savedRevision) continue;
+		std::string error;
+		const std::string path = !world->edits.empty() ? world->edits : "Asset/Voxel/Edits/" + SceneName(m_context, scene) + ".voxels";
+		if(!SaveEdits(scene, path, error) && m_context->debug) m_context->debug->LOG_ERROR("[Voxel] the edited blocks were not saved: " + error);
+		return;
+	}
+}
+
+std::string VoxelSystem::Changes(const VoxelWorldInstance& world){
+	const voxel::World& land = world.streamer->GetWorld();
+	return voxel::EncodeChanges(land.GetRules(), land.AllChanges(), land.AllGrown()) + world.loose->Save();
+}
+
+void VoxelSystem::SetChanges(VoxelWorldInstance& world, const std::string& data){
+	world.plans->Forget();
+	if(data.empty()){ world.streamer->ClearChanges(); return; }
+	voxel::SavedChanges saved = voxel::DecodeChanges(world.streamer->GetWorld().GetRules(), data);
+	world.streamer->SetChanges(std::move(saved.changes));
+	world.streamer->SetGrown(std::move(saved.grown));
+	world.loose->Load(saved.rest);
+}
+
+void VoxelSystem::LoadEdits(VoxelWorldInstance& world, const std::string& path) const {
+	world.edits = path;
+	std::string data;
+	if(!path.empty()){
+		std::ifstream file(project::ResolveAssetFsPath(path), std::ios::binary);
+		std::stringstream stream;
+		if(file) stream << file.rdbuf();
+		data = stream.str();
+		if(data.empty() && m_context->debug) m_context->debug->LOG_ERROR("[Voxel] cannot read " + path);
+	}
+	SetChanges(world, data);
+	world.savedRevision = world.plans->Revision();
+}
+
+bool VoxelSystem::SaveEdits(SceneContext* scene, const std::string& path, std::string& error){
+	VoxelWorldInstance* world = Find(scene);
+	if(!world || !project::HasProject()){ error = "no project is open"; return false; }
+	if(m_playing){ error = "stop playing first"; return false; }
+	if(!path.starts_with("Asset/") || path.find("..") != std::string::npos || !path.ends_with(".voxels")){ error = "the path must be Asset/... .voxels"; return false; }
+	const std::filesystem::path full = project::ProjectRoot() / project::PathFromEngineString(path);
+	std::filesystem::path fresh = full;
+	fresh += ".new";
+	std::error_code failed;
+	std::filesystem::create_directories(full.parent_path(), failed);
+	{
+		std::ofstream file(fresh, std::ios::binary | std::ios::trunc);
+		file << Changes(*world);
+		if(!file.flush()){ error = "cannot write the file"; return false; }
+	}
+	std::filesystem::rename(fresh, full, failed);
+	if(failed){ error = "cannot write the file"; std::filesystem::remove(fresh, failed); return false; }
+	world->edits = path;
+	world->savedRevision = world->plans->Revision();
+	if(VoxelWorldComponent* settings = scene->component->GetComponent<VoxelWorldComponent>(world->entity)) settings->edits = path;
+	return true;
+}
+
+std::unique_ptr<VoxelWorldInstance> VoxelSystem::Make(const VoxelWorldComponent& settings){
+	auto world = std::make_unique<VoxelWorldInstance>();
+	{
 		std::string all;
 		voxel::Rules rules = voxel::RulesLoader::Load(settings.worldPath, [&all](const std::string& path, std::string& text){
+			if(voxel::RulesLoader::IsFolder(path)){
+				if(project::HasProject()) voxel::RulesLoader::ListFolder(project::ProjectRoot(), path, text);
+				voxel::RulesLoader::ListFolder(project::EngineRoot(), path, text);
+				return true;
+			}
 			std::ifstream file(project::ResolveAssetFsPath(path), std::ios::binary);
 			if(!file) return false;
 			std::stringstream stream;
@@ -150,6 +252,7 @@ VoxelWorldInstance* VoxelSystem::Resolve(SceneContext* scene, Entity entity, con
 			world->streamer = std::make_unique<voxel::Streamer>(std::move(rules), 0, std::move(cache));
 			world->renderer = std::make_unique<VoxelRenderer>(m_context, world->streamer->GetWorld().GetRules());
 			world->loose = std::make_unique<VoxelBodies>(*world);
+			world->plans = std::make_unique<VoxelPlans>(*world);
 			world->streamer->SetCook([this](const std::vector<float>& vertices, const std::vector<std::uint32_t>& indices) -> std::shared_ptr<void> {
 				PhysicSystem* physics = Physics();
 				physx::PxTriangleMesh* mesh = physics ? physics->CookStaticMesh(vertices, indices) : nullptr;
@@ -157,8 +260,21 @@ VoxelWorldInstance* VoxelSystem::Resolve(SceneContext* scene, Entity entity, con
 			});
 		}
 	}
+	return world;
+}
+
+VoxelWorldInstance* VoxelSystem::Resolve(SceneContext* scene, Entity entity, const VoxelWorldComponent& settings){
+	std::unique_ptr<VoxelWorldInstance>& world = m_worlds[settings.worldPath + "|" + std::to_string(settings.seed)];
+	const bool made = !world;
+	if(made) world = Make(settings);
 	world->lastUsed = m_frame;
 	if(!world->streamer) return nullptr;
+	if(world->edits != settings.edits) LoadEdits(*world, settings.edits);
+	if(made && !m_playing) if(const auto before = m_before.find(settings.worldPath + "|" + std::to_string(settings.seed)); before != m_before.end()){      // 遊んでいる間に別の世界を開いていた
+		SetChanges(*world, before->second);
+		world->savedRevision = ~std::uint64_t{0};
+		m_before.erase(before);
+	}
 	world->scene = scene;
 	world->entity = entity;
 	if(const TransformComponent* transform = scene->component->GetComponent<TransformComponent>(entity)){

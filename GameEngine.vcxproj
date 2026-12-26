@@ -2124,7 +2124,9 @@
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelNoise.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelForm.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelBody.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelBrush.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelFlow.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelStructure.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelEdit.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelSave.h" />
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelStart.h" />
@@ -2137,6 +2139,7 @@
     <ClInclude Include="Source\GameApplication\Engine\Voxel\VoxelStreamer.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Voxel\voxelSystem.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelBodies.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelPlans.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelScriptAPI.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\System\Render\Features\Voxel\VoxelRenderer.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\voxelWorldComponent.h" />
@@ -2295,6 +2298,7 @@
     <ClInclude Include="Source\GameApplication\Service\Audio\AudioStreamVoice.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\audioListenerComponent.h" />
     <ClInclude Include="Source\GameApplication\Engine\Editor\UI\AudioMixerPanel.h" />
+    <ClInclude Include="Source\GameApplication\Engine\Editor\UI\VoxelStructurePanel.h" />
     <ClInclude Include="Source\GameApplication\Engine\Scene\Component\UIComponents.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\NetWorkSystem\networkSystem.h" />
     <ClInclude Include="Source\GameApplication\Service\Platform\WindowSystem\IWindow.h" />
@@ -3043,6 +3047,7 @@
       <InlineFunctionExpansion Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">AnySuitable</InlineFunctionExpansion>
       <DebugInformationFormat Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">ProgramDatabase</DebugInformationFormat>
     </ClCompile>
+    <ClCompile Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelPlans.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Voxel\VoxelBodies.cpp">
       <Optimization Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">MaxSpeed</Optimization>
       <BasicRuntimeChecks Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">Default</BasicRuntimeChecks>
@@ -3128,6 +3133,7 @@
     <ClCompile Include="Source\GameApplication\Service\Audio\AudioStreamVoice.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Audio\audioSystem.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Editor\UI\AudioMixerPanel.cpp" />
+    <ClCompile Include="Source\GameApplication\Engine\Editor\UI\VoxelStructurePanel.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Automation\AutomationUIMethods.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\AnimatorControllerYaml.cpp" />
     <ClCompile Include="Source\GameApplication\Engine\Scene\System\Animation\AnimatorRuntime.cpp" />

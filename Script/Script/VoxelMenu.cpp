@@ -2,6 +2,7 @@
 
 #include "VoxelGame/Typing.h"
 #include "ThirdPersonCharacter.h"
+#include "VoxelBlueprint.h"
 #include "VoxelBuilder.h"
 #include "VoxelSurvival.h"
 
@@ -347,7 +348,8 @@ void VoxelMenu::OnGameUpdate(float dt){
 void VoxelMenu::UpdateHelp(){
 	const ScriptGameAPI* table = Game().Table();
 	const ThirdPersonCharacter* player = Player();
-	const std::string key = std::string(player && player->IsFlying() ? "hud.fly" : Survival() && Survival()->Survives() ? "hud.survival" : "hud.help") + (table && table->usingGamepad() ? "_pad" : "");
+	const VoxelBlueprint* plan = ScriptOf<VoxelBlueprint>(GetComponent<ScriptComponent>(FindEntity(playerName.c_str())), "VoxelBlueprint");
+	const std::string key = std::string(plan && plan->Active() ? "hud.plan" : player && player->IsFlying() ? "hud.fly" : Survival() && Survival()->Survives() ? "hud.survival" : "hud.help") + (table && table->usingGamepad() ? "_pad" : "");
 	if(key == m_help) return;                      // 割り当ての一覧を作るのは重いので、変わる時だけ
 	m_help = key;
 	UISetText("Help", ControlsText(key.c_str()).c_str());

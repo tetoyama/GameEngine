@@ -37,6 +37,10 @@ public:
 	uint32_t Edits() const { return m_edits; }
 	void Choose(const std::string& block, int shape);
 	void Hold(bool held){ m_held = held; }      // 操作を受けない
+	bool Held() const { return m_held; }
+	void Plan(bool planning);                   // 設計図の道具 (VoxelBlueprint) を使う間は、掘らず、置かず、選んだ物も出さない
+	void Edited(){ m_unsaved = 0.0f; ++m_edits; }
+	bool Checked() const { return m_checked; }
 
 protected:
 	void OnStart() override;
@@ -55,7 +59,7 @@ private:
 	uint32_t m_edits = 0;
 	int m_selected = 0, m_shape = 0;             // m_shape は VoxelBuild の番号
 	float m_wait = 0.0f, m_time = 0.0f, m_unsaved = -1.0f;
-	bool m_checked = false, m_loaded = false, m_held = false;
+	bool m_checked = false, m_loaded = false, m_held = false, m_planning = false;
 	std::string m_biome;
 };
 REGISTER_SCRIPT("VoxelBuilder", VoxelBuilder)

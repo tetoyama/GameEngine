@@ -8,7 +8,7 @@
 #include <cstring>
 
 namespace {
-constexpr int kControlRows = 40;
+constexpr int kControlRows = 48;
 constexpr float kRebindTimeout = 8.0f;    // 秒。押す物が無い人が閉じ込められないように
 }
 

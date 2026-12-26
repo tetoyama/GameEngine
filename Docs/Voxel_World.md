@@ -165,7 +165,64 @@ const auto feet = voxel.FindStart(0, 0);                       // 平らで乾�
 
 見本は `Script/Script/VoxelBuilder.cpp` (掘る・置く) と `VoxelMenu.cpp` (世界の一覧・シード値・セーブ)。読み込んでいない所のブロックは読めず (`IsLoaded`)、変えられない。
 
+### 遊びながら建てて、書き出す
+
+雛形「Voxel World」の「自由に作る」では、P で設計図の道具を出し入れする (`Script/Script/VoxelBlueprint.cpp`)。R で道具を替える。
+
+| 道具 | 左クリック | 右クリック | ほか |
+|---|---|---|---|
+| 範囲を写す | 箱の 1 つ目の角 | 2 つ目の角 | ホイールで上の面を動かす。Enter で構造物のファイルに書く |
+| 置く | 90° 回す | 置く | ホイールで選ぶ。置いた時の姿が先に見える |
+| 面を伸ばす | 引っ込める | 伸ばす | 同じブロックでつながった面を、まとめて 1 マスずつ |
+
+どれも Z で戻る。書いた物は `Asset/Voxel/Structures/build_1.yaml` のような 1 つのファイルになり、エディタの Voxel Structures で
+名前を付け、直し、世界に出せる。書き出したゲームでは利用者のフォルダに書くので、置けるだけで、世界の生成には出ない。
+
+自分のスクリプトからも呼べる:
+
+```cpp
+std::string text;
+if(voxel.KeepPlan(corner, other, "my_house", text)) Log(text + " に書いた");      // 失敗なら 0 を返し、text に訳が入る
+for(const ScriptVoxelPlan& plan : voxel.Plans()) Log(plan.name);                 // 世界の構造物と、書いた物の全部
+const auto ghost = voxel.PlanCells("my_house", at, 1);                           // 置いたらどうなるか。まだ変えない
+voxel.PutPlan("my_house", at, 1);                                                // 90° 回して置く
+voxel.Extend(hit.block, hit.normal, 1);                                          // ねらった面を 1 マス伸ばす
+voxel.UndoPlan();                                                                // PutPlan と Extend を 1 つ戻す
+```
+
 ## 3. 世界を変える
+
+### エディタで世界を直す (Voxel Structures)
+
+メニューの Window → Voxel Structures。シーンに `VoxelWorldComponent` があり、遊んでいない時に使う。上の段で道具を選び、Editor View で使う。
+
+| 道具 | すること |
+|---|---|
+| Select | ドラッグで箱を選ぶ。角と面のつまみで直す。Shift で広げる。Ctrl + クリックで、置いた建物を丸ごと選ぶ |
+| Place / Remove | 1 マスずつ置く・消す |
+| Brush | 引きずって使う。`Add` `Paint` `Erase` `Round off` (物の角を丸める)、地面を動かす `Raise` `Lower` `Smooth` `Flatten` `Roughen land`。形は 4 種類。`[` `]` で大きさ |
+| Extrude | つながった面を、まとめて伸ばす・引っ込める |
+| Stamp | 写した物か、一覧の構造物を置く。`,` `.` で回す |
+
+- **Blocks**: 何種類でも混ぜられる。混ぜ方は、ばらばら (`Random`)、かたまり (`Patches`)、高さで移り変わる (`Height`)。Alt + クリックで、世界のブロックを拾う。
+- **Mask**: 変えてよいマスを絞る。ブロックの種類 (それだけ / それ以外)、表面だけ、置いた物だけ / 地形だけ、選んだ箱の中だけ、高さ。
+- **Symmetry**: 左右・前後・その両方の鏡か、90° ずつ 4 つ。階段と丸太の向きも合う。
+- **Selection**: 箱を埋める (`Fill`)、壁 (`Walls`)、殻 (`Shell`)、置き換え (`Replace`)、消す (`Clear`)、写す・切り取る、ずらしながら重ねる (`Stack`)、動かす (`Move`)。
+- どれも Ctrl+Z / Ctrl+Y で戻り、やり直せる。1 度に 300,000 マスまで。
+
+地面を動かす筆は、草・土・雪などの表面の層を連れて動く。上の草花は付いて来て、木はその場に残る。半分の高さはスラブになる。
+
+シーンを保存すると、変えた所は `Asset/Voxel/Edits/<シーンの名前>.voxels` に書かれ、Component の `Edits` に入る。遊び始めても、
+書き出したゲームでも、その状態から始まる。遊んでいる間の変更は、止めると消える。`voxel.Open` で始めた別の世界 (世界の一覧から作る世界) には付かない。
+
+### 構造物を作る (Structures の札)
+
+1. 世界に建てて、Select で箱に選ぶ。
+2. `From the world` で名前を付けて書く。人が置いた物だけを取るので、周りの土や草は入らない (地形ごと取ることもできる)。
+   屋内の空気は `carve` として書かれ、斜面に置いても部屋が土で埋まらない。
+3. 右の 3-D の見本と、段ごとの升目で直す。地形との合わせ方 (`ground`)、埋める段数、出るバイオームと多さを決める。
+4. 保存する。1 つが `Asset/Voxel/Structures/<名前>.yaml` の 1 ファイル。`World.yaml` の `include: Asset/Voxel/Structures/*` が、フォルダの全部を読む。
+
 
 `Asset/Voxel/Default` を丸ごと写し、Component の `World` に新しい `World.yaml` を指定する。`include` で分けたファイルは、
 パスも書き換える。同じ `World.yaml` のままでも、`Seed` を変えれば別の世界になる。
@@ -356,8 +413,9 @@ biomes:
 
 ### structures / trees / plants / decorations
 
-`data` は下の段から上の段へ、段の中は奥行き → 幅の順。1 文字が 1 ブロックで、番号は `blocks` の `id` (0〜9、a〜z)。
-空気は「何もしない」で、`carve: true` なら地面を消す。`blocks` に `form: stairs_east` と書けば、その形で置く
+`data` は下の段から上の段へ、段の中は奥行き → 幅の順。1 文字が 1 ブロックで、番号は `blocks` の `id` (0〜9、a〜z、A〜Z)。
+`.` は「何もしない」。空気も「何もしない」で、`carve: true` なら地面を消す。`{id: 1, block: planks, form: slab, liquid: water}` のように、水に浸かった物も書ける。
+構造物の中の `spawn: [{biome: plains, chance: 0.02}]` は、そのバイオームに出す (バイオームの側に書くのと同じ)。同じ名前がもうあれば間違いになり、`replace: true` なら差し替える。`blocks` に `form: stairs_east` と書けば、その形で置く
 (`slab`、`top_slab`、`stairs_east` / `north` / `west` / `south`、逆さは `top_stairs_…`。`rotation` で一緒に回り、角は自動)。48 × 128 × 48 まで。1 ブロックだけなら `block: fern`。
 
 `sink` (埋める段数)、`rotation`、`rarity`、`randomChance`、`minY` / `maxY`、`positionType` (`ground` / `water` / `underground`)、
@@ -414,6 +472,7 @@ C++ で `voxel::Algorithms::Instance()` の表へ、名前と関数を足す (`V
 - `Tests/VoxelWorldSmokeTest.cpp`: 決まりの読み込み、作る順番、継ぎ目、設置と掘削、高空、奈落、当たり判定。形の面の過不足、
   水面、視線と設置、保存 (古い版も)、テクスチャの接続、水面を越える草の揺れ、自然のスラブと岸辺、シード値と始める場所、
   構造物と地形の合わせ方 (6 種類)、隣へはみ出す縁、水の広がりと水面、溶岩と液体の反応、丸太の向きと切り口、倒れる木 (24 種類の木・質量・分かれ方・保存)。
+  構造物の書き出しと読み直し、エディタの筆・混ぜ方・覆い・対称・面の押し出し・箱の道具もここで確かめる。
 - `Tests/VoxelGameSmokeTest.cpp`: 持ち物・レシピ・かまど・体力・まとめて掘る・葉・明かり・空・生き物・粒・手の動きの決まり。
 - `Tools/VoxelWorld/world_preview.cpp`: 地図 (`top` / `biomes`) と断面 (`section`) を画像にする。
 - `Tools/VoxelWorld/bench.cpp`: 列・立方体・面・当たり判定を作る時間。
@@ -426,6 +485,8 @@ C++ で `voxel::Algorithms::Instance()` の表へ、名前と関数を足す (`V
 - 自由に作る世界での泳ぐ動き (暮らす世界では泳げる)。
 - 遠景はスラブも、構造物のためにならした敷地も描かない (高さは自然の地面のまま)。
 - 溶岩は、木や葉に火をつけない。倒れた木が溶岩に入っても燃えない。水車のように、水で動く物は無い。
+- 構造物に、宝箱の中身は書かれない。手で置く時は、地形との合わせ方 (`ground`) も `algorithms` も働かない。
+- エディタの筆に、道を引く・文字を書く・好きな角度に回す、は無い。
 - 物理で動くのは木だけ。岩・土の塊、船、動く物の上を歩いて運ばれることは、まだ無い。砂が落ちるのは、暮らす世界で手を加えた所だけ。
 - ドアとレバー。物の中の物 (背負い袋の中に背負い袋) と、宝箱に入った身に着ける物。
 - 防具、経験値、付与、村人、地図、石碑での移動。

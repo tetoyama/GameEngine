@@ -1,13 +1,13 @@
 SceneSettings:
   Storage:
-    ExpectedEntities: 1220
-    ExpectedTransforms: 1220
-    ExpectedRenderables: 1220
-    ExpectedCullingComponents: 1220
-    ExpectedStaticEntities: 1220
-    RenderPacketReserve: 1220
-    VisibleEntityReserve: 1220
-    StaticBatchReserve: 1220
+    ExpectedEntities: 1226
+    ExpectedTransforms: 1226
+    ExpectedRenderables: 1226
+    ExpectedCullingComponents: 1226
+    ExpectedStaticEntities: 1226
+    RenderPacketReserve: 1226
+    VisibleEntityReserve: 1226
+    StaticBatchReserve: 1226
     PreallocatedTransformPages: 0
     PreallocatedTagPages: 0
     AllowRuntimeGrowth: true
@@ -134,6 +134,8 @@ Entities:
         VoxelBuilder:
           blocks: [brick, framed_brick, cobble, planks, stone, grass, oak_log, oak_leaves, sandstone, snow, crystal, lamp]
           checkAt: 0
+        VoxelBlueprint:
+          check: ""
         VoxelSurvival:
           check: "survival"
   - Entity: 6
@@ -21220,6 +21222,154 @@ Entities:
   - Entity: 943
     Components:
       - Component: NameComponent
+        Name: Control 44 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 811
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [314, 166]
+        SizeDelta: [196, 32]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 17
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 944
+    Components:
+      - Component: NameComponent
+        Name: Control 44
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 811
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [510, 166]
+        SizeDelta: [196, 32]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 945
+    Components:
+      - Component: NameComponent
+        Name: Control 44 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 944
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 17
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 946
+    Components:
+      - Component: NameComponent
+        Name: Control 45 Name
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 811
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [314, 194]
+        SizeDelta: [196, 32]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 17
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 0
+        AlignV: 1
+        Shadow: true
+  - Entity: 947
+    Components:
+      - Component: NameComponent
+        Name: Control 45
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 811
+      - Component: UIRectComponent
+        AnchorMin: [0.5, 0.5]
+        AnchorMax: [0.5, 0.5]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [510, 194]
+        SizeDelta: [196, 32]
+        Visible: true
+        RaycastTarget: true
+      - Component: UIImageComponent
+        Color: [0.13, 0.15, 0.22, 0.92]
+      - Component: UIButtonComponent
+        Interactable: true
+        HighlightedColor: [1.6, 1.6, 1.6, 1]
+        SelectedColor: [1.4, 1.4, 1.4, 1]
+        PressedColor: [0.8, 0.8, 0.8, 1]
+        DefaultSelected: false
+        HighlightColor: [1, 0.78, 0.42, 1]
+  - Entity: 948
+    Components:
+      - Component: NameComponent
+        Name: Control 45 Label
+      - Component: TransformComponent
+        Position: {x: 0, y: 0, z: 0}
+        Rotation: [0, 0, 0, 1]
+        Scale: {x: 1, y: 1, z: 1}
+        Parent: 947
+      - Component: UIRectComponent
+        AnchorMin: [0, 0]
+        AnchorMax: [1, 1]
+        Pivot: [0.5, 0.5]
+        AnchoredPosition: [0, 0]
+        SizeDelta: [0, 0]
+        Visible: true
+        RaycastTarget: false
+      - Component: UITextComponent
+        Text: ""
+        FontSize: 17
+        Color: [0.94, 0.93, 0.88, 1]
+        AlignH: 1
+        AlignV: 1
+        Shadow: true
+  - Entity: 949
+    Components:
+      - Component: NameComponent
         Name: Controls Reset
       - Component: TransformComponent
         Position: {x: 0, y: 0, z: 0}
@@ -21243,7 +21393,7 @@ Entities:
         PressedColor: [0.8, 0.8, 0.8, 1]
         DefaultSelected: false
         HighlightColor: [1, 0.78, 0.42, 1]
-  - Entity: 944
+  - Entity: 950
     Components:
       - Component: NameComponent
         Name: Controls Reset Label
@@ -21251,7 +21401,7 @@ Entities:
         Position: {x: 0, y: 0, z: 0}
         Rotation: [0, 0, 0, 1]
         Scale: {x: 1, y: 1, z: 1}
-        Parent: 943
+        Parent: 949
       - Component: UIRectComponent
         AnchorMin: [0, 0]
         AnchorMax: [1, 1]
@@ -21267,7 +21417,7 @@ Entities:
         AlignH: 1
         AlignV: 1
         Shadow: true
-  - Entity: 945
+  - Entity: 951
     Components:
       - Component: NameComponent
         Name: Controls Back
@@ -21293,7 +21443,7 @@ Entities:
         PressedColor: [0.8, 0.8, 0.8, 1]
         DefaultSelected: false
         HighlightColor: [1, 0.78, 0.42, 1]
-  - Entity: 946
+  - Entity: 952
     Components:
       - Component: NameComponent
         Name: Controls Back Label
@@ -21301,7 +21451,7 @@ Entities:
         Position: {x: 0, y: 0, z: 0}
         Rotation: [0, 0, 0, 1]
         Scale: {x: 1, y: 1, z: 1}
-        Parent: 945
+        Parent: 951
       - Component: UIRectComponent
         AnchorMin: [0, 0]
         AnchorMax: [1, 1]
@@ -21317,7 +21467,7 @@ Entities:
         AlignH: 1
         AlignV: 1
         Shadow: true
-  - Entity: 947
+  - Entity: 953
     Components:
       - Component: NameComponent
         Name: Menu
@@ -21331,7 +21481,7 @@ Entities:
           playerName: Player
           seaLevel: 112
           check: "survival"
-  - Entity: 948
+  - Entity: 954
     Components:
       - Component: NameComponent
         Name: UI Sound
@@ -21347,7 +21497,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: UI
-  - Entity: 949
+  - Entity: 955
     Components:
       - Component: NameComponent
         Name: BGM
@@ -21363,7 +21513,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: BGM
-  - Entity: 950
+  - Entity: 956
     Components:
       - Component: NameComponent
         Name: Jump Sound
@@ -21379,7 +21529,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 951
+  - Entity: 957
     Components:
       - Component: NameComponent
         Name: Landing Sound
@@ -21395,7 +21545,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 952
+  - Entity: 958
     Components:
       - Component: NameComponent
         Name: Step Left Sound
@@ -21411,7 +21561,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 953
+  - Entity: 959
     Components:
       - Component: NameComponent
         Name: Step Right Sound
@@ -21427,7 +21577,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 954
+  - Entity: 960
     Components:
       - Component: NameComponent
         Name: Dig Sound
@@ -21443,7 +21593,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 955
+  - Entity: 961
     Components:
       - Component: NameComponent
         Name: Place Sound
@@ -21459,7 +21609,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 956
+  - Entity: 962
     Components:
       - Component: NameComponent
         Name: Pick Sound
@@ -21475,7 +21625,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 957
+  - Entity: 963
     Components:
       - Component: NameComponent
         Name: Tap Sound
@@ -21491,7 +21641,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 958
+  - Entity: 964
     Components:
       - Component: NameComponent
         Name: Hit Sound
@@ -21507,7 +21657,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 959
+  - Entity: 965
     Components:
       - Component: NameComponent
         Name: Hurt Sound
@@ -21523,7 +21673,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 960
+  - Entity: 966
     Components:
       - Component: NameComponent
         Name: Thud Sound
@@ -21539,7 +21689,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 961
+  - Entity: 967
     Components:
       - Component: NameComponent
         Name: Crack Sound
@@ -21555,7 +21705,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 962
+  - Entity: 968
     Components:
       - Component: NameComponent
         Name: Splash Sound
@@ -21571,7 +21721,7 @@ Entities:
         Pitch: 1
         PlayOnStart: false
         Group: SE
-  - Entity: 963
+  - Entity: 969
     Components:
       - Component: NameComponent
         Name: Hiss Sound

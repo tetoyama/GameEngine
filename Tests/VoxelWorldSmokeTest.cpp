@@ -23,6 +23,8 @@
 #include "Engine/Voxel/VoxelFlow.h"
 #include "Engine/Voxel/VoxelWeather.h"
 #include "Engine/Voxel/VoxelSave.h"
+#include "Engine/Voxel/VoxelBrush.h"
+#include "Engine/Voxel/VoxelStructure.h"
 #include "Engine/Voxel/VoxelStart.h"
 #include "Engine/Voxel/VoxelStreamer.h"
 
@@ -410,6 +412,199 @@ void TestFlow(const Rules& rules){
 	for(int x = 1; x < 6; ++x) joined &= corners[x].size() == 1 && *corners[x].begin() < 14 && (x == 1 || *corners[x].begin() < *corners[x - 1].begin());
 	Check(joined, "the water surface slopes without gaps between cells");
 	Check(rules.Fix({water, 13}).state == 13 && LiquidAt(rules, {water, 4}, {}, 0.5f, 0.3f, 0.5f) == water && LiquidAt(rules, {water, 4}, {}, 0.5f, 0.6f, 0.5f) == kAir && !IsFlowing(rules.Soak({stone, kSlab}, {water, 9}).state) && rules.LiquidIn(rules.Soak({stone, kSlab}, {water, 9})) == kAir, "lowered water keeps its level");
+}
+
+// 世界をまとめて変える道具 (VoxelBrush.h)。平らな地面と、その上の小さな物で確かめる。
+void TestBrush(const Rules& rules){
+	const BlockId brick = rules.Find("brick"), planks = rules.Find("planks"), grass = rules.Find("grass"), dirt = rules.Find("dirt"), flower = rules.Find("poppy"), log = rules.Find("oak_log");
+	std::map<Spot, Cell> placed;
+	const auto base = [&](int y){ return Cell{y > 9 ? kAir : y == 9 ? grass : y > 6 ? dirt : rules.stone}; };
+	const auto read = [&](int x, int y, int z) -> std::optional<Cell> { const auto found = placed.find({x, y, z}); return found != placed.end() ? found->second : base(y); };
+	std::set<Spot> land;
+	const auto natural = [&](int x, int y, int z){ return !placed.contains({x, y, z}) || land.contains({x, y, z}); };
+	const auto apply = [&](const std::vector<CellEdit>& edits){ for(const CellEdit& edit : edits){ placed[edit.at] = edit.cell; if(edit.land) land.insert(edit.at); else land.erase(edit.at); } return static_cast<int>(edits.size()); };
+	const auto reset = [&]{ placed.clear(); land.clear(); };
+	const Palette one{.items = {{brick}}};
+	const auto dab = [&](const Brush& brush, const Spot& at, const Palette& palette = Palette{}, const Mask& mask = Mask{}){ return apply(BrushEdits(rules, brush, at, palette, mask, read, natural)); };
+
+	// 形と、盛る・塗る・消す。
+	const int ball = dab({.radius = 3}, {0, 20, 0}, one), cube = dab({.shape = Brush::Shape::Cube, .radius = 1}, {20, 20, 0}, one), tube = dab({.shape = Brush::Shape::Cylinder, .radius = 0, .height = 5}, {30, 20, 0}, one), gem = dab({.shape = Brush::Shape::Diamond, .radius = 2}, {40, 20, 0}, one);
+	Check(ball > 100 && ball < 200 && cube == 27 && tube == 5 && gem == 25 && read(3, 20, 0)->block == brick && read(3, 20, 3)->block == kAir, "the brush has four shapes");
+	placed[{0, 20, 0}] = {planks, kSlab};
+	Check(dab({.action = Brush::Action::Paint, .shape = Brush::Shape::Cube, .radius = 1}, {0, 20, 0}, one) == 1 && read(0, 20, 0)->Same({brick, kSlab}), "painting keeps slabs as slabs");
+	Check(dab({.action = Brush::Action::Erase, .radius = 3}, {0, 20, 0}) == ball && read(0, 20, 0)->block == kAir, "erasing takes back what was added");
+	const Mask surface{.surface = true}, notBrick{.blocks = {brick}, .except = true};
+	Check(dab({.action = Brush::Action::Paint, .shape = Brush::Shape::Cube, .radius = 1}, {5, 8, 5}, one, {.surface = true}) == 9 && read(5, 9, 5)->block == brick && read(5, 8, 5)->block == dirt, "a mask can keep the brush on the surface");
+	Check(dab({.action = Brush::Action::Paint, .shape = Brush::Shape::Cube, .radius = 1}, {5, 9, 5}, Palette{.items = {{planks}}}, notBrick) == 9 && read(5, 9, 5)->block == brick, "a mask can spare a block");
+	reset();
+
+	// 地面。
+	placed[{0, 10, 0}] = flower;
+	placed[{4, 10, 0}] = {log, MakeLog({1, false, false})};
+	for(int n = 0; n < 6; ++n) dab({.action = Brush::Action::Raise, .radius = 6, .strength = 1.0f, .step = n}, {0, 9, 0});
+	const auto height = [&](int x, int z){ return detail::LandHeight(rules, x, 9, z, read).value_or(-1.0f); };
+	int steps = 0;
+	bool even = true;
+	for(int x = -8; x < 8; ++x){ if(x == 3 || x == 4) continue; const float a = height(x, 0), b = height(x + 1, 0); even &= std::abs(a - b) <= 2.0f; steps += std::abs(a - std::floor(a)) > 0.1f; }
+	Check(height(0, 0) >= 15.0f && height(9, 0) == 10.0f && even && steps > 0, "raising makes a smooth hill with half steps");
+	const int peak = static_cast<int>(height(0, 0));
+	Check(read(0, peak, 0)->block == flower && read(0, 10, 0)->block != flower && read(0, peak - 1, 0)->block == grass && read(0, peak - 2, 0)->block == dirt, "the hill keeps its grass, soil and flowers");
+	Check(height(4, 0) == 10.0f && read(4, 10, 0)->block == log && land.contains({0, 11, 0}), "trees stay where they are, and the hill counts as land");
+	for(int n = 0; n < 40; ++n) dab({.action = Brush::Action::Flatten, .radius = 9, .strength = 1.0f, .level = 10.0f}, {0, 12, 0});
+	Check(height(0, 0) == 10.0f && height(-3, 2) == 10.0f && read(0, 9, 0)->block == grass, "flattening takes the hill away again");
+	for(int x = -2; x <= 2; ++x) for(int z = -2; z <= 2; ++z) for(int y = 10; y < 15; ++y) placed[{x - 30, y, z}] = y == 14 ? grass : dirt;
+	const auto rough = [&]{ float sum = 0.0f; for(int x = -36; x < -24; ++x) sum = (std::max)(sum, std::abs(height(x, 0) - height(x + 1, 0))); return sum; };
+	const float cliff = rough();
+	for(int n = 0; n < 12; ++n) dab({.action = Brush::Action::Smooth, .radius = 7, .strength = 1.0f}, {-30, 12, 0});
+	Check(cliff == 5.0f && rough() <= 1.5f, "smoothing turns a cliff into a slope");
+	Check(dab({.action = Brush::Action::Roughen, .radius = 7, .strength = 2.0f}, {60, 9, 0}) > 20, "roughening makes bumps");
+	reset();
+
+	// 面の押し出しと引っ込め。
+	for(int x = 0; x < 4; ++x) for(int y = 10; y < 13; ++y) placed[{x, y, 0}] = x == 3 ? planks : brick;
+	const auto face = [&](const Spot& at, const Spot& normal, bool same){ return FaceOf(rules, at, normal, same, {}, 4096, read, natural); };
+	Check(face({0, 10, 0}, {0, 0, 1}, true).size() == 9 && face({0, 10, 0}, {0, 0, 1}, false).size() == 12 && apply(Extrude(rules, face({0, 10, 0}, {0, 0, 1}, true), {0, 0, 1}, 2, read)) == 18 && read(1, 11, 2)->block == brick && read(3, 11, 1)->block == kAir, "a face is pulled out");
+	Check(apply(Extrude(rules, face({0, 10, 2}, {0, 0, 1}, true), {0, 0, 1}, -3, read)) == 27 && read(1, 11, 0)->block == kAir && read(3, 11, 0)->block == planks, "and pushed in");
+	reset();
+
+	// 箱。
+	const Box box{{0, 10, 0}, {4, 13, 4}};
+	const auto fill = [&](FillKind kind){ reset(); return apply(FillBox(rules, box, kind, one, {}, read, natural)); };
+	Check(fill(FillKind::Solid) == 100 && fill(FillKind::Walls) == 64 && fill(FillKind::Shell) == 82, "a box is filled, walled or shelled");
+	placed[{0, 10, 0}] = {brick, MakeStairs({Facing::North})};
+	Check(apply(StackBox(rules, box, {5, 0, 0}, 2, false, {}, read, natural)) == 164 && read(14, 13, 4)->block == brick && read(12, 11, 2)->block == kAir && read(10, 10, 0)->state == MakeStairs({Facing::North}), "a box is repeated");
+	const int before = static_cast<int>(std::count_if(placed.begin(), placed.end(), [&](const auto& item){ return item.second.block == brick; }));
+	apply(StackBox(rules, Box{{0, 10, 0}, {14, 13, 4}}, {1, 0, 0}, 1, true, {}, read, natural));
+	Check(before == static_cast<int>(std::count_if(placed.begin(), placed.end(), [&](const auto& item){ return item.second.block == brick; })) && read(0, 12, 0)->block == kAir && read(15, 13, 4)->block == brick, "a box is moved onto itself without losing anything");
+	Check(apply(ReplaceBox(rules, Box{{0, 9, 0}, {15, 13, 4}}, Palette{.items = {{planks}}}, Mask{.blocks = {brick}}, read, natural)) == before && read(1, 10, 0)->Same({planks, MakeStairs({Facing::North})}) && read(3, 9, 3)->block == grass, "one block is replaced by another, keeping its form");
+	const std::optional<Box> house = BuiltAround({1, 10, 0}, read, natural);
+	Check(house && house->low == Spot{1, 10, 0} && house->high == Spot{15, 13, 4} && !BuiltAround({1, 9, 0}, read, natural), "a building is found from one of its blocks");
+	reset();
+
+	// 混ぜ方と対称。
+	Palette mixed{.items = {{brick, 3.0f}, {planks, 1.0f}}};
+	const auto share = [&](const Box& in){ int bricks = 0, all = 0; for(int y = in.low[1]; y <= in.high[1]; ++y) for(int z = in.low[2]; z <= in.high[2]; ++z) for(int x = in.low[0]; x <= in.high[0]; ++x){ ++all; bricks += mixed.Pick({x, y, z}).block == brick; } return static_cast<float>(bricks) / static_cast<float>(all); };
+	Check(std::abs(share({{0, 0, 0}, {19, 19, 19}}) - 0.75f) < 0.03f, "blocks are mixed by weight");
+	mixed.mix = Palette::Mix::Height; mixed.low = 0; mixed.high = 10;
+	Check(share({{0, 0, 0}, {19, 0, 19}}) == 1.0f && share({{0, 10, 0}, {19, 10, 19}}) == 0.0f && std::abs(share({{0, 5, 0}, {19, 5, 19}}) - 0.5f) < 0.1f, "one block fades into the other with height");
+	const Cell stair{brick, MakeStairs({Facing::East})};
+	std::vector<CellEdit> both = Mirror(rules, {{{3, 0, 2}, stair, false}}, {Symmetry::Kind::Both, 0, 1});
+	const auto has = [&](const std::vector<CellEdit>& all, const Spot& at, Facing facing){ return std::any_of(all.begin(), all.end(), [&](const CellEdit& edit){ return edit.at == at && StairsOf(edit.cell.state).facing == facing; }); };
+	Check(both.size() == 4 && has(both, {-3, 0, 2}, Facing::West) && has(both, {3, 0, -1}, Facing::East) && has(both, {-3, 0, -1}, Facing::West), "stairs are mirrored across both axes");
+	const std::vector<CellEdit> turned = Mirror(rules, {{{3, 0, 1}, stair, false}}, {Symmetry::Kind::Turn, 0, 0});
+	Check(turned.size() == 4 && has(turned, {-1, 0, 3}, Facing::North) && has(turned, {-3, 0, -1}, Facing::West) && has(turned, {1, 0, -3}, Facing::South), "and turned around one");
+	bool twice = true;
+	for(int state = 0; state < kStates; ++state) for(int axis = 0; axis < 3; ++axis) if(!IsLog(static_cast<State>(state)) || MakeLog(LogOf(static_cast<State>(state))) == state) twice &= MirrorState(MirrorState(static_cast<State>(state), axis), axis) == state;
+	// 鏡に映した形は、箱の並びでも鏡に映っている。
+	bool shapes = true;
+	for(int state = 0; state < kForms; ++state) for(int axis = 0; axis < 3; ++axis){
+		const std::uint8_t from = Octants(static_cast<State>(state)), to = Octants(MirrorState(static_cast<State>(state), axis));
+		const int bit = axis == 0 ? 1 : axis == 1 ? 4 : 2;
+		for(int n = 0; n < 8; ++n) shapes &= (from >> n & 1) == (to >> (n ^ bit) & 1);
+	}
+	Check(twice && shapes, "every form has its mirror image");
+}
+
+// 世界の一部を構造物にして書き、読み直し、置く。
+void TestStructures(const Rules& rules){
+	const BlockId brick = rules.Find("brick"), planks = rules.Find("planks"), water = rules.water, lamp = rules.Find("lamp"), log = rules.Find("oak_log"), grass = rules.Find("grass");
+	std::map<std::array<int, 3>, Cell> placed;
+	const auto read = [&](int x, int y, int z) -> std::optional<Cell> { const auto found = placed.find({x, y, z}); return found != placed.end() ? found->second : Cell{y < 10 ? (y == 9 ? grass : rules.stone) : kAir}; };
+	const auto natural = [&](int x, int y, int z){ return !placed.contains({x, y, z}); };
+	// 地下室のある、扉の開いた小屋。
+	for(int y = 9; y <= 13; ++y) for(int z = 0; z < 6; ++z) for(int x = 0; x < 7; ++x){
+		const bool wall = x == 0 || z == 0 || x == 6 || z == 5;
+		if(y == 9 || y == 13) placed[{x, y, z}] = planks;
+		else if(wall && !(z == 0 && x == 3 && y < 12)) placed[{x, y, z}] = brick;
+	}
+	placed[{7, 10, 2}] = {brick, MakeStairs({Facing::West})};
+	placed[{2, 9, 2}] = {brick, WithLiquid(kSlab, rules.LiquidIndex(water))};
+	placed[{4, 10, 4}] = {log, MakeLog({0, true, false})};
+	placed[{5, 10, 4}] = lamp;
+	placed[{1, 10, 4}] = water;
+	placed[{2, 10, 4}] = {water, static_cast<State>(kFlowing | 2)};
+	placed[{4, 9, 3}] = kAir;
+	for(int y = 7; y < 9; ++y) placed[{4, y, 3}] = kAir;
+	Captured made = Capture(rules, {12, 20, 9}, {-3, 4, -3}, {}, read, natural);
+	const Pattern& p = made.pattern;
+	Check(made && p.width == 8 && p.height == 7 && p.depth == 6 && p.sink == 3 && made.from == std::array<int, 3>{0, 7, 0}, "a box around a hut becomes just the hut, sunk as deep as its cellar");
+	Check(p.At(4, 0, 3).block == kAir && p.At(3, 0, 3).block == kKeep && p.At(3, 4, 2).block == kAir && p.At(7, 5, 2).block == kKeep && p.At(2, 3, 4).block == kAir, "rooms and cellars are carved, the outside is left alone, running water is not taken");
+	Check(!Capture(rules, {20, 0, 20}, {25, 12, 25}, {}, read, natural) && Capture(rules, {20, 5, 20}, {25, 12, 25}, {.placedOnly = false}, read, natural).pattern.height == 5, "natural ground is taken only when asked for");
+	Check(!Capture(rules, {0, 0, 0}, {200, 5, 5}, {}, read, natural).error.empty() && !Capture(rules, {0, 0, 0}, {2, 2, 2}, {}, [](int, int, int){ return std::optional<Cell>{}; }, natural).error.empty(), "boxes that are too large or not loaded are refused");
+	Check(Capture(rules, {-3, 4, -3}, {12, 20, 9}, {.air = CaptureOptions::Air::Keep, .sink = 0}, read, natural).pattern.sink == 0, "the depth can be set by hand");
+
+	made.pattern.name = "hut";
+	made.pattern.ground.fit = Ground::Fit::Blend; made.pattern.ground.margin = 1; made.pattern.ground.footing = rules.Find("cobble");
+	made.pattern.algorithms = {{"weather", {{{"chance", "0.1"}, {"moss", "mossy_stone"}}}}};
+	made.pattern.spawn = {{{"plains", "savanna"}, "grid", {{{"spacing", "64"}, {"chance", "1"}}}}};
+	const std::string text = WriteStructure(rules, made.pattern);
+	std::vector<std::string> errors;
+	const std::optional<Pattern> again = RulesLoader::ReadStructure(rules, text, &errors);
+	for(const std::string& error : errors) std::printf("     %s\n", error.c_str());
+	const auto same = [](const Pattern& a, const Pattern& b){ return a.width == b.width && a.height == b.height && a.depth == b.depth && std::equal(a.cells.begin(), a.cells.end(), b.cells.begin(), b.cells.end(), [](const Cell& x, const Cell& y){ return x.Same(y); }); };
+	Check(again && same(*again, made.pattern) && again->sink == 3 && again->rotation && again->ground.fit == Ground::Fit::Blend && again->ground.margin == 1 && again->ground.footing == rules.Find("cobble") && again->algorithms.size() == 1
+		&& again->spawn.size() == 1 && again->spawn[0].biomes.size() == 2 && WriteStructure(rules, *again) == text, "a written structure reads back the same");
+	bool all = true;
+	for(const Pattern& pattern : rules.patterns){
+		const std::optional<Pattern> copy = RulesLoader::ReadStructure(rules, WriteStructure(rules, pattern), &errors);
+		const bool good = copy && same(*copy, pattern) && copy->section == pattern.section && copy->weight == pattern.weight && copy->positionType == pattern.positionType && copy->ground.maxDifference == pattern.ground.maxDifference;
+		if(!good) std::printf("     %s %s\n", pattern.name.c_str(), errors.empty() ? "" : errors[0].c_str());
+		all &= good;
+	}
+	Check(all, "every structure, tree and plant can be written and read back");
+	// 62 種類を超えると、数の並びで書く。
+	Pattern many;
+	many.name = "many"; many.section = "structures"; many.width = 48; many.depth = 2;
+	for(int n = 0; n < 96; ++n) many.cells.push_back(n % 7 == 6 ? Cell{kKeep} : Cell{n % 2 ? brick : planks, static_cast<State>(kFirstStairs + n / 2 % 8)});
+	for(int n = 0; n < 90; ++n) if(const BlockId id = static_cast<BlockId>(n + 1); id < rules.blocks.size() && rules.Of(id).Opaque()) many.cells[static_cast<std::size_t>(n)] = id;
+	const std::optional<Pattern> wide = RulesLoader::ReadStructure(rules, WriteStructure(rules, many), &errors);
+	Check(wide && wide->cells.size() == many.cells.size() && std::equal(many.cells.begin(), many.cells.end(), wide->cells.begin(), [](const Cell& a, const Cell& b){ return a.block == b.block; }), "structures with many kinds of blocks");
+	Check(!RulesLoader::ReadStructure(rules, "structures:\n  - {name: x, blocks: [{id: 1, block: nothing}], data: [[\"1\"]]}\n", &errors) && !errors.empty() && IsStructureName("old_hut_2") && !IsStructureName("Old Hut") && !IsStructureName("../x") && !IsStructureName(""), "wrong structures and names are refused");
+
+	int turned = 0, stairs = 0;
+	ForEachPlaced(*again, {100, 50, 100}, 1, [&](const std::array<int, 3>& at, const Cell& cell){
+		++turned;
+		if(IsStairs(cell.state)) stairs += StairsOf(cell.state).facing == Facing::South && at == std::array<int, 3>{100 - (2 - 3), 50, 100 + (7 - 4)};
+	});
+	Check(turned > 100 && stairs == 1, "a structure can be turned and placed");
+
+	// 世界の規則に足すと、名乗ったバイオームに出る。
+	const std::filesystem::path root = std::filesystem::path(RulesPath()).parent_path().parent_path().parent_path().parent_path();
+	const auto load = [&](const std::string& extra){
+		return RulesLoader::Load(RulesPath(), [&](const std::string& name, std::string& into){
+			if(RulesLoader::IsFolder(name)){ into = "extra.yaml\n"; return true; }
+			if(name == "extra.yaml"){ into = extra; return true; }
+			std::ifstream file(root / name, std::ios::binary);
+			std::stringstream stream;
+			stream << file.rdbuf();
+			into = stream.str();
+			return static_cast<bool>(file);
+		});
+	};
+	Rules more = load(text);
+	for(const std::string& error : more.errors) std::printf("     %s\n", error.c_str());
+	const auto uses = [](const Rules& from, const std::string& biome, const std::string& name){
+		int found = 0;
+		for(const Biome& one : from.biomes) if(one.name == biome) for(const Placement& placement : one.structures) found += from.patterns[static_cast<std::size_t>(placement.pattern)].name == name;
+		return found;
+	};
+	Check(more.errors.empty() && uses(more, "plains", "hut") == 1 && uses(more, "savanna", "hut") == 1 && uses(more, "desert", "hut") == 0, "a structure names the biomes it appears in");
+	Pattern tower = rules.patterns[static_cast<std::size_t>(rules.patternIds.at("ruined_tower"))];
+	tower.sink = 5;
+	const Rules changed = load(WriteStructure(rules, tower, true)), twice = load(WriteStructure(rules, tower));
+	Check(changed.errors.empty() && changed.patterns.size() == rules.patterns.size() && changed.patterns[static_cast<std::size_t>(changed.patternIds.at("ruined_tower"))].sink == 5 && uses(changed, "plains", "ruined_tower") == 1 && !twice.errors.empty(), "replace: true takes the place of a structure");
+	int huts = 0;
+	World world(more);
+	const BlockId mark = lamp;
+	for(int cz = -19; cz < -6; ++cz) for(int cx = -13; cx < 1; ++cx){
+		const int height = world.ColumnsAt(cx, cz)->Top(8, 8);
+		for(int cy = FloorDiv(height - 12, kChunk); cy <= FloorDiv(height + 16, kChunk); ++cy){
+			const std::shared_ptr<const Cube> cube = world.MakeCube(cx, cy, cz);
+			for(int n = 0; n < 4096; ++n) huts += cube->Get(n & 15, n >> 8, n >> 4 & 15) == mark;
+		}
+	}
+	std::printf("     %d huts\n", huts);
+	Check(huts > 0, "the hut appears in the world");
 }
 
 // 溶岩の広がり方と、液体が触れた時の反応。
@@ -1006,6 +1201,8 @@ int main(int argc, char** argv){
 	// 残りの確かめと同時に走らせ、最後に待つ。
 	TestFlow(rules);
 	TestLava(rules);
+	TestBrush(rules);
+	TestStructures(rules);
 	TestLogs(rules);
 	TestBodies(rules);
 	if(argc > 1 && std::string_view(argv[1]) == "quick") return g_failed ? 1 : 0;       // 作っている間の、短い確かめ

@@ -78,7 +78,7 @@ void WorldScreens(Scene& scene, const std::string& check){
 	Button(scene, pause, "Pause Settings", 14, "@menu.settings");
 	Button(scene, pause, "Pause Title", 74, "@menu.title");
 	Button(scene, pause, "Pause Quit", 134, "@menu.quit");
-	SettingsScreens(scene, {.camera = true, .language = true, .controls = 43});
+	SettingsScreens(scene, {.camera = true, .language = true, .controls = 45});
 	scene.Add("Menu", {}, {Component("ScriptComponent", {}, "        VoxelMenu:\n          playerName: Player\n          seaLevel: 112\n          check: \"" + check + "\"\n")});
 	scene.Add("UI Sound", {}, {Sound("Asset/Audio/Synth/Click.wav", 0.4, "UI")});
 }
@@ -205,6 +205,7 @@ Scene Walk(bool check, const std::optional<std::string>& worlds = std::nullopt){
 	std::string script = "        ThirdPersonCharacter:\n          cameraDistance: 4.5\n          cameraHeight: 2.05\n          eyeHeight: 1.62\n          fallHeight: -400\n          flySpeed: 11\n          autopilot:";
 	script += check ? "\n            - [13, 0, 2.5]\n            - [13.5, 0, 6.5]\n            - [15.5, 0, 8.5]\n            - [17.5, 0, 12.5]\n            - [11.5, 0, 11.5]\n            - [7.6, 0, 11.5]\n            - [7.6, 34, 11.5]\n            - [-20, 34, 16]\n            - [-20, 0, 26]\n" : " []\n";
 	script += std::string("        VoxelBuilder:\n          blocks: [brick, framed_brick, cobble, planks, stone, grass, oak_log, oak_leaves, sandstone, snow, crystal, lamp]\n          checkAt: ") + (check ? "1\n          checkPit: [2, 0, 3]\n          checkTower: [5, 0, 11]" : "0") + "\n";
+	script += std::string("        VoxelBlueprint:\n          check: \"") + (check ? "all" : "") + "\"\n";
 	if(worlds) script += "        VoxelSurvival:\n          check: \"" + (*worlds == "worlds" ? std::string() : *worlds) + "\"\n";
 	scene.Add("Player", {{9, 10.1, 2}, {1, 1, 1}, Yaw(-kPi / 2)}, {
 		Component("CharacterControllerComponent", {{"Radius", "0.3"}, {"Height", "1.8"}, {"Center", Xyz({0, 0.92, 0})}, {"StepOffset", "1.05"},      // 1 ブロックの段は、跳ばずに上がれる

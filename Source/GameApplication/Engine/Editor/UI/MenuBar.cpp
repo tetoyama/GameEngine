@@ -11,6 +11,7 @@
 #include "ClipEditorPanel.h"
 #include "CommandPalette.h"
 #include "MaterialGraphPanel.h"
+#include "VoxelStructurePanel.h"
 #include "ScriptEditorPanel.h"
 #include "GameExportPanel.h"
 #include "ModernImGui/AppleTransport.h"
@@ -100,6 +101,10 @@ void MenuBar::Draw(const EditorDrawContext ctx){
 			}
 			if(ImGui::MenuItem("Audio Mixer", nullptr, showAudioMixer)){
 				showAudioMixer = !showAudioMixer;
+			}
+			if(ImGui::MenuItem("Voxel Structures", nullptr, VoxelStructurePanel::IsOpen())){
+				if(VoxelStructurePanel::IsOpen()) VoxelStructurePanel::Close();
+				else VoxelStructurePanel::Open();
 			}
 			ImGui::Separator();
 			if(ImGui::MenuItem("Reset Layout")) Invoke(MenuEvent::Window_ResetLayout);

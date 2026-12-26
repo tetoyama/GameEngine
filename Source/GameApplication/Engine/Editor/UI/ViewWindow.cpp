@@ -4,6 +4,7 @@
 // 
 // =======================================================================
 #include "ViewWindow.h"
+#include "VoxelStructurePanel.h"
 #include "Project/ProjectAssetPaths.h"
 #include "Backends/ImGui/imgui.h"
 #include "Backends/ImGui/imgui_internal.h"
@@ -270,7 +271,21 @@ void ViewWindow::EditorView(const EditorDrawContext ctx){
 	DrawSelectionOverlay(imagePos, imageSize);
 
 	// --- ギズモ操作が確定した後に最終的な Pick / 矩形選択を行う ---
-	UpdatePicking(imagePressed && !clip.press, imagePos, imageSize);
+	// ブロックの世界の構造物を選んだり置いたりしている間は、クリックをそちらへ渡す。
+	bool taken = clip.press;
+	if(VoxelStructurePanel* structures = m_editor->GetUI<VoxelStructurePanel>()){
+		VoxelStructurePanel::SceneViewState state;
+		state.draw = m_viewportDrawList;
+		state.position = imagePos;
+		state.size = imageSize;
+		state.eye = m_EditorCameraPosition;
+		XMFLOAT4X4 viewProjection;
+		XMStoreFloat4x4(&viewProjection, SceneViewTools::EditorViewMatrix(m_EditorCameraPosition, m_editorCameraRotation) * SceneViewTools::EditorProjectionMatrix(imageSize.y > 0.0f ? imageSize.x / imageSize.y : 1.0f));
+		std::copy_n(&viewProjection.m[0][0], 16, state.viewProjection.begin());
+		state.hovered = m_viewportHovered && !clip.press && !ImGuizmo::IsOver() && !ImGuizmo::IsUsing();
+		taken |= structures->SceneView(state);
+	}
+	UpdatePicking(imagePressed && !taken, imagePos, imageSize);
 }
 
 bool ViewWindow::FrameSelected(){
